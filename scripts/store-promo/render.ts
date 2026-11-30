@@ -2,7 +2,7 @@
 /**
  * Renders the framed promo images for the app stores from the raw screenshots of the Store
  * Screenshots workflow: a headline above a phone showing the screen, per store size, plus the Play
- * feature graphic. Pages are HTML, pictures are taken by a headless Chromium.
+ * feature graphic and the App Store header and search results pictures. Pages are HTML, pictures are taken by a headless Chromium.
  *
  *   bun scripts/store-promo/render.ts --android <dir> --ios <dir> [--out <dir>]
  *
@@ -86,6 +86,26 @@ const feature = {
   width: 1024,
   height: 500,
   tagline: "Personal finance on the server you host",
+  screens: ["overview", "budgets"],
+};
+
+/**
+ * The App Store's wide pictures. Only `safe` is shown on every device and orientation, so the name
+ * and the tagline stay inside it; the phones around it may be cropped.
+ */
+const header = {
+  width: 3840,
+  height: 1646,
+  safe: { x: 1097, y: 493, width: 1646, height: 661 },
+  screens: ["budgets", "overview", "forecast", "investments"],
+};
+
+const search = {
+  width: 3840,
+  height: 2560,
+  safe: { x: 836, y: 765, width: 2168, height: 1030 },
+  headline: "Personal finance on the server *you host*",
+  subline: "Accounts, bills, budgets and net worth",
   screens: ["overview", "budgets"],
 };
 
@@ -184,6 +204,49 @@ function featurePage(screens: string[]): string {
 </body>`;
 }
 
+function headerPage(screens: string[]): string {
+  const { safe } = header;
+  const phones = [
+    { left: -150, top: 470, turn: -7 },
+    { left: 400, top: 230, turn: -3 },
+    { left: 2820, top: 230, turn: 3 },
+    { left: 3370, top: 470, turn: 7 },
+  ];
+  return `<!doctype html><meta charset="utf-8"><style>${base}
+.brand { position: absolute; left: ${safe.x}px; top: ${safe.y}px; width: ${safe.width}px; height: ${safe.height}px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.mark { display: flex; align-items: center; gap: 56px; }
+.mark svg { width: 250px; height: 250px; }
+.mark span { font-size: 290px; line-height: 1; font-weight: 800; letter-spacing: -0.04em; }
+.brand p { margin-top: 64px; font-size: 76px; line-height: 1.2; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.phone { position: absolute; width: 620px; padding: 14px; border-radius: 86px; }
+.screen { border-radius: 72px; }
+</style><body>
+${phones.map((phone, index) => `<div class="phone" style="left: ${phone.left}px; top: ${phone.top}px; transform: rotate(${phone.turn}deg)"><div class="screen"><img src="${screens[index]}"></div></div>`).join("\n")}
+<div class="brand"><div class="mark">${SYMBOL}<span>Kept</span></div><p>${escapeHtml(feature.tagline)}</p></div>
+</body>`;
+}
+
+function searchPage(screens: string[]): string {
+  const { safe } = search;
+  return `<!doctype html><meta charset="utf-8"><style>${base}
+.brand { position: absolute; left: ${safe.x}px; top: ${safe.y}px; width: 1080px; height: ${safe.height}px; display: flex; flex-direction: column; justify-content: center; }
+.mark { display: flex; align-items: center; gap: 32px; }
+.mark svg { width: 140px; height: 140px; }
+.mark span { font-size: 160px; line-height: 1; font-weight: 800; letter-spacing: -0.04em; }
+h1 { margin-top: 64px; font-size: 112px; line-height: 1.08; font-weight: 800; letter-spacing: -0.03em; }
+.brand p { margin-top: 44px; font-size: 54px; line-height: 1.25; font-weight: 500; color: var(--muted); }
+.phone { position: absolute; padding: 20px; }
+.one { left: 1990px; top: 470px; width: 900px; border-radius: 124px; }
+.one .screen { border-radius: 104px; }
+.two { left: 2800px; top: 700px; width: 800px; border-radius: 110px; transform: rotate(5deg); }
+.two .screen { border-radius: 90px; }
+</style><body>
+<div class="phone two"><div class="screen"><img src="${screens[1]}"></div></div>
+<div class="phone one"><div class="screen"><img src="${screens[0]}"></div></div>
+<div class="brand"><div class="mark">${SYMBOL}<span>Kept</span></div><h1>${accented(search.headline)}</h1><p>${escapeHtml(search.subline)}</p></div>
+</body>`;
+}
+
 async function shoot(
   html: string,
   file: string,
@@ -261,4 +324,22 @@ if (values.android) {
     feature.height,
   );
   console.log(file);
+}
+
+if (values.ios) {
+  const dir = values.ios;
+  await mkdir(out, { recursive: true });
+  for (const [name, wide, html] of [
+    ["ios-header", header, headerPage],
+    ["ios-search", search, searchPage],
+  ] as const) {
+    const file = join(out, `${name}.png`);
+    await shoot(
+      html(wide.screens.map((screen) => screenUrl(dir, screen))),
+      file,
+      wide.width,
+      wide.height,
+    );
+    console.log(file);
+  }
 }
