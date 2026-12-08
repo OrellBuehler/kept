@@ -762,7 +762,7 @@ describe("mcp tools: change log", () => {
       creditorName: "By another token",
       amount: "1.00",
     });
-    await ok("create_bill", { creditorName: "Mine", amount: "2.00" });
+    await ok("create_bill", { creditorName: "Mine", amount: "1234.56" });
 
     const log = await ok("list_changes");
     const items = log.items as Rows;
@@ -774,7 +774,7 @@ describe("mcp tools: change log", () => {
       revertible: true,
       reverted: false,
     });
-    expect(JSON.stringify(log)).not.toContain("2.00");
+    expect(JSON.stringify(log)).not.toContain("1234.56");
     expect(JSON.stringify(log)).not.toContain("By another token");
     expect(info.id).toBeTruthy();
     expect(
