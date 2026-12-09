@@ -372,7 +372,7 @@ const idParam = z.string().min(1).max(64);
 const truthy = z.stringbool();
 
 /**
- * Parses `account` (repeatable), `category`, `uncategorized`, `from`, `to`,
+ * Parses `account` (repeatable, or comma-separated), `category`, `uncategorized`, `from`, `to`,
  * `q`, `min`, `max`, `direction`, `sort`, `order`, `page`, `pageSize`, `days`.
  * A value that does not parse is ignored and reported; the rest still applies.
  * `uncategorized` is ignored while a category is chosen.
@@ -389,6 +389,7 @@ export function parsePaymentsQuery(
     ...new Set(
       params
         .getAll("account")
+        .flatMap((v) => v.split(","))
         .map((v) => v.trim())
         .filter((v) => v !== ""),
     ),

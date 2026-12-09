@@ -50,6 +50,7 @@ import ch.orellbuehler.kept.ui.imports.ImportPendingScreen
 import ch.orellbuehler.kept.ui.imports.ImportScreen
 import ch.orellbuehler.kept.ui.investments.InvestmentsScreen
 import ch.orellbuehler.kept.ui.more.MoreScreen
+import ch.orellbuehler.kept.ui.payments.PaymentsScreen
 import ch.orellbuehler.kept.ui.pillar3a.Pillar3aScreen
 import ch.orellbuehler.kept.ui.recurring.RecurringScreen
 import ch.orellbuehler.kept.ui.reports.ReportsScreen
@@ -159,6 +160,7 @@ private fun NavGraphBuilder.destinations(
     composable(Routes.BILL) { BillScreen(arg(it, "id"), nav) }
     composable(Routes.BUDGETS) { BudgetsScreen(nav) }
     composable(Routes.MORE) { MoreScreen(nav) }
+    composable(Routes.PAYMENTS) { PaymentsScreen(nav) }
     composable(Routes.FORECAST) { ForecastScreen(nav) }
     composable(Routes.RECURRING) { RecurringScreen(nav) }
     composable(Routes.REVIEW) { ReviewScreen(nav) }

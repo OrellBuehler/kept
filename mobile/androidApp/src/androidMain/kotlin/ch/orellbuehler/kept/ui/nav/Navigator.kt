@@ -19,6 +19,7 @@ object Routes {
     const val BILL = "bills/{id}"
     const val BUDGETS = "budgets"
     const val MORE = "more"
+    const val PAYMENTS = "payments"
     const val FORECAST = "forecast"
     const val RECURRING = "recurring"
     const val REVIEW = "review"
@@ -71,6 +72,7 @@ object Routes {
                 BILL_NEW,
                 BILL,
                 BUDGETS,
+                PAYMENTS,
                 FORECAST,
                 RECURRING,
                 REVIEW,

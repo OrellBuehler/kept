@@ -461,6 +461,12 @@ describe("parsePaymentsQuery", () => {
     });
   });
 
+  it("reads account as a comma-separated list too", () => {
+    const r = parse("account=a1,a2&account=a3,a1");
+    expect(r.errors).toEqual({});
+    expect(r.filters.accountIds).toEqual(["a1", "a2", "a3"]);
+  });
+
   it("uses the natural order of each sort when none is given", () => {
     expect(parse("sort=amount").order).toBe("desc");
     expect(parse("sort=counterparty").order).toBe("asc");

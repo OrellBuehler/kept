@@ -8,6 +8,7 @@ import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.runtime.Composable
@@ -29,6 +30,11 @@ private data class Entry(
     val label: Int,
     val icon: ImageVector,
 )
+
+private val money =
+    listOf(
+        Entry(Routes.PAYMENTS, R.string.more_payments, Icons.Outlined.Payments),
+    )
 
 private val planning =
     listOf(
@@ -56,7 +62,7 @@ private val manage =
 fun MoreScreen(nav: Navigator) {
     PageScaffold(title = stringResource(R.string.nav_more), state = Load.Ready(Unit), onRefresh = {}) { _, padding ->
         ScrollColumn(padding) {
-            listOf(planning, wealth, manage).forEach { group ->
+            listOf(money, planning, wealth, manage).forEach { group ->
                 SectionCard(contentPadding = false) {
                     group.forEachIndexed { index, entry ->
                         if (index > 0) RowDivider()

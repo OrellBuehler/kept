@@ -126,7 +126,7 @@ still applies.
 
 | Parameter       | Values                                                                                                                                                 |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `account`       | account id, repeatable (`?account=a&account=b`); ids that are not the user's are dropped and reported                                                  |
+| `account`       | account id, repeatable (`account=a&account=b`) or comma-separated (`account=a,b`); ids not the user's are dropped and reported                         |
 | `category`      | category id, including its subcategories                                                                                                               |
 | `uncategorized` | `true` / `1`: only payments without a category (ignored while `category` is set)                                                                       |
 | `from`, `to`    | booking date `YYYY-MM-DD`, inclusive                                                                                                                   |
