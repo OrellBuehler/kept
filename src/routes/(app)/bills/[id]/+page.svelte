@@ -448,11 +448,11 @@
 
       {#if data.suggestions.length > 0}
         <div class="grid gap-2">
-          <h3 class="text-sm font-medium">Suggestions to confirm</h3>
+          <h3 class="text-sm font-medium">Did one of these pay this bill?</h3>
           <ul class="divide-y rounded-lg border">
             {#each data.suggestions as suggestion (suggestion.transactionId)}
               <SuggestionCard
-                {suggestion}
+                suggestions={[suggestion]}
                 showBill={false}
                 includeBillId={false}
                 confirmAction="?/allocate"
