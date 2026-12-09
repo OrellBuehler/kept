@@ -234,7 +234,7 @@
       use:enhance={() => {
         adding = true;
         return async ({ result, update }) => {
-          await update({ reset: result.type === "success" });
+          await update({ reset: result.type === "success", navigate: false });
           adding = false;
           if (result.type === "success") {
             addOpen = false;
@@ -353,7 +353,7 @@
         confirmError = undefined;
         const name = lastTarget?.username;
         return async ({ result, update }) => {
-          await update();
+          await update({ navigate: false });
           deleting = false;
           if (result.type === "success") {
             toast.success(`Deleted user ${name ?? ""}`.trim());
@@ -417,7 +417,7 @@
         confirmError = undefined;
         const name = lastReset?.username;
         return async ({ result, update }) => {
-          await update();
+          await update({ navigate: false });
           resetting = false;
           if (result.type === "success") {
             toast.success(`Reset two-factor for ${name ?? ""}`.trim());

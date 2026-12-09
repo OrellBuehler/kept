@@ -44,9 +44,9 @@
         update,
       }: {
         result: { type: string; data?: Record<string, unknown> };
-        update: (o?: { reset?: boolean }) => Promise<void>;
+        update: (o?: { reset?: boolean; navigate?: boolean }) => Promise<void>;
       }) => {
-        await update({ reset: result.type === "success" });
+        await update({ reset: result.type === "success", navigate: false });
         pending = null;
         if (result.type === "success") {
           const codes = result.data?.recoveryCodes;

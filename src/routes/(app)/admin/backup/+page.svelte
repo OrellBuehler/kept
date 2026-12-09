@@ -83,10 +83,10 @@
               if (result.type === "success" && result.data?.downloadUrl) {
                 window.location.assign(String(result.data.downloadUrl));
                 downloading = false;
-                await update({ reset: true });
+                await update({ reset: true, navigate: false });
                 return;
               }
-              await update();
+              await update({ navigate: false });
               downloading = false;
             };
           }}
