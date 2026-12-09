@@ -142,6 +142,13 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
+      # The image is tagged from the release tag while the server reports
+      # package.json's version (as do the apps): both must be the same.
+      - name: Check the tag against package.json
+        env:
+          REF_NAME: ${{ github.ref_name }}
+        run: scripts/release-version.sh "$REF_NAME"
+
       - name: Set image name lowercase
         id: image
         run: echo "name=${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
