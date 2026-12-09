@@ -49,9 +49,41 @@ jobs:
     permissions:
       contents: read
     outputs:
+      version: ${{ steps.version.outputs.version }}
       android: ${{ steps.secrets.outputs.android }}
       ios: ${{ steps.secrets.outputs.ios }}
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          sparse-checkout: |
+            package.json
+            scripts/release-version.sh
+          sparse-checkout-cone-mode: false
+
+      # The apps carry the version the server reports (package.json), never one
+      # typed here: a tag or input that names another version fails the release.
+      - name: Determine version
+        id: version
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [ "$EVENT_NAME" = "release" ]; then
+            REQUESTED="$REF_NAME"
+          else
+            REQUESTED="$INPUT_VERSION"
+          fi
+          VERSION="$(scripts/release-version.sh "$REQUESTED")"
+          # Gradle derives versionCode from this and CFBundleShortVersionString
+          # must be numeric; anything but x.y.z would silently become 0.
+          if ! echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::Version '$VERSION' is not of the form 1.2.3."
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
       - name: Require a GitHub release for a dispatched version
         if: github.event_name == 'workflow_dispatch'
         env:
@@ -168,33 +200,13 @@ jobs:
             exit 1
           fi
 
-      - name: Determine version
-        id: version
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          REF_NAME: ${{ github.ref_name }}
-          INPUT_VERSION: ${{ inputs.version }}
-        run: |
-          if [ "$EVENT_NAME" = "release" ]; then
-            TAG="$REF_NAME"
-          else
-            TAG="$INPUT_VERSION"
-          fi
-          # Gradle derives versionName and versionCode from this; anything but
-          # x.y or x.y.z (optionally prefixed with v) would silently become 0.
-          if ! echo "$TAG" | grep -Eq '^v?[0-9]+(\.[0-9]+){1,2}$'; then
-            echo "::error::Version '$TAG' is not of the form 1.2.3 or v1.2.3."
-            exit 1
-          fi
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-
       - name: Build release AAB and APK
         env:
           ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/keystore.jks
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          APP_VERSION: ${{ steps.version.outputs.tag }}
+          APP_VERSION: ${{ needs.prepare.outputs.version }}
           BUILD_NUMBER: ${{ github.run_number }}
         run: ./gradlew androidApp:bundleRelease androidApp:assembleRelease -PAPP_VERSION="$APP_VERSION" -PBUILD_NUMBER="$BUILD_NUMBER"
 
@@ -210,29 +222,26 @@ jobs:
           name: release-apk
           path: mobile/androidApp/build/outputs/apk/release/*.apk
 
-      # On a release event the tag is the release itself. A dispatch (the retry
-      # path) attaches to the release of that version if one exists, trying the
-      # version as typed and with a leading v.
+      # Attaches to the release of this version, tagged with or without a leading v.
       - name: Attach APK and AAB to the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           set -euo pipefail
-          VERSION="${TAG#v}"
           APK="$RUNNER_TEMP/kept-$VERSION.apk"
           AAB="$RUNNER_TEMP/kept-$VERSION.aab"
           cp androidApp/build/outputs/apk/release/*.apk "$APK"
           cp androidApp/build/outputs/bundle/release/*.aab "$AAB"
-          for candidate in "$TAG" "v$VERSION"; do
+          for candidate in "v$VERSION" "$VERSION"; do
             if gh release view "$candidate" > /dev/null 2>&1; then
               gh release upload "$candidate" "$APK" "$AAB" --clobber
               echo "Attached to release $candidate."
               exit 0
             fi
           done
-          echo "::notice::No GitHub release found for $TAG; the APK and AAB are only available as workflow artifacts."
+          echo "::notice::No GitHub release found for $VERSION; the APK and AAB are only available as workflow artifacts."
 
       - name: Check for Google Play credentials
         id: play
@@ -257,7 +266,7 @@ jobs:
           status: completed
           # Without this, Play reuses the track's previous release name, so the
           # release reads as the previous version.
-          releaseName: ${{ steps.version.outputs.tag }}
+          releaseName: v${{ needs.prepare.outputs.version }}
 
   ios-release:
     needs: prepare
@@ -356,25 +365,6 @@ jobs:
           mkdir -p "$DEST"
           cp -R shared/build/bin/iosArm64/releaseFramework/shared.framework "$DEST/"
 
-      - name: Determine version
-        id: version
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          REF_NAME: ${{ github.ref_name }}
-          INPUT_VERSION: ${{ inputs.version }}
-        run: |
-          if [ "$EVENT_NAME" = "release" ]; then
-            RAW="$REF_NAME"
-          else
-            RAW="$INPUT_VERSION"
-          fi
-          if ! echo "$RAW" | grep -Eq '^v?[0-9]+(\.[0-9]+){1,2}$'; then
-            echo "::error::Version '$RAW' is not of the form 1.2.3 or v1.2.3."
-            exit 1
-          fi
-          # CFBundleShortVersionString must be a numeric x.y.z — strip a leading v.
-          echo "marketing=${RAW#v}" >> "$GITHUB_OUTPUT"
-
       - name: Generate Xcode project
         working-directory: mobile/iosApp
         run: xcodegen generate
@@ -405,7 +395,7 @@ jobs:
           KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
           ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          MARKETING_VERSION: ${{ steps.version.outputs.marketing }}
+          MARKETING_VERSION: ${{ needs.prepare.outputs.version }}
           BUILD_NUMBER: ${{ github.run_number }}
         # -allowProvisioningUpdates + the API key = cloud signing: Xcode creates
         # and manages the development cert and profile for the archive itself.

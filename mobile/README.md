@@ -106,8 +106,10 @@ The apps are released together with the server: publishing a GitHub release (tag
 workflow by hand from the Actions tab (inputs: `version`, and `platforms` = both, android or
 ios) only retries a platform of a release that already exists.
 
-- **Versions**: the tag without `v` is the Android `versionName` and the iOS
-  `MARKETING_VERSION`. The workflow run number is the iOS build number and is folded into the
+- **Versions**: the apps carry the server's version, the one in `../package.json`: it is the
+  Android `versionName` and the iOS `MARKETING_VERSION`. The tag (or the `version` input) must
+  name that version (`scripts/release-version.sh`), otherwise neither the apps nor the Docker
+  image are published. The workflow run number is the iOS build number and is folded into the
   Android `versionCode` (`(major*10000 + minor*100 + patch) * 1000 + run number`), so re-runs
   always increase.
 - **Android job**: builds a signed AAB and APK, uploads both as workflow artifacts, attaches them
