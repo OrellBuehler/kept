@@ -5,6 +5,7 @@ struct MoreView: View {
     var body: some View {
         List {
             Section {
+                link("Payments", "list.bullet.rectangle", .payments)
                 link("Forecast", "chart.line.uptrend.xyaxis", .forecast)
                 link("Recurring", "repeat", .recurring)
                 link("Year in review", "calendar", .review)
