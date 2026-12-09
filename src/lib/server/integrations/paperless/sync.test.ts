@@ -28,6 +28,7 @@ import { createTestUser, type TestUser } from "$lib/testing/auth";
 import { useTestDB } from "$lib/testing/db";
 import { useTestStore } from "$lib/testing/store";
 import { EXAMPLE_IBAN } from "$lib/testing/fixtures/bill-identifiers";
+import { listChanges, revertChange } from "$lib/server/audit";
 import { clearEventListeners } from "$lib/server/events";
 import {
   deleteConnection,
@@ -40,6 +41,7 @@ import { startFakePaperless } from "./fake-server";
 import {
   EXTERNAL_SOURCE,
   MAX_DOCUMENT_ATTEMPTS,
+  NO_LONGER_BILL_NOTE,
   REVIEW_NOTE,
   externalRef,
   instanceKey,
@@ -1023,6 +1025,258 @@ describe("syncConnection", () => {
       const again = await syncConnection(user.id, { documentIds: [103] });
       expect(again).toMatchObject({ imported: 0, unchanged: 1 });
       expect(await listBills(user.id)).toHaveLength(1);
+    });
+  });
+
+  describe("documents that stopped being bills", () => {
+    const untag = (id: number) => {
+      fake.docs.get(id)!.tags = [9];
+    };
+    const retag = (id: number, modified: string) => {
+      const doc = fake.docs.get(id)!;
+      doc.tags = [1];
+      doc.modified = modified;
+    };
+    const changesOf = async (entityId: string) =>
+      (await listChanges(user.id, { entityId })).items;
+    const seedPaidBill = async (id: number) => {
+      const account = await seedAccount(user.id);
+      await seedImportedTransaction(user.id, account.id, {
+        amount: minor(-194975),
+        bookingDate: "2026-09-10",
+        reference: QRR,
+      });
+      fake.addDoc({ id, original: pdfEnergy, tags: [1] });
+      await syncConnection(user.id);
+      const bill = (await listBills(user.id))[0]!;
+      expect(await listBillAllocations(user.id, bill.id)).toHaveLength(1);
+      return bill;
+    };
+
+    it("deletes an unpaid bill, records it as the system, releases the file and keeps the document dismissed", async () => {
+      fake.addDoc({ id: 21, original: pdfEnergy, tags: [1] });
+      await syncConnection(user.id);
+      const bill = (await listBills(user.id))[0]!;
+      untag(21);
+
+      const r = await syncConnection(user.id);
+
+      expect(r).toMatchObject({ removed: 1, flagged: 0, error: null });
+      expect(await listBills(user.id)).toHaveLength(0);
+      const log = await changesOf(bill.id);
+      expect(log.map((c) => [c.action, c.actor.kind])).toContainEqual([
+        "bill.delete",
+        "system",
+      ]);
+      expect(await getDB().select().from(documents)).toHaveLength(0);
+      expect(await linkOf(21)).toMatchObject({
+        billId: null,
+        documentId: null,
+        status: "imported",
+      });
+
+      retag(21, "2026-09-20T10:00:00+00:00");
+      const again = await syncConnection(user.id);
+      expect(again).toMatchObject({ imported: 0, removed: 0 });
+      expect(await listBills(user.id)).toHaveLength(0);
+    });
+
+    it("the delete can be undone from the change log", async () => {
+      fake.addDoc({ id: 22, original: pdfEnergy, tags: [1] });
+      await syncConnection(user.id);
+      const bill = (await listBills(user.id))[0]!;
+      untag(22);
+      await syncConnection(user.id);
+
+      const entry = (await changesOf(bill.id)).find(
+        (c) => c.action === "bill.delete",
+      )!;
+      await revertChange(user.id, entry.id);
+
+      expect(await getBill(user.id, bill.id)).toMatchObject({ id: bill.id });
+    });
+
+    it("keeps a bill with a payment, flags it once and keeps the user's own notes", async () => {
+      const bill = await seedPaidBill(23);
+      await getDB()
+        .update(bills)
+        .set({ notes: "my own note" })
+        .where(eq(bills.id, bill.id));
+      untag(23);
+
+      const first = await syncConnection(user.id);
+      const second = await syncConnection(user.id);
+
+      expect(first).toMatchObject({ removed: 0, flagged: 1 });
+      expect(second).toMatchObject({ removed: 0, flagged: 0 });
+      const kept = await getBill(user.id, bill.id);
+      expect(kept.notes).toBe(`${NO_LONGER_BILL_NOTE}\n\nmy own note`);
+      expect(kept.amount).toBe(bill.amount);
+      expect(await listBillAllocations(user.id, bill.id)).toHaveLength(1);
+      const updates = (await changesOf(bill.id)).filter(
+        (c) => c.action === "bill.update",
+      );
+      expect(updates).toHaveLength(1);
+      expect(updates[0]!.actor.kind).toBe("system");
+    });
+
+    it("flagging does not write to Paperless", async () => {
+      await seedPaidBill(24);
+      untag(24);
+      fake.requests = [];
+
+      await syncConnection(user.id);
+
+      expect(fake.requestsTo("bulk_edit")).toHaveLength(0);
+    });
+
+    it("clears the flag when the document is a bill again, so a later loss is flagged again", async () => {
+      await seedPaidBill(25);
+      untag(25);
+      await syncConnection(user.id);
+      expect((await linkOf(25))!.staleFlaggedAt).not.toBeNull();
+
+      retag(25, "2026-09-20T10:00:00+00:00");
+      await syncConnection(user.id);
+      expect((await linkOf(25))!.staleFlaggedAt).toBeNull();
+
+      untag(25);
+      const r = await syncConnection(user.id);
+      expect(r.flagged).toBe(1);
+    });
+
+    it("treats a document deleted in Paperless like one that left the source", async () => {
+      fake.addDoc({ id: 26, original: pdfEnergy, tags: [1] });
+      await syncConnection(user.id);
+      fake.docs.delete(26);
+
+      const r = await syncConnection(user.id);
+
+      expect(r).toMatchObject({ removed: 1, error: null });
+      expect(await listBills(user.id)).toHaveLength(0);
+    });
+
+    it("flags the bill of a deleted document when a payment is linked", async () => {
+      const bill = await seedPaidBill(27);
+      fake.docs.delete(27);
+
+      const r = await syncConnection(user.id);
+
+      expect(r).toMatchObject({ removed: 0, flagged: 1 });
+      expect((await getBill(user.id, bill.id)).notes).toBe(NO_LONGER_BILL_NOTE);
+    });
+
+    it("never acts on a failed answer", async () => {
+      fake.addDoc({ id: 28, original: pdfEnergy, tags: [1] });
+      await syncConnection(user.id);
+      untag(28);
+      fake.listFailure = (q) => (q.has("id__in") ? 500 : null);
+
+      const r = await syncConnection(user.id);
+
+      expect(r.error).not.toBeNull();
+      expect(r.removed).toBe(0);
+      expect(await listBills(user.id)).toHaveLength(1);
+
+      fake.listFailure = (q) => (q.has("id__in") ? 403 : null);
+      const denied = await syncConnection(user.id);
+      expect(denied.removed).toBe(0);
+      expect(await listBills(user.id)).toHaveLength(1);
+      fake.listFailure = null;
+    });
+
+    it("leaves a document alone when Paperless will not say whether it exists", async () => {
+      fake.addDoc({ id: 29, original: pdfEnergy, tags: [1] });
+      await syncConnection(user.id);
+      untag(29);
+      fake.detailStatuses.set(29, 403);
+
+      const r = await syncConnection(user.id);
+      fake.detailStatuses.clear();
+
+      expect(r).toMatchObject({ removed: 0, flagged: 0, error: null });
+      expect(await listBills(user.id)).toHaveLength(1);
+    });
+
+    it("does nothing when the source is missing", async () => {
+      fake.addDoc({ id: 30, original: pdfEnergy, tags: [1] });
+      await syncConnection(user.id);
+      untag(30);
+      await getDB()
+        .update(paperlessConnections)
+        .set({ billSource: { kind: "saved_view", id: 77, label: "Gone" } });
+
+      const r = await syncConnection(user.id);
+
+      expect(r.error).toBe("source_missing");
+      expect(await listBills(user.id)).toHaveLength(1);
+    });
+
+    it("reads every page of a chunked answer before deciding", async () => {
+      fake.pageSize = 1;
+      fake.addDoc({ id: 31, original: pdfEnergy, tags: [1] });
+      fake.addDoc({ id: 32, original: pdfWater, tags: [1] });
+      await syncConnection(user.id);
+
+      const r = await syncConnection(user.id);
+
+      expect(r).toMatchObject({ removed: 0, flagged: 0 });
+      expect(await listBills(user.id)).toHaveLength(2);
+    });
+
+    it("does not mass-delete after the bill source changed, and re-baselines once documents are seen in the new one", async () => {
+      fake.addDoc({ id: 33, original: pdfEnergy, tags: [1] });
+      fake.addDoc({ id: 34, original: pdfWater, tags: [1, 2] });
+      await syncConnection(user.id);
+      expect(await listBills(user.id)).toHaveLength(2);
+
+      await setBillSourceRow(user.id, { kind: "tag", id: 2, label: "Other" });
+      const r1 = await syncConnection(user.id);
+      const r2 = await syncConnection(user.id);
+
+      expect(r1).toMatchObject({ removed: 0, flagged: 0 });
+      expect(r2).toMatchObject({ removed: 0, flagged: 0 });
+      expect(await listBills(user.id)).toHaveLength(2);
+
+      // 34 was seen in the new source, 33 never was: only 34 can be retired.
+      fake.docs.get(34)!.tags = [1];
+      const r3 = await syncConnection(user.id);
+      expect(r3).toMatchObject({ removed: 1 });
+      expect((await listBills(user.id)).map((b) => b.id)).toEqual([
+        (await linkOf(33))!.billId,
+      ]);
+    });
+
+    it("does no reconciliation on a webhook sync", async () => {
+      fake.addDoc({ id: 35, original: pdfEnergy, tags: [1] });
+      await syncConnection(user.id);
+      untag(35);
+
+      const r = await syncConnection(user.id, { documentIds: [35] });
+
+      expect(r).toMatchObject({ removed: 0, flagged: 0 });
+      expect(await listBills(user.id)).toHaveLength(1);
+    });
+
+    it("never touches another user's bills", async () => {
+      const other = await createTestUser();
+      await seedConnection(other.id, fake);
+      fake.addDoc({ id: 36, original: pdfEnergy, tags: [1] });
+      fake.addDoc({ id: 37, original: pdfWater, tags: [1] });
+      await syncConnection(other.id);
+      expect(await listBills(other.id)).toHaveLength(2);
+      untag(36);
+      untag(37);
+
+      const r = await syncConnection(user.id);
+
+      expect(r.removed).toBe(0);
+      expect(await listBills(other.id)).toHaveLength(2);
+      expect(
+        (await getDB().select().from(documents)).every(
+          (d) => d.userId === other.id,
+        ),
+      ).toBe(true);
     });
   });
 

@@ -164,6 +164,7 @@ export const expected: Expected = {
     documents: ["held_until"],
     institutions: ["website_url"],
     paperless_connections: ["instance_key"],
+    paperless_documents: ["source_unverified", "stale_flagged_at"],
     tax_credits: ["seq"],
     transactions: ["deduction_year", "mirror_of_id", "seq"],
     user_preferences: ["investment_cash_liquid"],
@@ -194,6 +195,8 @@ export const expected: Expected = {
         return { held_until: none };
       case "paperless_connections":
         return { instance_key: none };
+      case "paperless_documents":
+        return { source_unverified: int(0), stale_flagged_at: none };
       case "transactions":
         return {
           deduction_year:

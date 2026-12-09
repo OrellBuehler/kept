@@ -1010,6 +1010,14 @@ export const paperlessDocuments = table(
     error: text("error"),
     contentSha256: text("content_sha256"),
     lastPushedHash: text("last_pushed_hash"),
+    /**
+     * Set when the connection's bill source changed: the document was not yet seen under the
+     * new source, so its absence from the source proves nothing. Cleared once a reconciliation
+     * sees it in the source.
+     */
+    sourceUnverified: bool("source_unverified").notNull().default(false),
+    /** When its bill was flagged because the document stopped being a bill; cleared when it returns to the source. */
+    staleFlaggedAt: instant("stale_flagged_at"),
     ...timestamps(),
   },
   (t) => [

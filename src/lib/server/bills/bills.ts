@@ -475,6 +475,59 @@ export async function deleteBill(userId: string, id: string): Promise<void> {
   if (!held) await deleteDocumentIfUnused(userId, documentId);
 }
 
+/**
+ * Deletes the bill unless a payment is allocated to it; true when it was deleted.
+ * The check and the delete share one transaction under the bills lock, so an
+ * allocation made in between cannot be cascaded away.
+ */
+export async function deleteBillIfUnallocated(
+  userId: string,
+  id: string,
+): Promise<boolean> {
+  return transaction(async (tx) => {
+    if ((await allocationCountInTx(tx, userId, id)) > 0) return false;
+    await deleteBill(userId, id);
+    return true;
+  }, billsLock(userId));
+}
+
+/**
+ * Puts `note` in front of the bill's own notes, once: nothing changes when the
+ * notes already contain it. The change is not announced (a note is not pushed
+ * anywhere). Returns whether the notes were changed.
+ */
+export async function prependBillNote(
+  userId: string,
+  id: string,
+  note: string,
+): Promise<boolean> {
+  return transaction(async (tx) => {
+    const current = await getBillInTx(tx, userId, id);
+    if (current.notes?.includes(note)) return false;
+    const notes = current.notes ? `${note}\n\n${current.notes}` : note;
+    const row = await first(
+      tx
+        .update(bills)
+        .set({ notes })
+        .where(and(eq(bills.userId, userId), eq(bills.id, id)))
+        .returning(),
+    );
+    if (!row) throw notFound("Bill");
+    const updated = toView(row);
+    await recordUpdate(
+      {
+        userId,
+        action: "bill.update",
+        entityId: id,
+        summary: billSummary(updated),
+      },
+      billFields(current),
+      billFields(updated),
+    );
+    return true;
+  }, billsLock(userId));
+}
+
 export async function setBillCancelled(
   userId: string,
   id: string,

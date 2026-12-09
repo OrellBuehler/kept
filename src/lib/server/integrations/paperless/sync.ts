@@ -1,11 +1,15 @@
 import { createHash } from "node:crypto";
-import { and, eq, notExists, sql } from "drizzle-orm";
+import { and, asc, eq, isNotNull, notExists, sql } from "drizzle-orm";
 import { z } from "zod";
 import { autoMatchQuietly } from "$lib/server/bills/auto-match";
+import { runAsSystem } from "$lib/server/audit/context";
 import {
   attachDocument,
+  billsLock,
   createBill,
+  deleteBillIfUnallocated,
   getBill,
+  prependBillNote,
   type BillView,
 } from "$lib/server/bills/bills";
 import { billFromExtraction, pdfErrorMessage } from "$lib/server/bills/draft";
@@ -27,6 +31,7 @@ import {
   getDB,
   paperlessDocuments,
   paperlessPending,
+  transaction,
 } from "$lib/server/db";
 import type { PaperlessBillSource } from "$lib/server/db";
 import {
@@ -51,6 +56,8 @@ export { externalRef, instanceKey } from "./connection";
 
 export const EXTERNAL_SOURCE = "paperless";
 export const REVIEW_NOTE = "Imported from Paperless — please check.";
+export const NO_LONGER_BILL_NOTE =
+  "The Paperless document is no longer marked as a bill — please check.";
 /** Documents modified within this window before the watermark are looked at again. */
 export const WATERMARK_OVERLAP_MS = 5 * 60 * 1000;
 /** A document Paperless cannot serve is retried this many times, or for this long, before it is marked failed. */
@@ -60,6 +67,8 @@ export const MAX_DOCUMENT_RETRY_MS = 24 * 60 * 60 * 1000;
 const NETWORK_STREAK_LIMIT = 3;
 const PAGE_SIZE = 100;
 const FIELDS = "id,modified,mime_type,original_file_name,archived_file_name";
+
+const idSchema = z.object({ id: z.number().int() });
 
 const docSchema = z.object({
   id: z.number().int(),
@@ -85,6 +94,10 @@ export interface SyncResult {
   failed: number;
   /** Documents Paperless could not serve right now (5xx, 429, timeout); retried on the next run. */
   pending: number;
+  /** Bills deleted because their Paperless document stopped being a bill (or was deleted) and no payment was linked. */
+  removed: number;
+  /** Bills kept but flagged for review for that reason, because a payment is linked. */
+  flagged: number;
   /** Requested document ids Paperless does not (yet) show; the webhook retries these. */
   missing: number[];
   /** Connection-level failure (a short code), when the run was cut short. */
@@ -103,6 +116,8 @@ const emptyResult = (): SyncResult => ({
   skipped: 0,
   failed: 0,
   pending: 0,
+  removed: 0,
+  flagged: 0,
   missing: [],
   error: null,
 });
@@ -277,6 +292,151 @@ async function sync(
       await recordConnectionState(row, { lastSyncModified: highWater });
     }
   }
+  // Reached only when the whole listing succeeded: a failed run never reconciles.
+  await runAsSystem(
+    () => reconcile(userId, row, client, base, result),
+    "paperless",
+  );
+}
+
+type Link = typeof paperlessDocuments.$inferSelect;
+
+/**
+ * Finds linked documents that are no longer in the bill source, or no longer exist, and
+ * deals with their bills: deleted when no payment is linked (the document stays dismissed,
+ * so it is not imported again), otherwise flagged for review once.
+ *
+ * Only a positive answer counts. The source is queried for the linked ids in chunks and
+ * every page is read; an id missing from a complete answer is then asked for on its own,
+ * and only a 200 (still there, outside the source) or a 404 (gone) lets the bill go. Any
+ * other failure throws and ends the reconciliation with nothing further touched. Links
+ * made before the source last changed are left alone until the source is seen to hold
+ * their document again.
+ */
+async function reconcile(
+  userId: string,
+  row: ConnectionRow,
+  client: PaperlessClient,
+  base: Array<[string, string]>,
+  result: SyncResult,
+): Promise<void> {
+  const links = await getDB()
+    .select()
+    .from(paperlessDocuments)
+    .where(
+      and(
+        eq(paperlessDocuments.userId, userId),
+        eq(paperlessDocuments.connectionId, row.id),
+        isNotNull(paperlessDocuments.billId),
+      ),
+    )
+    .orderBy(asc(paperlessDocuments.paperlessId));
+  for (let i = 0; i < links.length; i += PAGE_SIZE) {
+    const chunk = links.slice(i, i + PAGE_SIZE);
+    const inSource = new Set<number>();
+    const query: Array<[string, string]> = [
+      ...base,
+      ["id__in", chunk.map((l) => l.paperlessId).join(",")],
+      ["page_size", String(PAGE_SIZE)],
+      ["fields", "id"],
+    ];
+    for await (const page of client.pages("documents", query, idSchema)) {
+      for (const doc of page) inSource.add(doc.id);
+    }
+    for (const link of chunk) {
+      if (inSource.has(link.paperlessId)) {
+        await confirmInSource(userId, link);
+      } else if (!link.sourceUnverified) {
+        const verdict = await askAbout(client, link.paperlessId);
+        if (verdict === "unknown") continue;
+        await retire(userId, link, result);
+      }
+    }
+  }
+}
+
+async function confirmInSource(userId: string, link: Link): Promise<void> {
+  if (!link.sourceUnverified && link.staleFlaggedAt === null) return;
+  await getDB()
+    .update(paperlessDocuments)
+    .set({ sourceUnverified: false, staleFlaggedAt: null })
+    .where(
+      and(
+        eq(paperlessDocuments.userId, userId),
+        eq(paperlessDocuments.id, link.id),
+      ),
+    );
+}
+
+/** A document outside the source: "gone" (404), "outside" (exists), or "unknown" (not allowed to see it). */
+async function askAbout(
+  client: PaperlessClient,
+  paperlessId: number,
+): Promise<"gone" | "outside" | "unknown"> {
+  try {
+    await client.json(`documents/${paperlessId}`, idSchema, {
+      query: { fields: "id" },
+    });
+    return "outside";
+  } catch (err) {
+    if (err instanceof PaperlessError) {
+      if (err.code === "not_found") return "gone";
+      if (err.code === "forbidden") return "unknown";
+    }
+    throw err;
+  }
+}
+
+/** Re-checks the link and the bill under the bills lock, then deletes or flags the bill. */
+async function retire(
+  userId: string,
+  link: Link,
+  result: SyncResult,
+): Promise<void> {
+  const outcome = await transaction(async () => {
+    const db = getDB();
+    const current = await first(
+      db
+        .select()
+        .from(paperlessDocuments)
+        .where(
+          and(
+            eq(paperlessDocuments.userId, userId),
+            eq(paperlessDocuments.id, link.id),
+            isNotNull(paperlessDocuments.billId),
+            eq(paperlessDocuments.sourceUnverified, false),
+          ),
+        )
+        .limit(1),
+    );
+    if (!current) return null;
+    const own = and(
+      eq(paperlessDocuments.userId, userId),
+      eq(paperlessDocuments.id, link.id),
+    );
+    if (await deleteBillIfUnallocated(userId, current.billId!)) {
+      // The link stays, with no bill: the same "dismissed" state as a bill the user deleted.
+      await db
+        .update(paperlessDocuments)
+        .set({ documentId: null, staleFlaggedAt: null })
+        .where(own);
+      return { kind: "removed" as const, documentId: current.documentId };
+    }
+    if (current.staleFlaggedAt !== null) return null;
+    await prependBillNote(userId, current.billId!, NO_LONGER_BILL_NOTE);
+    await db
+      .update(paperlessDocuments)
+      .set({ staleFlaggedAt: new Date() })
+      .where(own);
+    return { kind: "flagged" as const };
+  }, billsLock(userId));
+  if (outcome === null) return;
+  if (outcome.kind === "flagged") {
+    result.flagged++;
+    return;
+  }
+  result.removed++;
+  await releaseDocument(userId, outcome.documentId);
 }
 
 async function findLink(row: ConnectionRow, paperlessId: number) {

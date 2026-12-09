@@ -382,6 +382,12 @@ private ones, so only give accounts to people you trust. Requests that must not 
 networks (Paperless for members, ntfy, webhooks) are made directly and ignore `HTTP_PROXY` and
 `HTTPS_PROXY`, because Kept resolves and checks the destination itself.
 
+The periodic sync also notices documents that stopped being bills: the tag was removed, they left
+the saved view, or they were deleted in Paperless. A bill with no payment linked is deleted (the
+change log can undo it) and the document is not imported again, even if it gets the tag back. A
+bill with a payment is kept, with a note asking you to check it. Nothing is removed while Paperless
+cannot be reached or after you change the bill source, until the documents are seen in the new source.
+
 ### Install as an app
 
 Over HTTPS (or on `localhost`), browsers offer to install Kept from the address bar or menu. A

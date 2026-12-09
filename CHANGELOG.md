@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Paperless-ngx**: the periodic sync notices documents that are no longer bills (tag removed,
+  left the saved view, or deleted in Paperless). A bill with no payment is deleted, recorded in
+  the change log, and not imported again even if the tag returns. A bill with a payment is kept
+  and gets a note to check it. Nothing is removed when Paperless fails to answer, and after you
+  change the bill source nothing is removed until the documents show up in the new source.
+
 ## 0.7.3
 
 ### Changed
