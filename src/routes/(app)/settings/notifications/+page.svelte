@@ -316,7 +316,7 @@
                         if (r.ok) toast.success("Test message sent.");
                         else toast.error(r.reason);
                       }
-                      await update();
+                      await update({ navigate: false });
                     };
                   }}
                 >

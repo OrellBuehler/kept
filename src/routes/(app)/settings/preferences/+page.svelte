@@ -66,7 +66,7 @@
   use:enhance={() => {
     pending = true;
     return async ({ result, update }) => {
-      await update({ reset: false });
+      await update({ reset: false, navigate: false });
       pending = false;
       if (result.type === "success") {
         await refreshAll();

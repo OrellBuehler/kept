@@ -55,6 +55,9 @@ export function failureMessage(
 /**
  * `use:enhance` callback wiring pending state, field errors and toasts.
  * Inputs are never reset; dialogs re-mount their content when reopened.
+ * The result is applied to the page as it is (`navigate: false`): by default
+ * SvelteKit navigates to the action's address, which drops the query string,
+ * so a form on page 2 of a filtered list would jump back to page 1.
  */
 export function submitHandler(opts: Options): SubmitFunction {
   return () => {
@@ -66,7 +69,7 @@ export function submitHandler(opts: Options): SubmitFunction {
         if (opts.successMessage) toast.success(opts.successMessage);
         opts.onSuccess?.();
         opts.onSuccessData?.(result.data);
-        await update({ reset: false });
+        await update({ reset: false, navigate: false });
       } else if (result.type === "failure") {
         const errors = foldErrors(
           (result.data?.errors ?? {}) as Errors,

@@ -34,7 +34,7 @@
     return async ({ result, update }) => {
       pending = false;
       if (result.type === "success") {
-        await update({ reset: false });
+        await update({ reset: false, navigate: false });
       } else {
         // Put the saved category back; the select would otherwise keep showing the failed choice.
         selected = categoryId ?? "";
@@ -44,7 +44,7 @@
             "Could not change the category. Please try again.",
           ),
         );
-        await update({ reset: false, refreshAll: true });
+        await update({ reset: false, refreshAll: true, navigate: false });
       }
     };
   }}
