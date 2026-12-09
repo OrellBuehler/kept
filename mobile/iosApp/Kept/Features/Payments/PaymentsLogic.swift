@@ -21,6 +21,11 @@ enum PaymentsLogic {
     /// The query keys the filter sheet and "Clear" set; the search text `q` is handled by the search field.
     static let filterKeys = ["account", "category", "uncategorized", "direction", "from", "to", "min", "max"]
 
+    /// The `account` query value for the selected ids: comma-joined in the accounts' own order, "" for none.
+    static func accountQuery(selected: Set<String>, order: [String]) -> String {
+        return order.filter { selected.contains($0) }.joined(separator: ",")
+    }
+
     /// The query changes that drop every filter and the search, keeping the sort.
     static var clearChanges: [String: String] {
         var changes: [String: String] = ["q": ""]
@@ -86,7 +91,11 @@ enum PaymentsLogic {
         let filters = page.filters
         var result: [String] = []
         let names = filters.account.compactMap { id in page.accounts.first(where: { $0.id == id })?.name }
-        if !names.isEmpty { result.append(names.joined(separator: ", ")) }
+        if names.count == 1 {
+            result.append(names[0])
+        } else if names.count > 1 {
+            result.append("\(names.count) accounts")
+        }
         if filters.direction == "in" { result.append("Money in") }
         if filters.direction == "out" { result.append("Money out") }
         if filters.uncategorized {
