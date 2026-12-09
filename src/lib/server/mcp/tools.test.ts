@@ -416,6 +416,142 @@ describe("mcp tools: transactions", () => {
     expect(await by({ unmatched: true })).toHaveLength(4);
   });
 
+  it("sorts payments, paging through any sort without a gap or a repeat", async () => {
+    const { w, ok, call } = await setup();
+    const by = async (args: Record<string, unknown>) =>
+      ids((await ok("list_transactions", args)).items);
+    expect(await by({ sort: "date", order: "asc" })).toEqual([
+      w.t1.id,
+      w.t2.id,
+      w.t3.id,
+      w.t4.id,
+      w.t5.id,
+    ]);
+    expect(await by({ sort: "amount", order: "asc" })).toEqual([
+      w.t2.id,
+      w.t1.id,
+      w.t4.id,
+      w.t3.id,
+      w.t5.id,
+    ]);
+    expect(await by({ sort: "amount" })).toEqual([
+      w.t5.id,
+      w.t3.id,
+      w.t4.id,
+      w.t1.id,
+      w.t2.id,
+    ]);
+    expect(await by({ sort: "counterparty" })).toEqual([
+      w.t5.id,
+      w.t2.id,
+      w.t4.id,
+      w.t1.id,
+      w.t3.id,
+    ]);
+    expect(await by({ sort: "account" })).toEqual([
+      w.t5.id,
+      w.t2.id,
+      w.t1.id,
+      w.t4.id,
+      w.t3.id,
+    ]);
+    expect(await by({ sort: "account", order: "desc" })).toEqual([
+      w.t4.id,
+      w.t3.id,
+      w.t5.id,
+      w.t2.id,
+      w.t1.id,
+    ]);
+    const seen: unknown[] = [];
+    let cursor: unknown;
+    do {
+      const page = await ok("list_transactions", {
+        sort: "amount",
+        order: "asc",
+        limit: 2,
+        cursor,
+      });
+      seen.push(...ids(page.items));
+      cursor = page.nextCursor ?? undefined;
+    } while (cursor);
+    expect(seen).toEqual(await by({ sort: "amount", order: "asc" }));
+    // A keyset cursor of the date sort is no offset cursor.
+    const dated = await ok("list_transactions", { limit: 1 });
+    expect(
+      (
+        await call("list_transactions", {
+          sort: "amount",
+          cursor: dated.nextCursor,
+        })
+      ).isError,
+    ).toBe(true);
+  });
+
+  it("lists upcoming payments: planned items and open bills, soonest first, without another user's", async () => {
+    const { w, ok, call } = await setup();
+    const { createPlannedItem } = await import("$lib/server/forecast");
+    const { localToday } = await import("$lib/server/ledger/balances");
+    const { addDays } = await import("$lib/server/dashboard/dates");
+    const today = localToday();
+    const planned = (date: string, label: string, accountId: string | null) =>
+      createPlannedItem(w.a.id, {
+        accountId,
+        date,
+        direction: "expense",
+        amount: "20.00",
+        currency: accountId === null ? "CHF" : null,
+        label,
+      });
+    await planned(addDays(today, 3), "Gift", w.checking.id);
+    await planned(addDays(today, 200), "Far away", null);
+    await createPlannedItem(w.b.id, {
+      accountId: null,
+      date: addDays(today, 2),
+      direction: "expense",
+      amount: "9.00",
+      currency: "CHF",
+      label: "Foreign plan",
+    });
+    const r = await ok("list_upcoming_payments");
+    expect(r.from).toBe(today);
+    expect(r.to).toBe(addDays(today, 90));
+    expect(r.items).toEqual([
+      expect.objectContaining({
+        source: "bill",
+        label: "Example Supplier",
+        amount: "-100.00",
+        ref: w.bill1.id,
+      }),
+      expect.objectContaining({
+        source: "bill",
+        label: "Second Supplier",
+        amount: "-25.00",
+        ref: w.bill2.id,
+      }),
+      expect.objectContaining({
+        date: addDays(today, 3),
+        source: "planned",
+        label: "Gift",
+        amount: "-20.00",
+        currency: "CHF",
+        accountId: w.checking.id,
+        accountName: "Checking",
+      }),
+    ]);
+    expect(JSON.stringify(r)).not.toContain("Foreign");
+    const wide = await ok("list_upcoming_payments", { days: 365 });
+    expect((wide.items as { label: string }[]).map((i) => i.label)).toContain(
+      "Far away",
+    );
+    const one = await ok("list_upcoming_payments", {
+      accountId: w.savings.id,
+    });
+    expect(one.items).toEqual([]);
+    expect((await call("list_upcoming_payments", { days: 0 })).isError).toBe(
+      true,
+    );
+  });
+
   it("gets a payment with its note, and not another user's", async () => {
     const { w, ok, call } = await setup();
     const tx = await ok("get_transaction", { paymentId: w.t1.id });

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DEFAULT_UPCOMING_DAYS, MAX_UPCOMING_DAYS } from "$lib/payments-types";
 import { formatFixed } from "$lib/quantity";
 import { SERIES_STATUSES } from "$lib/recurring-types";
 import { budgetReport, monthSchema } from "$lib/server/categories";
@@ -8,6 +9,7 @@ import {
 } from "$lib/server/external-api/catalog";
 import { forecast, listPlannedItems } from "$lib/server/forecast";
 import { HORIZONS } from "$lib/server/forecast/schemas";
+import { listUpcomingPaymentDtos } from "$lib/server/external-api/payments";
 import { investmentsOverview } from "$lib/server/investments";
 import { pillar3aOverview } from "$lib/server/pillar3a";
 import { listTaxYears, reconcileYear } from "$lib/server/tax";
@@ -182,6 +184,51 @@ export const overviewTools = [
           count: u.count,
         })),
         unprojectedBills: f.unprojectedBills,
+      };
+    },
+  }),
+
+  defineTool({
+    name: "list_upcoming_payments",
+    title: "List upcoming payments",
+    description: `Lists payments expected but not booked yet, soonest first: open bills with a due date (an overdue bill counts as today) and the owner's planned items, from today to the horizon (default ${DEFAULT_UPCOMING_DAYS} days). Each has the date, signed decimal amount (negative: money out) with currency, source (bill or planned), label, ref (the bill id or planned item id; bills can be opened with get_bill) and the account id and, with accounts:read, its name. Bills are only listed when the connection may also read bills. Optionally only one account. list_transactions has the payments already booked. Not available to a connection limited to some accounts or categories.`,
+    scopes: ["forecast:read"],
+    annotations: { readOnlyHint: true },
+    input: {
+      days: z
+        .number()
+        .int()
+        .min(1)
+        .max(MAX_UPCOMING_DAYS)
+        .optional()
+        .describe(`Horizon in days, default ${DEFAULT_UPCOMING_DAYS}.`),
+      accountId: z
+        .string()
+        .min(1)
+        .max(64)
+        .optional()
+        .describe("Only payments expected on this account."),
+    },
+    run: async (ctx, { days, accountId }) => {
+      const r = await listUpcomingPaymentDtos(
+        ctx.userId,
+        ctx.grant,
+        { days, accountId },
+        ctx.today,
+      );
+      return {
+        from: r.from,
+        to: r.to,
+        items: r.items.map((i) => ({
+          date: i.date,
+          amount: decimal(i.amount, i.currency),
+          currency: i.currency,
+          accountId: i.accountId,
+          accountName: i.accountName,
+          source: i.source,
+          label: i.label,
+          ref: i.ref,
+        })),
       };
     },
   }),

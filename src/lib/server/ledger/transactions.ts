@@ -10,6 +10,7 @@ import {
   lte,
   or,
   sql,
+  type SQL,
 } from "drizzle-orm";
 import type { RowSource } from "$lib/ledger-types";
 import { recordChange, recordUpdate } from "$lib/server/audit/record";
@@ -84,7 +85,7 @@ export interface TransactionPage {
   pageCount: number;
 }
 
-const columns = {
+export const transactionColumns = {
   id: transactions.id,
   accountId: transactions.accountId,
   importId: transactions.importId,
@@ -114,17 +115,24 @@ type Row = Omit<TransactionView, "mirrorOf" | "transfer"> & {
   mirrorOfId: string | null;
 };
 
-/** What `columns` selects: the creation time is a Date on every database. */
+/** What `transactionColumns` selects: the creation time is a Date on every database. */
 type SelectedRow = Omit<Row, "createdAt"> & { createdAt: Date };
 
-function toRow({ createdAt, ...rest }: SelectedRow): Row {
+/** Extra selected columns (a joined account name) pass through. */
+export function toRow<S extends SelectedRow>(
+  selected: S,
+): Omit<S, "createdAt"> & { createdAt: number } {
+  const { createdAt, ...rest } = selected;
   return { ...rest, createdAt: createdAt.getTime() };
 }
 
-async function decorate(
+/** Adds the transfer and mirror references; extra fields of a row pass through. */
+export async function decorate<R extends Row>(
   userId: string,
-  rows: readonly Row[],
-): Promise<TransactionView[]> {
+  rows: readonly R[],
+): Promise<
+  (Omit<R, "mirrorOfId"> & Pick<TransactionView, "mirrorOf" | "transfer">)[]
+> {
   const transfer = await transferRefs(
     userId,
     rows.map((r) => r.id),
@@ -214,20 +222,9 @@ function assertNotBeforeOpening(
   }
 }
 
-/** Newest first. Text search is case-insensitive (ASCII only on SQLite, Unicode on PostgreSQL) over description, counterparty and note. */
-export async function listTransactions(
-  userId: string,
-  accountId: string,
-  opts: { filters?: TransactionFilters; page?: number; pageSize?: number } = {},
-): Promise<TransactionPage> {
-  await ownedAccount(userId, accountId);
-  const f = opts.filters ?? {};
-  const pageSize = Math.max(1, Math.floor(opts.pageSize ?? 50));
-  const requested = Math.max(1, Math.floor(opts.page ?? 1));
-
-  const where = and(
-    eq(transactions.userId, userId),
-    eq(transactions.accountId, accountId),
+/** The conditions the date, amount and text filters share (the per-account and the all-accounts list). */
+export function filterConditions(f: TransactionFilters): (SQL | undefined)[] {
+  return [
     f.from ? gte(transactions.bookingDate, f.from) : undefined,
     f.to ? lte(transactions.bookingDate, f.to) : undefined,
     f.minAmount !== undefined
@@ -243,6 +240,24 @@ export async function listTransactions(
           likeContains(transactions.note, f.q),
         )
       : undefined,
+  ];
+}
+
+/** Newest first. Text search is case-insensitive (ASCII only on SQLite, Unicode on PostgreSQL) over description, counterparty and note. */
+export async function listTransactions(
+  userId: string,
+  accountId: string,
+  opts: { filters?: TransactionFilters; page?: number; pageSize?: number } = {},
+): Promise<TransactionPage> {
+  await ownedAccount(userId, accountId);
+  const f = opts.filters ?? {};
+  const pageSize = Math.max(1, Math.floor(opts.pageSize ?? 50));
+  const requested = Math.max(1, Math.floor(opts.page ?? 1));
+
+  const where = and(
+    eq(transactions.userId, userId),
+    eq(transactions.accountId, accountId),
+    ...filterConditions(f),
   );
 
   const db = getDB();
@@ -255,7 +270,7 @@ export async function listTransactions(
     userId,
     (
       await db
-        .select(columns)
+        .select(transactionColumns)
         .from(transactions)
         .where(where)
         .orderBy(
@@ -276,7 +291,7 @@ function ownedTransactionQuery(
   id: string,
 ) {
   return conn
-    .select(columns)
+    .select(transactionColumns)
     .from(transactions)
     .where(and(eq(transactions.userId, userId), eq(transactions.id, id)))
     .limit(1);

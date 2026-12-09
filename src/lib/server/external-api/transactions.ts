@@ -1,8 +1,8 @@
 import {
   and,
-  desc,
   eq,
   exists,
+  gt,
   gte,
   inArray,
   isNotNull,
@@ -15,12 +15,21 @@ import {
 import { z } from "zod";
 import type { Minor } from "$lib/money";
 import {
+  PAYMENT_SORTS,
+  SORT_ORDERS,
+  defaultOrder,
+  type SortOrder,
+} from "$lib/payments-types";
+import type { Grant } from "$lib/server/auth/grant";
+import {
+  accounts,
   billAllocations,
   first,
   getDB,
   likeContains,
   transactions,
 } from "$lib/server/db";
+import { paymentOrderBy } from "$lib/server/ledger/payments";
 import {
   accountAllowed,
   transactionVisibility,
@@ -35,6 +44,7 @@ import {
   iso,
   notFoundError,
   pagingQuery,
+  type Key,
   type Page,
 } from "./http";
 import { transactionUrl } from "./urls";
@@ -80,6 +90,14 @@ export const transactionsQuery = z.object({
     .string()
     .max(MAX_SEARCH)
     .transform((s) => s.trim())
+    .optional(),
+  /** Default `date`. Sorting by `account` needs the accounts:read permission (it orders by account name). */
+  sort: z
+    .enum(PAYMENT_SORTS, `Use one of: ${PAYMENT_SORTS.join(", ")}.`)
+    .optional(),
+  /** Default `desc` for `date` and `amount`, `asc` for `counterparty` and `account`. */
+  order: z
+    .enum(SORT_ORDERS, `Use one of: ${SORT_ORDERS.join(", ")}.`)
     .optional(),
 });
 export type TransactionsQuery = z.output<typeof transactionsQuery>;
@@ -178,10 +196,50 @@ function toDetail(
   };
 }
 
+/** Throws 403 when the grant sorts by account name without being allowed to read account names. */
+export function assertSortAllowed(
+  grant: Grant,
+  query: TransactionsQuery,
+): void {
+  if (query.sort === "account" && !grant.scopes.includes("accounts:read")) {
+    throw new ApiError(
+      403,
+      "Sorting by account needs the accounts:read permission.",
+    );
+  }
+}
+
+const MAX_OFFSET = 1_000_000;
+
+function sortOrderOf(query: TransactionsQuery): {
+  sort: (typeof PAYMENT_SORTS)[number];
+  order: SortOrder;
+} {
+  const sort = query.sort ?? "date";
+  return { sort, order: query.order ?? defaultOrder(sort) };
+}
+
+/** The rows after a date cursor `[bookingDate, seq, id]` in the direction of the sort. */
+function afterDateCursor(cursor: Key, order: SortOrder) {
+  const [date, seq, id] = cursor as [string, number, string];
+  const beyond = order === "asc" ? gt : lt;
+  return or(
+    beyond(transactions.bookingDate, date),
+    and(eq(transactions.bookingDate, date), beyond(transactions.seq, seq)),
+    and(
+      eq(transactions.bookingDate, date),
+      eq(transactions.seq, seq),
+      beyond(transactions.id, id),
+    ),
+  );
+}
+
 /**
- * Newest booking date first (then insertion order, then id). `visibility` is
- * the credential's restriction: only transactions inside it exist as far as
- * the credential is concerned.
+ * Newest booking date first (then insertion order, then id) unless `sort` and
+ * `order` say otherwise. By date the cursor is a keyset; for the other sorts it
+ * is an offset, so rows changing between two requests can shift a page.
+ * `visibility` is the credential's restriction: only transactions inside it
+ * exist as far as the credential is concerned.
  */
 export async function listTransactionDetails(
   userId: string,
@@ -190,9 +248,22 @@ export async function listTransactionDetails(
   origin: string,
 ): Promise<Page<TransactionDetailDto>> {
   const limit = query.limit ?? DEFAULT_LIMIT;
-  const cursor = decodeCursor(query.cursor, 3);
+  const { sort, order } = sortOrderOf(query);
+  const byDate = sort === "date";
+  const cursor = decodeCursor(query.cursor, byDate ? 3 : 1);
+  if (cursor && !byDate) {
+    if (
+      typeof cursor[0] !== "number" ||
+      !Number.isSafeInteger(cursor[0]) ||
+      cursor[0] < 0 ||
+      cursor[0] > MAX_OFFSET
+    ) {
+      throw new ApiError(400, "Invalid cursor.");
+    }
+  }
   if (
     cursor &&
+    byDate &&
     (typeof cursor[0] !== "string" ||
       !/^\d{4}-\d{2}-\d{2}$/.test(cursor[0]) ||
       typeof cursor[1] !== "number" ||
@@ -265,31 +336,20 @@ export async function listTransactionDetails(
           likeContains(transactions.counterpartyName, query.q),
         )
       : undefined,
-    cursor
-      ? or(
-          lt(transactions.bookingDate, cursor[0] as string),
-          and(
-            eq(transactions.bookingDate, cursor[0] as string),
-            lt(transactions.seq, cursor[1] as number),
-          ),
-          and(
-            eq(transactions.bookingDate, cursor[0] as string),
-            eq(transactions.seq, cursor[1] as number),
-            lt(transactions.id, cursor[2] as string),
-          ),
-        )
-      : undefined,
+    cursor && byDate ? afterDateCursor(cursor, order) : undefined,
   );
+  const offset = cursor && !byDate ? (cursor[0] as number) : 0;
   const rows = await getDB()
     .select(columns)
     .from(transactions)
-    .where(where)
-    .orderBy(
-      desc(transactions.bookingDate),
-      desc(transactions.seq),
-      desc(transactions.id),
+    .innerJoin(
+      accounts,
+      and(eq(accounts.id, transactions.accountId), eq(accounts.userId, userId)),
     )
-    .limit(limit + 1);
+    .where(where)
+    .orderBy(...paymentOrderBy(sort, order))
+    .limit(limit + 1)
+    .offset(offset);
   const slice = rows.slice(0, limit);
   const bills = await allocatedBills(
     userId,
@@ -300,7 +360,9 @@ export async function listTransactionDetails(
     items: slice.map((r) => toDetail(r, bills.get(r.id), origin)),
     nextCursor:
       rows.length > limit && last
-        ? encodeCursor([last.bookingDate, last.seq, last.id])
+        ? encodeCursor(
+            byDate ? [last.bookingDate, last.seq, last.id] : [offset + limit],
+          )
         : null,
   };
 }

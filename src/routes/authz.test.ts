@@ -150,6 +150,13 @@ const matrix: Record<string, Entry> = {
       GET: (m, e) => (m as never as { GET: (e: never) => unknown }).GET(e),
     },
   },
+  "/src/routes/api/external/v1/payments/upcoming/+server.ts": {
+    access: "token",
+    scope: "forecast:read",
+    handlers: {
+      GET: (m, e) => (m as never as { GET: (e: never) => unknown }).GET(e),
+    },
+  },
   "/src/routes/api/external/v1/recurring-series/+server.ts": {
     access: "token",
     scope: "recurring:read",
@@ -468,6 +475,12 @@ const matrix: Record<string, Entry> = {
       "actions.updatePlanned": (m, e) => m.actions.updatePlanned(e),
       "actions.deletePlanned": (m, e) => m.actions.deletePlanned(e),
       "actions.saveSettings": (m, e) => m.actions.saveSettings(e),
+    },
+  },
+  "/src/routes/(app)/payments/+page.server.ts": {
+    access: "user",
+    handlers: {
+      load: (m, e) => m.load(e),
     },
   },
   "/src/routes/(app)/recurring/+page.server.ts": {
