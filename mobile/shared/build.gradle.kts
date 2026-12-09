@@ -50,9 +50,10 @@ kotlin {
 android {
     namespace = "ch.orellbuehler.kept.shared"
     compileSdk {
-        version = release(37) {
-            minorApiLevel = 1
-        }
+        version =
+            release(37) {
+                minorApiLevel = 1
+            }
     }
     defaultConfig {
         minSdk = 26

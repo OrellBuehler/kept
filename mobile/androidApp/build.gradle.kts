@@ -38,9 +38,10 @@ val computedVersionCode =
 android {
     namespace = "ch.orellbuehler.kept"
     compileSdk {
-        version = release(37) {
-            minorApiLevel = 1
-        }
+        version =
+            release(37) {
+                minorApiLevel = 1
+            }
     }
 
     defaultConfig {
