@@ -71,6 +71,10 @@ export class FakePaperless {
   downloadStatus = 200;
   /** Per-document download status, taking precedence over `downloadStatus`. */
   downloadStatuses = new Map<number, number>();
+  /** Answers a document list request with this status instead of its results (null: serve it). */
+  listFailure: ((query: URLSearchParams) => number | null) | null = null;
+  /** Per-document status for `GET documents/{id}`, taking precedence over the document itself. */
+  detailStatuses = new Map<number, number>();
   newDocumentId = 900;
   duplicateOf = 7;
   requests: RecordedRequest[] = [];
@@ -217,6 +221,10 @@ export class FakePaperless {
     const [root, second, third] = parts;
 
     if (root === "documents" && !second && req.method === "GET") {
+      const failure = this.listFailure?.(url.searchParams) ?? null;
+      if (failure !== null) {
+        return respond({ detail: "failure" }, { status: failure });
+      }
       let list = [...this.docs.values()];
       const q = url.searchParams;
       const all = q.get("tags__id__all");
@@ -289,6 +297,10 @@ export class FakePaperless {
       return respond("b3f1c0de-0000-4000-8000-000000000001");
     }
     if (root === "documents" && second && /^\d+$/.test(second)) {
+      const forcedDetail = this.detailStatuses.get(Number(second));
+      if (forcedDetail !== undefined && !third && req.method === "GET") {
+        return respond({ detail: "failure" }, { status: forcedDetail });
+      }
       const doc = this.docs.get(Number(second));
       if (!doc) return respond({ detail: "Not found." }, { status: 404 });
       if (!third && req.method === "GET") {

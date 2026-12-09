@@ -541,10 +541,20 @@ export function setBillSourceRow(
   userId: string,
   source: PaperlessBillSource,
 ): Promise<ConnectionView> {
-  return updateConnection(userId, {
-    billSource: source,
-    // A different source means a different document set: start over.
-    lastSyncModified: null,
+  return transaction(async () => {
+    const view = await updateConnection(userId, {
+      billSource: source,
+      // A different source means a different document set: start over.
+      lastSyncModified: null,
+    });
+    // Documents linked under the old source fall out of the new one without having
+    // stopped being bills: the reconciliation leaves them alone until it sees them
+    // in the new source.
+    await getDB()
+      .update(paperlessDocuments)
+      .set({ sourceUnverified: true })
+      .where(eq(paperlessDocuments.userId, userId));
+    return view;
   });
 }
 

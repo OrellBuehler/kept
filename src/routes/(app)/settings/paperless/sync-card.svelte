@@ -44,6 +44,8 @@
           ["Unchanged", syncResult.unchanged],
           ["Skipped", syncResult.skipped],
           ["Failed", syncResult.failed],
+          ["Removed", syncResult.removed],
+          ["Flagged", syncResult.flagged],
           ["Will retry", syncResult.pending],
           ["Missing", syncResult.missing],
         ] as const)
