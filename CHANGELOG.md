@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.7.3
+
+### Changed
+
+- **Bills**: payments that may have paid a bill are shown as one card per payment, labelled as a
+  payment from your account, with the bills it fits listed beneath it and a link button for each.
+  The reason for the match is written out, and two bills with the same creditor and amount are
+  pointed out as a probable duplicate. Web only.
+- **CSV import**: the column mapping page asks three things in order: which column is what,
+  whether an amount without a minus is money received or money spent, and shows the preview.
+  File layout, date and number formats, the other columns and the raw file are under
+  "More settings", which opens by itself when rows cannot be read.
+- **Releases**: the Docker image and both apps are published under the version in `package.json`;
+  a release whose tag names another version publishes nothing.
+
+### Fixed
+
+- **CSV import**: a credit card statement that lists purchases without a minus was read as money
+  received. For a credit card account the first mapping now reads such amounts as money spent,
+  and it picks the currency and merchant columns by name. An account with a saved mapping keeps
+  it: choose "Money spent" there once.
+
 ## 0.7.2
 
 ### Fixed
