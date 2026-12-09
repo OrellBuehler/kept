@@ -22,4 +22,41 @@ describe("guessProfile", () => {
     const c = guessProfile(rows, "CHF").columns as Record<string, unknown>;
     expect(c.description).toBeUndefined();
   });
+
+  const cardRows = [
+    ["Transaction date", "Description", "Merchant", "Currency", "Amount"],
+    ["31.12.2025", "SAMPLE CAFE, EXAMPLETOWN", "Sample Cafe", "CHF", "14.60"],
+    ["30.12.2025", "DEMO SHOP ONLINE", "Demo Shop", "CHF", "143.40"],
+    ["28.12.2025", "YOUR PAYMENT - THANK YOU", "", "CHF", "-500.00"],
+    ["27.12.2025", "EXAMPLE GROCER", "Example Grocer", "CHF", "1.95"],
+  ];
+
+  it("inverts the sign for a credit card file that lists purchases as positive", () => {
+    expect(guessProfile(cardRows, "CHF", "credit_card").invertSign).toBe(true);
+  });
+
+  it("keeps the sign for other accounts and for card files with negative purchases", () => {
+    expect(guessProfile(cardRows, "CHF", "current").invertSign).toBeUndefined();
+    const negative = cardRows.map((row, i) =>
+      i === 0
+        ? row
+        : row.map((cell, j) =>
+            j === 4
+              ? cell.startsWith("-")
+                ? cell.slice(1)
+                : `-${cell}`
+              : cell,
+          ),
+    );
+    expect(
+      guessProfile(negative, "CHF", "credit_card").invertSign,
+    ).toBeUndefined();
+  });
+
+  it("picks the currency and counterparty columns by name", () => {
+    const c = guessProfile(cardRows, "CHF").columns as Record<string, unknown>;
+    expect(c.currency).toBe("Currency");
+    expect(c.counterpartyName).toBe("Merchant");
+    expect(c.description).toBe("Description");
+  });
 });
