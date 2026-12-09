@@ -38,7 +38,7 @@ import { LedgerError, notFound } from "$lib/server/ledger/errors";
 import { deleteDocumentWhere } from "./documents";
 import { HELD_DOCUMENT_TTL_MS, holdsDocumentOnDelete } from "./held-documents";
 import type { MatchBill } from "./matching";
-import type { BillInput } from "./schemas";
+import { NOTES_MAX_LENGTH, type BillInput } from "./schemas";
 
 export interface BillExtractionMeta {
   source: "qr" | "text" | "none";
@@ -493,18 +493,20 @@ export async function deleteBillIfUnallocated(
 
 /**
  * Puts `note` in front of the bill's own notes, once: nothing changes when the
- * notes already contain it. The change is not announced (a note is not pushed
- * anywhere). Returns whether the notes were changed.
+ * notes already contain it, or when the note would not fit within the notes
+ * limit (the user's text is never cut). The change is not announced (a note is
+ * not pushed anywhere).
  */
 export async function prependBillNote(
   userId: string,
   id: string,
   note: string,
-): Promise<boolean> {
+): Promise<"added" | "present" | "too_long"> {
   return transaction(async (tx) => {
     const current = await getBillInTx(tx, userId, id);
-    if (current.notes?.includes(note)) return false;
+    if (current.notes?.includes(note)) return "present";
     const notes = current.notes ? `${note}\n\n${current.notes}` : note;
+    if (notes.length > NOTES_MAX_LENGTH) return "too_long";
     const row = await first(
       tx
         .update(bills)
@@ -524,7 +526,7 @@ export async function prependBillNote(
       billFields(current),
       billFields(updated),
     );
-    return true;
+    return "added";
   }, billsLock(userId));
 }
 

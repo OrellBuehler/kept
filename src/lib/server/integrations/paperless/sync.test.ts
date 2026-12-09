@@ -14,6 +14,8 @@ import { listBillAllocations } from "$lib/server/bills/allocations";
 import { seedAccount, seedImportedTransaction } from "$lib/testing/ledger";
 import { QRR } from "$lib/testing/fixtures/bills/payloads";
 import { deleteBill, getBill, listBills } from "$lib/server/bills/bills";
+import { readDocument } from "$lib/server/bills/documents";
+import { NOTES_MAX_LENGTH } from "$lib/server/bills/schemas";
 import {
   bills,
   documents,
@@ -1068,10 +1070,10 @@ describe("syncConnection", () => {
         "bill.delete",
         "system",
       ]);
-      expect(await getDB().select().from(documents)).toHaveLength(0);
+      // As after a delete by hand, the stored file stays so that an undo can restore it.
+      expect(await getDB().select().from(documents)).toHaveLength(1);
       expect(await linkOf(21)).toMatchObject({
         billId: null,
-        documentId: null,
         status: "imported",
       });
 
@@ -1087,13 +1089,34 @@ describe("syncConnection", () => {
       const bill = (await listBills(user.id))[0]!;
       untag(22);
       await syncConnection(user.id);
+      expect(await readDocument(user.id, bill.documentId!)).not.toBeNull();
 
       const entry = (await changesOf(bill.id)).find(
         (c) => c.action === "bill.delete",
       )!;
       await revertChange(user.id, entry.id);
 
-      expect(await getBill(user.id, bill.id)).toMatchObject({ id: bill.id });
+      expect(await getBill(user.id, bill.id)).toMatchObject({
+        id: bill.id,
+        documentId: bill.documentId,
+      });
+      expect(await readDocument(user.id, bill.documentId!)).not.toBeNull();
+    });
+
+    it("leaves the notes and the flag alone when the note would not fit", async () => {
+      const bill = await seedPaidBill(38);
+      const long = "x".repeat(NOTES_MAX_LENGTH - 10);
+      await getDB()
+        .update(bills)
+        .set({ notes: long })
+        .where(eq(bills.id, bill.id));
+      untag(38);
+
+      const r = await syncConnection(user.id);
+
+      expect(r).toMatchObject({ removed: 0, flagged: 0 });
+      expect((await getBill(user.id, bill.id)).notes).toBe(long);
+      expect((await linkOf(38))!.staleFlaggedAt).toBeNull();
     });
 
     it("keeps a bill with a payment, flags it once and keeps the user's own notes", async () => {

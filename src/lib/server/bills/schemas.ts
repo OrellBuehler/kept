@@ -20,6 +20,7 @@ import { isValidQrr, isValidScor, normalizeReference } from "$lib/references";
 
 /** Largest accepted amount in minor units (keeps sums well inside safe integers). */
 export const MAX_BILL_AMOUNT = 1_000_000_000_000;
+export const NOTES_MAX_LENGTH = 2000;
 
 export interface BillInput {
   kind: BillKind;
@@ -76,7 +77,7 @@ const billFormSchema = z.object({
   message: optionalText(500, "Message"),
   invoiceNumber: optionalText(100, "Invoice number"),
   expectedAccountId: optionalOf(idSchema),
-  notes: optionalText(2000, "Notes"),
+  notes: optionalText(NOTES_MAX_LENGTH, "Notes"),
   taxYear: optionalOf(
     z
       .string()

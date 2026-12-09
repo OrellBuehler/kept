@@ -415,28 +415,30 @@ async function retire(
       eq(paperlessDocuments.id, link.id),
     );
     if (await deleteBillIfUnallocated(userId, current.billId!)) {
-      // The link stays, with no bill: the same "dismissed" state as a bill the user deleted.
+      // The link stays, with no bill and its document: the same "dismissed" state, and the
+      // same stored file, as after a bill the user deleted, so a revert restores both.
       await db
         .update(paperlessDocuments)
-        .set({ documentId: null, staleFlaggedAt: null })
+        .set({ staleFlaggedAt: null })
         .where(own);
-      return { kind: "removed" as const, documentId: current.documentId };
+      return "removed" as const;
     }
     if (current.staleFlaggedAt !== null) return null;
-    await prependBillNote(userId, current.billId!, NO_LONGER_BILL_NOTE);
+    const noted = await prependBillNote(
+      userId,
+      current.billId!,
+      NO_LONGER_BILL_NOTE,
+    );
+    // Notes with no room for the note are left as they are and not counted.
+    if (noted === "too_long") return null;
     await db
       .update(paperlessDocuments)
       .set({ staleFlaggedAt: new Date() })
       .where(own);
-    return { kind: "flagged" as const };
+    return "flagged" as const;
   }, billsLock(userId));
-  if (outcome === null) return;
-  if (outcome.kind === "flagged") {
-    result.flagged++;
-    return;
-  }
-  result.removed++;
-  await releaseDocument(userId, outcome.documentId);
+  if (outcome === "flagged") result.flagged++;
+  else if (outcome === "removed") result.removed++;
 }
 
 async function findLink(row: ConnectionRow, paperlessId: number) {
