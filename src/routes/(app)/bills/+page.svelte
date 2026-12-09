@@ -27,29 +27,16 @@
   let matching = $state(false);
   let matchErrors = $state<NonNullable<FormErrors>>({});
 
-  // "Several matches" on a suggestion narrows the list to the ones that compete with it:
-  // the same bill or the same payment. Confirming or dismissing down to one ends it.
-  let focus = $state<{ billId: string; transactionId: string } | null>(null);
-  const competing = $derived(
-    focus === null
-      ? []
-      : data.suggestions.filter(
-          (s) =>
-            s.billId === focus?.billId ||
-            s.transactionId === focus?.transactionId,
-        ),
-  );
-  const narrowed = $derived(competing.length > 1);
-  const shownSuggestions = $derived(narrowed ? competing : data.suggestions);
-  function focusOn(s: { billId: string; transactionId: string }) {
-    focus = { billId: s.billId, transactionId: s.transactionId };
-  }
-  function showAll() {
-    focus = null;
-  }
-  // Nothing left to compare: forget the group, so it cannot narrow the list again by itself.
-  $effect(() => {
-    if (focus !== null && !narrowed) focus = null;
+  // One card per payment, listing every bill it could have paid.
+  const suggestionGroups = $derived.by(() => {
+    const groups: (typeof data.suggestions)[] = [];
+    const byPayment: Record<string, typeof data.suggestions> = {};
+    for (const s of data.suggestions) {
+      const group = byPayment[s.transactionId];
+      if (group) group.push(s);
+      else groups.push((byPayment[s.transactionId] = [s]));
+    }
+    return groups;
   });
 
   const statusOptions = [
@@ -168,35 +155,21 @@
   {#if data.suggestions.length > 0}
     <section class="grid gap-2" aria-labelledby="suggestions-heading">
       <h2 id="suggestions-heading" class="text-sm font-medium">
-        Suggestions to confirm
+        Payments to link
         <span class="text-muted-foreground font-normal">
-          ({data.suggestions.length})
+          ({suggestionGroups.length})
         </span>
       </h2>
-      {#if narrowed}
-        <p
-          class="text-muted-foreground flex flex-wrap items-center gap-2 text-sm"
-        >
-          Showing the {shownSuggestions.length} matches that compete for the same
-          bill or payment.
-          <Button
-            variant="link"
-            size="sm"
-            class="h-auto p-0 underline"
-            onclick={showAll}
-          >
-            Show all {data.suggestions.length}
-          </Button>
-        </p>
-      {/if}
+      <p class="text-muted-foreground text-sm">
+        These payments in your accounts look like they paid one of your bills.
+        Link them and the bill is marked as paid.
+      </p>
       <ul class="divide-y rounded-lg border">
-        {#each shownSuggestions as suggestion (suggestion.billId + suggestion.transactionId)}
+        {#each suggestionGroups as group (group[0]?.transactionId)}
           <SuggestionCard
-            {suggestion}
+            suggestions={group}
             confirmAction="?/confirmSuggestion"
             dismissAction="?/dismissSuggestion"
-            focused={narrowed}
-            onfocusmatches={() => (narrowed ? showAll() : focusOn(suggestion))}
           />
         {/each}
       </ul>

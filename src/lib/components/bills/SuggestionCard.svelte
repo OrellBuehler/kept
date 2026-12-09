@@ -1,11 +1,12 @@
 <script lang="ts">
   import { enhance } from "$app/forms";
-  import ArrowLeftRightIcon from "@lucide/svelte/icons/arrow-left-right";
-  import CheckIcon from "@lucide/svelte/icons/check";
+  import { resolve } from "$app/paths";
+  import FileTextIcon from "@lucide/svelte/icons/file-text";
+  import LandmarkIcon from "@lucide/svelte/icons/landmark";
+  import LinkIcon from "@lucide/svelte/icons/link";
   import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert";
   import XIcon from "@lucide/svelte/icons/x";
   import Amount from "$lib/components/Amount.svelte";
-  import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
   import { Spinner } from "$lib/components/ui/spinner";
   import { minorToSignedInput } from "$lib/amount-input";
@@ -13,229 +14,220 @@
   import { submitHandler } from "$lib/form-submit";
 
   import type { SuggestionView } from "$lib/server/bills/suggestions";
-  import { cn } from "$lib/utils";
   import { usePreferences } from "$lib/preferences.svelte";
 
   const prefs = usePreferences();
 
   let {
-    suggestion,
+    suggestions,
     confirmAction,
     dismissAction,
     showBill = true,
     includeBillId = true,
-    focused = false,
-    onfocusmatches,
   }: {
-    suggestion: SuggestionView;
+    /** One payment and every bill it is suggested for. */
+    suggestions: SuggestionView[];
     confirmAction: string;
     dismissAction: string;
     /** Show the bill side; off on the bill's own page. */
     showBill?: boolean;
     /** The overview actions need the bill id; the bill page actions do not. */
     includeBillId?: boolean;
-    /** The list is narrowed to the matches that compete with this one. */
-    focused?: boolean;
-    /** Given where the competing matches are in the same list: narrows the list to them, or back. */
-    onfocusmatches?: () => void;
   } = $props();
 
-  let confirming = $state(false);
-  let dismissing = $state(false);
+  let pending = $state<string | null>(null);
   let errors = $state<NonNullable<FormErrors>>({});
 
-  const busy = $derived(confirming || dismissing);
-  const refund = $derived(suggestion.amount < 0);
-  const tx = $derived(suggestion.transaction);
-  const bill = $derived(suggestion.bill);
-  const competing = $derived(suggestion.otherBills + suggestion.otherPayments);
-  const plural = (n: number, one: string, many: string) =>
-    n === 1 ? one : `${n} ${many}`;
-  const reasons = $derived.by(() => {
+  const tx = $derived(suggestions[0]!.transaction);
+  const several = $derived(suggestions.length > 1);
+  const sameBillTwice = $derived(
+    suggestions.some((a, i) =>
+      suggestions.some(
+        (b, j) =>
+          i < j &&
+          a.bill.creditorName === b.bill.creditorName &&
+          a.bill.amount === b.bill.amount &&
+          a.bill.currency === b.bill.currency,
+      ),
+    ),
+  );
+  const known = ["amount", "billId", "transactionId"];
+  const messages = $derived(Object.values(errors).flat());
+
+  function notes(s: SuggestionView): string[] {
     const out: string[] = [];
-    if (suggestion.ibanMismatch) {
-      out.push(
-        "The reference matches, but the payment went to a different account than the bill names.",
-      );
+    if (s.amount < 0) out.push("This is a refund for the bill.");
+    if (s.ibanMismatch) {
+      out.push("The payment went to a different account than the bill names.");
     }
-    if (suggestion.otherBills > 0) {
+    if (s.otherPayments > 0) {
       out.push(
-        `This payment also fits ${plural(suggestion.otherBills, "another bill", "other bills")}. Confirm it for the one it paid.`,
-      );
-    }
-    if (suggestion.otherPayments > 0) {
-      out.push(
-        `${plural(suggestion.otherPayments, "Another payment", "other payments")} also ${suggestion.otherPayments === 1 ? "fits" : "fit"} this bill. Confirm each one that paid it, such as instalments.`,
-      );
-    }
-    if (out.length === 0) {
-      out.push(
-        "You dismissed a competing match, so this one needs your confirmation.",
+        "Other payments fit this bill too. Link each one that paid it, such as instalments.",
       );
     }
     return out;
-  });
-  const ambiguousLabel = $derived(
-    competing > 0
-      ? "Several matches"
-      : suggestion.ibanMismatch
-        ? "Different account"
-        : "Check before confirming",
-  );
-  const ambiguousClass =
-    "border-transparent bg-amber-100 text-amber-900 dark:bg-amber-400/15 dark:text-amber-300";
-  const known = ["amount", "billId", "transactionId"];
-  const messages = $derived(Object.values(errors).flat());
+  }
 </script>
 
-<li class="grid gap-3 p-4">
-  <div class="flex flex-wrap items-center gap-2">
-    <Badge variant="secondary">
-      {suggestion.rule === "reference" ? "Reference" : "IBAN + amount"}
-    </Badge>
-    {#if suggestion.ambiguous}
-      {#if onfocusmatches && competing > 0}
-        <button
-          type="button"
-          class="focus-visible:ring-ring/50 rounded-full outline-none focus-visible:ring-[3px]"
-          aria-pressed={focused}
-          onclick={onfocusmatches}
-        >
-          <Badge
-            variant="outline"
-            class={cn(ambiguousClass, "cursor-pointer underline-offset-2")}
-          >
-            <TriangleAlertIcon />
-            {ambiguousLabel}
-            <span class="font-normal underline">
-              {focused ? "show all" : "show them"}
-            </span>
-          </Badge>
-        </button>
-      {:else}
-        <Badge variant="outline" class={ambiguousClass}>
-          <TriangleAlertIcon />
-          {ambiguousLabel}
-        </Badge>
-      {/if}
-    {/if}
-    {#if refund}
-      <Badge
-        variant="outline"
-        class="border-transparent bg-violet-100 text-violet-900 dark:bg-violet-400/15 dark:text-violet-300"
-      >
-        Refund
-      </Badge>
-    {/if}
-  </div>
-
-  {#if suggestion.ambiguous}
-    <p class="text-muted-foreground text-xs">{reasons.join(" ")}</p>
-  {/if}
-
-  <div
-    class={cn(
-      "grid items-start gap-3 sm:gap-4",
-      showBill && "sm:grid-cols-[1fr_auto_1fr]",
-    )}
+{#snippet label(Icon: typeof FileTextIcon, text: string)}
+  <span
+    class="text-muted-foreground flex items-center gap-1.5 text-xs font-medium tracking-wide uppercase"
   >
-    {#if showBill}
-      <div class="grid min-w-0 gap-0.5 text-sm">
-        <span class="truncate font-medium">
-          {bill.creditorName ?? "Unnamed creditor"}
-        </span>
-        {#if bill.invoiceNumber}
-          <span class="text-muted-foreground truncate text-xs">
-            No. {bill.invoiceNumber}
-          </span>
-        {/if}
-        <span class="text-muted-foreground text-xs">
-          {#if bill.amount !== null}
-            <Amount
-              value={bill.amount}
-              currency={bill.currency}
-              class="text-xs"
-            />
-          {:else}
-            Open amount
-          {/if}
-          {#if bill.dueDate}· due {prefs.date(bill.dueDate)}{/if}
-        </span>
-      </div>
-      <ArrowLeftRightIcon
-        class="text-muted-foreground hidden size-4 self-center sm:block"
-        aria-hidden="true"
-      />
-    {/if}
-    <div class="grid min-w-0 gap-0.5 text-sm">
-      <span class="truncate font-medium">
-        {tx.counterpartyName ?? tx.description ?? "Transaction"}
-      </span>
-      <span class="text-muted-foreground truncate text-xs">
-        {tx.accountName} · {prefs.date(tx.bookingDate)}
-      </span>
-      <span class="text-xs">
-        <Amount value={tx.amount} currency={tx.currency} flow class="text-xs" />
-        {#if suggestion.amount !== Math.abs(tx.amount) || refund}
-          <span class="text-muted-foreground">
-            · applies
-            <Amount
-              value={suggestion.amount}
-              currency={bill.currency}
-              class="text-xs"
-            />
-          </span>
-        {/if}
-      </span>
-    </div>
-  </div>
+    <Icon class="size-3.5" aria-hidden="true" />
+    {text}
+  </span>
+{/snippet}
 
-  {#if messages.length}
-    <p class="text-destructive text-sm" role="alert">{messages.join(" ")}</p>
-  {/if}
-
+{#snippet actions(s: SuggestionView)}
   <div class="flex flex-wrap gap-2">
     <form
       method="POST"
       action={confirmAction}
       use:enhance={submitHandler({
-        setPending: (v) => (confirming = v),
+        setPending: (v) => (pending = v ? `link:${s.billId}` : null),
         setErrors: (e) => (errors = e),
         knownFields: known,
-        successMessage: "Payment matched",
+        successMessage: "Payment linked to the bill",
       })}
     >
       {#if includeBillId}
-        <input type="hidden" name="billId" value={bill.id} />
+        <input type="hidden" name="billId" value={s.bill.id} />
       {/if}
       <input type="hidden" name="transactionId" value={tx.id} />
       <input
         type="hidden"
         name="amount"
-        value={minorToSignedInput(suggestion.amount, bill.currency)}
+        value={minorToSignedInput(s.amount, s.bill.currency)}
       />
-      <Button type="submit" size="sm" disabled={busy}>
-        {#if confirming}<Spinner />{:else}<CheckIcon />{/if}
-        Confirm
+      <Button type="submit" size="sm" disabled={pending !== null}>
+        {#if pending === `link:${s.billId}`}<Spinner />{:else}<LinkIcon />{/if}
+        {several ? "It paid this one" : "Yes, link it"}
       </Button>
     </form>
     <form
       method="POST"
       action={dismissAction}
       use:enhance={submitHandler({
-        setPending: (v) => (dismissing = v),
+        setPending: (v) => (pending = v ? `no:${s.billId}` : null),
         setErrors: (e) => (errors = e),
         knownFields: known,
       })}
     >
       {#if includeBillId}
-        <input type="hidden" name="billId" value={bill.id} />
+        <input type="hidden" name="billId" value={s.bill.id} />
       {/if}
       <input type="hidden" name="transactionId" value={tx.id} />
-      <Button type="submit" variant="outline" size="sm" disabled={busy}>
-        {#if dismissing}<Spinner />{:else}<XIcon />{/if}
-        Dismiss
+      <Button
+        type="submit"
+        variant="outline"
+        size="sm"
+        disabled={pending !== null}
+      >
+        {#if pending === `no:${s.billId}`}<Spinner />{:else}<XIcon />{/if}
+        {several ? "Not this one" : "No"}
       </Button>
     </form>
   </div>
+{/snippet}
+
+<li class="grid gap-4 p-4">
+  <div class="grid gap-1 text-sm">
+    {@render label(LandmarkIcon, "Payment from your account")}
+    <span class="truncate font-medium">
+      {tx.counterpartyName ?? tx.description ?? "Transaction"}
+    </span>
+    <span class="text-muted-foreground text-xs">
+      {tx.accountName} · {prefs.date(tx.bookingDate)} ·
+      <Amount value={tx.amount} currency={tx.currency} flow class="text-xs" />
+    </span>
+  </div>
+
+  {#if showBill}
+    <div class="grid gap-2">
+      {@render label(
+        FileTextIcon,
+        several
+          ? `Fits ${suggestions.length} of your bills. Which one did it pay?`
+          : "Did it pay this bill?",
+      )}
+      {#if sameBillTwice}
+        <p class="text-muted-foreground flex items-start gap-1.5 text-xs">
+          <TriangleAlertIcon
+            class="mt-0.5 size-3.5 shrink-0 text-amber-600 dark:text-amber-400"
+            aria-hidden="true"
+          />
+          These look like the same bill entered twice. Link the payment to one of
+          them, then open the other and delete it.
+        </p>
+      {/if}
+      <ul class="grid gap-2">
+        {#each suggestions as s (s.billId)}
+          <li
+            class="bg-muted/40 flex flex-wrap items-center justify-between gap-3 rounded-md border p-3"
+          >
+            <div class="grid min-w-0 gap-0.5 text-sm">
+              <a
+                href={resolve("/(app)/bills/[id]", { id: s.bill.id })}
+                class="truncate font-medium underline-offset-2 hover:underline"
+              >
+                {s.bill.creditorName ?? "Unnamed creditor"}
+              </a>
+              <span class="text-muted-foreground text-xs">
+                {#if s.bill.invoiceNumber}No. {s.bill.invoiceNumber} ·{/if}
+                {#if s.bill.amount !== null}
+                  <Amount
+                    value={s.bill.amount}
+                    currency={s.bill.currency}
+                    class="text-xs"
+                  />
+                {:else}
+                  Open amount
+                {/if}
+                ·
+                {s.bill.dueDate
+                  ? `due ${prefs.date(s.bill.dueDate)}`
+                  : "no due date"}
+              </span>
+              <span class="text-muted-foreground text-xs">
+                {s.rule === "reference"
+                  ? "Same reference number as the payment."
+                  : "Same IBAN and amount as the payment."}
+                {#if s.amount !== Math.abs(tx.amount) || s.amount < 0}
+                  <Amount
+                    value={s.amount}
+                    currency={s.bill.currency}
+                    class="text-xs"
+                  />
+                  of the payment would count for this bill.
+                {/if}
+                {notes(s).join(" ")}
+              </span>
+            </div>
+            {@render actions(s)}
+          </li>
+        {/each}
+      </ul>
+    </div>
+  {:else}
+    {#each suggestions as s (s.billId)}
+      <p class="text-muted-foreground text-xs">
+        {s.rule === "reference"
+          ? "Same reference number as this bill."
+          : "Same IBAN and amount as this bill."}
+        {#if s.amount !== Math.abs(tx.amount) || s.amount < 0}
+          <Amount value={s.amount} currency={s.bill.currency} class="text-xs" />
+          of it would count for this bill.
+        {/if}
+        {notes(s).join(" ")}
+        {#if s.otherBills > 0}
+          This payment also fits another of your bills.
+        {/if}
+      </p>
+      {@render actions(s)}
+    {/each}
+  {/if}
+
+  {#if messages.length}
+    <p class="text-destructive text-sm" role="alert">{messages.join(" ")}</p>
+  {/if}
 </li>
