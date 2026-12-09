@@ -15,6 +15,7 @@ import { readCsv, readXlsx } from "$lib/server/importers/tabular";
 import { ImportFormatError } from "$lib/server/importers/types";
 import { getAccount } from "$lib/server/ledger/accounts";
 import { LedgerError } from "$lib/server/ledger/errors";
+import type { AccountType } from "$lib/ledger-types";
 import { cachedParse } from "./cache";
 import { getPendingMeta, readPending } from "./pending";
 import { getCsvProfile, parseProfileSafe } from "./profiles";
@@ -60,10 +61,28 @@ function dateFormatOf(sample: string) {
   return DATE_PATTERNS.find(([re]) => re.test(sample))?.[1];
 }
 
-/** A simple first guess: first date-like column, a named or numeric amount column, sample-based separators. */
+/** Whether most filled cells of a column are amounts without a minus sign. */
+function mostlyPositive(rows: string[][], column: number): boolean {
+  let positive = 0;
+  let negative = 0;
+  for (const row of rows.slice(1)) {
+    const cell = (row[column] ?? "").trim();
+    if (!/\d/.test(cell)) continue;
+    if (/^[-(]|-$/.test(cell)) negative += 1;
+    else positive += 1;
+  }
+  return positive > negative;
+}
+
+/**
+ * A simple first guess: first date-like column, a named or numeric amount column, sample-based
+ * separators. Card statements list purchases as positive amounts, so for a credit card account
+ * whose file is mostly positive the sign is inverted: money spent leaves the account.
+ */
 export function guessProfile(
   rows: string[][],
   currency: string,
+  accountType?: AccountType,
 ): CsvMappingProfileInput {
   const columns = detectColumns(rows, 1);
   const dateColumn = columns.find(
@@ -86,6 +105,28 @@ export function guessProfile(
       ) &&
       /descr|text|purpose|memo|details|verwendung|mitteilung/i.test(c.name),
   );
+  const taken = [dateColumn, amountColumn, descriptionColumn];
+  const currencyColumn = columns.find(
+    (c) =>
+      !taken.includes(c) &&
+      /^(currency|w(ä|ae?)hrung|devise|monnaie|valuta|ccy)$/i.test(
+        c.name.trim(),
+      ) &&
+      c.samples.length > 0 &&
+      c.samples.every((s) => /^[A-Za-z]{3}$/.test(s)),
+  );
+  const counterpartyColumn = columns.find(
+    (c) =>
+      !taken.includes(c) &&
+      c !== currencyColumn &&
+      /merchant|counterparty|payee|h(ä|ae?)ndler|empf(ä|ae?)nger|auftraggeber|beg(ü|ue?)nstigte/i.test(
+        c.name,
+      ),
+  );
+  const invertSign =
+    accountType === "credit_card" &&
+    amountColumn !== undefined &&
+    mostlyPositive(rows, amountColumn.index);
   const amountSamples = amountColumn?.samples ?? [];
   const decimalComma = amountSamples.some((s) => /,\d{1,2}\)?-?$/.test(s));
   const thousands = amountSamples.some((s) => s.includes("'"))
@@ -102,11 +143,16 @@ export function guessProfile(
     decimalSeparator: decimalComma ? "," : ".",
     thousandsSeparator: thousands,
     amountMode: "single",
+    ...(invertSign ? { invertSign: true } : {}),
     defaultCurrency: currency,
     columns: {
       bookingDate: dateColumn?.name ?? "",
       ...(amountColumn ? { amount: amountColumn.name } : {}),
       ...(descriptionColumn ? { description: descriptionColumn.name } : {}),
+      ...(currencyColumn ? { currency: currencyColumn.name } : {}),
+      ...(counterpartyColumn
+        ? { counterpartyName: counterpartyColumn.name }
+        : {}),
     },
   } as CsvMappingProfileInput;
 }
@@ -181,7 +227,7 @@ export async function mappingContext(
 
   const draft: CsvMappingProfileInput =
     (source as CsvMappingProfileInput | null) ??
-    guessProfile(rows, account.currency);
+    guessProfile(rows, account.currency, account.type);
 
   let profile: CsvMappingProfile | null = null;
   let preview: PreviewRow[] = [];

@@ -2,6 +2,7 @@
   import { enhance } from "$app/forms";
   import { resolve } from "$app/paths";
   import { untrack } from "svelte";
+  import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import CircleAlertIcon from "@lucide/svelte/icons/circle-alert";
   import type { CsvMappingProfileInput } from "$lib/server/importers/mapping";
   import * as Alert from "$lib/components/ui/alert";
@@ -9,11 +10,12 @@
   import { Button } from "$lib/components/ui/button";
   import * as Card from "$lib/components/ui/card";
   import { Checkbox } from "$lib/components/ui/checkbox";
+  import * as Collapsible from "$lib/components/ui/collapsible";
   import { Input } from "$lib/components/ui/input";
   import { Label } from "$lib/components/ui/label";
   import { NativeSelect } from "$lib/components/ui/native-select";
+  import * as RadioGroup from "$lib/components/ui/radio-group";
   import { Spinner } from "$lib/components/ui/spinner";
-  import { Switch } from "$lib/components/ui/switch";
   import * as Table from "$lib/components/ui/table";
   import Amount from "$lib/components/Amount.svelte";
   import FormField from "$lib/components/FormField.svelte";
@@ -81,9 +83,9 @@
     [" ", "Space"],
   ] as const;
   const MODES: [Mode, string][] = [
-    ["single", "One amount column (signed)"],
-    ["single_with_indicator", "Amount + credit/debit column"],
-    ["split", "Separate credit and debit columns"],
+    ["single", "One column"],
+    ["single_with_indicator", "One column plus a credit/debit column"],
+    ["split", "Two columns: credit and debit"],
   ];
   const DEFAULT_CREDIT = ["CRDT", "Credit", "CR", "C"];
   const DEFAULT_DEBIT = ["DBIT", "Debit", "DR", "D"];
@@ -302,6 +304,23 @@
   const okRows = $derived(result.preview.filter((r) => r.transaction).length);
   const badRows = $derived(result.preview.filter((r) => r.error).length);
 
+  // Closed while the file reads cleanly: the format was detected and nothing in there needs a look.
+  let moreOpen = $state(
+    untrack(() => data.profile === null || data.preview.some((r) => r.error)),
+  );
+  const SIGNS = [
+    {
+      value: "in",
+      label: "Money received",
+      hint: "Usual for bank accounts: spending has a minus in the file.",
+    },
+    {
+      value: "out",
+      label: "Money spent",
+      hint: "Usual for credit card statements: purchases have no minus in the file.",
+    },
+  ];
+
   function toggleDescription(name: string, on: boolean) {
     ui.description = on
       ? [...ui.description, name]
@@ -317,7 +336,7 @@
   <div class="grid gap-3">
     <div class="flex flex-wrap items-center gap-2">
       <h1 class="text-2xl font-semibold tracking-tight md:text-3xl">
-        Map columns
+        Check how the file is read
       </h1>
       <Badge variant="outline">{FORMAT_LABELS[data.format]}</Badge>
     </div>
@@ -325,7 +344,8 @@
       {data.fileName} · {data.account.name} ({data.account.currency}) · {plural(
         data.dataRowCount,
         "row",
-      )}. The mapping is saved for this account and reused for future files.
+      )}. Pick the columns once: the choice is saved for this account and reused
+      for future files.
     </p>
     <ImportSteps current={3} />
   </div>
@@ -379,180 +399,22 @@
       </Card.Root>
     {/if}
 
-    <Card.Root class="min-w-0">
-      <Card.Header>
-        <Card.Title class="text-base">File contents</Card.Title>
-        <Card.Description>
-          First {result.sampleRows.length} of {plural(result.rowCount, "line")}
-          as found in the file; the header row is highlighted.
-        </Card.Description>
-      </Card.Header>
-      <Card.Content class="min-w-0">
-        {#if result.sampleRows.length === 0}
-          <p
-            class="text-muted-foreground rounded-lg border border-dashed p-6 text-center text-sm"
-          >
-            The file has no readable rows.
-          </p>
-        {:else}
-          <div
-            class="max-h-80 overflow-auto rounded-lg border [&_[data-slot=table-container]]:overflow-visible"
-          >
-            <Table.Root class="w-max min-w-full text-xs">
-              <Table.Body>
-                {#each result.sampleRows as cells, i (i)}
-                  <Table.Row
-                    class={i + 1 === ui.headerRow
-                      ? "bg-primary/10 font-semibold"
-                      : undefined}
-                  >
-                    <Table.Cell
-                      class="text-muted-foreground text-end tabular-nums"
-                    >
-                      {i + 1}
-                    </Table.Cell>
-                    {#each cells as cell, j (j)}
-                      <Table.Cell class="max-w-48 truncate" title={cell}>
-                        {cell}
-                      </Table.Cell>
-                    {/each}
-                  </Table.Row>
-                {/each}
-              </Table.Body>
-            </Table.Root>
-          </div>
-        {/if}
-      </Card.Content>
-    </Card.Root>
-
     <Card.Root>
       <Card.Header>
-        <Card.Title class="text-base">File layout</Card.Title>
+        <Card.Title class="text-base">1. Which column is what?</Card.Title>
       </Card.Header>
       <Card.Content
         class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
       >
-        {#if !isXlsx}
-          <FormField label="Delimiter" for="m-delimiter">
-            <NativeSelect
-              id="m-delimiter"
-              bind:value={ui.delimiter}
-              class="w-full"
-            >
-              {#each DELIMITERS as value (value)}
-                <option {value}>{DELIMITER_LABELS[value]}</option>
-              {/each}
-            </NativeSelect>
-          </FormField>
-          <FormField label="Encoding" for="m-encoding">
-            <NativeSelect
-              id="m-encoding"
-              bind:value={ui.encoding}
-              class="w-full"
-            >
-              {#each ENCODINGS as value (value)}
-                <option {value}>{ENCODING_LABELS[value]}</option>
-              {/each}
-            </NativeSelect>
-          </FormField>
-        {/if}
-        <FormField
-          label="Header row"
-          for="m-header"
-          errors={headerInvalid
-            ? ["Enter a whole number, 0 or more."]
-            : undefined}
-          hint="Line number of the column names. 0 = no header; columns are then numbered."
-        >
-          <Input
-            id="m-header"
-            type="number"
-            min="0"
-            step="1"
-            inputmode="numeric"
-            bind:value={ui.headerRow}
-          />
-        </FormField>
-        <FormField
-          label="Footer rows to skip"
-          for="m-footer"
-          errors={footerInvalid
-            ? ["Enter a whole number, 0 or more."]
-            : undefined}
-          hint="Trailing lines such as totals."
-        >
-          <Input
-            id="m-footer"
-            type="number"
-            min="0"
-            step="1"
-            inputmode="numeric"
-            bind:value={ui.skipFooterRows}
-          />
-        </FormField>
-      </Card.Content>
-    </Card.Root>
-
-    <Card.Root>
-      <Card.Header>
-        <Card.Title class="text-base">Dates, numbers, currency</Card.Title>
-      </Card.Header>
-      <Card.Content
-        class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
-      >
-        <FormField label="Date format" for="m-date">
-          <NativeSelect id="m-date" bind:value={ui.dateFormat} class="w-full">
-            {#each DATE_FORMATS as value (value)}
-              <option {value}>{value}</option>
-            {/each}
-          </NativeSelect>
-        </FormField>
-        <FormField label="Decimal separator" for="m-decimal">
-          <NativeSelect
-            id="m-decimal"
-            bind:value={ui.decimalSeparator}
-            class="w-full"
-          >
-            <option value=".">Period ( . )</option>
-            <option value=",">Comma ( , )</option>
-          </NativeSelect>
-        </FormField>
-        <FormField label="Thousands separator" for="m-thousands">
-          <NativeSelect
-            id="m-thousands"
-            bind:value={ui.thousandsSeparator}
-            class="w-full"
-          >
-            {#each THOUSANDS as [value, label] (value)}
-              <option {value}>{label}</option>
-            {/each}
-          </NativeSelect>
-        </FormField>
-        <FormField
-          label="Default currency"
-          for="m-currency-default"
-          hint="Used when there is no currency column or the cell is empty."
-        >
-          <Input
-            id="m-currency-default"
-            bind:value={ui.defaultCurrency}
-            maxlength={3}
-            autocomplete="off"
-            class="uppercase"
-            placeholder={data.account.currency}
-          />
-        </FormField>
-      </Card.Content>
-    </Card.Root>
-
-    <Card.Root>
-      <Card.Header>
-        <Card.Title class="text-base">Amount</Card.Title>
-      </Card.Header>
-      <Card.Content
-        class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
-      >
-        <FormField label="Amount layout" for="m-mode">
+        <ColumnSelect
+          id="m-booking"
+          label="Booking date"
+          bind:value={ui.columns.bookingDate}
+          {detected}
+          {byIndex}
+          required
+        />
+        <FormField label="Amounts are in" for="m-mode">
           <NativeSelect id="m-mode" bind:value={ui.amountMode} class="w-full">
             {#each MODES as [value, label] (value)}
               <option {value}>{label}</option>
@@ -609,79 +471,10 @@
             {byIndex}
           />
         {/if}
-        <div class="flex items-center justify-between gap-3 sm:col-span-full">
-          <Label for="m-invert">
-            Invert sign
-            <span class="text-muted-foreground font-normal">
-              (debits are positive in the file)
-            </span>
-          </Label>
-          <Switch id="m-invert" bind:checked={ui.invertSign} />
-        </div>
-      </Card.Content>
-    </Card.Root>
-
-    <Card.Root>
-      <Card.Header>
-        <Card.Title class="text-base">Columns</Card.Title>
-      </Card.Header>
-      <Card.Content
-        class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
-      >
-        <ColumnSelect
-          id="m-booking"
-          label="Booking date"
-          bind:value={ui.columns.bookingDate}
-          {detected}
-          {byIndex}
-          required
-        />
-        <ColumnSelect
-          id="m-value"
-          label="Value date"
-          bind:value={ui.columns.valueDate}
-          {detected}
-          {byIndex}
-        />
-        <ColumnSelect
-          id="m-currency"
-          label="Currency"
-          bind:value={ui.columns.currency}
-          {detected}
-          {byIndex}
-        />
         <ColumnSelect
           id="m-name"
           label="Counterparty name"
           bind:value={ui.columns.counterpartyName}
-          {detected}
-          {byIndex}
-        />
-        <ColumnSelect
-          id="m-iban"
-          label="Counterparty IBAN"
-          bind:value={ui.columns.counterpartyIban}
-          {detected}
-          {byIndex}
-        />
-        <ColumnSelect
-          id="m-reference"
-          label="Payment reference"
-          bind:value={ui.columns.reference}
-          {detected}
-          {byIndex}
-        />
-        <ColumnSelect
-          id="m-external"
-          label="Bank reference (unique id)"
-          bind:value={ui.columns.externalId}
-          {detected}
-          {byIndex}
-        />
-        <ColumnSelect
-          id="m-balance"
-          label="Balance after booking"
-          bind:value={ui.columns.balance}
           {detected}
           {byIndex}
         />
@@ -717,10 +510,50 @@
         </fieldset>
       </Card.Content>
     </Card.Root>
+
+    <Card.Root>
+      <Card.Header>
+        <Card.Title class="text-base">
+          2. Is a plain amount money received or money spent?
+        </Card.Title>
+        <Card.Description>
+          Files differ in what an amount without a minus means. Pick the one
+          that makes the preview below right: money you spent is red with a
+          minus, money you received is green with a plus.
+        </Card.Description>
+      </Card.Header>
+      <Card.Content>
+        <RadioGroup.Root
+          bind:value={
+            () => (ui.invertSign ? "out" : "in"),
+            (v) => (ui.invertSign = v === "out")
+          }
+          class="grid gap-3 sm:grid-cols-2"
+        >
+          {#each SIGNS as sign (sign.value)}
+            <Label
+              for="m-sign-{sign.value}"
+              class="has-[[data-state=checked]]:border-primary flex cursor-pointer items-start gap-3 rounded-md border p-3 font-normal"
+            >
+              <RadioGroup.Item
+                value={sign.value}
+                id="m-sign-{sign.value}"
+                class="mt-0.5"
+              />
+              <span class="grid gap-1">
+                <span class="font-medium">{sign.label}</span>
+                <span class="text-muted-foreground text-xs">{sign.hint}</span>
+              </span>
+            </Label>
+          {/each}
+        </RadioGroup.Root>
+      </Card.Content>
+    </Card.Root>
+
     <Card.Root class="min-w-0" aria-live="polite" aria-busy={loading}>
       <Card.Header>
         <Card.Title class="flex items-center gap-2 text-base">
-          Preview
+          3. Preview
           {#if loading}<Spinner
               class="size-4"
               aria-label="Updating preview"
@@ -803,6 +636,249 @@
         {/if}
       </Card.Content>
     </Card.Root>
+
+    <Collapsible.Root bind:open={moreOpen} class="grid min-w-0 gap-6">
+      <Collapsible.Trigger
+        class="hover:bg-muted/50 flex w-full items-center justify-between gap-3 rounded-lg border p-4 text-start"
+      >
+        <span class="grid gap-1">
+          <span class="text-sm font-medium">More settings</span>
+          <span class="text-muted-foreground text-xs">
+            Detected automatically. Open this if dates or numbers are read
+            wrongly, or to add more columns: currency, IBAN, reference, balance.
+          </span>
+        </span>
+        <ChevronDownIcon
+          class={moreOpen ? "size-4 shrink-0 rotate-180" : "size-4 shrink-0"}
+        />
+      </Collapsible.Trigger>
+      <Collapsible.Content class="grid min-w-0 gap-6">
+        <Card.Root>
+          <Card.Header>
+            <Card.Title class="text-base">More columns</Card.Title>
+          </Card.Header>
+          <Card.Content
+            class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+          >
+            <ColumnSelect
+              id="m-value"
+              label="Value date"
+              bind:value={ui.columns.valueDate}
+              {detected}
+              {byIndex}
+            />
+            <ColumnSelect
+              id="m-currency"
+              label="Currency"
+              bind:value={ui.columns.currency}
+              {detected}
+              {byIndex}
+            />
+            <ColumnSelect
+              id="m-iban"
+              label="Counterparty IBAN"
+              bind:value={ui.columns.counterpartyIban}
+              {detected}
+              {byIndex}
+            />
+            <ColumnSelect
+              id="m-reference"
+              label="Payment reference"
+              bind:value={ui.columns.reference}
+              {detected}
+              {byIndex}
+            />
+            <ColumnSelect
+              id="m-external"
+              label="Bank reference (unique id)"
+              bind:value={ui.columns.externalId}
+              {detected}
+              {byIndex}
+            />
+            <ColumnSelect
+              id="m-balance"
+              label="Balance after booking"
+              bind:value={ui.columns.balance}
+              {detected}
+              {byIndex}
+            />
+          </Card.Content>
+        </Card.Root>
+
+        <Card.Root>
+          <Card.Header>
+            <Card.Title class="text-base">Dates, numbers, currency</Card.Title>
+          </Card.Header>
+          <Card.Content
+            class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+          >
+            <FormField label="Date format" for="m-date">
+              <NativeSelect
+                id="m-date"
+                bind:value={ui.dateFormat}
+                class="w-full"
+              >
+                {#each DATE_FORMATS as value (value)}
+                  <option {value}>{value}</option>
+                {/each}
+              </NativeSelect>
+            </FormField>
+            <FormField label="Decimal separator" for="m-decimal">
+              <NativeSelect
+                id="m-decimal"
+                bind:value={ui.decimalSeparator}
+                class="w-full"
+              >
+                <option value=".">Period ( . )</option>
+                <option value=",">Comma ( , )</option>
+              </NativeSelect>
+            </FormField>
+            <FormField label="Thousands separator" for="m-thousands">
+              <NativeSelect
+                id="m-thousands"
+                bind:value={ui.thousandsSeparator}
+                class="w-full"
+              >
+                {#each THOUSANDS as [value, label] (value)}
+                  <option {value}>{label}</option>
+                {/each}
+              </NativeSelect>
+            </FormField>
+            <FormField
+              label="Default currency"
+              for="m-currency-default"
+              hint="Used when there is no currency column or the cell is empty."
+            >
+              <Input
+                id="m-currency-default"
+                bind:value={ui.defaultCurrency}
+                maxlength={3}
+                autocomplete="off"
+                class="uppercase"
+                placeholder={data.account.currency}
+              />
+            </FormField>
+          </Card.Content>
+        </Card.Root>
+
+        <Card.Root>
+          <Card.Header>
+            <Card.Title class="text-base">File layout</Card.Title>
+          </Card.Header>
+          <Card.Content
+            class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+          >
+            {#if !isXlsx}
+              <FormField label="Delimiter" for="m-delimiter">
+                <NativeSelect
+                  id="m-delimiter"
+                  bind:value={ui.delimiter}
+                  class="w-full"
+                >
+                  {#each DELIMITERS as value (value)}
+                    <option {value}>{DELIMITER_LABELS[value]}</option>
+                  {/each}
+                </NativeSelect>
+              </FormField>
+              <FormField label="Encoding" for="m-encoding">
+                <NativeSelect
+                  id="m-encoding"
+                  bind:value={ui.encoding}
+                  class="w-full"
+                >
+                  {#each ENCODINGS as value (value)}
+                    <option {value}>{ENCODING_LABELS[value]}</option>
+                  {/each}
+                </NativeSelect>
+              </FormField>
+            {/if}
+            <FormField
+              label="Header row"
+              for="m-header"
+              errors={headerInvalid
+                ? ["Enter a whole number, 0 or more."]
+                : undefined}
+              hint="Line number of the column names. 0 = no header; columns are then numbered."
+            >
+              <Input
+                id="m-header"
+                type="number"
+                min="0"
+                step="1"
+                inputmode="numeric"
+                bind:value={ui.headerRow}
+              />
+            </FormField>
+            <FormField
+              label="Footer rows to skip"
+              for="m-footer"
+              errors={footerInvalid
+                ? ["Enter a whole number, 0 or more."]
+                : undefined}
+              hint="Trailing lines such as totals."
+            >
+              <Input
+                id="m-footer"
+                type="number"
+                min="0"
+                step="1"
+                inputmode="numeric"
+                bind:value={ui.skipFooterRows}
+              />
+            </FormField>
+          </Card.Content>
+        </Card.Root>
+
+        <Card.Root class="min-w-0">
+          <Card.Header>
+            <Card.Title class="text-base">File contents</Card.Title>
+            <Card.Description>
+              First {result.sampleRows.length} of {plural(
+                result.rowCount,
+                "line",
+              )}
+              as found in the file; the header row is highlighted.
+            </Card.Description>
+          </Card.Header>
+          <Card.Content class="min-w-0">
+            {#if result.sampleRows.length === 0}
+              <p
+                class="text-muted-foreground rounded-lg border border-dashed p-6 text-center text-sm"
+              >
+                The file has no readable rows.
+              </p>
+            {:else}
+              <div
+                class="max-h-80 overflow-auto rounded-lg border [&_[data-slot=table-container]]:overflow-visible"
+              >
+                <Table.Root class="w-max min-w-full text-xs">
+                  <Table.Body>
+                    {#each result.sampleRows as cells, i (i)}
+                      <Table.Row
+                        class={i + 1 === ui.headerRow
+                          ? "bg-primary/10 font-semibold"
+                          : undefined}
+                      >
+                        <Table.Cell
+                          class="text-muted-foreground text-end tabular-nums"
+                        >
+                          {i + 1}
+                        </Table.Cell>
+                        {#each cells as cell, j (j)}
+                          <Table.Cell class="max-w-48 truncate" title={cell}>
+                            {cell}
+                          </Table.Cell>
+                        {/each}
+                      </Table.Row>
+                    {/each}
+                  </Table.Body>
+                </Table.Root>
+              </div>
+            {/if}
+          </Card.Content>
+        </Card.Root>
+      </Collapsible.Content>
+    </Collapsible.Root>
   </div>
 
   <form
