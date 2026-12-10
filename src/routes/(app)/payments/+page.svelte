@@ -215,7 +215,11 @@
       out.push({
         label: data.accounts.find((a) => a.id === id)?.name ?? "Account",
         href: hrefWith((p) => {
-          const rest = p.getAll("account").filter((v) => v.trim() !== id);
+          const rest = p
+            .getAll("account")
+            .flatMap((v) => v.split(","))
+            .map((v) => v.trim())
+            .filter((v) => v !== "" && v !== id);
           p.delete("account");
           for (const v of rest) p.append("account", v);
         }),
@@ -322,7 +326,7 @@
 <div class="grid grid-cols-[minmax(0,1fr)] gap-6">
   <PageHeader
     title="Payments"
-    description="Every payment in all your accounts, newest first."
+    description="Every payment in all your accounts."
   />
 
   <UpcomingPayments items={data.upcoming} days={data.upcomingDays} />
@@ -331,6 +335,13 @@
     {#if !defaultSortChosen}
       <input type="hidden" name="sort" value={sortParam} />
       <input type="hidden" name="order" value={orderParam} />
+    {/if}
+    {#if page.url.searchParams.has("pageSize")}
+      <input
+        type="hidden"
+        name="pageSize"
+        value={page.url.searchParams.get("pageSize")}
+      />
     {/if}
     {#if page.url.searchParams.has("days")}
       <input
@@ -552,7 +563,7 @@
 
   {#if chips.length > 0}
     <ul class="flex flex-wrap items-center gap-2" aria-label="Active filters">
-      {#each chips as chip (chip.label)}
+      {#each chips as chip (chip.href)}
         <li class="max-w-full">
           <Badge
             variant="secondary"
@@ -618,6 +629,9 @@
           </span>
         </p>
       {/each}
+      <p class="text-xs">
+        Transfers between your accounts count on both sides.
+      </p>
     </div>
 
     <div class="hidden sm:block">

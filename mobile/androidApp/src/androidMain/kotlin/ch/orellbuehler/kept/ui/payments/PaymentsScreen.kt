@@ -213,6 +213,11 @@ private fun TotalsCard(page: PaymentsPage) {
                     }
                 }
             }
+            Text(
+                stringResource(R.string.payments_totals_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

@@ -156,7 +156,10 @@ struct PaymentsBody: View {
             } header: {
                 Text("Money in and out")
             } footer: {
-                Text(page.filters.isActive ? "Of the payments that match the filters." : "Of all payments.")
+                Text(
+                    (page.filters.isActive ? "Of the payments that match the filters." : "Of all payments.")
+                        + " Transfers between your accounts count on both sides."
+                )
             }
         }
     }
