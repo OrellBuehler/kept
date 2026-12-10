@@ -1,9 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.8.0
 
 ### Added
 
+- **Payments**: a new page lists every payment of every account, credit cards included, newest
+  first, with what is coming up (open bills and planned items) above it. Filter by account,
+  category, date, amount, direction or text, sort by date, amount, counterparty or account, and
+  see money in and out per currency for what the filters match. In the web app, both mobile apps
+  (under More), the REST API (`sort` and `order` on `/transactions`, `GET /payments/upcoming`) and
+  the MCP server (`list_transactions` sorting, `list_upcoming_payments`).
 - **API tokens and MCP connections**: choose what an AI assistant or script must never see. Tick
   groups (amounts, counterparties, account numbers, descriptions, notes) when creating a token, on
   the consent page, or later in settings. Hidden fields are left out of every answer on the MCP
@@ -15,6 +21,12 @@
   the change log, and not imported again even if the tag returns. A bill with a payment is kept
   and gets a note to check it. Nothing is removed when Paperless fails to answer, and after you
   change the bill source nothing is removed until the documents show up in the new source.
+
+### Fixed
+
+- **Forms**: saving a form on a page with filters or a page number in the address (such as
+  "Link as transfer" on the second page of transactions) no longer drops them and blanks the
+  panel.
 
 ## 0.7.3
 
