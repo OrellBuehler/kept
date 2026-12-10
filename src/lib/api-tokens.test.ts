@@ -72,6 +72,7 @@ describe("scopeConflicts with hidden fields", () => {
         "taxes:read",
         "bills:write",
         "matches:write",
+        "categories:write",
       ].sort(),
     );
     expect(hide("notes", API_SCOPES).sort()).toEqual(

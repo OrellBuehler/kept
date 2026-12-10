@@ -79,7 +79,7 @@ for what each covers). A hidden field is omitted from the response (never `null`
 response carries `hidden`, the list of groups left out. `GET /transactions` and `GET /bills` refuse
 `sort=amount`, `sort=counterparty` or a text search the token may not see with `403`; `q` only
 searches the visible columns. `GET /recurring-series` needs `amounts`, `counterparties` and
-`descriptions`. Existing tokens hide nothing, and `GET /me` shows `token.hiddenFields`.
+`descriptions`. The links endpoints answer `403` while anything is hidden. Existing tokens hide nothing, and `GET /me` shows `token.hiddenFields`.
 
 ## Conventions
 

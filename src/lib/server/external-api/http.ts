@@ -6,6 +6,7 @@ import { grantFromApiToken, type Grant } from "$lib/server/auth/grant";
 import { LedgerError } from "$lib/server/ledger/errors";
 import {
   API_REDACTIONS,
+  requireRule,
   HiddenFieldError,
   redactResult,
 } from "$lib/server/redaction";
@@ -62,6 +63,7 @@ export function apiEndpoint(
       return errorResponse(403, `This token lacks the ${scope} permission.`);
     }
     try {
+      requireRule(API_REDACTIONS, redaction, grant.hiddenFields);
       const result = await fn({
         event,
         token,

@@ -263,7 +263,7 @@ export const API_REDACTIONS: Record<string, readonly Rule[]> = {
     rule("items[].amount", "amounts"),
     ...forecastLabel("items[]."),
   ],
-  // Links carry what the app that made them wrote; none of the groups.
+  // Links carry what the app that made them wrote, which may be anything: see REFUSED_WHEN_HIDDEN.
   "GET /bills/[id]/links": [],
   "POST /bills/[id]/links": [],
   "GET /transactions/[id]/links": [],
@@ -272,8 +272,36 @@ export const API_REDACTIONS: Record<string, readonly Rule[]> = {
   "GET /[...rest]": [],
 };
 
+/** Operations refused as soon as anything is hidden: a link's label is free text an app wrote. */
+export const REFUSED_WHEN_HIDDEN: ReadonlySet<string> = new Set([
+  "GET /bills/[id]/links",
+  "POST /bills/[id]/links",
+  "GET /transactions/[id]/links",
+  "POST /transactions/[id]/links",
+  "DELETE /links/[linkId]",
+]);
+
 export class HiddenFieldError extends Error {
   override name = "HiddenFieldError";
+}
+
+/** Refuses an operation before it runs when the credential hides something and the operation has no rule or is never safe then. */
+export function requireRule(
+  table: Record<string, readonly Rule[]>,
+  id: string,
+  hidden: readonly HiddenField[],
+): void {
+  if (hidden.length === 0) return;
+  if (!table[id]) {
+    throw new HiddenFieldError(
+      "This credential hides some fields and this operation has no rule for them, so it is not available.",
+    );
+  }
+  if (REFUSED_WHEN_HIDDEN.has(id)) {
+    throw new HiddenFieldError(
+      "Links are not available to a credential that hides fields: their labels are free text.",
+    );
+  }
 }
 
 /** The groups a visibility hides; empty for none. */

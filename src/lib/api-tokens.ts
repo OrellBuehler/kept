@@ -212,6 +212,8 @@ export const SCOPE_CONFLICTS: Partial<
     what: "change categories and rules",
     categories: "the category tree and its rules apply to everything",
     accounts: "rules apply to payments of every account",
+    amounts:
+      "rules match on money in or out, and applying them would show which payments are incoming",
     counterparties:
       "rules match on counterparty text, and applying them would show which payments contain it",
     descriptions:

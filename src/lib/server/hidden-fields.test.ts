@@ -451,6 +451,8 @@ describe("hidden fields: what is refused instead of redacted (MCP)", () => {
     }
     expect(amounts).toContain("list_transactions");
     expect(amounts).toContain("update_transaction");
+    expect(amounts).not.toContain("create_category_rule");
+    expect(amounts).not.toContain("apply_category_rules");
 
     const notes = await names("notes");
     expect(notes).not.toContain("update_transaction");
@@ -593,6 +595,13 @@ describe("hidden fields: the external API leaks none of a hidden group", () => {
       await status(["counterparties"], "/api/external/v1/recurring-series"),
     ).toBe(403);
     expect(await status(["notes"], "/api/external/v1/recurring-series")).toBe(
+      200,
+    );
+    // A link's label is free text an app wrote: no links while anything is hidden.
+    expect(
+      await status(["notes"], `/api/external/v1/bills/${w.bill.id}/links`),
+    ).toBe(403);
+    expect(await status([], `/api/external/v1/bills/${w.bill.id}/links`)).toBe(
       200,
     );
   });

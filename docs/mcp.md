@@ -249,11 +249,11 @@ group are refused with an error naming the group:
   use time, like restrictions: recurring payments need amounts, counterparties and descriptions;
   balances, budgets, forecast, investments, pillar 3a and taxes need amounts; `bills:write` needs all
   five groups; `matches:write` needs amounts and account numbers; `transactions:write` needs notes;
-  `categories:write` needs counterparties, descriptions and account numbers.
+  `categories:write` needs amounts, counterparties, descriptions and account numbers.
 
 Not covered: account, category, security and portfolio names, bill statuses (`overdue`,
-`partially_paid`), the names of changed fields in the change log, and labels of links an app wrote
-itself. Existing tokens and connections hide nothing. `whoami` and `GET /me` list the hidden
+`partially_paid`), and the names of changed fields in the change log. The links endpoints of the external API are
+refused while anything is hidden, because a link's label is free text an app wrote. Existing tokens and connections hide nothing. `whoami` and `GET /me` list the hidden
 groups; changing them is recorded in the security log.
 
 ## The change log and reverting

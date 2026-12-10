@@ -11,6 +11,7 @@ import {
   HiddenFieldError,
   MCP_REDACTIONS,
   redactResult,
+  requireRule,
 } from "$lib/server/redaction";
 import { todayLocal } from "$lib/server/bills/dates";
 import { TOOLS } from "./tools/index";
@@ -42,6 +43,7 @@ async function execute(
     return failure(`This connection may not use ${tool.name}.`);
   }
   try {
+    requireRule(MCP_REDACTIONS, tool.name, ctx.grant.hiddenFields);
     const result = redactResult(
       MCP_REDACTIONS,
       tool.name,
