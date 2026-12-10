@@ -48,7 +48,7 @@ export interface ForecastView extends Forecast {
   unprojectedBills: UnprojectedBills;
 }
 
-async function forecastAccounts(
+export async function forecastAccounts(
   userId: string,
   today: string,
 ): Promise<ForecastAccount[]> {

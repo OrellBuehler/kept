@@ -117,6 +117,146 @@ UPDATE_APP_CONTRACT=1 bun run test src/routes/api/app/v1/contract.test.ts
 
 `apiLevel` in `GET /server` is raised when an app has to know that something was added.
 
+## Payments
+
+`GET /pages/payments?…` is one list of every transaction of every account (current, savings, credit
+card, cash, …) plus what is expected but not booked yet. All state is in the query string; there are
+no form actions. A value that does not parse is ignored and reported in `filterErrors`, the rest
+still applies.
+
+| Parameter       | Values                                                                                                                                                 |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `account`       | account id, repeatable (`account=a&account=b`) or comma-separated (`account=a,b`); ids not the user's are dropped and reported                         |
+| `category`      | category id, including its subcategories                                                                                                               |
+| `uncategorized` | `true` / `1`: only payments without a category (ignored while `category` is set)                                                                       |
+| `from`, `to`    | booking date `YYYY-MM-DD`, inclusive                                                                                                                   |
+| `q`             | text in description, counterparty or note (case-insensitive)                                                                                           |
+| `min`, `max`    | signed decimal amount (`-12.50`; outgoing is negative), read in each payment's own currency (up to 4 decimals; finer than the currency rounds inwards) |
+| `direction`     | `all` (default), `in` (amount above zero), `out` (below zero)                                                                                          |
+| `sort`          | `date` (default), `amount`, `counterparty`, `account`                                                                                                  |
+| `order`         | `asc` / `desc`; default `desc` for `date` and `amount`, `asc` for `counterparty` and `account`                                                         |
+| `page`          | 1-based, clamped to the last page                                                                                                                      |
+| `pageSize`      | 1 to 200, default is the user's preference (50)                                                                                                        |
+| `days`          | horizon of `upcoming` in days, 1 to 365, default 90                                                                                                    |
+
+Every sort ends in a fixed tie-break (booking date newest first, then insertion order, then id),
+so paging never repeats or skips a row. Names sort case-insensitively; a payment without
+counterparty sorts last in both orders.
+
+```json
+{
+  "data": {
+    "today": "2026-10-01",
+    "transactions": {
+      "items": [
+        {
+          "id": "…",
+          "accountId": "…",
+          "accountName": "Example Checking",
+          "accountType": "current",
+          "importId": null,
+          "source": "import",
+          "externalId": "…",
+          "bookingDate": "2026-09-30",
+          "valueDate": null,
+          "amount": -194975,
+          "currency": "CHF",
+          "originalAmount": null,
+          "originalCurrency": null,
+          "counterpartyName": "Example Supplier AG",
+          "counterpartyIban": "…",
+          "description": "Invoice 2001",
+          "reference": "…",
+          "referenceType": "QRR",
+          "reversal": false,
+          "note": null,
+          "categoryId": null,
+          "categoryName": null,
+          "taxYear": null,
+          "deductionYear": null,
+          "createdAt": 1790000000000,
+          "mirrorOf": null,
+          "transfer": null
+        }
+      ],
+      "total": 71,
+      "page": 1,
+      "pageSize": 50,
+      "pageCount": 2
+    },
+    "totals": [
+      { "currency": "CHF", "count": 67, "inflow": 3370500, "outflow": -2814490 }
+    ],
+    "upcoming": [
+      {
+        "date": "2026-10-04",
+        "amount": -8550,
+        "currency": "CHF",
+        "accountId": "…",
+        "accountName": "Example Checking",
+        "source": "bill",
+        "label": "Example Utilities GmbH",
+        "ref": "…"
+      }
+    ],
+    "upcomingDays": 90,
+    "accounts": [
+      {
+        "id": "…",
+        "name": "Example Checking",
+        "type": "current",
+        "currency": "CHF",
+        "archived": false
+      }
+    ],
+    "categories": [
+      {
+        "id": "…",
+        "name": "Food",
+        "parentId": null,
+        "kind": "expense",
+        "color": null,
+        "icon": null
+      }
+    ],
+    "filters": {
+      "account": [],
+      "category": "",
+      "uncategorized": false,
+      "from": "",
+      "to": "",
+      "q": "",
+      "min": "",
+      "max": "",
+      "direction": "all"
+    },
+    "filterErrors": {},
+    "sort": { "key": "date", "order": "desc" },
+    "options": {
+      "sorts": ["date", "amount", "counterparty", "account"],
+      "orders": ["asc", "desc"],
+      "directions": ["all", "in", "out"],
+      "defaultSort": { "key": "date", "order": "desc" }
+    }
+  }
+}
+```
+
+- `transactions.items` has every field of a transaction on the account page, plus `accountName`,
+  `accountType` and `categoryName`. Archived accounts' payments are listed too.
+- `totals` is money in (`inflow`, the sum of payments above zero) and out (`outflow`, at most zero)
+  of **everything the filters match**, not just the page, one entry per currency by currency code.
+  Currencies are never added up. A transfer between two of the user's accounts counts on both.
+- `upcoming` is not paged and not affected by the payment filters: only `account` and `days`
+  narrow it (payments with no account to name are then left out). Soonest first, ties in a fixed
+  order. `source` is `bill` (an open invoice with a due date and an amount; an overdue one counts
+  as today, `ref` is the bill id for `/bills/<id>`) or `planned` (an item entered for the forecast,
+  `ref` is its id). An item without an account gets the default payment account of its currency,
+  as in the forecast; `accountId` is `null` when there is none. A past planned item counts as
+  today, as in the forecast.
+- `filters` echoes what to put back into the form: text as typed, `direction` as the value in
+  effect, `account` the ids kept. `filterErrors` is keyed by parameter name.
+
 ## Reminders
 
 `GET /reminders?billDueDays=3&billOverdue=true&budgetPercent=100&staleImportDays=14` evaluates the

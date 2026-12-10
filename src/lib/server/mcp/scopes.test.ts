@@ -103,6 +103,16 @@ async function build() {
     currency: null,
     label: "Gift",
   });
+  const soon = new Date();
+  soon.setUTCDate(soon.getUTCDate() + 3);
+  await createPlannedItem(w.a.id, {
+    accountId: w.checking.id,
+    date: soon.toISOString().slice(0, 10),
+    direction: "expense",
+    amount: "15.00",
+    currency: null,
+    label: "Soon",
+  });
   // A payment of Shop One on a bill, and a tax payment of Kiosk.
   const shopAllocation = await allocate(
     w.a.id,
@@ -208,6 +218,7 @@ const ARGS: Record<string, (x: World) => Record<string, unknown>> = {
   list_recurring_payments: () => ({}),
   get_forecast: () => ({ days: 90 }),
   list_planned_items: () => ({}),
+  list_upcoming_payments: () => ({ days: 30 }),
   get_investments: () => ({}),
   get_pillar3a: () => ({}),
   list_tax_years: () => ({}),
@@ -304,6 +315,18 @@ describe("mcp tools: a tool returns another scope's data only with that scope", 
         sentinel: "Future Creditor",
       },
       {
+        tool: "list_upcoming_payments",
+        scopes: ["forecast:read"],
+        extra: "accounts:read",
+        sentinel: "Checking",
+      },
+      {
+        tool: "list_upcoming_payments",
+        scopes: ["forecast:read"],
+        extra: "bills:read",
+        sentinel: "Future Creditor",
+      },
+      {
         tool: "get_investments",
         scopes: ["investments:read"],
         extra: "accounts:read",
@@ -386,6 +409,26 @@ describe("mcp tools: a tool returns another scope's data only with that scope", 
         "paymentId",
       ]);
     }
+  });
+
+  it("refuses sorting by account without accounts:read, since it orders by account name", async () => {
+    const x = await build();
+    const { token } = await seedToken(x.w.a.id, ["transactions:read"]);
+    const r = await callTool(token, "list_transactions", { sort: "account" });
+    expect(r.isError).toBe(true);
+    expect(r.text).toMatch(/accounts:read/);
+    const ok = await callTool(token, "list_transactions", { sort: "amount" });
+    expect(ok.isError, ok.text).toBe(false);
+  });
+
+  it("lists no bill-based upcoming payment without bills:read", async () => {
+    const x = await build();
+    const { token } = await seedToken(x.w.a.id, ["forecast:read"]);
+    const r = await callTool(token, "list_upcoming_payments", { days: 30 });
+    expect(r.isError, r.text).toBe(false);
+    const items = r.data.items as { source: string; label: string }[];
+    expect(items.map((i) => i.label)).toEqual(["Soon"]);
+    expect(items.every((i) => i.source === "planned")).toBe(true);
   });
 
   it("refuses the unmatched filter without bills:read, since it tells which payments have a bill", async () => {

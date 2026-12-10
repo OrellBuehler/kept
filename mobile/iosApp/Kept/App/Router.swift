@@ -13,6 +13,7 @@ enum Route: Hashable {
     case accountImports(String)
     case bill(String)
     case billNew
+    case payments
     case forecast
     case recurring
     case review
@@ -39,6 +40,7 @@ enum Route: Hashable {
         switch parts.count {
         case 1:
             switch parts[0] {
+            case "payments": self = .payments
             case "forecast": self = .forecast
             case "recurring": self = .recurring
             case "review": self = .review

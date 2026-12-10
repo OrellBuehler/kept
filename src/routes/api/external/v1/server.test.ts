@@ -24,6 +24,9 @@ import {
   EXAMPLE_QRR,
 } from "$lib/testing/fixtures/bill-identifiers";
 import { seedAccount, seedImportedTransaction } from "$lib/testing/ledger";
+import { addDays } from "$lib/server/dashboard/dates";
+import { createPlannedItem } from "$lib/server/forecast";
+import { localToday } from "$lib/server/ledger/balances";
 import { eq } from "drizzle-orm";
 import {
   apiAuthFailureLimiter,
@@ -109,6 +112,7 @@ describe("external API: access", () => {
     ["/api/external/v1/bills/x", "bills:read"],
     ["/api/external/v1/transactions", "transactions:read"],
     ["/api/external/v1/transactions/x", "transactions:read"],
+    ["/api/external/v1/payments/upcoming", "forecast:read"],
     ["/api/external/v1/categories", "categories:read"],
     ["/api/external/v1/recurring-series", "recurring:read"],
     ["/api/external/v1/accounts", "accounts:read"],
@@ -1034,5 +1038,353 @@ describe("external API: accounts and recurring series", () => {
     const paged = await collect(token, "/api/external/v1/recurring-series", 1);
     expect(paged).toHaveLength(3);
     expect(new Set(paged.map((x) => x.id)).size).toBe(3);
+  });
+});
+
+describe("external API: sorting payments", () => {
+  useTestDB();
+
+  async function world() {
+    const a = await createTestUser();
+    const b = await createTestUser();
+    const main = await seedAccount(a.id, { name: "Main" });
+    const second = await seedAccount(a.id, { name: "second" });
+    const acctB = await seedAccount(b.id, { name: "Theirs" });
+    const food = await category(a.id, "Food");
+    const mk = (
+      accountId: string,
+      over: Parameters<typeof seedImportedTransaction>[2],
+    ) => seedImportedTransaction(a.id, accountId, over);
+    const p1 = await mk(main.id, {
+      bookingDate: "2026-03-10",
+      amount: minor(-500),
+      counterpartyName: "Bakery",
+      categoryId: food.id,
+    });
+    const p2 = await mk(second.id, {
+      bookingDate: "2026-03-10",
+      amount: minor(-500),
+      counterpartyName: "bakery",
+    });
+    const p3 = await mk(main.id, {
+      bookingDate: "2026-03-12",
+      amount: minor(250000),
+      counterpartyName: "Employer",
+    });
+    const p4 = await mk(second.id, {
+      bookingDate: "2026-03-11",
+      amount: minor(-9900),
+      counterpartyName: null,
+      categoryId: food.id,
+    });
+    const p5 = await mk(main.id, {
+      bookingDate: "2026-03-13",
+      amount: minor(-100),
+      counterpartyName: "Cafe",
+    });
+    await seedImportedTransaction(b.id, acctB.id, {
+      amount: minor(-1),
+      counterpartyName: "Foreign",
+    });
+    const reader = await seedToken(a.id, ["transactions:read"]);
+    const named = await seedToken(a.id, ["transactions:read", "accounts:read"]);
+    const inFood = await seedToken(a.id, ["transactions:read"], {
+      categoryIds: [food.id],
+    });
+    return {
+      a,
+      p1,
+      p2,
+      p3,
+      p4,
+      p5,
+      reader: reader.token,
+      named: named.token,
+      inFood: inFood.token,
+    };
+  }
+
+  const ids = async (token: string, query: string) => {
+    const { status, body } = await get(
+      token,
+      `/api/external/v1/transactions?${query}`,
+    );
+    expect(status, query).toBe(200);
+    return body.items.map((i: Item) => i.id);
+  };
+
+  it("keeps newest first by default and sorts by date both ways", async () => {
+    const w = await world();
+    const desc = [w.p5, w.p3, w.p4, w.p2, w.p1].map((t) => t.id);
+    expect(await ids(w.reader, "")).toEqual(desc);
+    expect(await ids(w.reader, "sort=date")).toEqual(desc);
+    expect(await ids(w.reader, "sort=date&order=desc")).toEqual(desc);
+    expect(await ids(w.reader, "sort=date&order=asc")).toEqual(
+      [w.p1, w.p2, w.p4, w.p3, w.p5].map((t) => t.id),
+    );
+  });
+
+  it("sorts by amount and counterparty with a total tie-break, null counterparty last", async () => {
+    const w = await world();
+    expect(await ids(w.reader, "sort=amount&order=asc")).toEqual(
+      [w.p4, w.p2, w.p1, w.p5, w.p3].map((t) => t.id),
+    );
+    expect(await ids(w.reader, "sort=amount")).toEqual(
+      [w.p3, w.p5, w.p2, w.p1, w.p4].map((t) => t.id),
+    );
+    expect(await ids(w.reader, "sort=counterparty")).toEqual(
+      [w.p2, w.p1, w.p5, w.p3, w.p4].map((t) => t.id),
+    );
+    expect(await ids(w.reader, "sort=counterparty&order=desc")).toEqual(
+      [w.p3, w.p5, w.p2, w.p1, w.p4].map((t) => t.id),
+    );
+  });
+
+  it("sorts by account only with accounts:read", async () => {
+    const w = await world();
+    const refused = await get(
+      w.reader,
+      "/api/external/v1/transactions?sort=account",
+    );
+    expect(refused.status).toBe(403);
+    expect(refused.body.message).toContain("accounts:read");
+    expect(await ids(w.named, "sort=account")).toEqual(
+      [w.p5, w.p3, w.p1, w.p4, w.p2].map((t) => t.id),
+    );
+    expect(await ids(w.named, "sort=account&order=desc")).toEqual(
+      [w.p4, w.p2, w.p5, w.p3, w.p1].map((t) => t.id),
+    );
+  });
+
+  it("pages every sort without a gap or repeat", async () => {
+    const w = await world();
+    for (const query of [
+      "sort=date&order=asc",
+      "sort=amount&order=asc",
+      "sort=amount&order=desc",
+      "sort=counterparty",
+      "sort=account&order=desc",
+    ]) {
+      const whole = await ids(w.named, query);
+      for (const limit of [1, 2, 4, 5]) {
+        const paged = await collect(
+          w.named,
+          `/api/external/v1/transactions?${query}`,
+          limit,
+        );
+        expect(
+          paged.map((i) => i.id),
+          `${query} limit ${limit}`,
+        ).toEqual(whole);
+      }
+    }
+  });
+
+  it("stays inside a restriction whatever the sort", async () => {
+    const w = await world();
+    expect(await ids(w.inFood, "sort=amount&order=asc")).toEqual(
+      [w.p4, w.p1].map((t) => t.id),
+    );
+    expect(await ids(w.inFood, "sort=counterparty")).toEqual(
+      [w.p1, w.p4].map((t) => t.id),
+    );
+    expect(await ids(w.inFood, "sort=date&order=asc")).toEqual(
+      [w.p1, w.p4].map((t) => t.id),
+    );
+  });
+
+  it("rejects an unknown sort or order and forged cursors with 400", async () => {
+    const w = await world();
+    for (const query of [
+      "sort=colour",
+      "order=sideways",
+      "sort=amount&order=",
+    ]) {
+      expect(
+        (await get(w.reader, `/api/external/v1/transactions?${query}`)).status,
+        query,
+      ).toBe(400);
+    }
+    const enc = (v: unknown) =>
+      Buffer.from(JSON.stringify(v)).toString("base64url");
+    for (const [query, cursor] of [
+      ["sort=amount", [-1]],
+      ["sort=amount", [1.5]],
+      ["sort=amount", ["x"]],
+      ["sort=amount", [2 ** 60]],
+      ["sort=amount", ["2026-03-10", 1, "x"]],
+      ["sort=date", [3]],
+    ] as const) {
+      const res = await get(
+        w.reader,
+        `/api/external/v1/transactions?${query}&cursor=${enc(cursor)}`,
+      );
+      expect(res.status, `${query} ${JSON.stringify(cursor)}`).toBe(400);
+    }
+  });
+});
+
+describe("external API: upcoming payments", () => {
+  useTestDB();
+
+  async function world() {
+    const a = await createTestUser();
+    const b = await createTestUser();
+    const main = await seedAccount(a.id, { name: "Main" });
+    const card = await seedAccount(a.id, { name: "Card", type: "credit_card" });
+    const theirs = await seedAccount(b.id, { name: "Theirs" });
+    const today = localToday();
+    await createPlannedItem(a.id, {
+      accountId: card.id,
+      date: addDays(today, 5),
+      direction: "expense",
+      amount: "40.00",
+      currency: null,
+      label: "Card fee",
+    });
+    await createPlannedItem(a.id, {
+      accountId: null,
+      date: addDays(today, 200),
+      direction: "income",
+      amount: "10.00",
+      currency: "CHF",
+      label: "Far refund",
+    });
+    const bill = await seedBill(a.id, {
+      creditorName: "Example Utilities",
+      amount: minor(8550),
+      dueDate: addDays(today, 3),
+      expectedAccountId: main.id,
+    });
+    await createPlannedItem(b.id, {
+      accountId: theirs.id,
+      date: addDays(today, 2),
+      direction: "expense",
+      amount: "1.00",
+      currency: null,
+      label: "Foreign plan",
+    });
+    await seedBill(b.id, {
+      creditorName: "Foreign Supplier",
+      dueDate: addDays(today, 2),
+    });
+    const tokens = async (scopes: ApiScope[], over = {}) =>
+      (await seedToken(a.id, scopes, over)).token;
+    return { a, b, main, card, bill, today, tokens };
+  }
+
+  it("lists planned items and bills soonest first, with the documented fields", async () => {
+    const w = await world();
+    const token = await w.tokens([
+      "forecast:read",
+      "bills:read",
+      "accounts:read",
+    ]);
+    const { status, body } = await get(
+      token,
+      "/api/external/v1/payments/upcoming",
+    );
+    expect(status).toBe(200);
+    expect(body.from).toBe(w.today);
+    expect(body.to).toBe(addDays(w.today, 90));
+    expect(body.items).toEqual([
+      {
+        date: addDays(w.today, 3),
+        amount: -8550,
+        currency: "CHF",
+        accountId: w.main.id,
+        accountName: "Main",
+        source: "bill",
+        label: "Example Utilities",
+        ref: w.bill.id,
+      },
+      {
+        date: addDays(w.today, 5),
+        amount: -4000,
+        currency: "CHF",
+        accountId: w.card.id,
+        accountName: "Card",
+        source: "planned",
+        label: "Card fee",
+        ref: expect.any(String),
+      },
+    ]);
+    expect(JSON.stringify(body)).not.toMatch(/Foreign/);
+    expectNoLeak(body);
+  });
+
+  it("takes days and accountId", async () => {
+    const w = await world();
+    const token = await w.tokens(["forecast:read", "bills:read"]);
+    const labels = async (query: string) =>
+      (
+        await get(token, `/api/external/v1/payments/upcoming?${query}`)
+      ).body.items.map((i: Item) => i.label);
+    expect(await labels("days=4")).toEqual(["Example Utilities"]);
+    expect(await labels("days=365")).toEqual([
+      "Example Utilities",
+      "Card fee",
+      "Far refund",
+    ]);
+    expect(await labels(`accountId=${w.card.id}`)).toEqual(["Card fee"]);
+    expect(await labels("accountId=unknown")).toEqual([]);
+    for (const bad of ["days=0", "days=366", "days=x", "days=1.5"]) {
+      expect(
+        (await get(token, `/api/external/v1/payments/upcoming?${bad}`)).status,
+        bad,
+      ).toBe(400);
+    }
+  });
+
+  it("shows bills only with bills:read and account names only with accounts:read", async () => {
+    const w = await world();
+    const planned = await get(
+      await w.tokens(["forecast:read"]),
+      "/api/external/v1/payments/upcoming",
+    );
+    expect(planned.body.items.map((i: Item) => i.label)).toEqual(["Card fee"]);
+    expect(planned.body.items[0]).toMatchObject({
+      accountName: null,
+      accountId: w.card.id,
+    });
+    expect(JSON.stringify(planned.body)).not.toMatch(
+      /Example Utilities|Main|Card"/,
+    );
+    const withBills = await get(
+      await w.tokens(["forecast:read", "bills:read"]),
+      "/api/external/v1/payments/upcoming",
+    );
+    expect(withBills.body.items.map((i: Item) => i.label)).toEqual([
+      "Example Utilities",
+      "Card fee",
+    ]);
+    expect(JSON.stringify(withBills.body)).not.toMatch(/Main|Card"/);
+  });
+
+  it("never shows another user's items", async () => {
+    const w = await world();
+    const tokenB = (
+      await seedToken(w.b.id, ["forecast:read", "bills:read", "accounts:read"])
+    ).token;
+    const { body } = await get(tokenB, "/api/external/v1/payments/upcoming");
+    expect(body.items.map((i: Item) => i.label)).toEqual([
+      "Foreign Supplier",
+      "Foreign plan",
+    ]);
+    expect(JSON.stringify(body)).not.toMatch(/Card fee|Example Utilities/);
+  });
+
+  it("is refused to a token limited to accounts or categories, like the forecast", async () => {
+    const w = await world();
+    const food = await category(w.a.id, "Food");
+    for (const over of [
+      { accountIds: [w.main.id] },
+      { categoryIds: [food.id] },
+    ]) {
+      const token = await w.tokens(["forecast:read"], over);
+      expect(
+        (await get(token, "/api/external/v1/payments/upcoming")).status,
+      ).toBe(403);
+    }
   });
 });

@@ -24,6 +24,7 @@
     <string name="nav_budgets">Budgets</string>
     <string name="nav_more">More</string>
 
+    <string name="more_payments">Payments</string>
     <string name="more_forecast">Forecast</string>
     <string name="more_recurring">Recurring</string>
     <string name="more_review">Year in review</string>

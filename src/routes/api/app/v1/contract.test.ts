@@ -634,6 +634,7 @@ describe("contract: every bridged page, against the committed fixtures", () => {
     await page(`import/${ids.pending.csv}`, "import.pendingId.needs-mapping");
     await page(`import/${ids.pending.csv}/mapping`, "import.pendingId.mapping");
     await page("investments", "investments", `prices=${ids.securities.etf}`);
+    await page("payments", "payments");
     await page("pillar-3a", "pillar-3a");
     await page("recurring", "recurring");
     await page("reports", "reports");

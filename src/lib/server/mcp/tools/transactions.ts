@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PAYMENT_SORTS, SORT_ORDERS } from "$lib/payments-types";
 import { assignCategory } from "$lib/server/categories";
 import {
   getTransactionDetail,
@@ -82,7 +83,7 @@ export const transactionTools = [
     name: "list_transactions",
     title: "List payments",
     description:
-      "Lists bank payments (transactions), newest booking date first. Amounts are decimal strings in the payment's currency, signed from the account holder's view: outgoing is negative (\"-12.50\"). Each payment has its account id, category id (null when uncategorized), the owner's note and, when the connection may read bills, the ids of the bills it is allocated to (billIds). Filter by account, category, date range, free text, uncategorized and, with bills:read, unmatched (no bill allocated). Use the ids with get_transaction, update_transactions, allocate_payment. A connection limited to some accounts or categories only sees payments inside them.",
+      "Lists bank payments (transactions), newest booking date first unless sorted by sort/order. Amounts are decimal strings in the payment's currency, signed from the account holder's view: outgoing is negative (\"-12.50\"). Each payment has its account id, category id (null when uncategorized), the owner's note and, when the connection may read bills, the ids of the bills it is allocated to (billIds). Filter by account, category, date range, free text, uncategorized and, with bills:read, unmatched (no bill allocated). Use the ids with get_transaction, update_transactions, allocate_payment. A connection limited to some accounts or categories only sees payments inside them.",
     scopes: ["transactions:read"],
     annotations: { readOnlyHint: true },
     input: {
@@ -117,9 +118,27 @@ export const transactionTools = [
         .describe(
           "true: only payments no bill is allocated to; false: only allocated ones.",
         ),
+      sort: z
+        .enum(PAYMENT_SORTS)
+        .optional()
+        .describe(
+          "Order by date (default), amount, counterparty or account (account needs the accounts:read permission). Keep the same sort and order while paging with the cursor.",
+        ),
+      order: z
+        .enum(SORT_ORDERS)
+        .optional()
+        .describe(
+          "asc or desc. Default desc for date and amount, asc for counterparty and account.",
+        ),
       ...pagingInput,
     },
     run: async (ctx, args) => {
+      if (args.sort === "account" && !holds(ctx, "accounts:read")) {
+        throw new LedgerError(
+          "invalid",
+          "Sorting by account needs the accounts:read permission.",
+        );
+      }
       if (args.unmatched !== undefined && !holds(ctx, "bills:read")) {
         throw new LedgerError(
           "invalid",
@@ -134,6 +153,8 @@ export const transactionTools = [
         categoryId: args.categoryId,
         accountId: args.accountId,
         q: args.q,
+        sort: args.sort,
+        order: args.order,
         uncategorized:
           args.uncategorized === undefined
             ? undefined

@@ -45,13 +45,14 @@ curl -sS -H "Authorization: Bearer $TOKEN" "$KEPT/api/external/v1/me"
 | `bills:read`        | `GET /bills`, `GET /bills/{id}`, `GET /bills/{id}/links`                            |
 | `transactions:read` | `GET /transactions`, `GET /transactions/{id}`, `GET /transactions/{id}/links`       |
 | `recurring:read`    | `GET /recurring-series`                                                             |
+| `forecast:read`     | `GET /payments/upcoming`                                                            |
 | `categories:read`   | `GET /categories`                                                                   |
 | `accounts:read`     | `GET /accounts`                                                                     |
 | `links:write`       | `POST /bills/{id}/links`, `POST /transactions/{id}/links`, `DELETE /links/{linkId}` |
 
 `GET /me` needs a valid token but no scope. A token without the scope an endpoint needs gets `403`.
 
-Further permissions (`balances:read`, `budgets:read`, `forecast:read`, `investments:read`,
+Further permissions (`balances:read`, `budgets:read`, `investments:read`,
 `pillar3a:read`, `taxes:read`, `changes:read`, `bills:write`, `matches:write`, `transactions:write`,
 `categories:write`, `changes:revert`) belong to the [MCP server](mcp.md); no endpoint here uses them.
 A token may hold them and use this API with the permissions above.
@@ -174,7 +175,15 @@ Query: `from`, `to` (booking date, `YYYY-MM-DD`, inclusive), `categoryId`, `acco
 (case-insensitive text in description or counterparty name, up to 100 characters),
 `uncategorized` (`true`: only payments without a category, `false`: only with one), `unmatched`
 (`true`: only payments no bill is allocated to, `false`: only allocated ones), `updatedSince`,
-`cursor`, `limit`. Newest booking date first.
+`cursor`, `limit`, `sort`, `order`. Newest booking date first unless sorted.
+
+`sort` is `date` (default), `amount`, `counterparty` or `account` and `order` is `asc` or `desc`
+(default `desc` for `date` and `amount`, `asc` for `counterparty` and `account`). Every sort ends
+in a fixed tie-break (booking date newest first, insertion order, id), so a page never repeats or
+skips a row. Names sort case-insensitively and a payment without counterparty sorts last. Sorting
+by `account` orders by account name, so it needs the `accounts:read` permission (`403`
+otherwise). Keep the same `sort` and `order` while following `nextCursor`: for `date` the cursor is
+a keyset, for the other sorts an offset (a payment added in between can shift a page).
 
 ```json
 {
@@ -196,6 +205,41 @@ Query: `from`, `to` (booking date, `YYYY-MM-DD`, inclusive), `categoryId`, `acco
 allocated to a bill (removing an allocation does not move it). The counterparty's IBAN, references and
 notes are never part of the API. With a category-restricted token, `categoryId` must be one of its
 categories (anything else returns an empty list).
+
+### `GET /payments/upcoming`
+
+Payments that are expected but not booked yet, soonest first: open bills with a due date and an
+amount (an overdue bill counts as today) and the planned items of the cash-flow forecast. Needs
+`forecast:read`; bills are only listed with `bills:read` too, account names only with
+`accounts:read`. Like the forecast it is not available to a token limited to accounts or
+categories (`403`).
+
+Query: `days` (horizon from today, 1 to 365, default 90) and `accountId` (only payments expected on
+that account; payments with no account to name are then left out).
+
+```json
+{
+  "from": "2026-10-01",
+  "to": "2026-12-30",
+  "items": [
+    {
+      "date": "2026-10-04",
+      "amount": -8550,
+      "currency": "CHF",
+      "accountId": "…",
+      "accountName": "Main",
+      "source": "bill",
+      "label": "Example Utilities GmbH",
+      "ref": "…"
+    }
+  ]
+}
+```
+
+`amount` is signed minor units (outgoing is negative). `source` is `bill` (`ref` is the bill id)
+or `planned` (`ref` is the planned item id). An item without an account is assigned the default
+payment account of its currency, as the forecast does; `accountId` is `null` when there is none.
+The list is not paged.
 
 ### `GET /categories`
 

@@ -8,6 +8,7 @@
   import { userPrefersMode, setMode } from "mode-watcher";
   import LayoutDashboardIcon from "@lucide/svelte/icons/layout-dashboard";
   import LandmarkIcon from "@lucide/svelte/icons/landmark";
+  import ListIcon from "@lucide/svelte/icons/list";
   import UploadIcon from "@lucide/svelte/icons/upload";
   import PiggyBankIcon from "@lucide/svelte/icons/piggy-bank";
   import VaultIcon from "@lucide/svelte/icons/vault";
@@ -73,6 +74,7 @@
   const nav: NavItem[] = $derived([
     { href: "/(app)", label: "Dashboard", icon: LayoutDashboardIcon },
     { href: "/(app)/accounts", label: "Accounts", icon: LandmarkIcon },
+    { href: "/(app)/payments", label: "Payments", icon: ListIcon },
     { href: "/(app)/investments", label: "Investments", icon: ChartLineIcon },
     { href: "/(app)/pillar-3a", label: "Pillar 3a", icon: VaultIcon },
     { href: "/(app)/import", label: "Import", icon: UploadIcon },

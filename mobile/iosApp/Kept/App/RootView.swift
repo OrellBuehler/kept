@@ -60,6 +60,7 @@ struct MainView: View {
         case let .accountImports(id): AccountImportsView(id: id)
         case let .bill(id): BillView(id: id)
         case .billNew: BillNewView()
+        case .payments: PaymentsView()
         case .forecast: ForecastView()
         case .recurring: RecurringView()
         case .review: ReviewView()

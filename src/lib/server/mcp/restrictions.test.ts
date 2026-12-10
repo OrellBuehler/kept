@@ -116,6 +116,7 @@ describe("mcp restrictions: which tools a grant gets", () => {
       "get_budgets",
       "get_forecast",
       "list_planned_items",
+      "list_upcoming_payments",
       "get_pillar3a",
       "list_tax_years",
       "get_tax_year",
@@ -158,6 +159,7 @@ describe("mcp restrictions: which tools a grant gets", () => {
       "get_budgets",
       "list_recurring_payments",
       "get_forecast",
+      "list_upcoming_payments",
       "get_pillar3a",
       "get_tax_year",
       "create_category",
@@ -221,6 +223,20 @@ describe("mcp restrictions: an account-restricted connection", () => {
     expect(
       ids((await acc.ok("list_transactions", { limit: 1 })).items),
     ).toEqual([w.t5.id]);
+
+    // Every sort stays inside the restriction, whatever the order.
+    for (const [sort, order, expected] of [
+      ["amount", "asc", [w.t2.id, w.t1.id, w.t5.id]],
+      ["amount", "desc", [w.t5.id, w.t1.id, w.t2.id]],
+      ["counterparty", undefined, [w.t5.id, w.t2.id, w.t1.id]],
+      ["account", undefined, [w.t5.id, w.t2.id, w.t1.id]],
+      ["date", "asc", [w.t1.id, w.t2.id, w.t5.id]],
+    ] as const) {
+      expect(
+        ids((await acc.ok("list_transactions", { sort, order })).items),
+        `${sort} ${order}`,
+      ).toEqual(expected);
+    }
 
     const accounts = await acc.ok("list_accounts");
     expect((accounts.items as Rows).map((a) => a.name)).toEqual(["Checking"]);
@@ -572,6 +588,7 @@ describe("mcp restrictions: other users' data", () => {
       "get_pillar3a",
       "list_tax_years",
       "list_planned_items",
+      "list_upcoming_payments",
       "get_net_worth",
     ]) {
       const text = (await full.call(name)).text;
@@ -622,6 +639,7 @@ const UNPROBED: Record<string, string> = {
   list_recurring_payments: "unavailable to any restriction",
   get_forecast: "unavailable to any restriction",
   list_planned_items: "unavailable to any restriction",
+  list_upcoming_payments: "unavailable to any restriction",
   get_pillar3a: "unavailable to any restriction",
   list_tax_years: "unavailable to any restriction",
   get_tax_year: "unavailable to any restriction",

@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="payments_title">Payments</string>
+    <string name="payments_search_placeholder">Counterparty, description, note</string>
+    <string name="payments_filters">Filters</string>
+    <string name="payments_sort">Sort</string>
+    <string name="payments_sort_date">Date</string>
+    <string name="payments_sort_amount">Amount</string>
+    <string name="payments_sort_counterparty">Counterparty</string>
+    <string name="payments_sort_account">Account</string>
+    <string name="payments_order_desc">Descending</string>
+    <string name="payments_order_asc">Ascending</string>
+    <string name="payments_upcoming_title">Upcoming</string>
+    <plurals name="payments_upcoming_text">
+        <item quantity="one">Expected within the next day</item>
+        <item quantity="other">Expected within the next %1$d days</item>
+    </plurals>
+    <string name="payments_upcoming_show_all">Show all %1$d</string>
+    <string name="payments_upcoming_show_less">Show less</string>
+    <string name="payments_expand">Show upcoming payments</string>
+    <string name="payments_collapse">Hide upcoming payments</string>
+    <string name="payments_source_bill">Bill</string>
+    <string name="payments_source_planned">Planned</string>
+    <string name="payments_no_account">No account</string>
+    <plurals name="payments_total_count">
+        <item quantity="one">%1$s · %2$d payment</item>
+        <item quantity="other">%1$s · %2$d payments</item>
+    </plurals>
+    <string name="payments_money_in">Money in</string>
+    <string name="payments_money_out">Money out</string>
+    <string name="payments_totals_note">Transfers between your accounts count on both sides.</string>
+    <string name="payments_no_description">No description</string>
+    <string name="payments_empty_title">No payments yet</string>
+    <string name="payments_empty_text">Import a statement or add transactions to an account and they show up here.</string>
+    <string name="payments_no_match_title">No matching payments</string>
+    <string name="payments_no_match_text">Nothing matches these filters. Try a wider range or clear them.</string>
+    <string name="payments_clear_filters">Clear filters</string>
+    <string name="payments_filter_accounts">Accounts</string>
+    <string name="payments_filter_accounts_hint">None selected means all accounts.</string>
+    <string name="payments_account_archived">%1$s (archived)</string>
+    <string name="payments_filter_direction">Direction</string>
+    <string name="payments_direction_all">Money in and out</string>
+    <string name="payments_direction_in">Money in</string>
+    <string name="payments_direction_out">Money out</string>
+    <string name="payments_filter_category">Category</string>
+    <string name="payments_category_all">All categories</string>
+    <string name="payments_category_uncategorized">Uncategorized</string>
+    <string name="payments_filter_from">From</string>
+    <string name="payments_filter_to">To</string>
+    <string name="payments_filter_min">Min amount</string>
+    <string name="payments_filter_max">Max amount</string>
+    <string name="payments_amount_hint">Money out is negative, for example -50.</string>
+    <string name="payments_apply">Apply</string>
+    <string name="payments_chip_from">From %1$s</string>
+    <string name="payments_chip_to">To %1$s</string>
+    <string name="payments_chip_min">Min %1$s</string>
+    <string name="payments_chip_max">Max %1$s</string>
+    <string name="payments_chip_search">“%1$s”</string>
+    <string name="payments_remove_filter">Remove filter %1$s</string>
+    <string name="payments_previous">Previous</string>
+    <string name="payments_next">Next</string>
+    <string name="payments_range">%1$d–%2$d of %3$d</string>
+    <string name="payments_page_of">Page %1$d of %2$d</string>
+</resources>
