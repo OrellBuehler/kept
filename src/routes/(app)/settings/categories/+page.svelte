@@ -182,7 +182,7 @@
                 toast.success(
                   `Categorized ${categorized} of ${scanned} uncategorized ${scanned === 1 ? "transaction" : "transactions"}.`,
                 );
-                await update({ reset: false });
+                await update({ reset: false, navigate: false });
               } else {
                 toast.error("Something went wrong. Please try again.");
               }

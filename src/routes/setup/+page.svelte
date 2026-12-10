@@ -45,7 +45,7 @@
           }
           pending = true;
           return async ({ update }) => {
-            await update({ reset: false });
+            await update({ reset: false, navigate: false });
             pending = false;
           };
         }}

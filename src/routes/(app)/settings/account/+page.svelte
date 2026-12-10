@@ -79,7 +79,7 @@
           }
           pending = true;
           return async ({ result, update }) => {
-            await update();
+            await update({ navigate: false });
             pending = false;
             if (result.type === "success") {
               newPassword = "";

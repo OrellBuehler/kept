@@ -1,5 +1,44 @@
-import { describe, expect, it } from "vitest";
-import { failureMessage, foldErrors } from "./form-submit";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it, vi } from "vitest";
+import { failureMessage, foldErrors, submitHandler } from "./form-submit";
+
+describe("submitHandler", () => {
+  it("applies a successful result in place instead of navigating to the action", async () => {
+    const update = vi.fn(() => Promise.resolve());
+    const after = await submitHandler({
+      setPending: () => {},
+      setErrors: () => {},
+    })({} as never);
+    await (after as (input: unknown) => Promise<void>)({
+      result: { type: "success", status: 200 },
+      update,
+    });
+    expect(update).toHaveBeenCalledWith({ reset: false, navigate: false });
+  });
+
+  it("is how every form updates: no update() call may navigate", () => {
+    const offenders: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const path = join(dir, entry.name);
+        if (entry.isDirectory()) walk(path);
+        else if (
+          /\.(svelte|ts)$/.test(entry.name) &&
+          !/\.test\.ts$/.test(path)
+        ) {
+          for (const call of readFileSync(path, "utf8").matchAll(
+            /await update\(([^()]*)\)/g,
+          )) {
+            if (!call[1]!.includes("navigate: false")) offenders.push(path);
+          }
+        }
+      }
+    };
+    walk("src");
+    expect(offenders).toEqual([]);
+  });
+});
 
 describe("foldErrors", () => {
   it("returns errors unchanged without knownFields", () => {

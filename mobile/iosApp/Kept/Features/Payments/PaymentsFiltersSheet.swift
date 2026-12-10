@@ -6,7 +6,7 @@ struct PaymentsFiltersSheet: View {
     let onApply: ([String: String]) -> Void
 
     @Environment(\.dismiss) private var dismiss
-    @State private var account: String
+    @State private var accounts: Set<String>
     @State private var direction: String
     @State private var category: String
     @State private var from: String
@@ -18,7 +18,7 @@ struct PaymentsFiltersSheet: View {
         self.page = page
         self.onApply = onApply
         let filters = page.filters
-        _account = State(initialValue: filters.account.first ?? "")
+        _accounts = State(initialValue: Set(filters.account))
         _direction = State(initialValue: filters.direction)
         _category = State(initialValue: PaymentsLogic.categorySelection(filters))
         _from = State(initialValue: filters.from)
@@ -59,15 +59,38 @@ struct PaymentsFiltersSheet: View {
     }
 
     private var accountSection: some View {
-        Section("Account") {
-            Picker("Account", selection: $account) {
-                Text("All accounts").tag("")
-                ForEach(page.accounts) { item in
-                    Text(PaymentsLogic.accountLabel(item)).tag(item.id)
+        Section("Accounts") {
+            Button {
+                accounts = []
+            } label: {
+                checkRow("All accounts", selected: accounts.isEmpty)
+            }
+            ForEach(page.accounts) { item in
+                Button {
+                    toggle(item.id)
+                } label: {
+                    checkRow(PaymentsLogic.accountLabel(item), selected: accounts.contains(item.id))
                 }
             }
-            .pickerStyle(.menu)
             FieldError(errorText("account"))
+        }
+    }
+
+    private func checkRow(_ title: String, selected: Bool) -> some View {
+        HStack {
+            Text(title).foregroundStyle(Color.primary)
+            Spacer()
+            if selected {
+                Image(systemName: "checkmark").foregroundStyle(Color.accentColor)
+            }
+        }
+    }
+
+    private func toggle(_ id: String) {
+        if accounts.contains(id) {
+            accounts.remove(id)
+        } else {
+            accounts.insert(id)
         }
     }
 
@@ -120,7 +143,7 @@ struct PaymentsFiltersSheet: View {
 
     private var changes: [String: String] {
         var result: [String: String] = [
-            "account": account,
+            "account": PaymentsLogic.accountQuery(selected: accounts, order: page.accounts.map { $0.id }),
             "direction": direction == "all" ? "" : direction,
             "from": from,
             "to": to,

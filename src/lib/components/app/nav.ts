@@ -3,6 +3,7 @@ import type { Component } from "svelte";
 export type NavHref =
   | "/(app)"
   | "/(app)/accounts"
+  | "/(app)/payments"
   | "/(app)/investments"
   | "/(app)/pillar-3a"
   | "/(app)/import"

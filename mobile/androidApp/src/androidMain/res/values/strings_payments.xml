@@ -28,6 +28,7 @@
     </plurals>
     <string name="payments_money_in">Money in</string>
     <string name="payments_money_out">Money out</string>
+    <string name="payments_totals_note">Transfers between your accounts count on both sides.</string>
     <string name="payments_no_description">No description</string>
     <string name="payments_empty_title">No payments yet</string>
     <string name="payments_empty_text">Import a statement or add transactions to an account and they show up here.</string>
