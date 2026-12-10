@@ -281,6 +281,13 @@
       "when": 1796856540588,
       "tag": "0039_jittery_zombie",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "6",
+      "when": 1796859294289,
+      "tag": "0040_good_human_robot",
+      "breakpoints": true
     }
   ]
 }

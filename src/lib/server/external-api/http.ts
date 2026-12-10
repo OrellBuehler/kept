@@ -4,6 +4,11 @@ import type { ApiScope } from "$lib/api-tokens";
 import type { ApiTokenAuth } from "$lib/server/auth/api-tokens";
 import { grantFromApiToken, type Grant } from "$lib/server/auth/grant";
 import { LedgerError } from "$lib/server/ledger/errors";
+import {
+  API_REDACTIONS,
+  HiddenFieldError,
+  redactResult,
+} from "$lib/server/redaction";
 
 export const DEFAULT_LIMIT = 50;
 export const MAX_LIMIT = 200;
@@ -39,10 +44,15 @@ function errorResponse(status: number, message: string): Response {
  * request, this re-checks that a token is present (a handler never trusts
  * `locals.user`), enforces the scope, and answers every failure as
  * `{ "message": … }`. Anything unexpected is rethrown for `handleError`.
+ *
+ * `redaction` names the endpoint in `API_REDACTIONS`: a token that must not
+ * see some groups of fields gets them left out of the JSON answer (and a
+ * top-level `hidden` list). A hidden-field refusal is a 403.
  */
 export function apiEndpoint(
   scope: ApiScope | null,
   fn: (ctx: ApiContext) => Promise<unknown>,
+  redaction: keyof typeof API_REDACTIONS,
 ): (event: RequestEvent) => Promise<Response> {
   return async (event) => {
     const token = event.locals.apiToken;
@@ -59,10 +69,17 @@ export function apiEndpoint(
         userId: token.userId,
         url: event.url,
       });
-      return result instanceof Response ? result : json(result);
+      return result instanceof Response
+        ? result
+        : json(
+            redactResult(API_REDACTIONS, redaction, result, grant.hiddenFields),
+          );
     } catch (err) {
       if (err instanceof ApiError)
         return errorResponse(err.status, err.message);
+      if (err instanceof HiddenFieldError) {
+        return errorResponse(403, err.message);
+      }
       if (err instanceof LedgerError) {
         const status =
           err.code === "not_found" ? 404 : err.code === "conflict" ? 409 : 400;

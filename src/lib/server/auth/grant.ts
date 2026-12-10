@@ -1,4 +1,10 @@
-import { IMPLIED_SCOPES, scopeConflicts, type ApiScope } from "$lib/api-tokens";
+import {
+  HIDDEN_FIELDS,
+  IMPLIED_SCOPES,
+  scopeConflicts,
+  type ApiScope,
+  type HiddenField,
+} from "$lib/api-tokens";
 import type { Actor } from "$lib/server/audit/context";
 import type { Visibility } from "$lib/server/ledger/visibility";
 
@@ -21,6 +27,8 @@ export interface CredentialAuth {
   scopes: readonly ApiScope[];
   categoryIds: string[] | null;
   accountIds: string[] | null;
+  /** Null or left out: nothing is hidden. */
+  hiddenFields?: readonly HiddenField[] | null;
 }
 
 export interface Grant extends Visibility {
@@ -30,6 +38,8 @@ export interface Grant extends Visibility {
   /** A display snapshot of the credential's name, for the change log. */
   readonly name: string;
   readonly scopes: readonly ApiScope[];
+  /** Groups of fields this credential must never receive; always set, empty when none. */
+  readonly hiddenFields: readonly HiddenField[];
 }
 
 /**
@@ -39,10 +49,14 @@ export interface Grant extends Visibility {
  */
 function grantFrom(kind: CredentialKind, credential: CredentialAuth): Grant {
   const accountIds = credential.accountIds ?? null;
+  const hiddenFields = HIDDEN_FIELDS.filter((f) =>
+    credential.hiddenFields?.includes(f),
+  );
   const refused = new Set(
     scopeConflicts(credential.scopes, {
       categoryIds: credential.categoryIds,
       accountIds,
+      hiddenFields,
     }).map((c) => c.scope),
   );
   const scopes = new Set<ApiScope>();
@@ -58,6 +72,7 @@ function grantFrom(kind: CredentialKind, credential: CredentialAuth): Grant {
     scopes: [...scopes],
     categoryIds: credential.categoryIds,
     accountIds,
+    hiddenFields,
   };
 }
 

@@ -209,6 +209,7 @@ describe("external API: access", () => {
         scopes: ["bills:read"],
         categoryIds: [cat.id],
         accountIds: null,
+        hiddenFields: [],
       },
     });
   });

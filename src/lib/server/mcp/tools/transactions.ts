@@ -105,7 +105,9 @@ export const transactionTools = [
         .string()
         .max(100)
         .optional()
-        .describe("Text in the description or counterparty."),
+        .describe(
+          "Text in the description or counterparty (only the fields the owner does not hide).",
+        ),
       uncategorized: z
         .boolean()
         .optional()
@@ -122,7 +124,7 @@ export const transactionTools = [
         .enum(PAYMENT_SORTS)
         .optional()
         .describe(
-          "Order by date (default), amount, counterparty or account (account needs the accounts:read permission). Keep the same sort and order while paging with the cursor.",
+          "Order by date (default), amount, counterparty or account (account needs the accounts:read permission; amount and counterparty are refused when the owner hides amounts or counterparties from this connection). Keep the same sort and order while paging with the cursor.",
         ),
       order: z
         .enum(SORT_ORDERS)

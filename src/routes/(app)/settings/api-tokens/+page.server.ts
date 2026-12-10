@@ -6,7 +6,9 @@ import {
   createApiToken,
   createApiTokenSchema,
   listApiTokens,
+  hiddenFieldsSchema,
   revokeApiToken,
+  updateApiTokenHiddenFields,
 } from "$lib/server/auth/api-tokens";
 import { requireUser } from "$lib/server/auth/guards";
 import {
@@ -24,6 +26,7 @@ import {
   listConnections,
   renameConnection,
   revokeConnection,
+  updateConnectionHiddenFields,
 } from "$lib/server/oauth/connections";
 import type { Actions, PageServerLoad } from "./$types";
 
@@ -76,6 +79,7 @@ export const actions: Actions = {
       scopes: form.getAll("scope"),
       categoryIds: restrict ? categoryIds : null,
       accountIds: restrictAccounts ? accountIds : null,
+      hiddenFields: form.getAll("hidden").filter((v) => typeof v === "string"),
       expiresAt: expires.success ? expires.data : null,
     });
 
@@ -114,6 +118,46 @@ export const actions: Actions = {
       return { revoked: true as const };
     } catch (err) {
       return ledgerFailure("revoke", err);
+    }
+  },
+
+  updateHidden: async ({ locals, request }) => {
+    const user = requireUser(locals);
+    const form = await request.formData();
+    const parsed = parseForm(idFormSchema("tokenId"), form);
+    const hidden = hiddenFieldsSchema.safeParse(form.getAll("hidden"));
+    if (!parsed.ok || !hidden.success) {
+      return fail(400, { errors: { form: ["Choose from the list."] } });
+    }
+    try {
+      await updateApiTokenHiddenFields(
+        user.id,
+        parsed.data.tokenId,
+        hidden.data,
+      );
+      return { updatedHidden: true as const };
+    } catch (err) {
+      return ledgerFailure("updateHidden", err);
+    }
+  },
+
+  updateConnectionHidden: async ({ locals, request }) => {
+    const user = requireUser(locals);
+    const form = await request.formData();
+    const parsed = parseForm(idFormSchema("connectionId"), form);
+    const hidden = hiddenFieldsSchema.safeParse(form.getAll("hidden"));
+    if (!parsed.ok || !hidden.success) {
+      return fail(400, { errors: { form: ["Choose from the list."] } });
+    }
+    try {
+      await updateConnectionHiddenFields(
+        user.id,
+        parsed.data.connectionId,
+        hidden.data,
+      );
+      return { updatedConnectionHidden: true as const };
+    } catch (err) {
+      return ledgerFailure("updateConnectionHidden", err);
     }
   },
 

@@ -39,6 +39,7 @@ describe("verifying an access token", () => {
         scopes: ["bills:read"],
         categoryIds: null,
         accountIds: null,
+        hiddenFields: [],
       },
     });
   });
@@ -152,6 +153,7 @@ describe("managing connections", () => {
       scopes: ["bills:read"],
       categoryIds: null,
       accountIds: null,
+      hiddenFields: [],
       revokedAt: null,
       expiresAt: null,
       lastUsedAt: null,

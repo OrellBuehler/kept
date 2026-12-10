@@ -7,4 +7,5 @@ export const DELETE = apiEndpoint(
     await deleteLink(userId, event.params.linkId ?? "", grant);
     return new Response(null, { status: 204 });
   },
+  "DELETE /links/[linkId]",
 );

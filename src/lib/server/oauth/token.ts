@@ -257,6 +257,7 @@ export async function exchangeAuthorizationCode(
               scopes: row.scopes,
               categoryIds: row.categoryIds,
               accountIds: row.accountIds,
+              hiddenFields: row.hiddenFields,
               resource: row.resource,
               expiresAt: row.connectionExpiresAt,
             })

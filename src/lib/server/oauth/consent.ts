@@ -3,6 +3,7 @@ import type { ApiScope } from "$lib/api-tokens";
 import {
   accountIdsSchema,
   categoryIdsSchema,
+  hiddenFieldsSchema,
   refuseScopeConflicts,
   scopesSchema,
 } from "$lib/server/auth/api-tokens";
@@ -21,6 +22,7 @@ export const consentAccessSchema = z
     }),
     categoryIds: categoryIdsSchema,
     accountIds: accountIdsSchema,
+    hiddenFields: hiddenFieldsSchema,
     expiresAt: z.date().nullable(),
   })
   .superRefine(refuseScopeConflicts);

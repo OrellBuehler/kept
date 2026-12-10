@@ -6,4 +6,5 @@ export const GET = apiEndpoint(
   "transactions:read",
   ({ event, userId, grant, url }) =>
     getTransactionDto(userId, grant, event.params.id ?? "", publicOrigin(url)),
+  "GET /transactions/[id]",
 );

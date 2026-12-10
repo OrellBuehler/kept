@@ -106,6 +106,7 @@ describe("tool registry", () => {
       scopes,
       categoryIds: null,
       accountIds: null,
+      hiddenFields: [] as never[],
     });
     const bills = TOOLS.find((t) => t.name === "list_bills")!;
     expect(toolAvailable(bills, grant(["bills:read"]))).toBe(true);

@@ -113,6 +113,7 @@ describe("external API: account restriction", () => {
       scopes: ["bills:read"],
       categoryIds: null,
       accountIds: [w.checking.id],
+      hiddenFields: [],
     });
   });
 

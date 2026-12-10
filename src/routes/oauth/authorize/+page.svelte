@@ -2,6 +2,7 @@
   import { enhance } from "$app/forms";
   import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert";
   import ShieldCheckIcon from "@lucide/svelte/icons/shield-check";
+  import type { HiddenField } from "$lib/api-tokens";
   import { formError } from "$lib/form-errors";
   import { foldErrors } from "$lib/form-submit";
   import AccessFields from "$lib/components/app/access-fields.svelte";
@@ -21,6 +22,7 @@
     "scopes",
     "categoryIds",
     "accountIds",
+    "hiddenFields",
     "expires",
     "adminPassword",
     "adminCode",
@@ -33,6 +35,7 @@
   let categoryIds = $state<string[]>([]);
   let restrictAccounts = $state(false);
   let accountIds = $state<string[]>([]);
+  let hiddenFields = $state<HiddenField[]>([]);
   let granted = $state<string[]>([]);
   let pending = $state(false);
   let errors = $state<Record<string, string[]>>({});
@@ -188,6 +191,7 @@
               bind:categoryIds
               bind:restrictAccounts
               bind:accountIds
+              bind:hiddenFields
               bind:granted
             />
 

@@ -211,6 +211,7 @@ export async function connect(
     scopes?: readonly ApiScope[];
     categoryIds?: string[];
     accountIds?: string[];
+    hiddenFields?: string[];
     expires?: string;
     name?: string;
     password?: string;
@@ -237,6 +238,7 @@ export async function connect(
     form.restrictAccounts = "on";
     form.accountId = opts.accountIds;
   }
+  if (opts.hiddenFields) form.hidden = opts.hiddenFields;
   if (opts.expires) form.expires = opts.expires;
   if (opts.password) form.adminPassword = opts.password;
   const approved = await consentAction("approve", user, consent, form);

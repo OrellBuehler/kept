@@ -1,4 +1,4 @@
-import type { ApiScope } from "$lib/api-tokens";
+import type { ApiScope, HiddenField } from "$lib/api-tokens";
 import { createApiToken, type ApiTokenInfo } from "$lib/server/auth/api-tokens";
 import { createTestEvent } from "./event";
 import { handle } from "../../hooks.server";
@@ -116,6 +116,7 @@ export async function seedToken(
   over: {
     categoryIds?: string[] | null;
     accountIds?: string[] | null;
+    hiddenFields?: readonly HiddenField[];
     expiresAt?: Date | null;
     name?: string;
   } = {},
@@ -125,6 +126,7 @@ export async function seedToken(
     scopes: [...scopes],
     categoryIds: over.categoryIds ?? null,
     accountIds: over.accountIds ?? null,
+    hiddenFields: over.hiddenFields ?? null,
     expiresAt: over.expiresAt ?? null,
   });
 }

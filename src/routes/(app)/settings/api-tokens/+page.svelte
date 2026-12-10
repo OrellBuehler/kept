@@ -4,6 +4,8 @@
   import PlusIcon from "@lucide/svelte/icons/plus";
   import BanIcon from "@lucide/svelte/icons/ban";
   import PencilIcon from "@lucide/svelte/icons/pencil";
+  import EyeOffIcon from "@lucide/svelte/icons/eye-off";
+  import { HIDDEN_FIELD_LABELS, type HiddenField } from "$lib/api-tokens";
   import { categoryLabel } from "$lib/category-types";
   import {
     fieldErrors,
@@ -14,6 +16,7 @@
   import { submitHandler } from "$lib/form-submit";
   import { usePreferences } from "$lib/preferences.svelte";
   import AccessFields from "$lib/components/app/access-fields.svelte";
+  import HiddenFieldsFieldset from "$lib/components/app/hidden-fields.svelte";
   import * as Card from "$lib/components/ui/card/index.js";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import * as Field from "$lib/components/ui/field/index.js";
@@ -44,6 +47,7 @@
   let categoryIds = $state<string[]>([]);
   let restrictAccounts = $state(false);
   let accountIds = $state<string[]>([]);
+  let hiddenFields = $state<HiddenField[]>([]);
   let secret = $state<{ name: string; token: string } | null>(null);
   let revokeTarget = $state<Token | null>(null);
   let revokeOpen = $state(false);
@@ -53,6 +57,16 @@
   let renameOpen = $state(false);
   let renamePending = $state(false);
   let renameErrors = $state<NonNullable<FormErrors>>({});
+  let hiddenTarget = $state<{
+    kind: "token" | "connection";
+    id: string;
+    name: string;
+    scopes: string[];
+  } | null>(null);
+  let hiddenOpen = $state(false);
+  let hiddenPending = $state(false);
+  let hiddenErrors = $state<NonNullable<FormErrors>>({});
+  let hiddenChoice = $state<HiddenField[]>([]);
 
   const names = $derived(
     new Map(
@@ -95,7 +109,23 @@
     categoryIds = [];
     restrictAccounts = false;
     accountIds = [];
+    hiddenFields = [];
     createOpen = true;
+  }
+
+  function openHidden(
+    kind: "token" | "connection",
+    credential: Token | Connection,
+  ) {
+    hiddenErrors = {};
+    hiddenTarget = {
+      kind,
+      id: credential.id,
+      name: credential.name,
+      scopes: credential.scopes,
+    };
+    hiddenChoice = [...credential.hiddenFields];
+    hiddenOpen = true;
   }
 </script>
 
@@ -167,18 +197,28 @@
                   </code>
                 </div>
                 {#if status === "active"}
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    class="text-destructive"
-                    onclick={() => {
-                      revokeTarget = token;
-                      revokeOpen = true;
-                    }}
-                  >
-                    <BanIcon /> Revoke
-                  </Button>
+                  <div class="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onclick={() => openHidden("token", token)}
+                    >
+                      <EyeOffIcon /> What it must not see
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      class="text-destructive"
+                      onclick={() => {
+                        revokeTarget = token;
+                        revokeOpen = true;
+                      }}
+                    >
+                      <BanIcon /> Revoke
+                    </Button>
+                  </div>
                 {/if}
               </div>
               <a
@@ -216,6 +256,18 @@
                     {token.accountIds
                       .map((id) => accountNames.get(id) ?? "Deleted account")
                       .join(", ")}
+                  {/if}
+                </dd>
+                <dt class="text-muted-foreground">Must not see</dt>
+                <dd class="flex flex-wrap gap-1">
+                  {#if token.hiddenFields.length === 0}
+                    Nothing hidden
+                  {:else}
+                    {#each token.hiddenFields as field (field)}
+                      <Badge variant="secondary">
+                        {HIDDEN_FIELD_LABELS[field].title}
+                      </Badge>
+                    {/each}
                   {/if}
                 </dd>
                 <dt class="text-muted-foreground">Last used</dt>
@@ -304,6 +356,14 @@
                       type="button"
                       variant="outline"
                       size="sm"
+                      onclick={() => openHidden("connection", connection)}
+                    >
+                      <EyeOffIcon /> What it must not see
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
                       class="text-destructive"
                       onclick={() => {
                         revokeConnection = connection;
@@ -352,6 +412,18 @@
                     {connection.accountIds
                       .map((id) => accountNames.get(id) ?? "Deleted account")
                       .join(", ")}
+                  {/if}
+                </dd>
+                <dt class="text-muted-foreground">Must not see</dt>
+                <dd class="flex flex-wrap gap-1">
+                  {#if connection.hiddenFields.length === 0}
+                    Nothing hidden
+                  {:else}
+                    {#each connection.hiddenFields as field (field)}
+                      <Badge variant="secondary">
+                        {HIDDEN_FIELD_LABELS[field].title}
+                      </Badge>
+                    {/each}
                   {/if}
                 </dd>
                 <dt class="text-muted-foreground">Last used</dt>
@@ -404,6 +476,7 @@
           "scopes",
           "categoryIds",
           "accountIds",
+          "hiddenFields",
           "expires",
           "adminPassword",
           "adminCode",
@@ -447,6 +520,7 @@
           bind:categoryIds
           bind:restrictAccounts
           bind:accountIds
+          bind:hiddenFields
         />
 
         <AdminConfirmFields
@@ -466,6 +540,61 @@
         </Button>
         <Button type="submit" disabled={pending}>
           {#if pending}<Spinner />Creating…{:else}Create token{/if}
+        </Button>
+      </Dialog.Footer>
+    </form>
+  </Dialog.Content>
+</Dialog.Root>
+
+<Dialog.Root bind:open={hiddenOpen}>
+  <Dialog.Content class="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+    <Dialog.Header>
+      <Dialog.Title>
+        What "{hiddenTarget?.name ?? ""}" must not see
+      </Dialog.Title>
+      <Dialog.Description>
+        Takes effect on its next request. To change its permissions, create a
+        new one.
+      </Dialog.Description>
+    </Dialog.Header>
+    <form
+      method="POST"
+      action={hiddenTarget?.kind === "connection"
+        ? "?/updateConnectionHidden"
+        : "?/updateHidden"}
+      class="grid gap-4"
+      use:enhance={submitHandler({
+        setPending: (v) => (hiddenPending = v),
+        setErrors: (e) => (hiddenErrors = e),
+        knownFields: ["hiddenFields"],
+        successMessage: "Saved.",
+        onSuccess: () => (hiddenOpen = false),
+      })}
+    >
+      <FormAlert message={formError(hiddenErrors)} />
+      <input
+        type="hidden"
+        name={hiddenTarget?.kind === "connection" ? "connectionId" : "tokenId"}
+        value={hiddenTarget?.id ?? ""}
+      />
+      <HiddenFieldsFieldset
+        idPrefix="{uid}-edit"
+        bind:hiddenFields={hiddenChoice}
+        scopes={hiddenTarget?.scopes ?? []}
+        scopeConflicts={data.scopeConflicts}
+        errors={hiddenErrors}
+        lockConflicts
+      />
+      <Dialog.Footer>
+        <Button
+          type="button"
+          variant="outline"
+          onclick={() => (hiddenOpen = false)}
+        >
+          Cancel
+        </Button>
+        <Button type="submit" disabled={hiddenPending}>
+          {#if hiddenPending}<Spinner />Saving…{:else}Save{/if}
         </Button>
       </Dialog.Footer>
     </form>

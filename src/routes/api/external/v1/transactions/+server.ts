@@ -13,4 +13,5 @@ export const GET = apiEndpoint(
     assertSortAllowed(grant, query);
     return listTransactionDtos(userId, grant, query, publicOrigin(url));
   },
+  "GET /transactions",
 );

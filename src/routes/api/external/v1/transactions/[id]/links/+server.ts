@@ -13,6 +13,7 @@ export const GET = apiEndpoint(
     await assertLinkable(userId, "transaction", id, grant);
     return { items: await listLinks(userId, "transaction", id) };
   },
+  "GET /transactions/[id]/links",
 );
 
 export const POST = apiEndpoint(
@@ -24,4 +25,5 @@ export const POST = apiEndpoint(
     const { link, created } = await createLink(userId, "transaction", id, body);
     return Response.json(link, { status: created ? 201 : 200 });
   },
+  "POST /transactions/[id]/links",
 );

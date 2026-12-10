@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { HiddenField } from "$lib/api-tokens";
 import { parseAmount, type Minor } from "$lib/money";
 import type { BillWithStatus } from "./status";
 
@@ -106,24 +107,57 @@ function bySortKey(a: BillWithStatus, b: BillWithStatus): number {
  * no tool shows (the message, the reference, the IBAN) would let a caller
  * recover them by guessing prefixes.
  */
+/** Whether any text field of a bill can be searched at all with these groups hidden. */
+export function billTextSearchable(
+  hidden: readonly HiddenField[],
+  returnedFieldsOnly: boolean,
+): boolean {
+  const has = (g: HiddenField) => hidden.includes(g);
+  return (
+    !has("amounts") ||
+    !has("counterparties") ||
+    !has("account_numbers") ||
+    !has("notes") ||
+    (!returnedFieldsOnly && !has("descriptions"))
+  );
+}
+
+/**
+ * `hidden` takes the groups a credential must not see out of the search: a
+ * search that matched a hidden field would confirm guesses at it.
+ */
 export function filterBills(
   views: readonly BillWithStatus[],
   { q, status }: { q: string; status: BillListStatus },
-  options: { returnedFieldsOnly?: boolean } = {},
+  options: {
+    returnedFieldsOnly?: boolean;
+    hidden?: readonly HiddenField[];
+  } = {},
 ): BillWithStatus[] {
   const text = q.trim().toLowerCase();
   const compact = stripSpaces(q);
-  const amount = text ? parseQueryAmount(text) : null;
+  const hidden = options.hidden ?? [];
+  const amount =
+    text && !hidden.includes("amounts") ? parseQueryAmount(text) : null;
   const matchesText = (v: BillWithStatus): boolean => {
     if (!text) return true;
     if (amount !== null && v.amount === amount) return true;
-    const fields = options.returnedFieldsOnly
-      ? [v.creditorName, v.invoiceNumber, v.notes]
-      : [v.creditorName, v.invoiceNumber, v.message, v.notes];
+    const fields = [
+      hidden.includes("counterparties") ? null : v.creditorName,
+      hidden.includes("account_numbers") ? null : v.invoiceNumber,
+      options.returnedFieldsOnly || hidden.includes("descriptions")
+        ? null
+        : v.message,
+      hidden.includes("notes") ? null : v.notes,
+    ];
     for (const field of fields) {
       if (field && field.toLowerCase().includes(text)) return true;
     }
-    if (!options.returnedFieldsOnly && compact.length >= MIN_COMPACT_MATCH) {
+    if (
+      !options.returnedFieldsOnly &&
+      !hidden.includes("account_numbers") &&
+      compact.length >= MIN_COMPACT_MATCH
+    ) {
       for (const field of [v.reference, v.creditorIban]) {
         if (field && stripSpaces(field).includes(compact)) return true;
       }

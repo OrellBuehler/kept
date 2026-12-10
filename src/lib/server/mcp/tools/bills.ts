@@ -168,7 +168,7 @@ export const billTools = [
         parsed,
         ctx.origin,
         ctx.today,
-        { returnedFieldsOnly: true },
+        { returnedFieldsOnly: true, visibility: ctx.grant },
       );
       return { items: page.items.map(billOut), nextCursor: page.nextCursor };
     },
