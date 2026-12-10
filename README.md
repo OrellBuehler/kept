@@ -1,54 +1,153 @@
-<p align="center"><img src="static/brand/kept-lockup.svg" alt="Kept" height="64"></p>
+<div align="center">
 
-<p align="center"><a href="https://orellbuehler.github.io/kept/"><strong>Product page →</strong></a></p>
+<img src="static/icon-512.png" alt="Kept app icon" width="112" height="112">
 
-Self-hosted personal finance. Import your accounts, match bills to payments and keep a balance
-history — on your own server, in a single SQLite file by default (PostgreSQL optional).
+# Kept
+
+### Your money, on your server.
+
+Self-hosted personal finance for **web, iPhone and Android**: import your bank statements, match
+bills to the payments that settled them, and keep budgets, investments, taxes and net worth in one
+place you run yourself.
+
+**[Product page](https://orellbuehler.github.io/kept/) · [Run it](#run-it) · [App Store](https://apps.apple.com/app/id6837830860) · [Android beta](#android-and-ios-apps)**
+
+[![Release](https://img.shields.io/github/v/release/OrellBuehler/kept?style=flat-square&color=16806a)](https://github.com/OrellBuehler/kept/releases)
+[![Quality](https://img.shields.io/github/actions/workflow/status/OrellBuehler/kept/quality.yml?branch=main&style=flat-square&label=quality)](https://github.com/OrellBuehler/kept/actions/workflows/quality.yml)
+[![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial-lightgrey?style=flat-square)](LICENSE)
+[![Docker](https://img.shields.io/badge/docker-ghcr.io-2496ed?style=flat-square&logo=docker&logoColor=white)](https://github.com/OrellBuehler/kept/pkgs/container/kept)
+[![iOS](https://img.shields.io/badge/iOS-App%20Store-000000?style=flat-square&logo=apple&logoColor=white)](https://apps.apple.com/app/id6837830860)
+[![Android](https://img.shields.io/badge/Android-Play%20beta-3ddc84?style=flat-square&logo=android&logoColor=white)](#android-and-ios-apps)
+
+<img src="docs/assets/showcase.png" alt="Kept on the iPhone: overview, budgets, forecast and investments" width="900">
+
+</div>
+
+---
+
+## Get it
+
+|                |                                                                                                                                                                                                                                                               |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 🖥️ **Server**  | One container: `ghcr.io/orellbuehler/kept` — SQLite and local files by default, PostgreSQL and S3 when you want them. See [Run it](#run-it).                                                                                                                  |
+| 🍎 **iPhone**  | **[App Store](https://apps.apple.com/app/id6837830860)** — connect it to your server and sign in                                                                                                                                                              |
+| 🤖 **Android** | **Google Play beta** — join the [kept-test group](https://groups.google.com/g/kept-test), then [become a tester](https://play.google.com/apps/testing/ch.orellbuehler.kept); the APK is also on the [releases](https://github.com/OrellBuehler/kept/releases) |
+
+Free, no account with the developer, no ads, no analytics, no tracking. The apps talk only to the
+server whose address you enter.
+
+## What makes it different
+
+**Your data stays home.** Kept runs on your own server, as one container with one volume. There
+are no bank logins: you import the files you export from your e-banking yourself. Reminders on the
+phone ask your server what is due and notify locally, so nothing passes through a push service.
+
+**Bills, not just transactions.** Upload a PDF or take a photo and Kept reads the Swiss QR-bill.
+Payments are matched to bills by structured reference automatically, by IBAN and amount as a
+suggestion, or by hand — including part payments, overpayments and credit notes awaiting a refund.
+
+**Any bank, no scraping.** ISO 20022 camt.053 and camt.054, SWIFT MT940, and any CSV or Excel
+export through a column mapping you set up once per account. Overlapping files never duplicate
+transactions, a gap in the balance history is pointed out, and every import can be undone.
+
+**An assistant that only sees what you allow.** An [MCP server](docs/mcp.md) lets Claude or any
+MCP client read your bills and payments and, if you allow it, match and categorise them. You choose
+read or write, limit it to some accounts or categories, and can hide amounts, counterparties,
+account numbers, descriptions or notes from it entirely. Every change it makes lands in the change
+log and can be reverted.
+
+**Native apps.** A Kotlin Multiplatform core with Jetpack Compose on Android and SwiftUI on the
+iPhone, covering nearly everything the web app does.
 
 ## Features
 
-- **Accounts** grouped by institution: current, savings, credit card, investment, pension, cash.
-  Accounts you don't import can be tracked with manual balance snapshots.
-- **Shared accounts**: set "my share" (e.g. 50% or 33.33%) on an account you co-own. Imports and
-  transactions keep their full amounts; a "My share" view on the dashboard, net worth chart and
-  report, budgets and category totals counts them at your share (the co-owner needs no account).
-- **Statement import** from ISO 20022 camt.053 statements and camt.054 notifications
-  (`.001.02`/`.04`/`.08` and later), from SWIFT MT940 (UTF-8 or Latin-1, structured `:86:` and
-  SEPA keywords) and from any CSV or Excel export through a column mapping you set up once per
-  account, with a live preview.
-  Re-importing overlapping files never duplicates transactions; Kept warns when a file's opening
-  balance doesn't continue the account's history. Every import can be undone.
-- **Bills**: upload a PDF and Kept reads the Swiss QR-bill (falls back to the text when there is
-  no QR code), or enter a bill by hand. Payments are matched by structured reference
-  automatically, by IBAN and amount as a suggestion, or manually — including bills paid in parts,
-  overpayments and credit notes awaiting a refund.
-- **Categories and budgets**: your own income and expense categories (one level of
-  subcategories), rules that categorize transactions on import (counterparty, description, IBAN,
-  direction) and can be re-run on uncategorized ones, a category you set by hand always wins, and
-  monthly budgets per category showing spent against budget, per currency.
-- **Dashboard**: net worth over time per currency (no currency conversion), this month's income
-  and expenses, overdue and upcoming bills, and accounts whose last import is getting old.
-- **Taxes**: mark transactions and bills with a tax year, enter the lines from the tax office's
-  statement and the assessed total, and see per year what you paid against what they counted —
-  missing lines, amount differences and the remaining balance (amount due or refund).
-- **PDF reports**: account statement, open bills, net worth, tax reconciliation.
-- **Paperless-ngx (optional)**: pull bills from a tag or saved view, write amount, due date,
-  reference and status back to custom fields, and file reports into Paperless.
-- **Notifications**: per user, choose triggers (bill due within N days, bill overdue, monthly
-  budget reaching X%, account not imported for N days) and channels (ntfy, signed webhook, and
-  email for administrators). Checked hourly; each event is sent once. Set up under Settings →
-  Notifications.
-- **External API (optional)**: token-authenticated read access to bills, transactions, categories
-  and recurring payments for companion apps you run, plus links they can attach to bills and
-  transactions. Tokens are scoped, can be limited to categories, expire and are revocable. Set up
-  under Settings → API tokens.
-- **Installable**: add Kept to your home screen or desktop from the browser. Only the app's own
-  static files are cached on the device, so nothing from your accounts is stored there.
-- Local users with an admin who creates the others; every user only sees their own data.
-- Optional two-factor authentication per user: authenticator app (TOTP) and passkeys.
+|                          |                                                                                                                                                                   |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Accounts**             | Grouped by institution: current, savings, credit card, investment, pension, cash. Manual balance snapshots for accounts you don't import. Archive closed ones.    |
+| **Shared accounts**      | Set "my share" (e.g. 50%) on an account you co-own; dashboard, net worth, budgets and reports can count it at your share. The co-owner needs no account.          |
+| **Payments**             | Every payment of every account in one list, with open bills and planned items coming up; filter, sort and total per currency.                                     |
+| **Bills**                | QR-bill and text extraction from PDFs and photos, automatic and suggested matching, part payments, credit notes, documents attached.                              |
+| **Categories & budgets** | Your own categories (one level of subcategories), rules applied on import and re-runnable, monthly budgets per category and currency.                             |
+| **Forecast & recurring** | Where each balance is heading with recurring payments and planned items, low-balance warnings, subscriptions and standing orders detected from your payments.     |
+| **Investments**          | Securities, trades (buy, sell, split), prices entered by hand or fetched, positions and gains. Pillar 3a contributions, limits, portfolios and returns.           |
+| **Taxes**                | Tag payments and bills with a tax year, enter the tax office's statement, and see what you paid against what they counted. Deductions by category.                |
+| **Insights**             | Net worth over time per currency, this month's income and spending, year in review, accounts whose last import is getting old.                                    |
+| **Reports**              | PDF account statement, open bills, net worth and tax reconciliation.                                                                                              |
+| **Notifications**        | Bills due or overdue, budgets used up, stale imports — by ntfy, signed webhook or (for administrators) email; on the phone as local reminders.                    |
+| **Integrations**         | Optional [Paperless-ngx](#paperless-ngx) sync, a token [REST API](docs/external-api.md) for companion apps, the [MCP server](docs/mcp.md), a watch-folder import. |
+| **Security**             | Local users, an administrator who creates the others, every user sees only their own data, TOTP and passkeys, a change log that can revert.                       |
+| **Your data**            | SQLite or PostgreSQL, local files or S3, scheduled SQLite backups, installable as a web app that caches nothing personal on the device.                           |
 
 eBill invoices can't be received directly by a self-hosted app. Download the invoice PDF in your
 e-banking and upload it as a bill — the QR data is read from it.
+
+## How it fits together
+
+```mermaid
+flowchart LR
+    subgraph Clients
+        direction TB
+        W["Web app<br/>SvelteKit · Svelte 5"]
+        I["iPhone<br/>SwiftUI"]
+        A["Android<br/>Jetpack Compose"]
+    end
+
+    C["Claude / any MCP client"]
+    X["Your companion apps"]
+
+    K["Kept server<br/>SvelteKit on Bun"]
+    DB[("SQLite or PostgreSQL<br/>Drizzle ORM")]
+    FS[("Files on disk or S3")]
+    P["Paperless-ngx (optional)"]
+    N["ntfy · webhooks · email"]
+
+    W --> K
+    I -- "/api/app/v1" --> K
+    A -- "/api/app/v1" --> K
+    C -- "/api/mcp (OAuth)" --> K
+    X -- "/api/external/v1 (token)" --> K
+    K --> DB
+    K --> FS
+    K <--> P
+    K --> N
+```
+
+Statement files come in through an upload with a preview or a watch folder; importers are pure
+functions from a file format to transactions, named after the format, never after a bank.
+
+## Talk to your finances
+
+Kept's MCP server lives at `/api/mcp` (Streamable HTTP). A client signs in through OAuth and its
+consent page, or uses an API token from **Settings → API tokens**:
+
+```json
+{
+  "mcpServers": {
+    "kept": {
+      "type": "http",
+      "url": "https://kept.example.org/api/mcp"
+    }
+  }
+}
+```
+
+Then ask things like "which bills are still open this month?" or "file last week's grocery payments
+under Groceries". The tools include `list_bills`, `list_transactions`, `list_match_suggestions`,
+`allocate_payment`, `run_auto_match`, `update_transactions`, `get_budgets`, `get_forecast`,
+`get_net_worth` and `list_upcoming_payments` — see [docs/mcp.md](docs/mcp.md) for all of them, the
+permissions and how to connect each client.
+
+## Tech stack
+
+| Layer   | Choice                                                                      |
+| ------- | --------------------------------------------------------------------------- |
+| Web     | SvelteKit 3 · Svelte 5 runes · Tailwind CSS 4 · shadcn-svelte               |
+| Runtime | Bun (dev and production, via `@sveltejs/adapter-bun`)                       |
+| Data    | SQLite (`bun:sqlite`) or PostgreSQL 17+ · Drizzle ORM · migrations on start |
+| Files   | Local disk or S3 (`Bun.S3Client`)                                           |
+| Mobile  | Kotlin Multiplatform core · Jetpack Compose · SwiftUI                       |
+| Reports | pdfmake                                                                     |
+| Quality | Vitest on SQLite and PostgreSQL · CodeQL · Semgrep · Trivy · Gitleaks       |
 
 ## Run it
 
@@ -366,7 +465,7 @@ start, then sign in with your Kept account. They do what the web does and can re
 that are due, without a push service. The Android app is in beta on Google Play: join the
 [kept-test group](https://groups.google.com/g/kept-test), then [become a tester](https://play.google.com/apps/testing/ch.orellbuehler.kept) with the same Google account.
 The APK is also attached to the [releases](https://github.com/OrellBuehler/kept/releases). The
-iPhone app is in public beta on [TestFlight](https://testflight.apple.com/join/qVyFqZ15). See [mobile/README.md](mobile/README.md) for what they
+iPhone app is on the [App Store](https://apps.apple.com/app/id6837830860). See [mobile/README.md](mobile/README.md) for what they
 cover, how to build them and how they are released, and [docs/app-api.md](docs/app-api.md) for the
 API they use.
 
