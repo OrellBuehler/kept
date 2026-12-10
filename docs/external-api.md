@@ -73,6 +73,14 @@ account and stay readable with their scope; a bill's `paidAmount` counts payment
 Both restrictions can be combined: a payment must satisfy both. If a stored token holds a scope that
 cannot honour its restrictions, the scope is ignored when the token is used.
 
+**Hidden fields.** A token can also be told never to receive some groups of data: `amounts`,
+`counterparties`, `account_numbers`, `descriptions`, `notes` (see [Hidden fields](mcp.md#hidden-fields)
+for what each covers). A hidden field is omitted from the response (never `null`), and every object
+response carries `hidden`, the list of groups left out. `GET /transactions` and `GET /bills` refuse
+`sort=amount`, `sort=counterparty` or a text search the token may not see with `403`; `q` only
+searches the visible columns. `GET /recurring-series` needs `amounts`, `counterparties` and
+`descriptions`. Existing tokens hide nothing, and `GET /me` shows `token.hiddenFields`.
+
 ## Conventions
 
 - **Format.** JSON in and out. A `POST` body needs `Content-Type: application/json`.
@@ -115,7 +123,12 @@ cannot honour its restrictions, the scope is ignored when the token is used.
   "displayName": "Alice",
   "locale": "de-CH",
   "defaultCurrency": "CHF",
-  "token": { "scopes": ["bills:read"], "categoryIds": null, "accountIds": null }
+  "token": {
+    "scopes": ["bills:read"],
+    "categoryIds": null,
+    "accountIds": null,
+    "hiddenFields": []
+  }
 }
 ```
 

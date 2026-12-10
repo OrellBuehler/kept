@@ -354,7 +354,9 @@ Code can look at your bills and payments and, if you allow it, match payments to
 under categories. It uses the same tokens as the external API (**Settings → API tokens**), or a client
 can connect by signing in (OAuth) from its own consent page, with
 separate read and write permissions and an optional restriction to some accounts or categories;
-everything it changes is recorded in the change log and can be reverted. See
+you can also hide whole groups of data from it (amounts, counterparties, account numbers,
+descriptions, notes), on the MCP server and the external API alike.
+Everything it changes is recorded in the change log and can be reverted. See
 [docs/mcp.md](docs/mcp.md).
 
 ### Android and iOS apps
