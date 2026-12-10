@@ -30,6 +30,7 @@ import {
   transactions,
 } from "$lib/server/db";
 import { paymentOrderBy } from "$lib/server/ledger/payments";
+import { hides, refuseHidden, refuseSearch } from "$lib/server/redaction";
 import {
   accountAllowed,
   transactionVisibility,
@@ -209,6 +210,37 @@ export function assertSortAllowed(
   }
 }
 
+/**
+ * Refuses what could only be answered from a hidden group: ordering by a hidden
+ * column hands it over one comparison at a time. Free text is not refused but
+ * narrowed (see `searchColumns`); only when no column is left it is.
+ */
+function assertNotOrderedByHidden(
+  visibility: Visibility,
+  query: TransactionsQuery,
+): void {
+  if (query.sort === "amount" && hides(visibility, "amounts")) {
+    refuseHidden("amounts", "Sorting by amount");
+  }
+  if (query.sort === "counterparty" && hides(visibility, "counterparties")) {
+    refuseHidden("counterparties", "Sorting by counterparty");
+  }
+}
+
+/** The columns a free-text search may look at: the ones whose group is not hidden. Throws when there is none. */
+function searchColumns(visibility: Visibility) {
+  const columns = [
+    ...(hides(visibility, "descriptions") ? [] : [transactions.description]),
+    ...(hides(visibility, "counterparties")
+      ? []
+      : [transactions.counterpartyName]),
+  ];
+  if (columns.length === 0) {
+    refuseSearch();
+  }
+  return columns;
+}
+
 const MAX_OFFSET = 1_000_000;
 
 function sortOrderOf(query: TransactionsQuery): {
@@ -247,6 +279,8 @@ export async function listTransactionDetails(
   query: TransactionsQuery,
   origin: string,
 ): Promise<Page<TransactionDetailDto>> {
+  assertNotOrderedByHidden(visibility, query);
+  const searched = query.q ? searchColumns(visibility) : [];
   const limit = query.limit ?? DEFAULT_LIMIT;
   const { sort, order } = sortOrderOf(query);
   const byDate = sort === "date";
@@ -331,10 +365,7 @@ export async function listTransactionDetails(
         )
       : undefined,
     query.q
-      ? or(
-          likeContains(transactions.description, query.q),
-          likeContains(transactions.counterpartyName, query.q),
-        )
+      ? or(...searched.map((column) => likeContains(column, query.q!)))
       : undefined,
     cursor && byDate ? afterDateCursor(cursor, order) : undefined,
   );

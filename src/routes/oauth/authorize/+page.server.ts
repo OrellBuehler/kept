@@ -112,6 +112,7 @@ export const actions: Actions = {
       accountIds: restrictAccounts
         ? form.getAll("accountId").filter((v) => typeof v === "string")
         : null,
+      hiddenFields: form.getAll("hidden").filter((v) => typeof v === "string"),
       expiresAt: expires.success ? expires.data : null,
     });
     const errors: Record<string, string[]> = input.success

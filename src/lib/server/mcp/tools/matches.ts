@@ -25,6 +25,8 @@ export const matchTools = [
     description:
       "Lists pairs of an open bill and a payment that probably belong together, with the rule that found them (reference, IBAN, amount and date...), confidence (exact or high), the amount that would be allocated (decimal string in the bill's currency), whether the pair is ambiguous, and whether Kept would confirm it automatically (auto). Nothing is changed. Confirm a pair with allocate_payment (billId, paymentId) or reject it with dismiss_suggestion. Only payments this connection can see are listed.",
     scopes: ["bills:read", "transactions:read"],
+    // A pair is found through a shared reference, IBAN and amount: listing it shows them.
+    unavailableWhen: ["amounts", "account_numbers"],
     annotations: { readOnlyHint: true },
     input: {
       billId: z
@@ -89,6 +91,8 @@ export const matchTools = [
     description:
       "Lists payments that could be allocated to one bill: same currency, something left unallocated, the right direction (outgoing for invoices, incoming for credit notes), newest first. For each, unallocated is the part of the payment not yet allocated and suggestedAmount the amount to allocate (decimal strings; negative for a refund of an overpayment). Pages by number. Use the payment id with allocate_payment. Only payments this connection can see are listed.",
     scopes: ["bills:read", "transactions:read"],
+    // Candidates are picked by direction and what is left of their amount.
+    unavailableWhen: ["amounts"],
     annotations: { readOnlyHint: true },
     input: {
       billId: idInput("bill"),

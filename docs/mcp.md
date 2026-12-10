@@ -220,6 +220,42 @@ An unrestricted token sees everything of its owner, and nothing of any other use
 
 The same restrictions apply to the external REST API: a token behaves the same on both surfaces.
 
+## Hidden fields
+
+Besides limiting _which_ data a credential sees, you can limit _what of it_: tick groups under
+"What this connection must not see" on the token form, the consent page ("Limit what it can see")
+and the connected apps list. A hidden group is never sent to that token or app, on either surface.
+
+| Group             | Hides                                                                                                                                                                 |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `amounts`         | every amount and total: payments, bills (amount, paid, remaining), allocations, balances, budgets, forecasts, planned and upcoming items, taxes, investments, matches |
+| `counterparties`  | who was paid or paid you: a payment's counterparty, a bill's creditor, tax authority, rule counterparty text, and names derived from them                             |
+| `account_numbers` | IBANs, payment references and invoice numbers, rule IBANs                                                                                                             |
+| `descriptions`    | a payment's booking text, rule description text, and names derived from it                                                                                            |
+| `notes`           | your own notes on payments and bills, and the labels of planned items                                                                                                 |
+
+One rule everywhere: a hidden field is **omitted** from the answer, never sent as `null` or a
+placeholder, and every answer that is an object carries `hidden`, the list of groups left out, so an
+assistant can say "I can't see that" instead of guessing. Things that cannot work without a hidden
+group are refused with an error naming the group:
+
+- Hidden `amounts`: sorting by amount is refused, amounts are not matched in a bill search, and `list_match_suggestions` and `list_payment_candidates` are not offered.
+- Hidden `counterparties`, `descriptions`, `notes`, `account_numbers`: the free-text `q` of payments
+  and bills only searches the columns left visible and is refused when none is; sorting by
+  counterparty is refused when `counterparties` are hidden. `list_match_suggestions` is not offered
+  when `account_numbers` are hidden (a reference match reveals one).
+- The change log leaves out the summary of entries that name a counterparty or a number.
+- Permissions that need a group are refused together with it, on the form (with the reason) and at
+  use time, like restrictions: recurring payments need amounts, counterparties and descriptions;
+  balances, budgets, forecast, investments, pillar 3a and taxes need amounts; `bills:write` needs all
+  five groups; `matches:write` needs amounts and account numbers; `transactions:write` needs notes;
+  `categories:write` needs amounts, counterparties, descriptions and account numbers.
+
+Not covered: account, category, security and portfolio names, bill statuses (`overdue`,
+`partially_paid`), and the names of changed fields in the change log. The links endpoints of the external API are
+refused while anything is hidden, because a link's label is free text an app wrote. Existing tokens and connections hide nothing. `whoami` and `GET /me` list the hidden
+groups; changing them is recorded in the security log.
+
 ## The change log and reverting
 
 Every change made through MCP is recorded in Kept's change log with the connection's name and the

@@ -1,5 +1,5 @@
 import { and, asc, eq, inArray, isNull, lt } from "drizzle-orm";
-import type { ApiScope } from "$lib/api-tokens";
+import type { ApiScope, HiddenField } from "$lib/api-tokens";
 import {
   assertExpiry,
   assertOwnRestrictions,
@@ -272,6 +272,8 @@ export interface ConsentChoice {
   scopes: ApiScope[];
   categoryIds: string[] | null;
   accountIds: string[] | null;
+  /** Null: nothing hidden. */
+  hiddenFields: HiddenField[] | null;
   expiresAt: Date | null;
 }
 
@@ -324,6 +326,7 @@ export async function approveAuthorization(
           scopes: choice.scopes,
           categoryIds: choice.categoryIds,
           accountIds: choice.accountIds,
+          hiddenFields: choice.hiddenFields,
           connectionExpiresAt: choice.expiresAt,
         })
         .where(

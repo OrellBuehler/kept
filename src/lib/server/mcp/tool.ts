@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { ApiScope, RestrictionKind } from "$lib/api-tokens";
+import type { ApiScope, ConflictKind } from "$lib/api-tokens";
 import type { Grant } from "$lib/server/auth/grant";
 import {
   accountAllowed,
@@ -42,10 +42,12 @@ export interface ToolDef<S extends z.ZodRawShape = z.ZodRawShape> {
    */
   scopes: readonly ApiScope[];
   /**
-   * Restrictions this tool cannot honour: a grant with one of them does not
-   * see the tool and cannot call it, even when it holds the scope.
+   * Restrictions and hidden groups this tool cannot honour: a grant with one
+   * of them does not see the tool and cannot call it, even when it holds the
+   * scope. A hidden group that only needs fields left out of the answer is not
+   * listed here: `MCP_REDACTIONS` (`$lib/server/redaction`) does that.
    */
-  unavailableWhen?: readonly RestrictionKind[];
+  unavailableWhen?: readonly ConflictKind[];
   annotations: ToolAnnotations;
   input: S;
   run: (ctx: ToolContext, args: z.infer<z.ZodObject<S>>) => Promise<unknown>;
@@ -63,8 +65,11 @@ export function defineTool<S extends z.ZodRawShape>(
 export function toolAvailable(tool: AnyTool, grant: Grant): boolean {
   if (!tool.scopes.every((s) => grant.scopes.includes(s))) return false;
   for (const restriction of tool.unavailableWhen ?? []) {
-    if (restriction === "accounts" && grant.accountIds !== null) return false;
-    if (restriction === "categories" && grant.categoryIds !== null) {
+    if (restriction === "accounts") {
+      if (grant.accountIds !== null) return false;
+    } else if (restriction === "categories") {
+      if (grant.categoryIds !== null) return false;
+    } else if (grant.hiddenFields.includes(restriction)) {
       return false;
     }
   }

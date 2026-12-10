@@ -13,6 +13,7 @@ import {
   transactionVisibility,
   type Visibility,
 } from "$lib/server/ledger/visibility";
+import { hiddenOf, refuseSearch } from "$lib/server/redaction";
 import { getBill } from "./bills";
 import { transactionDisplayColumns, type TransactionDisplay } from "./display";
 import { computeBillStatus, type Allocation } from "./matching";
@@ -84,6 +85,7 @@ export async function candidateTransactions(
   );
   const requested = Math.max(1, Math.floor(opts.page ?? 1));
   const q = opts.q?.trim().slice(0, 200) ?? "";
+  const hidden = hiddenOf(opts.visibility);
 
   const primary =
     bill.kind === "invoice"
@@ -104,13 +106,25 @@ export async function candidateTransactions(
   let search;
   if (q !== "") {
     const amount = parseMoneyInput(q, bill.currency);
+    if (
+      hidden.includes("counterparties") &&
+      hidden.includes("descriptions") &&
+      hidden.includes("amounts") &&
+      (opts.returnedFieldsOnly || hidden.includes("account_numbers"))
+    ) {
+      refuseSearch();
+    }
     search = or(
-      likeContains(transactions.counterpartyName, q),
-      likeContains(transactions.description, q),
-      opts.returnedFieldsOnly
+      hidden.includes("counterparties")
+        ? undefined
+        : likeContains(transactions.counterpartyName, q),
+      hidden.includes("descriptions")
+        ? undefined
+        : likeContains(transactions.description, q),
+      opts.returnedFieldsOnly || hidden.includes("account_numbers")
         ? undefined
         : likeContains(transactions.reference, q),
-      amount.ok
+      amount.ok && !hidden.includes("amounts")
         ? sql`abs(${transactions.amount}) = ${Math.abs(amount.value)}`
         : undefined,
     );

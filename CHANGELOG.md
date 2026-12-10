@@ -4,6 +4,12 @@
 
 ### Added
 
+- **API tokens and MCP connections**: choose what an AI assistant or script must never see. Tick
+  groups (amounts, counterparties, account numbers, descriptions, notes) when creating a token, on
+  the consent page, or later in settings. Hidden fields are left out of every answer on the MCP
+  server and the REST API, an answer says which groups were left out, searches and sorts that would
+  reveal them are refused, and permissions that cannot work without a group are refused with it.
+  Existing tokens and connections are unchanged.
 - **Paperless-ngx**: the periodic sync notices documents that are no longer bills (tag removed,
   left the saved view, or deleted in Paperless). A bill with no payment is deleted, recorded in
   the change log, and not imported again even if the tag returns. A bill with a payment is kept

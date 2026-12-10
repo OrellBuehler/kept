@@ -1,19 +1,22 @@
 <script lang="ts">
   import {
     API_SCOPE_LABELS,
+    HIDDEN_FIELD_LABELS,
     type ApiScope,
-    type RestrictionKind,
+    type ConflictKind,
+    type HiddenField,
   } from "$lib/api-tokens";
   import { categoryLabel } from "$lib/category-types";
   import { fieldErrors, hasError, type FormErrors } from "$lib/form-errors";
   import * as Field from "$lib/components/ui/field/index.js";
   import { Checkbox } from "$lib/components/ui/checkbox/index.js";
+  import HiddenFields from "$lib/components/app/hidden-fields.svelte";
   import { Input } from "$lib/components/ui/input/index.js";
   import { Label } from "$lib/components/ui/label/index.js";
 
   /**
    * What a credential may do: the permissions, an optional restriction to
-   * accounts and categories, and an expiry. Shared by the API token form and
+   * accounts and categories, the groups of fields it must not see, and an expiry. Shared by the API token form and
    * the consent page of a connected app, so both apply the same rules.
    */
   let {
@@ -29,15 +32,13 @@
     categoryIds = $bindable(),
     restrictAccounts = $bindable(),
     accountIds = $bindable(),
+    hiddenFields = $bindable([]),
     granted = $bindable([]),
   }: {
     idPrefix: string;
     scopeGroups: readonly { title: string; scopes: readonly string[] }[];
     scopeConflicts: Partial<
-      Record<
-        string,
-        { what: string } & Partial<Record<RestrictionKind, string>>
-      >
+      Record<string, { what: string } & Partial<Record<ConflictKind, string>>>
     >;
     categories: { id: string; name: string; parentId: string | null }[];
     accounts: { id: string; name: string; archived?: boolean }[];
@@ -48,6 +49,7 @@
     categoryIds: string[];
     restrictAccounts: boolean;
     accountIds: string[];
+    hiddenFields?: HiddenField[];
     /** Output: the ticked permissions that survive the restrictions, i.e. what is submitted. */
     granted?: string[];
   } = $props();
@@ -75,6 +77,12 @@
     }
     if (restrictAccounts && conflict.accounts) {
       return `Not with an account restriction: ${conflict.accounts}.`;
+    }
+    for (const field of hiddenFields) {
+      const reason = conflict[field];
+      if (reason) {
+        return `Not while ${HIDDEN_FIELD_LABELS[field].noun} are hidden: ${reason}.`;
+      }
     }
     return null;
   }
@@ -121,6 +129,14 @@
   </div>
   <Field.Error errors={fieldErrors(errors, "scopes")} />
 </Field.Set>
+
+<div class="grid gap-1 border-t pt-4">
+  <p class="text-sm font-medium">Limit what it can see</p>
+  <p class="text-muted-foreground text-xs">
+    Optional. Narrow it to some categories or accounts, or keep some kinds of
+    information from it altogether.
+  </p>
+</div>
 
 <Field.Set>
   <Field.Legend variant="label">Categories</Field.Legend>
@@ -231,6 +247,8 @@
     <Field.Error errors={fieldErrors(errors, "accountIds")} />
   {/if}
 </Field.Set>
+
+<HiddenFields {idPrefix} bind:hiddenFields {scopes} {scopeConflicts} {errors} />
 
 {#if (restrict || restrictAccounts) && scopes.includes("bills:read") && !conflictOf("bills:read")}
   <p class="text-muted-foreground rounded-md border border-dashed p-3 text-xs">

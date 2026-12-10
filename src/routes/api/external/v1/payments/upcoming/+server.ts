@@ -4,6 +4,9 @@ import {
   upcomingQuery,
 } from "$lib/server/external-api/payments";
 
-export const GET = apiEndpoint("forecast:read", ({ userId, grant, url }) =>
-  listUpcomingPaymentDtos(userId, grant, parseQuery(url, upcomingQuery)),
+export const GET = apiEndpoint(
+  "forecast:read",
+  ({ userId, grant, url }) =>
+    listUpcomingPaymentDtos(userId, grant, parseQuery(url, upcomingQuery)),
+  "GET /payments/upcoming",
 );

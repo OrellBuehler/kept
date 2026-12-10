@@ -6,6 +6,7 @@ import { billAllocations, bills, first, getDB } from "$lib/server/db";
 import { todayLocal } from "$lib/server/bills/dates";
 import {
   BILL_LIST_STATUSES,
+  billTextSearchable,
   filterBills,
   matchesStatus,
 } from "$lib/server/bills/list";
@@ -14,6 +15,8 @@ import {
   billViews,
   type BillWithStatus,
 } from "$lib/server/bills/status";
+import { hiddenOf, refuseSearch } from "$lib/server/redaction";
+import type { Visibility } from "$lib/server/ledger/visibility";
 import {
   dateParam,
   iso,
@@ -123,8 +126,15 @@ export async function listBillDtos(
   query: BillsQuery,
   origin: string,
   today: string = todayLocal(),
-  options: { returnedFieldsOnly?: boolean } = {},
+  options: { returnedFieldsOnly?: boolean; visibility?: Visibility } = {},
 ): Promise<Page<BillDto>> {
+  const hidden = hiddenOf(options.visibility);
+  if (
+    query.q &&
+    !billTextSearchable(hidden, options.returnedFieldsOnly === true)
+  ) {
+    refuseSearch();
+  }
   const [views, times] = await Promise.all([
     billViews(userId, { today }),
     allocationTimes(userId),
@@ -132,9 +142,11 @@ export async function listBillDtos(
   const statuses = query.status;
   const textMatches = query.q
     ? new Set(
-        filterBills(views, { q: query.q, status: "all" }, options).map(
-          (v) => v.id,
-        ),
+        filterBills(
+          views,
+          { q: query.q, status: "all" },
+          { returnedFieldsOnly: options.returnedFieldsOnly, hidden },
+        ).map((v) => v.id),
       )
     : null;
   const dtos = views

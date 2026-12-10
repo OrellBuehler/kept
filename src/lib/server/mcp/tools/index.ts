@@ -15,7 +15,7 @@ const whoami = defineTool({
   name: "whoami",
   title: "What this connection may do",
   description:
-    "Describes this connection: the owner's name, locale and default currency, today's date, the permissions (scopes) it holds, any restriction to certain accounts or categories (with their ids and names), and the names of the tools it may use. Call this first. A restriction means every list, total and change only covers those accounts or categories; anything else answers not found.",
+    "Describes this connection: the owner's name, locale and default currency, today's date, the permissions (scopes) it holds, any restriction to certain accounts or categories (with their ids and names), the groups of fields the owner hides from it (hiddenFields: amounts, counterparties, account_numbers, descriptions, notes) and the names of the tools it may use. Call this first. A restriction means every list, total and change only covers those accounts or categories; anything else answers not found. A hidden group is left out of every result (results carry a hidden list), and tools and searches that cannot work without it are not offered or are refused.",
   scopes: [],
   annotations: { readOnlyHint: true },
   input: {},
@@ -67,6 +67,7 @@ const whoami = defineTool({
         name: ctx.grant.name,
         credential: ctx.grant.credential.kind,
         scopes: ctx.grant.scopes,
+        hiddenFields: ctx.grant.hiddenFields,
       },
       restrictions: {
         accounts: accountIds === null ? null : accountRows,

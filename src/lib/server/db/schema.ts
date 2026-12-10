@@ -30,7 +30,7 @@ import { DEDUCTION_TYPES } from "$lib/tax-deductions";
 import { CHANNEL_KINDS } from "$lib/notification-types";
 import { CADENCES, SERIES_STATUSES } from "$lib/recurring-types";
 import { API_SCOPES, EXTERNAL_LINK_ENTITY_TYPES } from "$lib/api-tokens";
-import type { ApiScope } from "$lib/api-tokens";
+import type { ApiScope, HiddenField } from "$lib/api-tokens";
 import { IBAN_DISPLAY, LOCALES } from "$lib/preferences";
 import { nextSeq } from "../seq";
 import {
@@ -84,7 +84,11 @@ export type {
   PortfolioCloseReason,
 } from "$lib/pillar-3a-types";
 export { API_SCOPES, EXTERNAL_LINK_ENTITY_TYPES };
-export type { ApiScope, ExternalLinkEntityType } from "$lib/api-tokens";
+export type {
+  ApiScope,
+  ExternalLinkEntityType,
+  HiddenField,
+} from "$lib/api-tokens";
 export {
   ALLOCATION_ORIGINS,
   BILL_KINDS,
@@ -227,6 +231,8 @@ export const AUTH_EVENT_TYPES = [
   "api_token_revoked",
   "mcp_connection_granted",
   "mcp_connection_revoked",
+  "api_token_updated",
+  "mcp_connection_updated",
 ] as const;
 export type AuthEventType = (typeof AUTH_EVENT_TYPES)[number];
 
@@ -1486,7 +1492,8 @@ export const pillar3aYears = table(
  * shown once at creation. `scopes` are the permissions it grants;
  * `categoryIds`, when set, limits transactions and categories to those
  * categories, `accountIds` limits everything to those accounts (ids may
- * outlive the row: a deleted one simply matches nothing).
+ * outlive the row: a deleted one simply matches nothing), `hiddenFields`
+ * lists the groups of fields it never receives (null: none).
  */
 export const apiTokens = table(
   "api_tokens",
@@ -1500,6 +1507,7 @@ export const apiTokens = table(
     scopes: json<ApiScope[]>("scopes").notNull(),
     categoryIds: json<string[]>("category_ids"),
     accountIds: json<string[]>("account_ids"),
+    hiddenFields: json<HiddenField[]>("hidden_fields"),
     lastUsedAt: instant("last_used_at"),
     expiresAt: instant("expires_at"),
     revokedAt: instant("revoked_at"),
@@ -1547,6 +1555,7 @@ export const mcpConnections = table(
     scopes: json<ApiScope[]>("scopes").notNull(),
     categoryIds: json<string[]>("category_ids"),
     accountIds: json<string[]>("account_ids"),
+    hiddenFields: json<HiddenField[]>("hidden_fields"),
     resource: text("resource").notNull(),
     lastUsedAt: instant("last_used_at"),
     expiresAt: instant("expires_at"),
@@ -1590,6 +1599,7 @@ export const oauthAuthorizations = table(
     scopes: json<ApiScope[]>("scopes"),
     categoryIds: json<string[]>("category_ids"),
     accountIds: json<string[]>("account_ids"),
+    hiddenFields: json<HiddenField[]>("hidden_fields"),
     connectionExpiresAt: instant("connection_expires_at"),
     usedAt: instant("used_at"),
     connectionId: text("connection_id"),

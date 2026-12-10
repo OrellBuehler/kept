@@ -3,9 +3,11 @@ import { z } from "zod";
 import {
   API_SCOPES,
   API_TOKEN_PREFIX,
+  HIDDEN_FIELDS,
   IMPLIED_SCOPES,
   scopeConflicts,
   type ApiScope,
+  type HiddenField,
 } from "$lib/api-tokens";
 import {
   accounts,
@@ -30,6 +32,14 @@ export const MAX_TOKEN_LIFETIME_MS = 5 * 365 * 24 * 60 * 60 * 1000;
 const PREFIX_LENGTH = API_TOKEN_PREFIX.length + 6;
 /** A token is `kept_` plus 43 base64url characters; anything much longer is not worth hashing. */
 const MAX_TOKEN_LENGTH = 128;
+
+/** The stored form of a choice: the known groups in their fixed order, null when none. */
+export function normalizeHidden(
+  fields: readonly HiddenField[] | null | undefined,
+): HiddenField[] | null {
+  const chosen = HIDDEN_FIELDS.filter((f) => fields?.includes(f));
+  return chosen.length > 0 ? chosen : null;
+}
 
 /** The permissions a token or connection may hold; implied scopes are added. */
 export const scopesSchema = z
@@ -60,18 +70,26 @@ export const accountIdsSchema = z
   .optional()
   .transform((ids) => (ids ? [...new Set(ids)] : null));
 
+/** Groups of fields the credential never receives; empty or left out: none. Stored as null when none. */
+export const hiddenFieldsSchema = z
+  .array(z.enum(HIDDEN_FIELDS))
+  .optional()
+  .transform((fields) => normalizeHidden(fields));
+
 /** Adds an issue per scope that cannot be combined with the chosen restrictions. */
 export function refuseScopeConflicts(
   v: {
     scopes: readonly ApiScope[];
     categoryIds: string[] | null;
     accountIds?: string[] | null;
+    hiddenFields?: readonly HiddenField[] | null;
   },
   ctx: z.RefinementCtx,
 ): void {
   for (const conflict of scopeConflicts(v.scopes, {
     categoryIds: v.categoryIds,
     accountIds: v.accountIds ?? null,
+    hiddenFields: v.hiddenFields ?? null,
   })) {
     ctx.addIssue({
       code: "custom",
@@ -94,6 +112,7 @@ export const createApiTokenSchema = z
     scopes: scopesSchema,
     categoryIds: categoryIdsSchema,
     accountIds: accountIdsSchema,
+    hiddenFields: hiddenFieldsSchema,
     expiresAt: z.date().nullable(),
   })
   .superRefine(refuseScopeConflicts);
@@ -101,8 +120,11 @@ export type CreateApiTokenInput = z.input<typeof createApiTokenSchema>;
 /** A parsed token form; `accountIds` may be left out for "all accounts". */
 export type NewApiToken = Omit<
   z.output<typeof createApiTokenSchema>,
-  "accountIds"
-> & { accountIds?: string[] | null };
+  "accountIds" | "hiddenFields"
+> & {
+  accountIds?: string[] | null;
+  hiddenFields?: readonly HiddenField[] | null;
+};
 
 export interface ApiTokenInfo {
   id: string;
@@ -111,6 +133,7 @@ export interface ApiTokenInfo {
   scopes: ApiScope[];
   categoryIds: string[] | null;
   accountIds: string[] | null;
+  hiddenFields: HiddenField[];
   lastUsedAt: number | null;
   expiresAt: number | null;
   revokedAt: number | null;
@@ -126,6 +149,8 @@ export interface ApiTokenAuth {
   scopes: ApiScope[];
   categoryIds: string[] | null;
   accountIds: string[] | null;
+  /** Left out: nothing is hidden. */
+  hiddenFields?: HiddenField[];
 }
 
 type Row = typeof apiTokens.$inferSelect;
@@ -138,6 +163,7 @@ function toInfo(row: Row): ApiTokenInfo {
     scopes: row.scopes,
     categoryIds: row.categoryIds,
     accountIds: row.accountIds,
+    hiddenFields: row.hiddenFields ?? [],
     lastUsedAt: row.lastUsedAt?.getTime() ?? null,
     expiresAt: row.expiresAt?.getTime() ?? null,
     revokedAt: row.revokedAt?.getTime() ?? null,
@@ -256,6 +282,7 @@ export async function createApiToken(
             scopes: input.scopes,
             categoryIds: input.categoryIds,
             accountIds,
+            hiddenFields: normalizeHidden(input.hiddenFields),
             expiresAt: input.expiresAt,
           })
           .returning(),
@@ -266,6 +293,61 @@ export async function createApiToken(
     { lock: `api-tokens:${userId}` },
   );
   return { token, info: toInfo(row) };
+}
+
+/** Throws a LedgerError naming the permissions a credential holds that cannot be combined with the groups to hide. */
+export function assertNoHiddenConflicts(
+  credential: {
+    scopes: readonly ApiScope[];
+    categoryIds: readonly string[] | null;
+    accountIds: readonly string[] | null;
+  },
+  hiddenFields: readonly HiddenField[],
+): void {
+  const conflicts = scopeConflicts(credential.scopes, {
+    categoryIds: credential.categoryIds,
+    accountIds: credential.accountIds,
+    hiddenFields,
+  });
+  if (conflicts.length > 0) {
+    throw new LedgerError(
+      "invalid",
+      [...new Set(conflicts.map((c) => c.message))].join(" "),
+      "hiddenFields",
+    );
+  }
+}
+
+/**
+ * Changes what a token must not see. Refused when the token holds a permission
+ * that cannot work without it (create a new token to change its permissions).
+ * Takes effect on the next request; recorded in the security log.
+ */
+export async function updateApiTokenHiddenFields(
+  userId: string,
+  id: string,
+  hiddenFields: readonly HiddenField[] | null,
+): Promise<void> {
+  const chosen = normalizeHidden(hiddenFields);
+  await transaction(async (tx) => {
+    const row = await first(
+      tx
+        .select()
+        .from(apiTokens)
+        .where(and(eq(apiTokens.userId, userId), eq(apiTokens.id, id)))
+        .limit(1),
+    );
+    if (!row) throw notFound("Token");
+    if (row.revokedAt !== null) {
+      throw new LedgerError("invalid", "This token has been revoked.");
+    }
+    assertNoHiddenConflicts(row, chosen ?? []);
+    await tx
+      .update(apiTokens)
+      .set({ hiddenFields: chosen })
+      .where(and(eq(apiTokens.userId, userId), eq(apiTokens.id, id)));
+    await logAuthEventInTx(tx, "api_token_updated", userId);
+  });
 }
 
 /** The user's tokens, newest first, revoked and expired ones included. */
@@ -355,6 +437,7 @@ export async function verifyApiToken(
       scopes: row.scopes,
       categoryIds: row.categoryIds,
       accountIds: row.accountIds,
+      hiddenFields: row.hiddenFields ?? [],
     },
   };
 }

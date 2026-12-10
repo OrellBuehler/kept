@@ -1,6 +1,10 @@
 import { and, asc, desc, eq, gt, isNull, lt, or, sql } from "drizzle-orm";
-import type { ApiScope } from "$lib/api-tokens";
+import type { ApiScope, HiddenField } from "$lib/api-tokens";
 import { logAuthEventInTx } from "$lib/server/auth/events";
+import {
+  assertNoHiddenConflicts,
+  normalizeHidden,
+} from "$lib/server/auth/api-tokens";
 import type { CredentialAuth } from "$lib/server/auth/grant";
 import {
   first,
@@ -27,6 +31,7 @@ export interface ConnectionInfo {
   scopes: ApiScope[];
   categoryIds: string[] | null;
   accountIds: string[] | null;
+  hiddenFields: HiddenField[];
   lastUsedAt: number | null;
   expiresAt: number | null;
   revokedAt: number | null;
@@ -81,6 +86,7 @@ export async function listConnections(
       scopes: mcpConnections.scopes,
       categoryIds: mcpConnections.categoryIds,
       accountIds: mcpConnections.accountIds,
+      hiddenFields: mcpConnections.hiddenFields,
       lastUsedAt: mcpConnections.lastUsedAt,
       expiresAt: mcpConnections.expiresAt,
       revokedAt: mcpConnections.revokedAt,
@@ -92,6 +98,7 @@ export async function listConnections(
     .orderBy(desc(mcpConnections.createdAt), asc(mcpConnections.id));
   return rows.map((r) => ({
     ...r,
+    hiddenFields: r.hiddenFields ?? [],
     lastUsedAt: r.lastUsedAt?.getTime() ?? null,
     expiresAt: r.expiresAt?.getTime() ?? null,
     revokedAt: r.revokedAt?.getTime() ?? null,
@@ -177,6 +184,40 @@ export async function renameConnection(
   if (updated.length === 0) throw notFound("Connection");
 }
 
+/**
+ * Changes what a connected app must not see. Refused when it holds a
+ * permission that cannot work without it. Takes effect on its next request;
+ * recorded in the security log.
+ */
+export async function updateConnectionHiddenFields(
+  userId: string,
+  id: string,
+  hiddenFields: readonly HiddenField[] | null,
+): Promise<void> {
+  const chosen = normalizeHidden(hiddenFields);
+  await transaction(async (tx) => {
+    const row = await first(
+      tx
+        .select()
+        .from(mcpConnections)
+        .where(
+          and(eq(mcpConnections.userId, userId), eq(mcpConnections.id, id)),
+        )
+        .limit(1),
+    );
+    if (!row) throw notFound("Connection");
+    if (row.revokedAt !== null) {
+      throw new LedgerError("invalid", "This connection has been revoked.");
+    }
+    assertNoHiddenConflicts(row, chosen ?? []);
+    await tx
+      .update(mcpConnections)
+      .set({ hiddenFields: chosen })
+      .where(and(eq(mcpConnections.userId, userId), eq(mcpConnections.id, id)));
+    await logAuthEventInTx(tx, "mcp_connection_updated", userId);
+  });
+}
+
 export type ConnectionFailure = "invalid" | "revoked" | "expired";
 
 export type VerifiedConnection =
@@ -212,6 +253,7 @@ export async function verifyAccessToken(
         scopes: mcpConnections.scopes,
         categoryIds: mcpConnections.categoryIds,
         accountIds: mcpConnections.accountIds,
+        hiddenFields: mcpConnections.hiddenFields,
         resource: mcpConnections.resource,
         lastUsedAt: mcpConnections.lastUsedAt,
         expiresAt: mcpConnections.expiresAt,
@@ -264,6 +306,7 @@ export async function verifyAccessToken(
       scopes: row.scopes,
       categoryIds: row.categoryIds,
       accountIds: row.accountIds,
+      hiddenFields: row.hiddenFields ?? [],
     },
   };
 }

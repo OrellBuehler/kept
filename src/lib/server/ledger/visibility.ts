@@ -1,4 +1,5 @@
 import { and, eq, inArray, type SQL } from "drizzle-orm";
+import type { HiddenField } from "$lib/api-tokens";
 import { accounts, first, getDB, transactions } from "$lib/server/db";
 import { notFound } from "./errors";
 
@@ -11,6 +12,11 @@ import { notFound } from "./errors";
 export interface Visibility {
   readonly categoryIds: readonly string[] | null;
   readonly accountIds: readonly string[] | null;
+  /**
+   * Groups of fields the credential must never receive (see `$lib/server/redaction`).
+   * Not a row restriction: `isRestricted` ignores it. Absent means none.
+   */
+  readonly hiddenFields?: readonly HiddenField[];
 }
 
 export const UNRESTRICTED: Visibility = { categoryIds: null, accountIds: null };

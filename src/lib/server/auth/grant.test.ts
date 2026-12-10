@@ -27,6 +27,7 @@ describe("grant", () => {
       scopes: ["bills:read", "transactions:read"],
       categoryIds: null,
       accountIds: null,
+      hiddenFields: [],
     });
   });
 
@@ -99,6 +100,7 @@ describe("grant", () => {
       scopes: ["changes:revert", "changes:read", "bills:read"],
       categoryIds: ["c"],
       accountIds: null,
+      hiddenFields: [],
     });
     expect(actorOf(g, "mcp")).toEqual({
       kind: "mcp",

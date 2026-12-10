@@ -343,6 +343,9 @@ const matrix: Record<string, Entry> = {
       load: (m, e) => m.load(e),
       "actions.create": (m, e) => m.actions.create(e),
       "actions.revoke": (m, e) => m.actions.revoke(e),
+      "actions.updateHidden": (m, e) => m.actions.updateHidden(e),
+      "actions.updateConnectionHidden": (m, e) =>
+        m.actions.updateConnectionHidden(e),
       "actions.revokeConnection": (m, e) => m.actions.revokeConnection(e),
       "actions.renameConnection": (m, e) => m.actions.renameConnection(e),
     },
