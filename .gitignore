@@ -26,3 +26,6 @@ vite.config.ts.timestamp-*
 
 # agent worktrees
 /.claude/worktrees
+
+# sample files for app review, built by the Pages workflow
+/docs/review/

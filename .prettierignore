@@ -9,3 +9,4 @@ src/lib/components/ui
 .claude/worktrees
 mobile
 src/lib/testing/fixtures/app-contract
+docs/review
