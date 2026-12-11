@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.8.1
+
+### Fixed
+
+- **Security**: updates cross-spawn, which the MCP server's SDK depends on, to 7.1.2. It fixes
+  one critical and two high advisories (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh,
+  GHSA-w3gc-668g-rf8f).
+
+### Changed
+
+- **Example data**: the demo seed (`scripts/seed-demo`) also fills in a joint account, an archived
+  account, a credit note, a part payment, tax deductions, a budget that goes over, a sell trade, a
+  foreign-currency booking and a closed 3a account, so every page has something to show.
+- **Sample files**: the project site has a page with a sample QR-bill (PDF and image), a camt.053
+  statement and a CSV export to try the bill and import features with.
+
 ## 0.8.0
 
 ### Added
