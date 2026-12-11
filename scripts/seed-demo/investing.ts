@@ -63,10 +63,12 @@ export interface PriceSpec {
 export interface TradeSpec {
   security: string;
   date: string;
+  side: "buy" | "sell";
   /** In ten-thousandths of a unit. */
   quantity: number;
   price: Minor;
   fees: Minor;
+  /** What the broker account paid (buy: quantity times price plus fees) or received (sell: minus fees). */
   amount: Minor;
 }
 
@@ -82,10 +84,29 @@ function buy(
   return {
     security: security.name,
     date,
+    side: "buy",
     quantity,
     price,
     fees,
     amount: minor(Math.round((quantity * price) / 10_000) + fees),
+  };
+}
+
+function sell(
+  security: SecuritySpec,
+  date: string,
+  quantity: number,
+  fees: Minor,
+): TradeSpec {
+  const price = priceOn(security, date);
+  return {
+    security: security.name,
+    date,
+    side: "sell",
+    quantity,
+    price,
+    fees,
+    amount: minor(Math.round((quantity * price) / 10_000) - fees),
   };
 }
 
@@ -113,6 +134,8 @@ export function buildTrades(today: string): TradeSpec[] {
     ...STOCK_BUYS.map(([date, quantity]) =>
       buy(stock!, date, quantity, minor(490)),
     ),
+    // Part of the position, after all three purchases.
+    sell(stock!, "2026-10-20", 30_000, minor(490)),
   ];
   return trades
     .filter((t) => t.date >= HISTORY_START && t.date <= today)

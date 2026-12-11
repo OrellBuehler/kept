@@ -42,13 +42,26 @@ describe("trades and prices", () => {
       const quantity = parseFixed(tradeQuantity(t.quantity));
       expect(quantity).toBe(t.quantity * 10_000);
       expect(parseAmount(plain(t.price))).toBe(t.price);
-      expect(t.amount).toBe(
-        Math.round((t.quantity * t.price) / 10_000) + t.fees,
-      );
+      const gross = Math.round((t.quantity * t.price) / 10_000);
+      expect(t.amount).toBe(t.side === "buy" ? gross + t.fees : gross - t.fees);
       expect(t.quantity).toBeGreaterThan(0);
     }
     expect(tradeQuantity(28_500)).toBe("2.8500");
     expect(tradeQuantity(50_000)).toBe("5.0000");
+  });
+
+  it("sells part of a position it holds, and only once the day has come", () => {
+    const sells = buildTrades("2026-11-24").filter((t) => t.side === "sell");
+    expect(sells).toHaveLength(1);
+    const held = buildTrades("2026-11-24")
+      .filter(
+        (t) => t.security === sells[0]!.security && t.date < sells[0]!.date,
+      )
+      .reduce((n, t) => n + (t.side === "buy" ? t.quantity : -t.quantity), 0);
+    expect(sells[0]!.quantity).toBeLessThan(held);
+    expect(buildTrades("2026-10-19").filter((t) => t.side === "sell")).toEqual(
+      [],
+    );
   });
 
   it("keeps the broker's cash above zero when the investment plan is paid in", () => {
@@ -59,7 +72,10 @@ describe("trades and prices", () => {
       .map((e) => ({ date: e.date, amount: -e.amount }));
     const moves = [
       ...deposits,
-      ...buildTrades(today).map((t) => ({ date: t.date, amount: -t.amount })),
+      ...buildTrades(today).map((t) => ({
+        date: t.date,
+        amount: t.side === "buy" ? -t.amount : t.amount,
+      })),
     ].sort((a, b) => a.date.localeCompare(b.date) || b.amount - a.amount);
     let cash: number = parseAmount(broker.openingBalance);
     for (const move of moves) {

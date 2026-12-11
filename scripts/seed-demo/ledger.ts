@@ -18,9 +18,11 @@ export const IBANS = {
   walletTopUp: foreign("GB"),
   broker: foreign("DE"),
   pillar3a: EXAMPLE_IBAN_OTHER,
+  joint: foreign("FR"),
+  closed: foreign("NL"),
 };
 
-export type AccountKey = "checking" | "savings" | "wallet";
+export type AccountKey = "checking" | "savings" | "wallet" | "joint" | "closed";
 
 export interface Entry {
   id: string;
@@ -30,6 +32,8 @@ export interface Entry {
   counterpartyIban: string | null;
   description: string;
   reference: string | null;
+  /** The amount in the currency it was spent in, unsigned; the statement carries it next to the booked amount. */
+  original?: { amount: Minor; currency: string };
 }
 
 export interface BillSpec {
@@ -43,12 +47,18 @@ export interface BillSpec {
   taxYear: number | null;
   document: boolean;
   payment: { date: string; amount: Minor } | null;
+  /** A credit note is settled by an incoming payment; the default is an invoice. */
+  kind?: "credit_note";
+  /** Its payment is not confirmed by the seed: the bills page keeps suggesting the match. */
+  leaveSuggested?: true;
 }
 
 export interface Ledger {
   checking: Entry[];
   savings: Entry[];
   wallet: Entry[];
+  joint: Entry[];
+  closed: Entry[];
   bills: BillSpec[];
 }
 
@@ -140,7 +150,12 @@ function entry(
   amount: Minor,
   counterparty: string,
   description: string,
-  extra: { id?: string; iban?: string; reference?: string } = {},
+  extra: {
+    id?: string;
+    iban?: string;
+    reference?: string;
+    original?: Entry["original"];
+  } = {},
 ): Entry {
   return {
     id: extra.id ?? `DEMO-${kind}-${date.slice(0, 7)}`,
@@ -150,6 +165,7 @@ function entry(
     counterpartyIban: extra.iban ?? null,
     description,
     reference: extra.reference ?? null,
+    ...(extra.original ? { original: extra.original } : {}),
   };
 }
 
@@ -437,6 +453,32 @@ function billSpecs(): BillSpec[] {
       document: true,
       payment: { date: "2026-11-14", amount: m("600.00") },
     },
+    {
+      invoiceNumber: "PHY-2026-11",
+      creditor: "Example Physiotherapy",
+      amount: m("240.00"),
+      issueDate: "2026-11-16",
+      dueDate: "2026-12-16",
+      reference: scor("2026111601"),
+      message: "Six treatments, first payment on account",
+      taxYear: null,
+      document: false,
+      payment: { date: "2026-11-22", amount: m("120.00") },
+      leaveSuggested: true,
+    },
+    {
+      invoiceNumber: "CN-2026-11",
+      creditor: "Example Online Shop",
+      amount: m("73.40"),
+      issueDate: "2026-11-12",
+      dueDate: "2026-12-12",
+      reference: scor("2026111203"),
+      message: "Credit note for a returned order, refund pending",
+      taxYear: null,
+      document: false,
+      payment: null,
+      kind: "credit_note",
+    },
   ];
   return [...periodic, ...scenarios];
 }
@@ -627,6 +669,74 @@ function monthEntries(ym: string) {
   return { checking: [...checking, ...billPayments], savings, wallet };
 }
 
+/** The shared household account: a partner pays in each month, groceries and dinners go out, one trip abroad is booked in euros. */
+function jointMonth(ym: string): Entry[] {
+  const trips: Record<string, Entry[]> = {
+    "2026-08": [
+      entry(
+        "JHOTEL",
+        at("2026-08", 14),
+        m("-412.30"),
+        "Example Hotel",
+        "Hotel abroad, 3 nights",
+        { original: { amount: m("440.00"), currency: "EUR" } },
+      ),
+    ],
+  };
+  return [
+    entry(
+      "JPAY",
+      at(ym, 2),
+      m("1200.00"),
+      "Example Partner",
+      `Household contribution ${monthLabel(ym)}`,
+    ),
+    ...purchases(
+      "JGRO",
+      ym,
+      3,
+      [2250, 14200],
+      "Example Market",
+      "Debit card purchase",
+    ),
+    ...purchases(
+      "JDINE",
+      ym,
+      2,
+      [3600, 11800],
+      "Example Restaurant",
+      "Debit card purchase",
+    ),
+    ...(trips[ym] ?? []),
+  ];
+}
+
+/** The balance of the closed account when the history starts, and the day it was paid out. */
+export const CLOSED_OPENING = m("3000.00");
+const CLOSED_PAYOUT_DATE = "2026-04-15";
+
+const CLOSED_INTEREST = m("18.40");
+
+/** An old savings account: some interest, then the whole balance is paid out and the account is closed. */
+function closedEntries(): Entry[] {
+  return [
+    entry(
+      "OLDINT",
+      "2026-03-31",
+      CLOSED_INTEREST,
+      "Example Bank",
+      "Interest March 2026",
+    ),
+    entry(
+      "OLDCLOSE",
+      CLOSED_PAYOUT_DATE,
+      neg(minor(CLOSED_OPENING + CLOSED_INTEREST)),
+      "Example Bank",
+      "Closing balance paid out",
+    ),
+  ];
+}
+
 const byDate = (a: Entry, b: Entry) =>
   a.date.localeCompare(b.date) || a.id.localeCompare(b.id);
 
@@ -640,12 +750,15 @@ export function buildLedger(today: string): Ledger {
     checking: [] as Entry[],
     savings: [] as Entry[],
     wallet: [] as Entry[],
+    joint: [] as Entry[],
+    closed: closedEntries(),
   };
   for (const ym of monthsUpTo(today)) {
     const month = monthEntries(ym);
     for (const key of ["checking", "savings", "wallet"] as const) {
       all[key].push(...month[key]);
     }
+    all.joint.push(...jointMonth(ym));
   }
   const upTo = (entries: Entry[]) =>
     entries
@@ -655,6 +768,8 @@ export function buildLedger(today: string): Ledger {
     checking: upTo(all.checking),
     savings: upTo(all.savings),
     wallet: upTo(all.wallet),
+    joint: upTo(all.joint),
+    closed: upTo(all.closed),
     bills,
   };
 }

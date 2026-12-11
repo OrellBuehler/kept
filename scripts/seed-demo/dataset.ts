@@ -1,5 +1,6 @@
 import type { AccountType } from "../../src/lib/ledger-types";
 import {
+  CLOSED_OPENING,
   WALLET_OPENING,
   plain,
   addDays,
@@ -34,7 +35,13 @@ export const INSTITUTIONS: InstitutionSpec[] = [
 ];
 
 export type AccountSpecKey =
-  "checking" | "savings" | "wallet" | "broker" | "pillar3a";
+  | "checking"
+  | "savings"
+  | "wallet"
+  | "broker"
+  | "pillar3a"
+  | "joint"
+  | "closed";
 
 export interface AccountSpec {
   key: AccountSpecKey;
@@ -51,6 +58,11 @@ export interface AccountSpec {
   freeWithdrawalPeriod?: "month" | "year";
   fillFromTransfers?: boolean;
   tradesMoveCash?: boolean;
+  /** "My share" in percent and who the account is shared with. */
+  share?: string;
+  sharedWith?: string;
+  /** Archived once its statements are in. */
+  archived?: boolean;
 }
 
 export const ACCOUNTS: AccountSpec[] = [
@@ -107,6 +119,27 @@ export const ACCOUNTS: AccountSpec[] = [
     openingBalance: "0.00",
     websiteUrl: "https://example.org/broker/pillar-3a",
   },
+  {
+    key: "joint",
+    institution: "Example Bank",
+    name: "Joint household account",
+    type: "current",
+    iban: IBANS.joint,
+    openingBalance: "1000.00",
+    websiteUrl: "https://example.org/bank/login",
+    share: "50",
+    sharedWith: "Example Partner",
+  },
+  {
+    key: "closed",
+    institution: "Example Bank",
+    name: "Old savings (closed)",
+    type: "savings",
+    iban: IBANS.closed,
+    openingBalance: plain(CLOSED_OPENING),
+    websiteUrl: "https://example.org/bank/login",
+    archived: true,
+  },
 ];
 
 export interface CategorySpec {
@@ -162,6 +195,7 @@ export const RULES: RuleSpec[] = [
   { category: "Transport", counterpartyContains: "Example Garage" },
   { category: "Health", counterpartyContains: "Example Pharmacy" },
   { category: "Health", counterpartyContains: "Example Dental" },
+  { category: "Health", counterpartyContains: "Example Physiotherapy" },
   { category: "Insurance", counterpartyContains: "Example Health Insurance" },
   { category: "Insurance", counterpartyContains: "Example Insurance" },
   { category: "Leisure", counterpartyContains: "Example Streaming" },
@@ -187,10 +221,26 @@ export const BUDGETS: { category: string; amount: string }[] = [
   { category: "Health", amount: "250.00" },
   { category: "Leisure", amount: "250.00" },
   { category: "Shopping", amount: "250.00" },
+  // The premium alone is more: this budget is over its limit from the 3rd of every month.
+  { category: "Insurance", amount: "350.00" },
 ];
+
+/** Which expense categories count as deductions on the tax return. */
+export const DEDUCTION_MAPPINGS: {
+  category: string;
+  type: "medical" | "commuting";
+}[] = [
+  { category: "Health", type: "medical" },
+  { category: "Transport", type: "commuting" },
+];
+
+/** Recurring payments the seed leaves as suggestions, so the "To review" list is not empty. */
+export const UNSETTLED_SERIES = ["Example Partner"];
 
 export interface PlannedSpec {
   label: string;
+  /** The prepaid card instead of the everyday account. */
+  account?: "wallet";
   date: string;
   direction: "income" | "expense";
   amount: string;
@@ -219,10 +269,19 @@ export function plannedItems(today: string): PlannedSpec[] {
       direction: "income",
       amount: "420.00",
     },
+    // More than the prepaid card holds: its projected balance goes below zero within the month.
+    {
+      label: "Annual travel pass renewal",
+      account: "wallet",
+      date: addDays(today, 10),
+      direction: "expense",
+      amount: "2500.00",
+    },
   ];
 }
 
-export const FORECAST_SETTINGS = { threshold: "1000.00" };
+/** The everyday account's warning threshold sits this far above its projected low point. */
+export const FORECAST_SETTINGS = { buffer: "2000.00" };
 
 export interface TaxYearSpec {
   year: number;
@@ -270,6 +329,34 @@ export function taxCredits(bills: readonly BillSpec[]): TaxCreditSpec[] {
       : [],
   );
 }
+
+export interface ClosedPortfolioSpec {
+  name: string;
+  number: string;
+  strategy: string;
+  openedOn: string;
+  closedOn: string;
+  closeReason: "transfer";
+  contribution: { date: string; amount: string };
+  value: { date: string; value: string; gain: string; gainPercent: string };
+}
+
+/** An earlier portfolio that moved to another provider. */
+export const CLOSED_PORTFOLIO: ClosedPortfolioSpec = {
+  name: "Legacy portfolio",
+  number: "PF-0871",
+  strategy: "Bonds 80",
+  openedOn: "2024-03-04",
+  closedOn: "2025-12-15",
+  closeReason: "transfer",
+  contribution: { date: "2024-03-15", amount: "6800.00" },
+  value: {
+    date: "2025-11-30",
+    value: "7480.00",
+    gain: "680.00",
+    gainPercent: "10.00",
+  },
+};
 
 export const PORTFOLIO = {
   name: "Growth portfolio",

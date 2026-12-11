@@ -30,7 +30,13 @@ const opening = (key: string) =>
 
 const lists = (today: string) => {
   const ledger = buildLedger(today);
-  return [ledger.checking, ledger.savings, ledger.wallet];
+  return [
+    ledger.checking,
+    ledger.savings,
+    ledger.wallet,
+    ledger.joint,
+    ledger.closed,
+  ];
 };
 
 describe("buildLedger", () => {
@@ -41,7 +47,13 @@ describe("buildLedger", () => {
   it("keeps every record and id of an earlier day on a later one", () => {
     const earlier = buildLedger("2026-06-15");
     const later = buildLedger("2026-11-24");
-    for (const key of ["checking", "savings", "wallet"] as const) {
+    for (const key of [
+      "checking",
+      "savings",
+      "wallet",
+      "joint",
+      "closed",
+    ] as const) {
       const byId = new Map(later[key].map((e) => [e.id, e]));
       expect(earlier[key].length).toBeGreaterThan(0);
       for (const e of earlier[key]) expect(byId.get(e.id)).toEqual(e);
@@ -95,6 +107,8 @@ describe("buildLedger", () => {
         [ledger.checking, opening("checking"), 500_000],
         [ledger.savings, opening("savings"), 0],
         [ledger.wallet, WALLET_OPENING, 0],
+        [ledger.joint, opening("joint"), 0],
+        [ledger.closed, opening("closed"), 0],
       ] as const) {
         let balance: number = start;
         for (const e of list) {
@@ -150,16 +164,67 @@ describe("buildLedger", () => {
   it("shows bills in every state at the day the history was designed for", () => {
     const { bills } = buildLedger(TODAY);
     const state = (b: (typeof bills)[number]) =>
-      !b.payment
-        ? b.dueDate < TODAY
-          ? "overdue"
-          : "open"
-        : b.payment.amount < b.amount
-          ? "partial"
-          : "paid";
+      b.kind === "credit_note"
+        ? "credit"
+        : !b.payment
+          ? b.dueDate < TODAY
+            ? "overdue"
+            : "open"
+          : b.payment.amount < b.amount
+            ? "partial"
+            : "paid";
     const states = new Set(bills.map(state));
-    expect(states).toEqual(new Set(["overdue", "open", "partial", "paid"]));
+    expect(states).toEqual(
+      new Set(["overdue", "open", "partial", "paid", "credit"]),
+    );
     expect(bills.filter((b) => b.document).length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("holds a credit note nobody has refunded yet, and a part payment left as a suggestion", () => {
+    const { bills, checking } = buildLedger(TODAY);
+    const credit = bills.filter((b) => b.kind === "credit_note");
+    expect(credit).toHaveLength(1);
+    expect(credit[0]).toMatchObject({
+      payment: null,
+      creditor: "Example Online Shop",
+    });
+    const left = bills.filter((b) => b.leaveSuggested);
+    expect(left).toHaveLength(1);
+    expect(left[0]!.payment!.amount).toBeLessThan(left[0]!.amount);
+    expect(left[0]!.payment!.date <= TODAY).toBe(true);
+    expect(
+      checking.filter((e) => e.reference === left[0]!.reference),
+    ).toHaveLength(1);
+    expect(
+      bills.filter((b) => b.kind === undefined && b.leaveSuggested).length,
+    ).toBe(1);
+  });
+
+  it("shares a joint account with a partner and closes an old one with a payout", () => {
+    const { joint, closed } = buildLedger(TODAY);
+    expect(
+      joint.filter((e) => e.counterparty === "Example Partner"),
+    ).toHaveLength(11);
+    for (const e of joint.filter((e) => e.counterparty === "Example Partner")) {
+      expect(e.amount).toBe(120_000);
+    }
+    const final = closed.reduce<number>(
+      (t, e) => t + e.amount,
+      opening("closed"),
+    );
+    expect(final).toBe(0);
+    expect(closed.at(-1)!.amount).toBeLessThan(0);
+  });
+
+  it("books a trip abroad in euros on the joint account", () => {
+    const { joint } = buildLedger(TODAY);
+    const abroad = joint.filter((e) => e.original !== undefined);
+    expect(abroad).toHaveLength(1);
+    expect(abroad[0]!.amount).toBeLessThan(0);
+    expect(abroad[0]!.original).toEqual({
+      amount: 44_000,
+      currency: "EUR",
+    });
   });
 
   it("adds the next quarter's invoices once their day has come", () => {
@@ -242,7 +307,19 @@ describe("planned items and tax credits", () => {
       "2027-01-03",
       "2027-01-15",
       "2027-02-20",
+      "2027-01-10",
     ]);
+  });
+
+  it("plans a payment on the prepaid card that it cannot cover, within the month", () => {
+    const today = "2026-12-10";
+    const item = plannedItems(today).find((i) => i.account === "wallet")!;
+    const balance =
+      WALLET_OPENING +
+      buildLedger(today).wallet.reduce((t, e) => t + e.amount, 0);
+    expect(parseAmount(item.amount)).toBeGreaterThan(balance);
+    expect(item.direction).toBe("expense");
+    expect(item.date <= "2027-01-09").toBe(true);
   });
 
   it("credits each paid tax invoice once, the day after the payment", () => {

@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { ACCOUNTS, BUDGETS, CATEGORIES, INSTITUTIONS, RULES } from "./dataset";
+import { parseAmount } from "../../src/lib/money";
+import {
+  ACCOUNTS,
+  BUDGETS,
+  CATEGORIES,
+  DEDUCTION_MAPPINGS,
+  INSTITUTIONS,
+  RULES,
+  UNSETTLED_SERIES,
+} from "./dataset";
 import { buildLedger } from "./ledger";
 
 const contains = (text: string | null, needle: string) =>
@@ -62,17 +71,61 @@ describe("dataset", () => {
           (r.amountSign !== "income" || e.amount > 0),
       );
     const left = new Set(
-      [...ledger.checking, ...ledger.savings, ...ledger.wallet]
+      [
+        ...ledger.checking,
+        ...ledger.savings,
+        ...ledger.wallet,
+        ...ledger.joint,
+        ...ledger.closed,
+      ]
         .filter((e) => !categorised(e))
         .map((e) => e.counterparty),
     );
     expect([...left].sort()).toEqual([
       "Everyday account",
+      "Example Bank",
       "Example Broker",
       "Example Broker Pillar 3a",
       "Example Hardware Store",
+      "Example Partner",
       "Example Pay",
       "Rainy-day savings",
     ]);
+  });
+
+  it("maps deductions and leaves series for review only on categories and payees it has", () => {
+    const names = new Set(CATEGORIES.map((c) => c.name));
+    for (const mapping of DEDUCTION_MAPPINGS) {
+      expect(names.has(mapping.category)).toBe(true);
+    }
+    const ledger = buildLedger("2026-12-10");
+    const payees = new Set(
+      [
+        ...ledger.checking,
+        ...ledger.savings,
+        ...ledger.wallet,
+        ...ledger.joint,
+      ].map((e) => e.counterparty),
+    );
+    for (const name of UNSETTLED_SERIES) expect(payees.has(name)).toBe(true);
+  });
+
+  it("shares one account below 100 percent and archives only a closed one", () => {
+    const shared = ACCOUNTS.filter((a) => a.share !== undefined);
+    expect(shared.map((a) => a.key)).toEqual(["joint"]);
+    expect(Number(shared[0]!.share)).toBeGreaterThan(0);
+    expect(Number(shared[0]!.share)).toBeLessThan(100);
+    expect(shared[0]!.sharedWith).toBeTruthy();
+    expect(ACCOUNTS.filter((a) => a.archived).map((a) => a.key)).toEqual([
+      "closed",
+    ]);
+  });
+
+  it("puts one budget below what the month's fixed costs already add up to", () => {
+    const insurance = BUDGETS.find((b) => b.category === "Insurance")!;
+    const premium = buildLedger("2026-12-10").checking.find(
+      (e) => e.id === "DEMO-HEALTH-2026-12",
+    )!;
+    expect(-premium.amount).toBeGreaterThan(parseAmount(insurance.amount));
   });
 });

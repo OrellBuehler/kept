@@ -523,9 +523,12 @@ Test fixtures are synthetic; never commit real statements or bills.
 ### Example data for store reviews
 
 `scripts/seed-demo/` fills a running server with a made-up household, so the phone apps show something on
-every screen when a store reviewer signs in: three institutions, five accounts (checking, savings, a prepaid card
-with a top-up IBAN, an investment account and pillar 3a), eleven months of transactions, bills in every state
-with PDFs, categories, rules, budgets, a forecast, recurring payments, trades, pillar 3a values and tax years. It
+every screen when a store reviewer signs in: three institutions, seven accounts (checking, savings, a prepaid card
+with a top-up IBAN, an investment account, pillar 3a, a joint account shared 50% with a partner and an archived
+one), eleven months of transactions (one in euros), bills in every state with PDFs (including a credit note
+awaiting its refund and a part payment waiting to be matched), categories, rules, budgets (one over its limit),
+deduction mappings, a forecast with a low-balance warning, recurring payments (one left to review), trades
+including a sale, a balance snapshot, pillar 3a values (also a closed portfolio) and tax years. It
 works through the apps' own API (`/api/app/v1`): it signs in as the account whose data it fills (an ordinary member
 is enough), creates records through the pages' form actions and imports generated camt.053 statements through
 the upload, preview and confirm flow. Nothing touches the database, and everything in it is invented: the names

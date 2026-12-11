@@ -40,7 +40,10 @@ function ntry(e: Entry, currency: string, n: number): string {
   const reference = e.reference
     ? `<Strd><CdtrRefInf><Tp><CdOrPrtry>${/^\d{27}$/.test(e.reference) ? "<Prtry>QRR</Prtry>" : "<Cd>SCOR</Cd>"}</CdOrPrtry></Tp><Ref>${e.reference}</Ref></CdtrRefInf></Strd>`
     : "";
-  return `<Ntry><NtryRef>${n}</NtryRef><Amt Ccy="${currency}">${plain(Math.abs(e.amount))}</Amt><CdtDbtInd>${debit ? "DBIT" : "CRDT"}</CdtDbtInd><Sts>BOOK</Sts><BookgDt><Dt>${e.date}</Dt></BookgDt><ValDt><Dt>${e.date}</Dt></ValDt><AcctSvcrRef>${escapeXml(e.id)}</AcctSvcrRef><NtryDtls><TxDtls><RltdPties>${party}</RltdPties><RmtInf><Ustrd>${escapeXml(e.description)}</Ustrd>${reference}</RmtInf></TxDtls></NtryDtls></Ntry>`;
+  const original = e.original
+    ? `<AmtDtls><InstdAmt><Amt Ccy="${e.original.currency}">${plain(e.original.amount)}</Amt></InstdAmt></AmtDtls>`
+    : "";
+  return `<Ntry><NtryRef>${n}</NtryRef><Amt Ccy="${currency}">${plain(Math.abs(e.amount))}</Amt><CdtDbtInd>${debit ? "DBIT" : "CRDT"}</CdtDbtInd><Sts>BOOK</Sts><BookgDt><Dt>${e.date}</Dt></BookgDt><ValDt><Dt>${e.date}</Dt></ValDt><AcctSvcrRef>${escapeXml(e.id)}</AcctSvcrRef><NtryDtls><TxDtls>${original}<RltdPties>${party}</RltdPties><RmtInf><Ustrd>${escapeXml(e.description)}</Ustrd>${reference}</RmtInf></TxDtls></NtryDtls></Ntry>`;
 }
 
 /** One account's statement as a camt.053.001.04 document. Entry ids become the account servicer references, so the server recognises them again. */

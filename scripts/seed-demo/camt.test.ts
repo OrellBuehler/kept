@@ -15,6 +15,8 @@ function statementsOf(today: string) {
     ["checking", ledger.checking, opening("checking")],
     ["savings", ledger.savings, opening("savings")],
     ["wallet", ledger.wallet, WALLET_OPENING],
+    ["joint", ledger.joint, opening("joint")],
+    ["closed", ledger.closed, opening("closed")],
   ].flatMap(([key, entries, start]) =>
     quarterlyStatements(
       key as string,
@@ -43,9 +45,10 @@ describe("quarterlyStatements", () => {
   it("opens each quarter where the last one closed", () => {
     for (const today of ["2026-02-03", "2026-11-24", "2027-02-01"]) {
       const all = statementsOf(today);
-      for (const key of ["checking", "savings", "wallet"]) {
+      for (const key of ["checking", "savings", "wallet", "joint", "closed"]) {
         const list = all.filter((s) => s.id.includes(key));
-        expect(list.length).toBeGreaterThan(0);
+        // The closed account has nothing before its first interest in March.
+        if (key !== "closed") expect(list.length).toBeGreaterThan(0);
         list.forEach((s, i) => {
           const start = i === 0 ? null : list[i - 1]!.closing.amount;
           if (start !== null) expect(s.opening.amount).toBe(start);
@@ -113,6 +116,31 @@ describe("quarterlyStatements", () => {
     const pillar = parsed.find((t) => t.referenceType === "QRR")!;
     expect(pillar.amount).toBe(-725_800);
     expect(pillar.counterpartyIban).not.toBeNull();
+  });
+
+  it("keeps the amount in the foreign currency next to the booked one", () => {
+    const parsed = statementsOf("2026-11-24")
+      .filter((s) => s.id.includes("joint"))
+      .flatMap((s) => parseCamt053(buildCamt053(s))[0]!.transactions);
+    const abroad = parsed.filter((t) => t.originalCurrency !== null);
+    expect(abroad).toHaveLength(1);
+    expect(abroad[0]).toMatchObject({
+      currency: "CHF",
+      amount: -41_230,
+      originalAmount: -44_000,
+      originalCurrency: "EUR",
+    });
+  });
+
+  it("writes no statement for a quarter without bookings", () => {
+    const closed = statementsOf("2026-11-24").filter((s) =>
+      s.id.includes("closed"),
+    );
+    expect(closed.map((s) => [s.from, s.to])).toEqual([
+      ["2026-01-01", "2026-03-31"],
+      ["2026-04-01", "2026-06-30"],
+    ]);
+    expect(closed.at(-1)!.closing.amount).toBe(0);
   });
 
   it("escapes markup in names and texts", () => {

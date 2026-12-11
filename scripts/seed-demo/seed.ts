@@ -5,11 +5,14 @@ import {
   ACCOUNTS,
   BUDGETS,
   CATEGORIES,
+  CLOSED_PORTFOLIO,
+  DEDUCTION_MAPPINGS,
   FORECAST_SETTINGS,
   INSTITUTIONS,
   PORTFOLIO,
   RULES,
   TAX_YEARS,
+  UNSETTLED_SERIES,
   plannedItems,
   taxCredits,
   type AccountSpec,
@@ -26,8 +29,11 @@ import {
 } from "./investing";
 import {
   HISTORY_START,
+  addMonths,
   buildLedger,
+  lastDay,
   plain,
+  sum,
   type BillSpec,
   type Ledger,
 } from "./ledger";
@@ -73,6 +79,7 @@ const accountsPage = z.object({
       name: z.string(),
       iban: z.string().nullable(),
       lastImportAt: z.number().nullable(),
+      archived: z.boolean(),
     }),
   ),
 });
@@ -121,6 +128,8 @@ function accountFields(
     fields.freeWithdrawal = spec.freeWithdrawal ?? "";
     fields.freeWithdrawalPeriod = spec.freeWithdrawalPeriod ?? "";
   }
+  if (spec.share) fields.share = spec.share;
+  if (spec.sharedWith) fields.sharedWith = spec.sharedWith;
   if (spec.fillFromTransfers) fields.fillFromTransfers = "on";
   if (spec.tradesMoveCash) fields.tradesMoveCash = "on";
   return fields;
@@ -312,7 +321,7 @@ export async function seedBills(
     let found = existing.get(`${bill.creditor}|${bill.invoiceNumber}`);
     if (!found) {
       const result = await ctx.api.action("bills/new", "create", {
-        kind: "invoice",
+        kind: bill.kind ?? "invoice",
         creditorName: bill.creditor,
         amount: plain(bill.amount),
         currency: "CHF",
@@ -361,9 +370,14 @@ const suggestionsPage = z.object({
   ),
 });
 
-/** Matches every payment that carries its bill's reference; part payments are confirmed here because the server only suggests them. */
+/**
+ * Matches every payment that carries its bill's reference; part payments are confirmed here because the server only suggests them.
+ * A bill marked `leaveSuggested` keeps its suggestion, so the bills page has a payment waiting to be confirmed.
+ */
 export async function matchBills(ctx: Context, bills: readonly BillSpec[]) {
-  const ours = new Set(bills.map((b) => b.invoiceNumber));
+  const ours = new Set(
+    bills.filter((b) => !b.leaveSuggested).map((b) => b.invoiceNumber),
+  );
   const result = await ctx.api.action("bills", "matchNow");
   const matched = z.object({ matched: z.number() }).parse(result.data).matched;
   let confirmed = 0;
@@ -440,8 +454,19 @@ export async function seedStatements(
     { key: "checking", entries: ledger.checking },
     { key: "savings", entries: ledger.savings },
     { key: "wallet", entries: ledger.wallet },
+    { key: "joint", entries: ledger.joint },
+    { key: "closed", entries: ledger.closed },
   ] as const;
+  const archived = new Set(
+    (await ctx.api.page("accounts", accountsPage)).accounts
+      .filter((a) => a.archived)
+      .map((a) => a.id),
+  );
   for (const source of sources) {
+    if (archived.has(accounts.get(source.key)!)) {
+      ctx.log(`statements ${source.key}: account is archived, skipped`);
+      continue;
+    }
     const spec = ACCOUNTS.find((a) => a.key === source.key)!;
     const statements = quarterlyStatements(
       source.key,
@@ -534,7 +559,7 @@ export async function seedInvesting(ctx: Context, brokerId: string) {
         (t) =>
           t.securityId === securityId &&
           t.date === trade.date &&
-          t.side === "buy",
+          t.side === trade.side,
       )
     ) {
       continue;
@@ -542,7 +567,7 @@ export async function seedInvesting(ctx: Context, brokerId: string) {
     await ctx.api.action(`accounts/${brokerId}`, "addTrade", {
       securityId,
       date: trade.date,
-      side: "buy",
+      side: trade.side,
       quantity: tradeQuantity(trade.quantity),
       price: plain(trade.price),
       fees: plain(trade.fees),
@@ -556,7 +581,9 @@ export async function seedInvesting(ctx: Context, brokerId: string) {
 // --- pillar 3a ------------------------------------------------------------------
 
 const pillarAccountPage = z.object({
-  portfolios: rows(z.object({ id, name: z.string() })),
+  portfolios: rows(
+    z.object({ id, name: z.string(), closedOn: z.string().nullable() }),
+  ),
   portfolioValues: z.record(z.string(), rows(z.object({ date: z.string() }))),
 });
 
@@ -583,7 +610,11 @@ export async function seedPillar3a(ctx: Context, accountId: string) {
       depositReference: PORTFOLIO.depositReference,
       openedOn: PORTFOLIO.openedOn,
     });
-    portfolio = { id: createdId(result, "portfolio"), name: PORTFOLIO.name };
+    portfolio = {
+      id: createdId(result, "portfolio"),
+      name: PORTFOLIO.name,
+      closedOn: null,
+    };
     created++;
   }
   step(ctx, "portfolios", 1 - created, created);
@@ -622,6 +653,70 @@ export async function seedPillar3a(ctx: Context, accountId: string) {
     });
   }
   step(ctx, "contributions", earlier ? 1 : 0, earlier ? 0 : 1);
+
+  await seedClosedPortfolio(ctx, accountId);
+}
+
+/** A portfolio that moved to another provider: opened, funded and valued, then closed. */
+async function seedClosedPortfolio(ctx: Context, accountId: string) {
+  const path = `accounts/${accountId}`;
+  const spec = CLOSED_PORTFOLIO;
+  let account = await ctx.api.page(path, pillarAccountPage);
+  let portfolio = account.portfolios.find((p) => p.name === spec.name);
+  let created = 0;
+  if (!portfolio) {
+    const result = await ctx.api.action(path, "addPortfolio", {
+      name: spec.name,
+      number: spec.number,
+      strategy: spec.strategy,
+      depositReference: "",
+      openedOn: spec.openedOn,
+    });
+    portfolio = {
+      id: createdId(result, "portfolio"),
+      name: spec.name,
+      closedOn: null,
+    };
+    created++;
+  }
+  step(ctx, "closed portfolios", 1 - created, created);
+
+  const overview = await ctx.api.page("pillar-3a", pillarPage);
+  if (
+    !overview.contributions.some(
+      (c) => c.portfolioId === portfolio.id && c.source === "manual",
+    )
+  ) {
+    await ctx.api.action("pillar-3a", "addContribution", {
+      portfolioId: portfolio.id,
+      date: spec.contribution.date,
+      kind: "ordinary",
+      amount: spec.contribution.amount,
+      gapYears: "",
+      note: "",
+    });
+  }
+
+  if (portfolio.closedOn !== null) return;
+  account = await ctx.api.page(path, pillarAccountPage);
+  const known = (account.portfolioValues[portfolio.id] ?? []).some(
+    (v) => v.date === spec.value.date,
+  );
+  if (!known) {
+    await ctx.api.action(path, "setPortfolioValues", {
+      date: spec.value.date,
+      note: "",
+      [`value:${portfolio.id}`]: spec.value.value,
+      [`gain:${portfolio.id}`]: spec.value.gain,
+      [`gainPercent:${portfolio.id}`]: spec.value.gainPercent,
+    });
+  }
+  await ctx.api.action(path, "closePortfolio", {
+    portfolioId: portfolio.id,
+    closedOn: spec.closedOn,
+    closeReason: spec.closeReason,
+  });
+  ctx.log("closed portfolio: closed");
 }
 
 // --- taxes ----------------------------------------------------------------------
@@ -689,6 +784,15 @@ export async function seedTaxes(ctx: Context, bills: readonly BillSpec[]) {
 // --- forecast and recurring -------------------------------------------------------
 
 const forecastPage = z.object({
+  forecast: z.object({
+    accounts: rows(
+      z.object({
+        accountId: id,
+        hasBalance: z.boolean(),
+        lowest: z.object({ balance: z.number() }),
+      }),
+    ),
+  }),
   planned: rows(z.object({ id, label: z.string(), date: z.string() })),
   settings: rows(
     z.object({
@@ -699,7 +803,11 @@ const forecastPage = z.object({
   ),
 });
 
-export async function seedForecast(ctx: Context, checkingId: string) {
+export async function seedForecast(
+  ctx: Context,
+  checkingId: string,
+  walletId: string,
+) {
   const page = await ctx.api.page("forecast", forecastPage);
   const specs = plannedItems(ctx.today);
   const labels = new Set(specs.map((s) => s.label));
@@ -722,19 +830,26 @@ export async function seedForecast(ctx: Context, checkingId: string) {
       date: spec.date,
       direction: spec.direction,
       amount: spec.amount,
-      accountId: checkingId,
+      accountId: spec.account === "wallet" ? walletId : checkingId,
     });
     created++;
   }
   step(ctx, "planned items", specs.length - created, created);
   if (removed > 0) ctx.log(`planned items: ${removed} past ones removed`);
 
-  const threshold = parseAmount(FORECAST_SETTINGS.threshold);
+  // A threshold above the projected low point, so the forecast warns; kept while it still does.
+  const low = page.forecast.accounts.find((a) => a.accountId === checkingId);
+  const buffer = parseAmount(FORECAST_SETTINGS.buffer);
   const current = page.settings.find((s) => s.accountId === checkingId);
-  if (!current || current.threshold !== threshold || !current.defaultPayment) {
+  const warns =
+    current?.threshold != null &&
+    (low === undefined || low.lowest.balance < current.threshold);
+  if (!warns || !current.defaultPayment) {
+    const lowest = low?.lowest.balance ?? 0;
+    const threshold = Math.ceil((lowest + buffer) / 100_000) * 100_000;
     await ctx.api.action("forecast", "saveSettings", {
       accountId: checkingId,
-      threshold: FORECAST_SETTINGS.threshold,
+      threshold: plain(threshold),
       defaultPayment: "on",
     });
     ctx.log("forecast settings: saved");
@@ -753,7 +868,12 @@ export async function seedRecurring(ctx: Context) {
   const page = await ctx.api.page("recurring", recurringPage);
   let confirmed = 0;
   let dismissed = 0;
+  let left = 0;
   for (const series of page.series.filter((s) => s.status === "suggested")) {
+    if (UNSETTLED_SERIES.includes(series.name)) {
+      left++;
+      continue;
+    }
     const transfer = TRANSFER_PAYEES.includes(series.name);
     await ctx.api.action("recurring", transfer ? "dismiss" : "confirm", {
       id: series.id,
@@ -762,8 +882,86 @@ export async function seedRecurring(ctx: Context) {
     else confirmed++;
   }
   ctx.log(
-    `recurring: ${page.series.length} detected, ${confirmed} newly confirmed, ${dismissed} transfers dismissed`,
+    `recurring: ${page.series.length} detected, ${confirmed} newly confirmed, ${dismissed} transfers dismissed, ${left} left to review`,
   );
+}
+
+// --- account states, balances, deductions --------------------------------------------
+
+/** Archives the accounts that are closed, once their statements are in. */
+export async function seedArchive(
+  ctx: Context,
+  accounts: Map<AccountSpecKey, string>,
+) {
+  const page = await ctx.api.page("accounts", accountsPage);
+  let archived = 0;
+  for (const spec of ACCOUNTS.filter((a) => a.archived)) {
+    const accountId = accounts.get(spec.key)!;
+    if (page.accounts.find((a) => a.id === accountId)?.archived) continue;
+    await ctx.api.action(`accounts/${accountId}`, "archive");
+    archived++;
+  }
+  ctx.log(`archived accounts: ${archived} archived now`);
+}
+
+const snapshotsPage = z.object({
+  snapshots: rows(z.object({ source: z.string(), date: z.string() })),
+});
+
+/** One balance written down by hand: the savings balance at the end of last month, as the bank's portal shows it. */
+export async function seedSnapshot(
+  ctx: Context,
+  savingsId: string,
+  ledger: Ledger,
+) {
+  const date = lastDay(addMonths(ctx.today.slice(0, 7), -1));
+  const path = `accounts/${savingsId}`;
+  const page = await ctx.api.page(path, snapshotsPage);
+  if (page.snapshots.some((s) => s.source === "manual")) {
+    ctx.log("balance snapshot: present");
+    return;
+  }
+  if (date < HISTORY_START) {
+    ctx.log("balance snapshot: no full month of history yet");
+    return;
+  }
+  const spec = ACCOUNTS.find((a) => a.key === "savings")!;
+  const balance =
+    parseAmount(spec.openingBalance) +
+    sum(ledger.savings.filter((e) => e.date <= date));
+  await ctx.api.action(path, "addSnapshot", {
+    date,
+    amount: plain(balance),
+    note: "Checked against the bank's portal",
+  });
+  ctx.log("balance snapshot: created");
+}
+
+const deductionsPage = z.object({
+  deductionMappings: rows(
+    z.object({ categoryId: id, own: z.string().nullable() }),
+  ),
+});
+
+/** Maps categories to deduction types, so the tax year's deductions list has lines. */
+export async function seedDeductions(
+  ctx: Context,
+  categories: Map<string, string>,
+) {
+  const year = TAX_YEARS[TAX_YEARS.length - 1]!.year;
+  const page = await ctx.api.page(`taxes/${year}`, deductionsPage);
+  let set = 0;
+  for (const spec of DEDUCTION_MAPPINGS) {
+    const categoryId = categories.get(spec.category)!;
+    const own = page.deductionMappings.find((m) => m.categoryId === categoryId);
+    if (own?.own === spec.type) continue;
+    await ctx.api.action(`taxes/${year}`, "setDeduction", {
+      categoryId,
+      deductionType: spec.type,
+    });
+    set++;
+  }
+  step(ctx, "deduction mappings", DEDUCTION_MAPPINGS.length - set, set);
 }
 
 export async function seed(ctx: Context) {
@@ -779,9 +977,14 @@ export async function seed(ctx: Context) {
   await next(() => seedBills(ctx, ledger.bills, accounts.get("checking")!));
   await next(() => seedStatements(ctx, accounts, ledger));
   await next(() => seedInvesting(ctx, accounts.get("broker")!));
+  await next(() => seedArchive(ctx, accounts));
+  await next(() => seedSnapshot(ctx, accounts.get("savings")!, ledger));
   await next(() => seedPillar3a(ctx, accounts.get("pillar3a")!));
   await next(() => matchBills(ctx, ledger.bills));
   await next(() => seedTaxes(ctx, ledger.bills));
-  await next(() => seedForecast(ctx, accounts.get("checking")!));
+  await next(() => seedDeductions(ctx, categories));
+  await next(() =>
+    seedForecast(ctx, accounts.get("checking")!, accounts.get("wallet")!),
+  );
   await next(() => seedRecurring(ctx));
 }
