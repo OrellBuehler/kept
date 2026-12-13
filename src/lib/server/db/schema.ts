@@ -114,6 +114,10 @@ export const users = table("users", {
   displayName: text("display_name"),
   passwordHash: text("password_hash").notNull(),
   role: text("role", { enum: USER_ROLES }).notNull().default("member"),
+  /** Wrong second-factor codes at login in the current window, from any address. */
+  secondFactorFailures: int("second_factor_failures").notNull().default(0),
+  /** Start of that window; null while nothing is counted. */
+  secondFactorFailuresSince: instant("second_factor_failures_since"),
   ...timestamps(),
 });
 

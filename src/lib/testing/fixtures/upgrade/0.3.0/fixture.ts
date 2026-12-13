@@ -168,6 +168,7 @@ export const expected: Expected = {
     tax_credits: ["seq"],
     transactions: ["deduction_year", "mirror_of_id", "seq"],
     user_preferences: ["investment_cash_liquid"],
+    users: ["second_factor_failures", "second_factor_failures_since"],
   },
   newColumnValues(table, before): Row {
     const id = before.id?.replace(/^t:/, "") ?? "";
@@ -206,6 +207,11 @@ export const expected: Expected = {
         };
       case "user_preferences":
         return { investment_cash_liquid: int(0) };
+      case "users":
+        return {
+          second_factor_failures: int(0),
+          second_factor_failures_since: none,
+        };
       default:
         throw new Error(`no new columns expected on ${table}`);
     }

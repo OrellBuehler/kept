@@ -12,9 +12,14 @@ import {
   warnIfProxied,
 } from "./login";
 import { MAX_PENDING_ATTEMPTS, createPendingLogin } from "./challenges";
-import { LoginRateLimiter, MAX_FAILURES_PER_USER_IP } from "./rate-limit";
+import {
+  LoginRateLimiter,
+  MAX_FAILURES_PER_USER_IP,
+  WINDOW_MS,
+} from "./rate-limit";
 import { sessions } from "$lib/server/db";
 import { validateSessionToken } from "./sessions";
+import { MAX_SECOND_FACTOR_FAILURES } from "./two-factor";
 
 type VerifyFn = typeof import("./two-factor").verifySecondFactorCode;
 const verify = vi.hoisted(() => ({
@@ -619,5 +624,105 @@ describe("completeSecondFactor under parallel requests", () => {
         limiter,
       ),
     ).toBeNull();
+  });
+});
+
+describe("second-factor failures per account", () => {
+  useTestDB();
+
+  beforeEach(() => {
+    verify.calls = 0;
+    verify.override = null;
+  });
+  afterEach(() => {
+    verify.override = null;
+  });
+
+  // Every attempt comes from its own address with its own pending login and
+  // limiter, so only the account's count can stop it.
+  let address = 0;
+  async function attempt(userId: string, code: string, now = Date.now()) {
+    const pending = await createPendingLogin(userId, now);
+    return await completeSecondFactor(
+      pending.token,
+      code,
+      `203.0.113.${++address % 250}`,
+      new LoginRateLimiter(),
+      now,
+      new LoginRateLimiter(),
+    );
+  }
+
+  it("refuses further codes once the account's wrong codes are spent, until the window has passed", async () => {
+    const u = await createTestUser({ username: "alice" });
+    const [recovery] = await enableTotp(u);
+    const t0 = Date.now();
+    for (let i = 0; i < MAX_SECOND_FACTOR_FAILURES; i++) {
+      expect(await attempt(u.id, "000000", t0)).toBeNull();
+    }
+    verify.calls = 0;
+    await expect(attempt(u.id, recovery, t0 + 60_000)).rejects.toThrow(
+      /try again in 14 minutes/,
+    );
+    await expect(
+      attempt(u.id, recovery, t0 + WINDOW_MS - 1),
+    ).rejects.toBeInstanceOf(RateLimitedError);
+    expect(verify.calls).toBe(0);
+    expect(await attempt(u.id, recovery, t0 + WINDOW_MS)).not.toBeNull();
+  });
+
+  it("counts parallel wrong codes over several pending logins and addresses once each", async () => {
+    const u = await createTestUser({ username: "alice" });
+    await enableTotp(u);
+    const results = await Promise.allSettled(
+      Array.from({ length: MAX_SECOND_FACTOR_FAILURES + 6 }, () =>
+        attempt(u.id, "000000"),
+      ),
+    );
+    expect(verify.calls).toBe(MAX_SECOND_FACTOR_FAILURES);
+    expect(
+      results.filter(
+        (r) => r.status === "rejected" && r.reason instanceof RateLimitedError,
+      ),
+    ).toHaveLength(6);
+  });
+
+  it("a completed login starts the count afresh", async () => {
+    const u = await createTestUser({ username: "alice" });
+    const [recovery] = await enableTotp(u);
+    for (let i = 0; i < MAX_SECOND_FACTOR_FAILURES - 1; i++) {
+      expect(await attempt(u.id, "000000")).toBeNull();
+    }
+    expect(await attempt(u.id, recovery)).not.toBeNull();
+    for (let i = 0; i < MAX_SECOND_FACTOR_FAILURES - 1; i++) {
+      expect(await attempt(u.id, "000000")).toBeNull();
+    }
+  });
+
+  it("does not count an attempt whose verification throws", async () => {
+    const u = await createTestUser({ username: "alice" });
+    await enableTotp(u);
+    verify.override = async () => {
+      throw new Error("db down");
+    };
+    for (let i = 0; i < MAX_SECOND_FACTOR_FAILURES + 2; i++) {
+      await expect(attempt(u.id, "000000")).rejects.toThrow("db down");
+    }
+    verify.override = null;
+    expect(await attempt(u.id, "000000")).toBeNull();
+  });
+
+  it("keeps one account's count apart from another's", async () => {
+    const a = await createTestUser({ username: "alice" });
+    const b = await createTestUser({ username: "bob" });
+    await enableTotp(a);
+    const [recovery] = await enableTotp(b);
+    for (let i = 0; i < MAX_SECOND_FACTOR_FAILURES; i++) {
+      await attempt(a.id, "000000");
+    }
+    await expect(attempt(a.id, "000000")).rejects.toBeInstanceOf(
+      RateLimitedError,
+    );
+    expect(await attempt(b.id, recovery)).not.toBeNull();
   });
 });
