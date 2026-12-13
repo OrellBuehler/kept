@@ -5,6 +5,7 @@ import {
   readdirSync,
   readFileSync,
   renameSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
@@ -382,7 +383,11 @@ async function processFile(ctx: ScanContext, c: Candidate): Promise<Outcome> {
 
   const known = await first(
     getDB()
-      .select({ status: inboxFiles.status, importId: imports.id })
+      .select({
+        status: inboxFiles.status,
+        reviewFile: inboxFiles.reviewFile,
+        importId: imports.id,
+      })
       .from(inboxFiles)
       .leftJoin(
         imports,
@@ -394,16 +399,53 @@ async function processFile(ctx: ScanContext, c: Candidate): Promise<Outcome> {
       .where(and(eq(inboxFiles.userId, ctx.userId), eq(inboxFiles.sha256, sha)))
       .limit(1),
   );
-  // A file whose import was undone (or went with its account) is imported again.
-  if (
-    known &&
-    (known.status === "review" ||
-      (known.status !== "failed" && known.importId !== null))
-  ) {
+  // A file whose import was undone (or went with its account) is imported
+  // again, and so is one dropped again while an earlier copy waits for review.
+  if (known && known.status !== "failed" && known.importId !== null) {
     moveInto(ctx.userDir, "processed", c.path, c.name, sha, ctx.now);
     return "duplicate";
   }
 
+  const outcome = await importOrFail(ctx, c, bytes, sha);
+  if (outcome !== "skipped" && known?.status === "review" && known.reviewFile) {
+    await retireStaleReviewCopy(ctx, sha, known.reviewFile);
+  }
+  return outcome;
+}
+
+/** The earlier copy in review/ moves to processed/ unless the new outcome still points at it. */
+async function retireStaleReviewCopy(
+  ctx: ScanContext,
+  sha: string,
+  reviewFile: string,
+) {
+  const current = await first(
+    getDB()
+      .select({ reviewFile: inboxFiles.reviewFile })
+      .from(inboxFiles)
+      .where(and(eq(inboxFiles.userId, ctx.userId), eq(inboxFiles.sha256, sha)))
+      .limit(1),
+  );
+  if (current?.reviewFile === reviewFile) return;
+  moveReviewToProcessed(ctx.userDir, reviewFile);
+}
+
+function moveReviewToProcessed(userDir: string, reviewFile: string) {
+  const from = join(userDir, "review", reviewFile);
+  if (!existsSync(from)) return;
+  const to = join(userDir, "processed", reviewFile);
+  // The name carries the hash, so a file already there holds the same bytes.
+  if (existsSync(to)) return rmSync(from);
+  mkdirSync(join(userDir, "processed"), { recursive: true });
+  renameSync(from, to);
+}
+
+async function importOrFail(
+  ctx: ScanContext,
+  c: Candidate,
+  bytes: Uint8Array,
+  sha: string,
+): Promise<Outcome> {
   try {
     return await importCandidate(ctx, c, bytes, sha);
   } catch (err) {
@@ -468,13 +510,7 @@ async function reconcileReviews(userId: string, userDir: string) {
         .limit(1),
     );
     if (!imported) continue;
-    if (row.reviewFile) {
-      const from = join(userDir, "review", row.reviewFile);
-      if (existsSync(from)) {
-        mkdirSync(join(userDir, "processed"), { recursive: true });
-        renameSync(from, join(userDir, "processed", row.reviewFile));
-      }
-    }
+    if (row.reviewFile) moveReviewToProcessed(userDir, row.reviewFile);
     // Only a row still in review is promoted: a scan that meanwhile recorded a
     // newer outcome for the file keeps it.
     await db
