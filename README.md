@@ -338,7 +338,8 @@ write access to the directory.
   it waits in `review/`; open the Import page and press **Review** to continue as a normal upload.
 - A file is never processed twice: files are identified by SHA-256. A repeat is moved to
   `processed/`. A file from `failed/` is retried when you drop it in again, and so is a file
-  whose import you have undone.
+  whose import you have undone or that is waiting in `review/` (it is imported if nothing holds it
+  back any more, otherwise it waits for review again; the older copy moves to `processed/`).
 - Files modified in the last 10 seconds, hidden files and other extensions (`.part`, `.pdf`) are
   left alone. Supported: `.xml`, `.csv`, `.txt`, `.xlsx`, up to 20 MB.
 - The Import page shows the last scan and recent auto-imports, reviews and failures.

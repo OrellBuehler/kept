@@ -18,6 +18,7 @@ import { accounts } from "$lib/server/db";
 import { getDB, inboxFiles, transactions } from "$lib/server/db";
 import {
   confirmImport,
+  deletePending,
   listRecentImports,
   saveCsvProfile,
   undoImport,
@@ -304,6 +305,44 @@ describe("scanInbox", () => {
     expect(
       (await getInboxView(user.id, user.username, config)).entries,
     ).toHaveLength(1);
+  });
+
+  it("imports a file dropped again after its review was cancelled, once nothing holds it back", async () => {
+    const { user, account } = await setup();
+    drop("alice", "export.csv", fixture("csv/overlap-a.csv"), "Main");
+    await scan();
+    const [entry] = await listInboxEntries(user.id);
+    const target = await startInboxReview(config, user, entry!.id);
+    await deletePending(user.id, target.split("/")[2]!);
+    await saveCsvProfile(user.id, account.id, "Simple", SIMPLE_CSV_PROFILE);
+    drop("alice", "export-2.csv", fixture("csv/overlap-a.csv"), "Main");
+    expect(await scan()).toMatchObject({ imported: 1, duplicate: 0 });
+    expect(await count(account.id)).toBeGreaterThan(0);
+    expect(names("alice", "review")).toEqual([]);
+    expect(names("alice", "processed")).toHaveLength(2);
+    const rows = await getDB().select().from(inboxFiles);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ status: "imported", reviewFile: null });
+  });
+
+  it("holds a file dropped again for review once more, keeping one copy in review", async () => {
+    const { user } = await setup();
+    drop("alice", "export.csv", fixture("csv/overlap-a.csv"), "Main");
+    await scan();
+    drop("alice", "again.csv", fixture("csv/overlap-a.csv"), "Main");
+    expect(await scan()).toMatchObject({ review: 1, duplicate: 0 });
+    const [file] = names("alice", "review");
+    expect(names("alice", "review")).toHaveLength(1);
+    expect(file).toMatch(/again\.csv$/);
+    const rows = await getDB().select().from(inboxFiles);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ status: "review", reviewFile: file });
+    expect(await startInboxReview(config, user, rows[0]!.id)).toMatch(
+      /\/mapping$/,
+    );
+    drop("alice", "again.csv", fixture("csv/overlap-a.csv"), "Main");
+    expect(await scan()).toMatchObject({ review: 1 });
+    expect(names("alice", "review")).toEqual([file]);
   });
 
   it("does not show or let another user review an entry", async () => {
