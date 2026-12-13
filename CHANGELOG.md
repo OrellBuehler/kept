@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.8.2
+
+### Fixed
+
+- **Two-factor sign-in**: an account accepts at most 10 wrong authenticator or recovery codes in
+  15 minutes, whatever addresses they come from. Further codes are refused until the window ends
+  (passkeys keep working), and a completed sign-in resets the count. The count is stored in the
+  database, so it survives restarts and is shared between replicas (new migration).
+- **Watch folder**: a file whose import was undone, or whose import went with its account, is
+  imported again when dropped into the folder instead of being moved to `processed/` untouched.
+- **Watch folder**: a file dropped in again while an earlier copy waits in `review/` (for example
+  after a review was cancelled) is processed again: imported when nothing holds it back any more,
+  otherwise held for review once more. The older copy moves to `processed/`.
+
 ## 0.8.1
 
 ### Fixed
