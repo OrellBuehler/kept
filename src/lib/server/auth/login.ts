@@ -12,7 +12,13 @@ import {
   secondFactorLimiter,
   type LoginRateLimiter,
 } from "./rate-limit";
-import { hasSecondFactor, verifySecondFactorCode } from "./two-factor";
+import {
+  claimSecondFactorAttempt,
+  clearSecondFactorFailures,
+  hasSecondFactor,
+  refundSecondFactorAttempt,
+  verifySecondFactorCode,
+} from "./two-factor";
 import { verifyAgainstDummy, verifyPassword } from "./password";
 import { createSession, purgeExpiredSessions } from "./sessions";
 import { findUserByUsername, findUserById } from "./users";
@@ -134,6 +140,7 @@ export async function issueLogin(
   const row = await findUserById(userId);
   if (!row) throw new AuthError("user_not_found", "User not found.");
   await purgeExpiredSessions(now);
+  await clearSecondFactorFailures(row.id);
   const { token, session } = await createSession(row.id, now);
   return {
     user: {
@@ -202,7 +209,8 @@ export async function recordLoginSuccess(
 /**
  * Second step with a TOTP or recovery code. Returns null for a wrong code,
  * throws AuthError("pending_expired") when there is no live pending login and
- * RateLimitedError when blocked.
+ * RateLimitedError when blocked: by `limiter` for the client address, or by
+ * the account's own count of wrong codes, which is the same from every address.
  */
 export async function completeSecondFactor(
   pendingToken: string | undefined,
@@ -225,13 +233,19 @@ export async function completeSecondFactor(
   const claimed = await claimPendingAttempt(pending.id);
   if (claimed === null) throw expired();
   let ok: boolean;
+  let counted = false;
   let threw = true;
   try {
+    await claimSecondFactorAttempt(pending.userId, now);
+    counted = true;
     ok = await verifySecondFactorCode(pending.userId, code, now);
     threw = false;
   } finally {
     // An error is not a wrong guess: give the limiter slot back.
-    if (threw) release();
+    if (threw) {
+      release();
+      if (counted) await refundSecondFactorAttempt(pending.userId);
+    }
   }
   if (!ok) {
     await failClaimedAttempt(pending.id, claimed);

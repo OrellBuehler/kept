@@ -1,5 +1,16 @@
 import { randomInt } from "node:crypto";
-import { and, count, eq, isNotNull, isNull } from "drizzle-orm";
+import {
+  and,
+  count,
+  eq,
+  gt,
+  isNotNull,
+  isNull,
+  lt,
+  lte,
+  or,
+  sql,
+} from "drizzle-orm";
 import {
   first,
   getDB,
@@ -18,7 +29,12 @@ import {
 } from "$lib/server/crypto";
 import { logAuthEvent, logAuthEventInTx } from "./events";
 import { verifyPassword } from "./password";
-import { twoFactorManageLimiter, type LoginRateLimiter } from "./rate-limit";
+import {
+  RateLimitedError,
+  WINDOW_MS,
+  twoFactorManageLimiter,
+  type LoginRateLimiter,
+} from "./rate-limit";
 import { hashToken, userSessionsDelete } from "./sessions";
 import { generateTotpSecret, otpauthUri, verifyTotp } from "./totp";
 import { AuthError } from "./types";
@@ -309,6 +325,64 @@ export async function verifySecondFactorCode(
   const code = input.replace(/\s/g, "");
   if (/^\d{6}$/.test(code)) return consumeTotpCode(userId, code, now);
   return consumeRecoveryCode(userId, code);
+}
+
+/** Wrong second-factor codes an account may enter at login per WINDOW_MS, whatever the client address. */
+export const MAX_SECOND_FACTOR_FAILURES = 10;
+
+/**
+ * Claims one of the account's second-factor attempts before the code is
+ * checked. The cap is enforced by the UPDATE itself, so parallel guesses (from
+ * any address, over any number of pending logins) cannot exceed it. Throws
+ * RateLimitedError once the attempts of the current window are spent.
+ */
+export async function claimSecondFactorAttempt(
+  userId: string,
+  now: number = Date.now(),
+): Promise<void> {
+  const db = getDB();
+  const since = users.secondFactorFailuresSince;
+  await db
+    .update(users)
+    .set({ secondFactorFailures: 0, secondFactorFailuresSince: new Date(now) })
+    .where(
+      and(
+        eq(users.id, userId),
+        or(isNull(since), lte(since, new Date(now - WINDOW_MS))),
+      ),
+    );
+  const claimed = await db
+    .update(users)
+    .set({ secondFactorFailures: sql`${users.secondFactorFailures} + 1` })
+    .where(
+      and(
+        eq(users.id, userId),
+        lt(users.secondFactorFailures, MAX_SECOND_FACTOR_FAILURES),
+      ),
+    )
+    .returning({ id: users.id });
+  if (claimed.length === 1) return;
+  const row = await first(
+    db.select({ since }).from(users).where(eq(users.id, userId)).limit(1),
+  );
+  const wait = (row?.since?.getTime() ?? now) + WINDOW_MS - now;
+  throw new RateLimitedError(Math.max(1, Math.ceil(wait / 60_000)));
+}
+
+/** Gives a claimed attempt back when the check failed for a reason other than the code. */
+export async function refundSecondFactorAttempt(userId: string): Promise<void> {
+  await getDB()
+    .update(users)
+    .set({ secondFactorFailures: sql`${users.secondFactorFailures} - 1` })
+    .where(and(eq(users.id, userId), gt(users.secondFactorFailures, 0)));
+}
+
+/** A completed login starts the account's count afresh. */
+export async function clearSecondFactorFailures(userId: string): Promise<void> {
+  await getDB()
+    .update(users)
+    .set({ secondFactorFailures: 0, secondFactorFailuresSince: null })
+    .where(and(eq(users.id, userId), gt(users.secondFactorFailures, 0)));
 }
 
 export const REAUTH_WINDOW_MS = 5 * 60 * 1000;

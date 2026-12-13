@@ -382,12 +382,24 @@ async function processFile(ctx: ScanContext, c: Candidate): Promise<Outcome> {
 
   const known = await first(
     getDB()
-      .select({ status: inboxFiles.status })
+      .select({ status: inboxFiles.status, importId: imports.id })
       .from(inboxFiles)
+      .leftJoin(
+        imports,
+        and(
+          eq(imports.userId, inboxFiles.userId),
+          eq(imports.fileSha256, inboxFiles.sha256),
+        ),
+      )
       .where(and(eq(inboxFiles.userId, ctx.userId), eq(inboxFiles.sha256, sha)))
       .limit(1),
   );
-  if (known && known.status !== "failed") {
+  // A file whose import was undone (or went with its account) is imported again.
+  if (
+    known &&
+    (known.status === "review" ||
+      (known.status !== "failed" && known.importId !== null))
+  ) {
     moveInto(ctx.userDir, "processed", c.path, c.name, sha, ctx.now);
     return "duplicate";
   }

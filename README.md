@@ -250,6 +250,7 @@ instance at a time; the others skip it. Some state is per process, though:
 - **Rate limits apply per replica.** The login, second-factor, passkey, setup and administrator-action
   limiters and the Paperless webhook counters and failure memory are in memory, so with N instances an attacker gets N times the
   attempts, and a restart clears them. Put a rate limit in front of Kept as well if that matters to you.
+  The per-account count of wrong second-factor codes is the exception: it is in the database and shared.
 - The watch folder is scanned by one instance at a time, so every instance must see the same folder
   (a shared volume); a folder that only one instance can see is scanned only while that instance holds the lock.
 - Daily backups copy the SQLite file and are not available with PostgreSQL; back the database up with
@@ -336,7 +337,8 @@ write access to the directory.
   account is unambiguous and the preview has no warnings (for example a balance gap). Otherwise
   it waits in `review/`; open the Import page and press **Review** to continue as a normal upload.
 - A file is never processed twice: files are identified by SHA-256. A repeat is moved to
-  `processed/`. A file from `failed/` is retried when you drop it in again.
+  `processed/`. A file from `failed/` is retried when you drop it in again, and so is a file
+  whose import you have undone.
 - Files modified in the last 10 seconds, hidden files and other extensions (`.part`, `.pdf`) are
   left alone. Supported: `.xml`, `.csv`, `.txt`, `.xlsx`, up to 20 MB.
 - The Import page shows the last scan and recent auto-imports, reviews and failures.
@@ -417,7 +419,10 @@ half-finished login expires after 5 minutes and grants access to nothing.
   can be used as the second step after the password, or on its own with **Sign in with a
   passkey** (passkeys always require user verification, so that counts as full authentication).
 - **Rate limiting:** the second step is rate limited like the password step, and five wrong codes
-  discard the pending login so the password has to be entered again.
+  discard the pending login so the password has to be entered again. An account also accepts at
+  most 10 wrong codes in 15 minutes, whatever addresses they come from; after that, codes are
+  refused until the 15 minutes are over (passkeys keep working), and a completed sign-in starts
+  the count afresh. This count is stored in the database.
 - **Lost device:** an administrator can reset a user's two-factor under **Users**. This removes
   the authenticator, recovery codes and passkeys, signs the user out everywhere and records a
   `two_factor_reset` entry (who, whom, when; never any secrets) in the `auth_events` table and

@@ -16,7 +16,12 @@ import { runAutoMatching } from "$lib/server/bills/suggestions";
 import { eq } from "drizzle-orm";
 import { accounts } from "$lib/server/db";
 import { getDB, inboxFiles, transactions } from "$lib/server/db";
-import { saveCsvProfile } from "$lib/server/imports";
+import {
+  confirmImport,
+  listRecentImports,
+  saveCsvProfile,
+  undoImport,
+} from "$lib/server/imports";
 import { createTestUser } from "$lib/testing/auth";
 import { useTestDB } from "$lib/testing/db";
 import {
@@ -26,7 +31,7 @@ import {
 import { IBAN_DE } from "$lib/testing/fixtures/values";
 import { buildCamt } from "$lib/testing/fixtures/camt053/build";
 import { fixture } from "$lib/testing/fixtures";
-import { SIMPLE_CSV_PROFILE } from "$lib/testing/imports";
+import { SIMPLE_CSV_PROFILE, uploadFixture } from "$lib/testing/imports";
 import { seedAccount } from "$lib/testing/ledger";
 import {
   getInboxView,
@@ -333,6 +338,38 @@ describe("scanInbox", () => {
     expect(await count(account.id)).toBe(5);
     expect(names("alice", "processed")).toHaveLength(2);
     expect(await getDB().select().from(inboxFiles)).toHaveLength(1);
+  });
+
+  it("imports a file again after its import was undone", async () => {
+    const { user, account } = await setup();
+    drop("alice", "one.xml", fixture("camt053/overlap-a.xml"));
+    await scan();
+    const [done] = await listRecentImports(user.id);
+    await undoImport(user.id, done!.id);
+    expect(await count(account.id)).toBe(0);
+    drop("alice", "one.xml", fixture("camt053/overlap-a.xml"));
+    expect(await scan()).toMatchObject({ imported: 1, duplicate: 0 });
+    expect(await count(account.id)).toBe(5);
+    const entries = await listInboxEntries(user.id);
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({ status: "imported", newCount: 5 });
+  });
+
+  it("imports a file it once skipped as already imported after that import was undone", async () => {
+    const { user, account } = await setup();
+    const uploaded = await confirmImport(
+      user.id,
+      await uploadFixture(user.id, account.id, "camt053/overlap-a.xml"),
+    );
+    drop("alice", "one.xml", fixture("camt053/overlap-a.xml"));
+    expect(await scan()).toMatchObject({ duplicate: 1, imported: 0 });
+    await undoImport(user.id, uploaded.importId);
+    drop("alice", "one.xml", fixture("camt053/overlap-a.xml"));
+    expect(await scan()).toMatchObject({ imported: 1, duplicate: 0 });
+    expect(await count(account.id)).toBe(5);
+    expect((await listInboxEntries(user.id))[0]).toMatchObject({
+      status: "imported",
+    });
   });
 
   it("skips files that are still being written", async () => {
