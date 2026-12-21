@@ -1,10 +1,7 @@
 <script lang="ts">
   import { enhance } from "$app/forms";
-  import * as Card from "$lib/components/ui/card";
   import * as Dialog from "$lib/components/ui/dialog";
-  import * as Table from "$lib/components/ui/table";
-  import * as Empty from "$lib/components/ui/empty";
-  import { Badge } from "$lib/components/ui/badge";
+  import * as Sheet from "$lib/components/ui/sheet";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
   import { Spinner } from "$lib/components/ui/spinner";
@@ -16,7 +13,6 @@
   import { submitHandler } from "$lib/form-submit";
   import PlusIcon from "@lucide/svelte/icons/plus";
   import Trash2Icon from "@lucide/svelte/icons/trash-2";
-  import ScaleIcon from "@lucide/svelte/icons/scale";
   import type { PageData } from "./$types";
   import { usePreferences } from "$lib/preferences.svelte";
 
@@ -29,13 +25,18 @@
     currency,
     holdings = false,
     portfolios = false,
+    inline = false,
+    open = $bindable(false),
   }: {
     snapshots: Snapshot[];
     currency: string;
-    /** The account has holdings: snapshots then record the cash balance only. */
+    /** The account has holdings: a recorded balance is the cash balance only. */
     holdings?: boolean;
     /** The account has portfolios: their values are tracked separately. */
     portfolios?: boolean;
+    /** Part of the page instead of a side panel. */
+    inline?: boolean;
+    open?: boolean;
   } = $props();
 
   const uid = $props.id();
@@ -44,6 +45,14 @@
   let errors = $state<NonNullable<FormErrors>>({});
   let deleting = $state<Snapshot | null>(null);
   let deleteOpen = $state(false);
+
+  const hint = $derived(
+    portfolios
+      ? "Once a portfolio has a value, the account is worth its portfolios. Recorded balances then only shape the history before that."
+      : holdings
+        ? "Record the cash balance only. Holdings are added on top."
+        : "The balance on a given day, for accounts you do not import.",
+  );
 
   $effect(() => {
     if (addOpen) errors = {};
@@ -55,106 +64,80 @@
   }
 </script>
 
-<Card.Root>
-  <Card.Header>
-    <Card.Title>Balance snapshots</Card.Title>
-    <Card.Description>
-      {#if portfolios}
-        Once portfolio values exist, this account is worth its portfolios alone,
-        so balance snapshots do not affect its value. Update the values under
-        Portfolios. Snapshots still shape the history before the first portfolio
-        value.
-      {:else if holdings}
-        Snapshots record the cash balance of this account. The value of your
-        holdings is added on top, so leave it out.
-      {:else}
-        Use balance snapshots for accounts you don't import, e.g. pension
-        accounts.
-      {/if}
-    </Card.Description>
-    <Card.Action>
-      <Button size="sm" variant="outline" onclick={() => (addOpen = true)}>
-        <PlusIcon /> Add snapshot
-      </Button>
-    </Card.Action>
-  </Card.Header>
-  <Card.Content>
-    {#if snapshots.length === 0}
-      <Empty.Root class="border border-dashed">
-        <Empty.Header>
-          <Empty.Media variant="icon"><ScaleIcon /></Empty.Media>
-          <Empty.Title>No balance snapshots</Empty.Title>
-          <Empty.Description>
-            Record the balance on a given day to track this account over time.
-          </Empty.Description>
-        </Empty.Header>
-        <Empty.Content>
-          <Button size="sm" onclick={() => (addOpen = true)}>
-            <PlusIcon /> Add snapshot
-          </Button>
-        </Empty.Content>
-      </Empty.Root>
-    {:else}
-      <Table.Root>
-        <Table.Header>
-          <Table.Row>
-            <Table.Head>Date</Table.Head>
-            <Table.Head class="text-end">Balance</Table.Head>
-            <Table.Head class="hidden sm:table-cell">Source</Table.Head>
-            <Table.Head class="hidden sm:table-cell">Note</Table.Head>
-            <Table.Head class="w-10">
-              <span class="sr-only">Actions</span>
-            </Table.Head>
-          </Table.Row>
-        </Table.Header>
-        <Table.Body>
-          {#each snapshots as s (s.id)}
-            <Table.Row>
-              <Table.Cell class="whitespace-nowrap">
-                {prefs.date(s.date)}
-                <div class="text-muted-foreground text-xs sm:hidden">
-                  {s.source === "manual" ? "manual" : "imported"}
-                </div>
-              </Table.Cell>
-              <Table.Cell class="text-end">
-                <Amount value={s.amount} {currency} />
-              </Table.Cell>
-              <Table.Cell class="hidden sm:table-cell">
-                <Badge
-                  variant={s.source === "manual" ? "secondary" : "outline"}
-                >
-                  {s.source === "manual" ? "manual" : "imported"}
-                </Badge>
-              </Table.Cell>
-              <Table.Cell
-                class="text-muted-foreground hidden max-w-64 truncate sm:table-cell"
+{#snippet body()}
+  <div>
+    <Button variant="outline" onclick={() => (addOpen = true)}>
+      <PlusIcon /> Record balance
+    </Button>
+  </div>
+  {#if snapshots.length === 0}
+    <p
+      class="text-muted-foreground rounded-lg border border-dashed p-4 text-sm"
+    >
+      No balance recorded yet.
+    </p>
+  {:else}
+    <ul class="bg-card divide-y rounded-lg border">
+      {#each snapshots as s (s.id)}
+        <li class="flex min-h-12 items-center gap-3 px-3 py-2">
+          <span class="grid min-w-0 flex-1">
+            <span class="text-sm">{prefs.date(s.date)}</span>
+            {#if s.note || s.source !== "manual"}
+              <span class="text-muted-foreground truncate text-xs">
+                {s.note ?? "From a statement"}
+              </span>
+            {/if}
+          </span>
+          <Amount value={s.amount} {currency} class="text-sm font-medium" />
+          <span class="flex w-9 justify-end">
+            {#if s.source === "manual"}
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Delete the balance of {prefs.date(s.date)}"
+                onclick={() => askDelete(s)}
               >
-                {s.note ?? ""}
-              </Table.Cell>
-              <Table.Cell class="text-end">
-                {#if s.source === "manual"}
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label="Delete snapshot from {prefs.date(s.date)}"
-                    onclick={() => askDelete(s)}
-                  >
-                    <Trash2Icon />
-                  </Button>
-                {/if}
-              </Table.Cell>
-            </Table.Row>
-          {/each}
-        </Table.Body>
-      </Table.Root>
-    {/if}
-  </Card.Content>
-</Card.Root>
+                <Trash2Icon />
+              </Button>
+            {/if}
+          </span>
+        </li>
+      {/each}
+    </ul>
+  {/if}
+{/snippet}
+
+{#if inline}
+  <section
+    class="grid grid-cols-[minmax(0,1fr)] gap-3"
+    aria-labelledby="{uid}-heading"
+  >
+    <div>
+      <h2 id="{uid}-heading" class="text-lg font-semibold">
+        Recorded balances
+      </h2>
+      <p class="text-muted-foreground text-sm">{hint}</p>
+    </div>
+    {@render body()}
+  </section>
+{:else}
+  <Sheet.Root bind:open>
+    <Sheet.Content class="w-full overflow-y-auto sm:max-w-md">
+      <Sheet.Header class="pe-12">
+        <Sheet.Title>Recorded balances</Sheet.Title>
+        <Sheet.Description>{hint}</Sheet.Description>
+      </Sheet.Header>
+      <div class="grid gap-3 px-4 pb-4">
+        {@render body()}
+      </div>
+    </Sheet.Content>
+  </Sheet.Root>
+{/if}
 
 <Dialog.Root bind:open={addOpen}>
   <Dialog.Content class="max-h-[90dvh] overflow-y-auto">
     <Dialog.Header>
-      <Dialog.Title>Add balance snapshot</Dialog.Title>
+      <Dialog.Title>Record balance</Dialog.Title>
       <Dialog.Description>
         The balance at the end of the chosen day.
       </Dialog.Description>
@@ -167,7 +150,7 @@
         setPending: (v) => (pending = v),
         setErrors: (e) => (errors = e),
         knownFields: ["date", "amount", "note"],
-        successMessage: "Snapshot added",
+        successMessage: "Balance recorded",
         onSuccess: () => (addOpen = false),
       })}
     >
@@ -217,7 +200,7 @@
         </Button>
         <Button type="submit" disabled={pending}>
           {#if pending}<Spinner />{/if}
-          Add snapshot
+          Record balance
         </Button>
       </Dialog.Footer>
     </form>
@@ -226,11 +209,11 @@
 
 <ConfirmActionDialog
   bind:open={deleteOpen}
-  title="Delete this snapshot?"
+  title="Delete this balance?"
   description="The balance recorded on {deleting
     ? prefs.date(deleting.date)
-    : ''} will be removed. Your transactions are not affected."
+    : ''} will be removed. Your payments are not affected."
   action="?/deleteSnapshot"
   fields={{ snapshotId: deleting?.id ?? "" }}
-  successMessage="Snapshot deleted"
+  successMessage="Balance deleted"
 />

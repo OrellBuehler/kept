@@ -20,7 +20,7 @@
 <form
   method="POST"
   action="?/setDeductionYear"
-  class="grid gap-2 rounded-md border p-3"
+  class="grid gap-2"
   use:enhance={submitHandler({
     setPending: (v) => (pending = v),
     setErrors: (e) => (errors = e),
@@ -33,7 +33,7 @@
     label="Deduct in year"
     for="{uid}-year"
     errors={errors.deductionYear ?? errors.form}
-    hint="Counts this transaction in the tax deductions of that year instead of its booking year. Leave empty to use the booking year. This is not a tax payment."
+    hint="To deduct it in another year than the one it was paid in. Otherwise leave empty."
   >
     <div class="flex gap-2">
       <Input

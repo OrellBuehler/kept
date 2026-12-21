@@ -1,9 +1,8 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
-  import * as Collapsible from "$lib/components/ui/collapsible";
-  import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
   import Amount from "$lib/components/Amount.svelte";
+  import CalendarClockIcon from "@lucide/svelte/icons/calendar-clock";
   import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import { usePreferences } from "$lib/preferences.svelte";
   import type { PageData } from "./$types";
@@ -20,82 +19,82 @@
 
   const PREVIEW = 5;
 
-  let open = $state(true);
   let showAll = $state(false);
   const shown = $derived(showAll ? items : items.slice(0, PREVIEW));
+  const next = $derived(items[0]);
 </script>
 
-{#snippet sourceBadge(source: string, class_: string)}
-  <Badge variant={source === "bill" ? "outline" : "secondary"} class={class_}>
-    {source === "bill" ? "Bill" : "Planned"}
-  </Badge>
-{/snippet}
-
-{#if items.length > 0}
-  <Collapsible.Root bind:open class="rounded-lg border">
-    <Collapsible.Trigger
-      class="hover:bg-muted/50 focus-visible:ring-ring/50 flex w-full items-center justify-between gap-3 rounded-lg p-3 text-start outline-none focus-visible:ring-[3px]"
+{#if next}
+  <details class="group bg-card rounded-lg border">
+    <summary
+      class="hover:bg-muted/50 focus-visible:ring-ring/50 flex cursor-pointer list-none items-center gap-3 rounded-lg px-3 py-2.5 outline-none focus-visible:ring-[3px] [&::-webkit-details-marker]:hidden"
     >
-      <span class="flex min-w-0 flex-wrap items-baseline gap-x-2">
-        <span class="font-medium">Upcoming</span>
-        <span class="text-muted-foreground text-sm">
-          {items.length}
-          {items.length === 1 ? "payment" : "payments"} expected in the next {days}
-          days
+      <span
+        class="bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-full"
+        aria-hidden="true"
+      >
+        <CalendarClockIcon class="size-4" />
+      </span>
+      <span class="grid min-w-0 flex-1">
+        <span class="text-sm font-medium">
+          {items.length} upcoming in {days} days
+        </span>
+        <span class="text-muted-foreground flex min-w-0 gap-1 text-xs">
+          <span class="truncate">
+            Next: {prefs.date(next.date)}, {next.label}
+          </span>
+          <Amount
+            value={next.amount}
+            currency={next.currency}
+            flow
+            class="shrink-0"
+          />
         </span>
       </span>
       <ChevronDownIcon
-        class="text-muted-foreground size-4 shrink-0 transition-transform {open
-          ? 'rotate-180'
-          : ''}"
+        class="text-muted-foreground size-4 shrink-0 transition-transform group-open:rotate-180"
         aria-hidden="true"
       />
-    </Collapsible.Trigger>
-    <Collapsible.Content>
-      <ul class="divide-y border-t">
-        {#each shown as item, i (`${item.date}-${item.source}-${item.ref ?? i}-${item.accountId ?? ""}`)}
-          <li class="flex items-center gap-3 px-3 py-2 text-sm">
-            <span
-              class="text-muted-foreground w-20 shrink-0 text-xs tabular-nums sm:w-24 sm:text-sm"
-            >
-              {prefs.date(item.date)}
+    </summary>
+    <ul class="divide-y border-t">
+      {#each shown as item, i (`${item.date}-${item.source}-${item.ref ?? i}-${item.accountId ?? ""}`)}
+        <li class="flex items-center gap-3 px-3 py-2">
+          <span class="grid min-w-0 flex-1">
+            {#if item.source === "bill" && item.ref}
+              <a
+                href={resolve("/(app)/bills/[id]", { id: item.ref })}
+                class="focus-visible:ring-ring/50 truncate rounded-sm text-sm font-medium underline-offset-2 outline-none hover:underline focus-visible:ring-[3px]"
+              >
+                {item.label}
+              </a>
+            {:else}
+              <span class="truncate text-sm font-medium">{item.label}</span>
+            {/if}
+            <span class="text-muted-foreground truncate text-xs">
+              {[
+                prefs.date(item.date),
+                item.source === "bill" ? "Bill" : "Planned",
+                item.accountName,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </span>
-            <span class="min-w-0 flex-1">
-              {#if item.source === "bill" && item.ref}
-                <a
-                  href={resolve("/(app)/bills/[id]", { id: item.ref })}
-                  class="focus-visible:ring-ring/50 block rounded-sm font-medium underline-offset-2 outline-none hover:underline focus-visible:ring-[3px] sm:truncate"
-                >
-                  {item.label}
-                </a>
-              {:else}
-                <span class="block font-medium sm:truncate">{item.label}</span>
-              {/if}
-              {#if item.accountName}
-                <span class="text-muted-foreground block truncate text-xs">
-                  {item.accountName}
-                </span>
-              {/if}
-            </span>
-            {@render sourceBadge(item.source, "hidden sm:inline-flex")}
-            <span class="shrink-0 text-end">
-              <Amount value={item.amount} currency={item.currency} flow />
-              {@render sourceBadge(item.source, "mt-0.5 flex sm:hidden")}
-            </span>
-          </li>
-        {/each}
-      </ul>
-      {#if items.length > PREVIEW}
-        <div class="border-t p-2">
-          <Button
-            variant="ghost"
-            size="sm"
-            onclick={() => (showAll = !showAll)}
-          >
-            {showAll ? "Show fewer" : `Show all ${items.length}`}
-          </Button>
-        </div>
-      {/if}
-    </Collapsible.Content>
-  </Collapsible.Root>
+          </span>
+          <Amount
+            value={item.amount}
+            currency={item.currency}
+            flow
+            class="shrink-0 text-sm"
+          />
+        </li>
+      {/each}
+    </ul>
+    {#if items.length > PREVIEW}
+      <div class="border-t p-2">
+        <Button variant="ghost" onclick={() => (showAll = !showAll)}>
+          {showAll ? "Show fewer" : `Show all ${items.length}`}
+        </Button>
+      </div>
+    {/if}
+  </details>
 {/if}

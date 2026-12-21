@@ -21,7 +21,7 @@
 <form
   method="POST"
   action="?/setTaxYear"
-  class="grid gap-2 rounded-md border p-3"
+  class="grid gap-2"
   use:enhance={submitHandler({
     setPending: (v) => (pending = v),
     setErrors: (e) => (errors = e),
@@ -34,7 +34,7 @@
     label="Tax payment for year"
     for="{uid}-year"
     errors={errors.taxYear ?? errors.form}
-    hint="Counts this transaction as paid to the tax office. Leave empty if it is not a tax payment."
+    hint="Only for payments to the tax office. Otherwise leave empty."
   >
     <div class="flex gap-2">
       <Input

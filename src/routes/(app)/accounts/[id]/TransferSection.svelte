@@ -66,23 +66,23 @@
           variant="outline"
           class="ms-1 border-amber-500/50 text-amber-700 dark:text-amber-400"
         >
-          needs amount
+          Needs amount
         </Badge>
       {/if}
     </p>
     <p class="text-muted-foreground text-xs">
       {#if transfer.status === "needs_amount"}
-        The other account is in another currency. Enter the amount it booked in
-        the needs amount list on that account.
+        The other account uses another currency. Enter the amount on that
+        account's page.
       {:else if transfer.method === "mirrored"}
         {mirror
-          ? "Kept created this transaction from the transfer on that account."
-          : "Kept created the other side on that account."}
+          ? "Kept added this from the transfer on that account."
+          : "Kept added the other side on that account."}
       {:else if transfer.method === "manual"}
         Linked by hand. It does not count as income or expense.
       {:else}
-        Matched with a transaction on that account. It does not count as income
-        or expense.
+        Matched with a payment on that account. It does not count as income or
+        expense.
       {/if}
     </p>
     {#if !mirror}
@@ -117,8 +117,8 @@
     {/if}
   {:else if !mirror}
     <p class="text-muted-foreground text-xs">
-      Not linked. If this is a payment between two of your accounts, link it to
-      the other side so it does not count as income or expense.
+      Money moved between your own accounts? Link both sides so it does not
+      count as income or expense.
     </p>
     <form
       method="POST"
@@ -138,7 +138,7 @@
     {#if !pickerOpen}
       <div>
         <Button type="button" variant="outline" size="sm" onclick={openPicker}>
-          <LinkIcon /> Link as transfer…
+          <LinkIcon /> Link as transfer
         </Button>
       </div>
     {:else}
@@ -177,8 +177,7 @@
           </div>
         {:else if candidates && candidates.length === 0}
           <p class="text-muted-foreground text-sm">
-            No transaction in your other accounts is within ten days with the
-            opposite sign and is not already linked.
+            No matching payment in your other accounts within ten days.
           </p>
         {:else if candidates}
           {#if linkErrors.form?.length}
@@ -232,7 +231,7 @@
                       <span>{prefs.date(c.bookingDate)}</span>
                       <span>{daysLabel(c.days)}</span>
                       {#if c.exact}
-                        <Badge variant="secondary">same amount</Badge>
+                        <Badge variant="secondary">Same amount</Badge>
                       {/if}
                     </span>
                   </button>
@@ -245,7 +244,7 @@
     {/if}
   {:else}
     <p class="text-muted-foreground text-xs">
-      This mirrored transaction has no source any more.
+      The transfer this was added from no longer exists.
     </p>
   {/if}
 </section>

@@ -66,7 +66,7 @@
         <input type="hidden" name="transferId" value={item.transferId} />
         <input type="hidden" name="peerId" value={item.linkCandidate.id} />
         <p>
-          This account has a transaction on {prefs.date(
+          This account has a payment on {prefs.date(
             item.linkCandidate.bookingDate,
           )}
           (<Amount

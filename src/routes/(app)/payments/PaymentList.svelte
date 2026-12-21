@@ -1,0 +1,135 @@
+<script lang="ts">
+  import StickyNoteIcon from "@lucide/svelte/icons/sticky-note";
+  import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert";
+  import Amount from "$lib/components/Amount.svelte";
+  import { usePreferences } from "$lib/preferences.svelte";
+  import { cn } from "$lib/utils";
+  import type { PaymentRow } from "./payment-rows";
+
+  let {
+    rows,
+    groupByDay = true,
+    headingLevel = 2,
+    onSelect,
+  }: {
+    rows: PaymentRow[];
+    /** Rows come sorted by date; otherwise every row carries its own date. */
+    groupByDay?: boolean;
+    headingLevel?: 2 | 3;
+    onSelect?: (id: string) => void;
+  } = $props();
+
+  const prefs = usePreferences();
+
+  const groups = $derived.by(() => {
+    const out: { key: string; date: string | null; rows: PaymentRow[] }[] = [];
+    for (const row of rows) {
+      const date = groupByDay ? row.date : null;
+      const last = out[out.length - 1];
+      if (last && last.date === date) last.rows.push(row);
+      else out.push({ key: row.id, date, rows: [row] });
+    }
+    return out;
+  });
+
+  const rowClass =
+    "grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-3 py-2.5 text-start sm:grid-cols-[minmax(0,1fr)_minmax(0,16rem)_8.5rem]";
+  const actionClass =
+    "hover:bg-muted/50 focus-visible:ring-ring/50 outline-none focus-visible:ring-[3px] focus-visible:ring-inset";
+</script>
+
+{#snippet content(row: PaymentRow)}
+  <span class="col-start-1 row-start-1 flex min-w-0 items-center gap-3">
+    {#if row.icon}
+      <span
+        class={cn(
+          "flex size-8 shrink-0 items-center justify-center rounded-full",
+          row.color ? "text-white" : "bg-muted text-muted-foreground",
+        )}
+        style:background-color={row.color}
+        aria-hidden="true"
+      >
+        <row.icon class="size-4" />
+      </span>
+    {/if}
+    <span class="grid min-w-0 flex-1">
+      <span class="flex min-w-0 items-center gap-1.5">
+        <span class="truncate text-sm font-medium">{row.title}</span>
+        {#if row.note}
+          <StickyNoteIcon
+            class="text-muted-foreground size-3.5 shrink-0"
+            aria-label="Has a note"
+          />
+        {/if}
+      </span>
+      {#if row.extra}
+        <span class="text-muted-foreground truncate text-xs">{row.extra}</span>
+      {/if}
+    </span>
+  </span>
+  <span
+    class={cn(
+      "text-muted-foreground col-span-2 row-start-2 flex min-w-0 flex-wrap items-center gap-x-1.5 text-xs sm:col-span-1 sm:col-start-2 sm:row-start-1",
+      row.icon && "ps-11 sm:ps-0",
+    )}
+  >
+    <span class="truncate">
+      {[...(groupByDay ? [] : [prefs.date(row.date)]), ...row.meta].join(" · ")}
+    </span>
+    {#if row.warning}
+      <span
+        class="inline-flex items-center gap-1 text-amber-700 dark:text-amber-400"
+      >
+        <TriangleAlertIcon class="size-3" aria-hidden="true" />
+        {row.warning}
+      </span>
+    {/if}
+  </span>
+  <span class="col-start-2 row-start-1 text-end sm:col-start-3">
+    <Amount
+      value={row.amount}
+      currency={row.currency}
+      flow
+      class="text-sm font-medium"
+    />
+  </span>
+{/snippet}
+
+<div class="bg-card divide-y overflow-hidden rounded-lg border">
+  {#each groups as group (group.key)}
+    <div>
+      {#if group.date}
+        <svelte:element
+          this={`h${headingLevel}`}
+          class="bg-muted/50 text-muted-foreground border-b px-3 py-1.5 text-xs font-medium"
+        >
+          {prefs.date(group.date)}
+        </svelte:element>
+      {/if}
+      <ul class="divide-y">
+        {#each group.rows as row (row.id)}
+          <li>
+            {#if row.href}
+              <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+              <a href={row.href} class={cn(rowClass, actionClass)}>
+                {@render content(row)}
+              </a>
+            {:else if onSelect}
+              <button
+                type="button"
+                class={cn(rowClass, actionClass, "cursor-pointer")}
+                onclick={() => onSelect(row.id)}
+              >
+                {@render content(row)}
+              </button>
+            {:else}
+              <div class={cn(rowClass, row.muted && "opacity-60")}>
+                {@render content(row)}
+              </div>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+    </div>
+  {/each}
+</div>

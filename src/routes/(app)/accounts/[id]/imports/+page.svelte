@@ -1,20 +1,15 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
   import { toast } from "svelte-sonner";
-  import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import ChevronLeftIcon from "@lucide/svelte/icons/chevron-left";
   import HistoryIcon from "@lucide/svelte/icons/history";
   import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert";
-  import UndoIcon from "@lucide/svelte/icons/undo-2";
-  import UploadIcon from "@lucide/svelte/icons/upload";
   import * as Alert from "$lib/components/ui/alert";
-  import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
-  import * as Collapsible from "$lib/components/ui/collapsible";
   import * as Empty from "$lib/components/ui/empty";
-  import * as Table from "$lib/components/ui/table";
   import Amount from "$lib/components/Amount.svelte";
   import ConfirmActionDialog from "$lib/components/ConfirmActionDialog.svelte";
+  import PageHeader from "$lib/components/app/page-header.svelte";
   import LocalTime from "$lib/components/import/LocalTime.svelte";
   import {
     FORMAT_LABELS,
@@ -22,8 +17,8 @@
     formatPeriod,
     plural,
   } from "$lib/import-ui";
-  import type { PageProps } from "./$types";
   import { usePreferences } from "$lib/preferences.svelte";
+  import type { PageProps } from "./$types";
 
   const prefs = usePreferences();
 
@@ -36,14 +31,13 @@
 
   let undoOpen = $state(false);
   let target = $state<(typeof data.imports)[number] | null>(null);
-  let expanded = $state<Record<string, boolean>>({});
 
   let handled: unknown = null;
   $effect(() => {
     if (form && "success" in form && form.success && form !== handled) {
       handled = form;
       toast.success(
-        `Import undone. ${plural(form.removedTransactions, "transaction")} removed.`,
+        `Import undone. ${plural(form.removedTransactions, "payment")} removed.`,
       );
     }
   });
@@ -62,23 +56,23 @@
   <title>Import history · {account.name} · Kept</title>
 </svelte:head>
 
-<div class="grid gap-6">
-  <div class="grid gap-3">
-    <Button
-      variant="ghost"
-      size="sm"
+{#snippet actions()}
+  <Button href={importHref} class="h-10">Import statement</Button>
+{/snippet}
+
+<div class="grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-5">
+  <div class="grid gap-2">
+    <a
       href={resolve("/(app)/accounts/[id]", { id: account.id })}
-      class="text-muted-foreground -ms-2 w-fit"
+      class="text-muted-foreground hover:text-foreground inline-flex min-h-8 items-center gap-1 justify-self-start text-sm"
     >
-      <ChevronLeftIcon />
+      <ChevronLeftIcon class="size-4" aria-hidden="true" />
       {account.name}
-    </Button>
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <h1 class="text-2xl font-semibold tracking-tight md:text-3xl">
-        Import history
-      </h1>
-      <Button href={importHref}><UploadIcon />Import transactions</Button>
-    </div>
+    </a>
+    <PageHeader
+      title="Import history"
+      actions={data.imports.length > 0 ? actions : undefined}
+    />
   </div>
 
   {#if data.imports.length === 0}
@@ -87,157 +81,69 @@
         <Empty.Media variant="icon"><HistoryIcon /></Empty.Media>
         <Empty.Title>No imports yet</Empty.Title>
         <Empty.Description>
-          Statements you import into {account.name} are listed here, and you can undo
-          them.
+          Files you import into {account.name} are listed here, and you can undo them.
         </Empty.Description>
       </Empty.Header>
       <Empty.Content>
-        <Button href={importHref}>Import a statement</Button>
+        <Button href={importHref}>Import statement</Button>
       </Empty.Content>
     </Empty.Root>
   {:else}
-    <div class="hidden rounded-lg border md:block">
-      <Table.Root>
-        <Table.Header>
-          <Table.Row>
-            <Table.Head>Imported</Table.Head>
-            <Table.Head>File</Table.Head>
-            <Table.Head>Period</Table.Head>
-            <Table.Head class="text-end">Opening → closing</Table.Head>
-            <Table.Head class="text-end">New / duplicate</Table.Head>
-            <Table.Head class="w-24">
-              <span class="sr-only">Actions</span>
-            </Table.Head>
-          </Table.Row>
-        </Table.Header>
-        <Table.Body>
-          {#each data.imports as imp (imp.id)}
-            <Table.Row>
-              <Table.Cell class="align-top whitespace-nowrap">
-                <LocalTime ms={imp.createdAt} mode="datetime" />
-              </Table.Cell>
-              <Table.Cell class="max-w-64 align-top whitespace-normal">
-                <div class="flex flex-wrap items-center gap-2">
-                  <span class="break-all">{imp.fileName}</span>
-                  <Badge variant="outline">{FORMAT_LABELS[imp.format]}</Badge>
-                </div>
-                {#if imp.warnings.length > 0}
-                  <Collapsible.Root bind:open={expanded[imp.id]} class="mt-2">
-                    <Collapsible.Trigger
-                      class="flex items-center gap-1 text-xs text-amber-700 dark:text-amber-400"
-                    >
-                      <TriangleAlertIcon class="size-3.5" />
-                      {plural(imp.warnings.length, "warning")}
-                      <ChevronDownIcon class="size-3.5" />
-                    </Collapsible.Trigger>
-                    <Collapsible.Content>
-                      <ul
-                        class="text-muted-foreground mt-1 list-disc ps-4 text-xs"
-                      >
-                        {#each imp.warnings as warning (warning)}
-                          <li>{warning}</li>
-                        {/each}
-                      </ul>
-                    </Collapsible.Content>
-                  </Collapsible.Root>
-                {/if}
-              </Table.Cell>
-              <Table.Cell class="align-top whitespace-nowrap">
-                {formatPeriod(imp.statementFrom, imp.statementTo, prefs.locale)}
-              </Table.Cell>
-              <Table.Cell class="text-end align-top">
-                {#if imp.openingBalance !== null || imp.closingBalance !== null}
-                  <div class="flex flex-wrap items-center justify-end gap-x-1">
-                    {#if imp.openingBalance !== null}
-                      <Amount
-                        value={imp.openingBalance}
-                        currency={imp.currency}
-                      />
-                    {:else}<span class="text-muted-foreground">—</span>{/if}
-                    <span class="text-muted-foreground">→</span>
-                    {#if imp.closingBalance !== null}
-                      <Amount
-                        value={imp.closingBalance}
-                        currency={imp.currency}
-                      />
-                    {:else}<span class="text-muted-foreground">—</span>{/if}
-                  </div>
-                {:else}
-                  <span class="text-muted-foreground">—</span>
-                {/if}
-              </Table.Cell>
-              <Table.Cell class="text-end align-top tabular-nums">
-                {imp.newCount} / {imp.duplicateCount}
-              </Table.Cell>
-              <Table.Cell class="text-end align-top">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onclick={() => askUndo(imp)}
-                >
-                  <UndoIcon />Undo
-                </Button>
-              </Table.Cell>
-            </Table.Row>
-          {/each}
-        </Table.Body>
-      </Table.Root>
-    </div>
-
-    <ul class="divide-y rounded-lg border md:hidden">
+    <ul class="divide-y rounded-lg border">
       {#each data.imports as imp (imp.id)}
-        <li class="grid gap-2 px-3 py-3 text-sm">
-          <div class="flex items-start justify-between gap-3">
-            <div class="min-w-0">
-              <div class="font-medium break-all">{imp.fileName}</div>
-              <LocalTime
-                ms={imp.createdAt}
-                mode="datetime"
-                class="text-muted-foreground text-xs"
-              />
-            </div>
-            <Badge variant="outline">{FORMAT_LABELS[imp.format]}</Badge>
-          </div>
-          <div class="text-muted-foreground">
-            {formatPeriod(imp.statementFrom, imp.statementTo, prefs.locale)}
-          </div>
-          {#if imp.openingBalance !== null || imp.closingBalance !== null}
-            <div class="flex flex-wrap items-center gap-x-1">
-              {#if imp.openingBalance !== null}
-                <Amount value={imp.openingBalance} currency={imp.currency} />
-              {:else}<span class="text-muted-foreground">—</span>{/if}
-              <span class="text-muted-foreground">→</span>
-              {#if imp.closingBalance !== null}
-                <Amount value={imp.closingBalance} currency={imp.currency} />
-              {:else}<span class="text-muted-foreground">—</span>{/if}
-            </div>
-          {/if}
-          <div class="flex items-center justify-between gap-2">
-            <span class="tabular-nums">
-              {imp.newCount} new · {imp.duplicateCount} duplicate
+        <li class="flex items-start gap-3 px-3 py-3 text-sm">
+          <div class="grid min-w-0 flex-1 gap-0.5">
+            <span class="font-medium">
+              {formatPeriod(imp.statementFrom, imp.statementTo, prefs.locale)}
             </span>
-            <Button variant="outline" size="sm" onclick={() => askUndo(imp)}>
-              <UndoIcon />Undo
-            </Button>
-          </div>
-          {#if imp.warnings.length > 0}
-            <Collapsible.Root bind:open={expanded[imp.id]}>
-              <Collapsible.Trigger
-                class="flex items-center gap-1 text-xs text-amber-700 dark:text-amber-400"
+            <span class="tabular-nums">
+              {plural(imp.newCount, "new payment")}{imp.duplicateCount > 0
+                ? `, ${imp.duplicateCount} already there`
+                : ""}
+            </span>
+            <span class="text-muted-foreground text-xs break-words">
+              Imported <LocalTime ms={imp.createdAt} mode="datetime" /> ·
+              <span class="break-all">{imp.fileName}</span>
+              · {FORMAT_LABELS[imp.format]}
+            </span>
+            {#if imp.openingBalance !== null || imp.closingBalance !== null}
+              <span
+                class="text-muted-foreground flex flex-wrap items-center gap-x-1 text-xs"
               >
-                <TriangleAlertIcon class="size-3.5" />
-                {plural(imp.warnings.length, "warning")}
-                <ChevronDownIcon class="size-3.5" />
-              </Collapsible.Trigger>
-              <Collapsible.Content>
-                <ul class="text-muted-foreground mt-1 list-disc ps-4 text-xs">
+                Balance
+                {#if imp.openingBalance !== null}
+                  <Amount value={imp.openingBalance} currency={imp.currency} />
+                {:else}?{/if}
+                <span aria-label="to">→</span>
+                {#if imp.closingBalance !== null}
+                  <Amount value={imp.closingBalance} currency={imp.currency} />
+                {:else}?{/if}
+              </span>
+            {/if}
+            {#if imp.warnings.length > 0}
+              <details class="text-xs">
+                <summary
+                  class="inline-flex min-h-8 cursor-pointer items-center gap-1 text-amber-700 dark:text-amber-400"
+                >
+                  <TriangleAlertIcon class="size-3.5" aria-hidden="true" />
+                  {plural(imp.warnings.length, "warning")}
+                </summary>
+                <ul class="text-muted-foreground list-disc ps-4">
                   {#each imp.warnings as warning (warning)}
                     <li>{warning}</li>
                   {/each}
                 </ul>
-              </Collapsible.Content>
-            </Collapsible.Root>
-          {/if}
+              </details>
+            {/if}
+          </div>
+          <Button
+            variant="ghost"
+            class="h-10"
+            aria-label="Undo the import of {imp.fileName}"
+            onclick={() => askUndo(imp)}
+          >
+            Undo
+          </Button>
         </li>
       {/each}
     </ul>
@@ -247,7 +153,7 @@
 <ConfirmActionDialog
   bind:open={undoOpen}
   title="Undo this import?"
-  description={`Removes the ${plural(target?.newCount ?? 0, "transaction")} this import added. Transactions also contained in later imports are removed too because they were first added by this import.`}
+  description={`Removes the ${plural(target?.newCount ?? 0, "payment")} this import added. Payments that later files also contain are removed too, because this import added them first.`}
   action="?/undo"
   fields={{ importId: target?.id ?? "" }}
   confirmLabel="Undo import"
@@ -257,7 +163,7 @@
     {#if lostEdits.length > 0}
       <Alert.Root variant="destructive">
         <TriangleAlertIcon />
-        <Alert.Title>Your edits on these transactions are lost too</Alert.Title>
+        <Alert.Title>Your changes are lost too</Alert.Title>
         <Alert.Description>
           <ul class="list-disc ps-4">
             {#each lostEdits as line (line)}

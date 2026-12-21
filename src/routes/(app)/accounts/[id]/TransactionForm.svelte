@@ -98,11 +98,7 @@
 
   {#if !noteOnly}
     <div class="grid gap-4 sm:grid-cols-2">
-      <FormField
-        label="Booking date"
-        for="{uid}-date"
-        errors={errors.bookingDate}
-      >
+      <FormField label="Date" for="{uid}-date" errors={errors.bookingDate}>
         <Input
           id="{uid}-date"
           name="bookingDate"
@@ -133,7 +129,7 @@
       errors={errors.amount}
     >
       <input type="hidden" name="amount" value={signedAmount} />
-      <div class="flex gap-2">
+      <div class="flex flex-wrap gap-2">
         <div class="flex shrink-0" role="group" aria-label="Direction">
           <Button
             type="button"
@@ -142,7 +138,7 @@
             aria-pressed={direction === "out"}
             onclick={() => (direction = "out")}
           >
-            Out
+            Money out
           </Button>
           <Button
             type="button"
@@ -151,7 +147,7 @@
             aria-pressed={direction === "in"}
             onclick={() => (direction = "in")}
           >
-            In
+            Money in
           </Button>
         </div>
         <Input
@@ -159,7 +155,7 @@
           inputmode="decimal"
           autocomplete="off"
           placeholder="0.00"
-          class="text-end tabular-nums"
+          class="w-auto min-w-32 flex-1 text-end tabular-nums"
           value={amountText}
           oninput={onAmountInput}
           aria-invalid={!!errors.amount}
@@ -168,7 +164,7 @@
     </FormField>
 
     <FormField
-      label="Counterparty (optional)"
+      label="Paid to or received from (optional)"
       for="{uid}-counterparty"
       errors={errors.counterpartyName}
     >
@@ -181,7 +177,7 @@
       />
     </FormField>
     <FormField
-      label="Counterparty IBAN (optional)"
+      label="Their IBAN (optional)"
       for="{uid}-cp-iban"
       errors={errors.counterpartyIban}
     >

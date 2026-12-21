@@ -1,0 +1,97 @@
+import type { Component } from "svelte";
+import ArrowLeftRightIcon from "@lucide/svelte/icons/arrow-left-right";
+import CircleDashedIcon from "@lucide/svelte/icons/circle-dashed";
+import { categoryIcon } from "$lib/components/category-icons";
+import type { CategoryOption } from "$lib/category-types";
+import type { Minor } from "$lib/money";
+import type { TransactionView } from "$lib/server/ledger/transactions";
+
+export interface PaymentRow {
+  id: string;
+  date: string;
+  title: string;
+  /** An extra line, e.g. the text a search matched. */
+  extra?: string | null;
+  meta: string[];
+  amount: Minor;
+  currency: string;
+  icon?: Component;
+  color?: string | null;
+  note?: boolean;
+  warning?: string | null;
+  muted?: boolean;
+  href?: string;
+}
+
+export function paymentTitle(tx: {
+  counterpartyName?: string | null;
+  description?: string | null;
+}) {
+  return tx.counterpartyName ?? tx.description ?? "No description";
+}
+
+function matched(tx: TransactionView, search: string) {
+  const needle = search.trim().toLowerCase();
+  if (needle === "" || paymentTitle(tx).toLowerCase().includes(needle)) {
+    return null;
+  }
+  return (
+    [tx.description, tx.note, tx.reference, tx.counterpartyName].find((text) =>
+      text?.toLowerCase().includes(needle),
+    ) ?? null
+  );
+}
+
+export function toPaymentRow(
+  tx: TransactionView,
+  opts: {
+    categories: CategoryOption[];
+    currency: string;
+    accountName?: string | null;
+    search?: string;
+    href?: string;
+  },
+): PaymentRow {
+  const category = opts.categories.find((c) => c.id === tx.categoryId);
+  const parent = category?.parentId
+    ? opts.categories.find((c) => c.id === category.parentId)
+    : undefined;
+
+  const meta: string[] = [];
+  if (tx.transfer) {
+    const peer = tx.transfer.peerAccountName;
+    meta.push(
+      paymentTitle(tx) === peer
+        ? "Transfer"
+        : `${tx.transfer.direction === "out" ? "To" : "From"} ${peer}`,
+    );
+    if (category) meta.push(category.name);
+  } else {
+    meta.push(category?.name ?? "Uncategorized");
+  }
+  if (opts.accountName) meta.push(opts.accountName);
+
+  return {
+    id: tx.id,
+    date: tx.bookingDate,
+    title: paymentTitle(tx),
+    extra: matched(tx, opts.search ?? ""),
+    meta,
+    amount: tx.amount,
+    currency: opts.currency,
+    icon: tx.transfer
+      ? ArrowLeftRightIcon
+      : category
+        ? categoryIcon(category.icon ?? parent?.icon ?? null)
+        : CircleDashedIcon,
+    color: tx.transfer ? null : (category?.color ?? parent?.color ?? null),
+    note: !!tx.note,
+    warning:
+      tx.transfer?.status === "needs_amount"
+        ? "Needs amount"
+        : tx.mirrorOf?.noBankCounterpart
+          ? "Not in your bank statement"
+          : null,
+    href: opts.href,
+  };
+}
