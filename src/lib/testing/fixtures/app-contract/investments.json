@@ -115,6 +115,13 @@
         "currency": "CHF"
       }
     ],
+    "tradeAccounts": [
+      {
+        "id": "53e022c7-0092-4e43-b558-41d81c7aa938",
+        "name": "Example Brokerage",
+        "currency": "CHF"
+      }
+    ],
     "marketData": {
       "enabled": false,
       "canLookup": false

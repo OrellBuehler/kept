@@ -26,12 +26,14 @@
     today,
     accounts,
     currencies,
+    defaultAccountId = "",
   }: {
     open?: boolean;
     item?: Editable | null;
     today: string;
     accounts: { id: string; name: string; currency: string }[];
     currencies: string[];
+    defaultAccountId?: string;
   } = $props();
 
   const uid = $props.id();
@@ -44,7 +46,7 @@
     if (!open) return;
     untrack(() => {
       errors = {};
-      accountId = item?.accountId ?? "";
+      accountId = item ? (item.accountId ?? "") : defaultAccountId;
       direction = item && item.amount > 0 ? "income" : "expense";
     });
   });
@@ -64,17 +66,16 @@
   <Dialog.Content class="max-h-[90dvh] overflow-y-auto">
     <Dialog.Header>
       <Dialog.Title>
-        {editing ? "Edit planned item" : "Add planned item"}
+        {editing ? "Edit planned payment" : "Add planned payment"}
       </Dialog.Title>
       <Dialog.Description>
-        A one-off expected income or expense, such as a salary or a tax
-        installment. It is added to the forecast on its date.
+        Money you expect once, such as a salary or a tax instalment.
       </Dialog.Description>
     </Dialog.Header>
     <form
       method="POST"
       action={editing ? "?/updatePlanned" : "?/createPlanned"}
-      class="grid gap-4"
+      class="grid gap-4 [&_[data-slot=native-select-wrapper]]:w-full"
       use:enhance={submitHandler({
         setPending: (v) => (pending = v),
         setErrors: (e) => (errors = e),
@@ -86,7 +87,9 @@
           "accountId",
           "currency",
         ],
-        successMessage: editing ? "Planned item updated" : "Planned item added",
+        successMessage: editing
+          ? "Planned payment updated"
+          : "Planned payment added",
         onSuccess: () => (open = false),
       })}
     >
@@ -105,14 +108,16 @@
         />
       </FormField>
       <div class="grid gap-4 sm:grid-cols-2">
-        <FormField label="Date" for="{uid}-date" errors={errors.date}>
+        <FormField label="Amount" for="{uid}-amount" errors={errors.amount}>
           <Input
-            id="{uid}-date"
-            name="date"
-            type="date"
+            id="{uid}-amount"
+            name="amount"
             required
-            value={item?.date ?? today}
-            aria-invalid={!!errors.date}
+            inputmode="decimal"
+            class="tabular-nums"
+            placeholder="3000.00"
+            value={amountText}
+            aria-invalid={!!errors.amount}
           />
         </FormField>
         <FormField label="Type" for="{uid}-direction" errors={errors.direction}>
@@ -127,6 +132,16 @@
           </NativeSelect.Root>
         </FormField>
       </div>
+      <FormField label="Date" for="{uid}-date" errors={errors.date}>
+        <Input
+          id="{uid}-date"
+          name="date"
+          type="date"
+          required
+          value={item?.date ?? today}
+          aria-invalid={!!errors.date}
+        />
+      </FormField>
       <FormField label="Account" for="{uid}-account" errors={errors.accountId}>
         <NativeSelect.Root
           id="{uid}-account"
@@ -142,19 +157,7 @@
           {/each}
         </NativeSelect.Root>
       </FormField>
-      <div class="grid gap-4 sm:grid-cols-2">
-        <FormField label="Amount" for="{uid}-amount" errors={errors.amount}>
-          <Input
-            id="{uid}-amount"
-            name="amount"
-            required
-            inputmode="decimal"
-            class="tabular-nums"
-            placeholder="3000.00"
-            value={amountText}
-            aria-invalid={!!errors.amount}
-          />
-        </FormField>
+      {#if accountId === ""}
         <FormField
           label="Currency"
           for="{uid}-currency"
@@ -167,7 +170,6 @@
             list="{uid}-currencies"
             class="font-mono uppercase"
             placeholder="CHF"
-            disabled={accountId !== ""}
             value={item?.currency ?? currencies[0] ?? ""}
             aria-invalid={!!errors.currency}
           />
@@ -177,7 +179,7 @@
             {/each}
           </datalist>
         </FormField>
-      </div>
+      {/if}
       {#if errors.form?.length}
         <p class="text-destructive text-sm" role="alert">
           {errors.form.join(" ")}
@@ -194,7 +196,7 @@
         </Button>
         <Button type="submit" disabled={pending}>
           {#if pending}<Spinner />{/if}
-          {editing ? "Save" : "Add item"}
+          {editing ? "Save" : "Add"}
         </Button>
       </Dialog.Footer>
     </form>

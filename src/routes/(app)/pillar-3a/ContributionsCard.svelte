@@ -37,15 +37,18 @@
     gaps: GapYear[];
   } = $props();
 
+  const PREVIEW = 3;
+  let showAll = $state(false);
   let year = $state("all");
   const years = $derived(
     [...new Set(contributions.map((c) => c.year))].toSorted((a, b) => b - a),
   );
-  const visible = $derived(
-    year === "all"
+  const filtered = $derived(
+    year === "all" || !showAll
       ? contributions
       : contributions.filter((c) => String(c.year) === year),
   );
+  const visible = $derived(showAll ? filtered : filtered.slice(0, PREVIEW));
 
   let dialogOpen = $state(false);
   let editing = $state<ContributionView | null>(null);
@@ -79,13 +82,15 @@
   <Card.Header>
     <Card.Title>Contributions</Card.Title>
     <Card.Description>
-      Payments with a portfolio's reference are detected automatically. Add
-      payments the app cannot see by hand.
+      Payments with a portfolio's reference are found automatically.
     </Card.Description>
   </Card.Header>
-  <Card.Content class="grid gap-4">
-    <div class="flex flex-wrap items-center justify-end gap-2">
-      {#if years.length > 1}
+  <Card.Content class="grid grid-cols-[minmax(0,1fr)] gap-2">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <Button variant="outline" onclick={add}>
+        <PlusIcon /> Add by hand
+      </Button>
+      {#if showAll && years.length > 1}
         <NativeSelect.Root
           bind:value={year}
           aria-label="Filter by year"
@@ -97,56 +102,25 @@
           {/each}
         </NativeSelect.Root>
       {/if}
-      <Button
-        size="sm"
-        variant="outline"
-        onclick={add}
-        disabled={portfolios.length === 0}
-      >
-        <PlusIcon /> Add contribution
-      </Button>
     </div>
-    {#if portfolios.length === 0}
+    {#if visible.length === 0}
       <Empty.Root class="border border-dashed">
         <Empty.Header>
           <Empty.Media variant="icon"><HandCoinsIcon /></Empty.Media>
-          <Empty.Title>No portfolios yet</Empty.Title>
+          <Empty.Title>No contributions yet</Empty.Title>
           <Empty.Description>
-            Add a portfolio to a Pillar 3a account first. Contributions belong
-            to a portfolio.
+            Import payments that carry a portfolio's reference, or add one by
+            hand.
           </Empty.Description>
         </Empty.Header>
-      </Empty.Root>
-    {:else if visible.length === 0}
-      <Empty.Root class="border border-dashed">
-        <Empty.Header>
-          <Empty.Media variant="icon"><HandCoinsIcon /></Empty.Media>
-          <Empty.Title>No contributions</Empty.Title>
-          <Empty.Description>
-            Import payments that carry a portfolio's reference, or add a
-            contribution by hand.
-          </Empty.Description>
-        </Empty.Header>
-        <Empty.Content>
-          <Button size="sm" onclick={add}>
-            <PlusIcon /> Add contribution
-          </Button>
-        </Empty.Content>
       </Empty.Root>
     {:else}
       <ul class="divide-y">
         {#each visible as c (c.key)}
-          <li
-            class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-3"
-          >
-            <div class="grid min-w-0 gap-1">
+          <li class="flex items-center justify-between gap-3 py-2">
+            <div class="grid min-w-0 gap-0.5">
               <div class="flex flex-wrap items-center gap-2">
                 <span class="text-sm">{prefs.date(c.date)}</span>
-                <Badge
-                  variant={c.source === "manual" ? "secondary" : "outline"}
-                >
-                  {c.source}
-                </Badge>
                 {#if c.kind === "buy_in"}
                   <Badge>
                     Buy-in{c.gapYears.length > 0
@@ -155,8 +129,10 @@
                   </Badge>
                 {/if}
               </div>
-              <div class="text-muted-foreground text-sm break-words">
-                {c.portfolioName}
+              <div class="text-muted-foreground text-xs break-words">
+                {c.portfolioName}{c.source === "manual"
+                  ? " · added by hand"
+                  : ""}
                 {#if c.dateOverridden && c.bookingDate}
                   · booked {prefs.date(c.bookingDate)}
                 {/if}
@@ -175,7 +151,7 @@
                 </p>
               {/if}
             </div>
-            <div class="flex items-center gap-1">
+            <div class="flex shrink-0 items-center gap-1">
               <Amount value={c.amount} {currency} class="font-medium" />
               <DropdownMenu.Root>
                 <DropdownMenu.Trigger>
@@ -183,7 +159,7 @@
                     <Button
                       {...props}
                       variant="ghost"
-                      size="icon-sm"
+                      size="icon"
                       aria-label="Actions for the contribution of {prefs.date(
                         c.date,
                       )}"
@@ -221,6 +197,17 @@
           </li>
         {/each}
       </ul>
+      {#if contributions.length > PREVIEW}
+        <Button
+          variant="ghost"
+          size="sm"
+          class="w-fit"
+          aria-expanded={showAll}
+          onclick={() => (showAll = !showAll)}
+        >
+          {showAll ? "Show fewer" : `Show all ${contributions.length}`}
+        </Button>
+      {/if}
     {/if}
   </Card.Content>
 </Card.Root>

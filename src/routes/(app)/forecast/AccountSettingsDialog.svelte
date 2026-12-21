@@ -45,8 +45,7 @@
     <Dialog.Header>
       <Dialog.Title>Forecast settings for {account?.name ?? ""}</Dialog.Title>
       <Dialog.Description>
-        Choose when to warn about a low balance and whether bills without a
-        paying account are projected on this account.
+        When to warn you, and which bills count against this account.
       </Dialog.Description>
     </Dialog.Header>
     {#if account}
@@ -64,7 +63,7 @@
       >
         <input type="hidden" name="accountId" value={account.id} />
         <FormField
-          label="Warn below ({account.currency})"
+          label="Warn me below ({account.currency})"
           for="{uid}-threshold"
           errors={errors.threshold}
         >
@@ -86,8 +85,8 @@
             checked={defaultPayment}
           />
           <span>
-            Default payment account for {account.currency}. Bills and planned
-            items without an account are projected here.
+            Pay {account.currency} bills and planned payments without an account from
+            here.
           </span>
         </label>
         {#if errors.form?.length}

@@ -23,13 +23,11 @@
   <Card.Root>
     <Card.Header>
       <Card.Title class="flex items-center gap-2">
-        <TriangleAlertIcon class="size-4 shrink-0" /> Detached annotations
+        <TriangleAlertIcon class="size-4 shrink-0" /> Entries without a payment
       </Card.Title>
       <Card.Description>
-        These annotations belong to payments that are no longer detected as
-        contributions (the reference changed or the payment was refunded). They
-        do not count as contributions. A buy-in among them keeps its gap years
-        closed until you delete it.
+        Their payment no longer counts as a contribution (changed reference or
+        refund). A buy-in among them keeps its years closed until you delete it.
       </Card.Description>
     </Card.Header>
     <Card.Content>
@@ -56,10 +54,10 @@
 
   <ConfirmActionDialog
     bind:open={deleteOpen}
-    title="Delete this annotation?"
-    description="The annotation is removed and any gap years it holds are released."
+    title="Delete this entry?"
+    description="The entry is removed and any gap years it holds are released."
     action="?/deleteContribution"
     fields={{ contributionId: deleting?.id ?? "" }}
-    successMessage="Annotation deleted"
+    successMessage="Entry deleted"
   />
 {/if}
