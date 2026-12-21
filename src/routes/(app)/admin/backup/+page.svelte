@@ -3,7 +3,7 @@
   import { enhance } from "$app/forms";
   import DownloadIcon from "@lucide/svelte/icons/download";
   import * as Card from "$lib/components/ui/card/index.js";
-  import * as Table from "$lib/components/ui/table/index.js";
+  import Disclosure from "$lib/components/app/disclosure.svelte";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Spinner } from "$lib/components/ui/spinner/index.js";
   import FormAlert from "$lib/components/app/form-alert.svelte";
@@ -26,50 +26,54 @@
   <title>Backup · Kept</title>
 </svelte:head>
 
-<PageHeader title="Backup" class="mb-6" />
+<PageHeader
+  title="Backup"
+  description="Keep a copy of your data somewhere safe."
+  class="mb-6"
+/>
 
-<div class="grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-6">
+<div class="grid grid-cols-[minmax(0,1fr)] gap-4">
   {#if data.database === "postgres"}
     <Card.Root>
       <Card.Header>
-        <Card.Title>Database backups</Card.Title>
+        <Card.Title>Back up with PostgreSQL</Card.Title>
         <Card.Description>
-          This installation runs on PostgreSQL, so Kept does not create database
-          backups itself. Back the database up with
-          <code class="font-mono text-xs">pg_dump</code>
-          (restore with
-          <code class="font-mono text-xs">pg_restore</code>
-          or
-          <code class="font-mono text-xs">psql</code>) or with your provider's
-          managed snapshots, on a schedule you control.
-          <code class="font-mono text-xs">KEPT_BACKUP_DIR</code> and
-          <code class="font-mono text-xs">KEPT_BACKUP_KEEP</code> are ignored.
+          Kept runs on PostgreSQL and does not back the database up itself. Use
+          your provider's snapshots or
+          <code class="font-mono text-xs">pg_dump</code>, on a schedule you
+          control, and back up your file storage too: bill documents are not in
+          the database.
         </Card.Description>
       </Card.Header>
-    </Card.Root>
-
-    <Card.Root>
-      <Card.Header>
-        <Card.Title>Uploaded files</Card.Title>
-        <Card.Description>
-          Documents such as bill PDFs are not stored in the database. Back up
-          the file storage separately: the directory set in
-          <code class="font-mono text-xs">KEPT_STORAGE_DIR</code>, or your S3
-          bucket. A database backup without its files restores bills without
-          their documents.
-        </Card.Description>
-      </Card.Header>
+      <Card.Content>
+        <Disclosure title="Details">
+          <div class="text-muted-foreground grid gap-2 text-sm break-words">
+            <p>
+              Restore with
+              <code class="font-mono text-xs">pg_restore</code> or
+              <code class="font-mono text-xs">psql</code>.
+            </p>
+            <p>
+              Files are in the directory set in
+              <code class="font-mono text-xs">KEPT_STORAGE_DIR</code>, or your
+              S3 bucket. A database backup without its files restores bills
+              without their documents.
+            </p>
+            <p>
+              <code class="font-mono text-xs">KEPT_BACKUP_DIR</code> and
+              <code class="font-mono text-xs">KEPT_BACKUP_KEEP</code> are ignored.
+            </p>
+          </div>
+        </Disclosure>
+      </Card.Content>
     </Card.Root>
   {:else}
     <Card.Root>
       <Card.Header>
         <Card.Title>Download a backup</Card.Title>
         <Card.Description>
-          A consistent copy of the whole database: accounts, transactions,
-          bills, users and settings. Uploaded bill PDFs live in your file
-          storage (the data volume, KEPT_STORAGE_DIR or the S3 bucket) and are
-          not included, so back that up as well. Keep the download safe, it
-          contains all your financial data.
+          The whole database, with all your financial data, so keep it safe.
+          Uploaded bill files are not in it: back up your file storage too.
         </Card.Description>
       </Card.Header>
       <Card.Content>
@@ -107,68 +111,51 @@
     </Card.Root>
 
     <Card.Root>
-      <Card.Header>
-        <Card.Title>Scheduled backups</Card.Title>
-        <Card.Description>
+      <Card.Content class="grid grid-cols-[minmax(0,1fr)] gap-4">
+        <Disclosure
+          title="Daily backups on the server"
+          hint={data.scheduled
+            ? `On, the newest ${data.scheduled.keep} are kept`
+            : "Off"}
+        >
           {#if data.scheduled}
-            A backup is written to <code class="font-mono text-xs">
-              {data.scheduled.dir}
-            </code>
-            once a day. The newest {data.scheduled.keep} are kept.
-          {:else}
-            Off. Set <code class="font-mono text-xs">KEPT_BACKUP_DIR</code> (and
-            optionally
-            <code class="font-mono text-xs">KEPT_BACKUP_KEEP</code>, default 7)
-            and restart Kept to write a daily backup.
-          {/if}
-        </Card.Description>
-      </Card.Header>
-      {#if data.scheduled}
-        <Card.Content>
-          {#if data.scheduled.backups.length === 0}
-            <p
-              class="text-muted-foreground rounded-md border border-dashed p-4 text-sm"
-            >
-              No backups yet. The first one is written shortly after start.
+            <p class="text-muted-foreground mb-2 text-sm break-words">
+              Written once a day to
+              <code class="font-mono text-xs">{data.scheduled.dir}</code>.
             </p>
-          {:else}
-            <Table.Root>
-              <Table.Header>
-                <Table.Row>
-                  <Table.Head>File</Table.Head>
-                  <Table.Head class="text-end">Size</Table.Head>
-                  <Table.Head class="text-end">Created</Table.Head>
-                </Table.Row>
-              </Table.Header>
-              <Table.Body>
+            {#if data.scheduled.backups.length === 0}
+              <p class="text-muted-foreground text-sm">
+                No backups yet. The first one is written shortly after start.
+              </p>
+            {:else}
+              <ul class="divide-y">
                 {#each data.scheduled.backups as backup (backup.name)}
-                  <Table.Row>
-                    <Table.Cell class="font-mono text-xs">
-                      {backup.name}
-                    </Table.Cell>
-                    <Table.Cell class="text-end tabular-nums">
+                  <li class="py-2">
+                    <p class="font-mono text-xs break-all">{backup.name}</p>
+                    <p class="text-muted-foreground text-xs tabular-nums">
+                      <LocalTime ms={backup.createdAt} /> ·
                       {formatSize(backup.size)}
-                    </Table.Cell>
-                    <Table.Cell class="text-end text-xs whitespace-nowrap">
-                      <LocalTime ms={backup.createdAt} />
-                    </Table.Cell>
-                  </Table.Row>
+                    </p>
+                  </li>
                 {/each}
-              </Table.Body>
-            </Table.Root>
+              </ul>
+            {/if}
+          {:else}
+            <p class="text-muted-foreground text-sm break-words">
+              Set <code class="font-mono text-xs">KEPT_BACKUP_DIR</code> (and
+              optionally
+              <code class="font-mono text-xs">KEPT_BACKUP_KEEP</code>, default
+              7) and restart Kept.
+            </p>
           {/if}
-        </Card.Content>
-      {/if}
-    </Card.Root>
-
-    <Card.Root>
-      <Card.Header>
-        <Card.Title>Restore</Card.Title>
-        <Card.Description>
-          Restoring replaces the database file while Kept is stopped, so it is
-          done on the server. See the README section "Backup and restore".
-        </Card.Description>
-      </Card.Header>
+        </Disclosure>
+        <Disclosure title="Restoring a backup">
+          <p class="text-muted-foreground text-sm">
+            Restoring replaces the database file while Kept is stopped, so it is
+            done on the server. See the README section "Backup and restore".
+          </p>
+        </Disclosure>
+      </Card.Content>
     </Card.Root>
   {/if}
 </div>

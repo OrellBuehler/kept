@@ -14,13 +14,27 @@ export type NavHref =
   | "/(app)/taxes"
   | "/(app)/review"
   | "/(app)/reports"
-  | "/(app)/settings/account"
-  | "/(app)/admin/users"
-  | "/(app)/admin/backup";
+  | "/(app)/settings/account";
 
 export type NavItem = {
   href: NavHref;
   label: string;
   icon: Component;
   badge?: number;
+};
+
+export const NAV_GROUP_KEYS = ["planning", "wealth", "year-end"] as const;
+export type NavGroupKey = (typeof NAV_GROUP_KEYS)[number];
+
+export const NAV_COOKIE = "kept-nav-open";
+
+export function parseNavOpen(cookie: string | undefined): NavGroupKey[] {
+  const open = cookie?.split(".") ?? [];
+  return NAV_GROUP_KEYS.filter((key) => open.includes(key));
+}
+
+export type NavGroup = {
+  key: NavGroupKey;
+  label: string;
+  items: NavItem[];
 };

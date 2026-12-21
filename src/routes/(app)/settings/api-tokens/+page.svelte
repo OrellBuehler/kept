@@ -5,7 +5,14 @@
   import BanIcon from "@lucide/svelte/icons/ban";
   import PencilIcon from "@lucide/svelte/icons/pencil";
   import EyeOffIcon from "@lucide/svelte/icons/eye-off";
-  import { HIDDEN_FIELD_LABELS, type HiddenField } from "$lib/api-tokens";
+  import EllipsisIcon from "@lucide/svelte/icons/ellipsis";
+  import HistoryIcon from "@lucide/svelte/icons/history";
+  import {
+    API_SCOPE_LABELS,
+    HIDDEN_FIELD_LABELS,
+    type ApiScope,
+    type HiddenField,
+  } from "$lib/api-tokens";
   import { categoryLabel } from "$lib/category-types";
   import {
     fieldErrors,
@@ -19,14 +26,17 @@
   import HiddenFieldsFieldset from "$lib/components/app/hidden-fields.svelte";
   import * as Card from "$lib/components/ui/card/index.js";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
+  import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
   import * as Field from "$lib/components/ui/field/index.js";
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
   import { Spinner } from "$lib/components/ui/spinner/index.js";
   import AdminConfirmFields from "$lib/components/app/admin-confirm-fields.svelte";
+  import Disclosure from "$lib/components/app/disclosure.svelte";
   import FormAlert from "$lib/components/app/form-alert.svelte";
   import LocalTime from "$lib/components/app/local-time.svelte";
+  import PageHeader from "$lib/components/app/page-header.svelte";
   import ConfirmActionDialog from "$lib/components/ConfirmActionDialog.svelte";
   import TokenSecret from "./token-secret.svelte";
   import type { PageProps } from "./$types";
@@ -86,21 +96,34 @@
   );
   let dismissed = $state(false);
 
-  function tokenStatus(token: Token): "active" | "revoked" | "expired" {
-    if (token.revokedAt !== null) return "revoked";
-    if (token.expiresAt !== null && token.expiresAt <= Date.now())
+  function statusOf(
+    credential: Token | Connection,
+  ): "active" | "revoked" | "expired" {
+    if (credential.revokedAt !== null) return "revoked";
+    if (credential.expiresAt !== null && credential.expiresAt <= Date.now())
       return "expired";
     return "active";
   }
 
-  function connectionStatus(
-    connection: Connection,
-  ): "active" | "revoked" | "expired" {
-    if (connection.revokedAt !== null) return "revoked";
-    if (connection.expiresAt !== null && connection.expiresAt <= Date.now())
-      return "expired";
-    return "active";
-  }
+  type Entry =
+    | { kind: "token"; credential: Token }
+    | { kind: "connection"; credential: Connection };
+
+  const tokens = $derived(
+    data.tokens.map((credential): Entry => ({ kind: "token", credential })),
+  );
+  const connections = $derived(
+    data.connections.map((credential): Entry => ({
+      kind: "connection",
+      credential,
+    })),
+  );
+  const isActive = (entry: Entry) => statusOf(entry.credential) === "active";
+  const inactive = $derived(
+    [...tokens, ...connections].filter((e) => !isActive(e)),
+  );
+  const activeTokens = $derived(tokens.filter(isActive));
+  const activeConnections = $derived(connections.filter(isActive));
 
   function openCreate() {
     errors = {};
@@ -133,7 +156,166 @@
   <title>API tokens · Kept</title>
 </svelte:head>
 
-<div class="grid grid-cols-[minmax(0,1fr)] gap-6">
+{#snippet row(entry: Entry)}
+  {@const credential = entry.credential}
+  {@const status = statusOf(credential)}
+  <li class="grid gap-1 py-3 text-sm first:pt-0 last:pb-0">
+    <div class="flex items-start gap-3">
+      <div class="min-w-0 flex-1">
+        <p class="flex flex-wrap items-center gap-2 font-medium">
+          <span class="break-words">{credential.name}</span>
+          {#if status !== "active"}
+            <Badge variant="outline">
+              {status === "revoked" ? "Revoked" : "Expired"}
+            </Badge>
+          {/if}
+        </p>
+        <p class="text-muted-foreground text-xs">
+          {#if credential.lastUsedAt !== null}
+            Last used <LocalTime ms={credential.lastUsedAt} />
+          {:else}
+            Never used
+          {/if}
+          {#if status === "active" && credential.expiresAt !== null}
+            · expires {prefs.date(
+              new Date(credential.expiresAt).toISOString().slice(0, 10),
+            )}
+          {/if}
+        </p>
+      </div>
+      <DropdownMenu.Root>
+        <DropdownMenu.Trigger>
+          {#snippet child({ props })}
+            <Button
+              {...props}
+              variant="ghost"
+              size="icon"
+              aria-label="Actions for {credential.name}"
+            >
+              <EllipsisIcon />
+            </Button>
+          {/snippet}
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Content align="end">
+          <DropdownMenu.Item>
+            {#snippet child({ props })}
+              <a
+                {...props}
+                href="{resolve(
+                  '/(app)/settings/changes',
+                )}?token={credential.id}"
+              >
+                <HistoryIcon /> See what it changed
+              </a>
+            {/snippet}
+          </DropdownMenu.Item>
+          {#if entry.kind === "connection"}
+            <DropdownMenu.Item
+              onSelect={() => {
+                renameErrors = {};
+                renameTarget = entry.credential;
+                renameOpen = true;
+              }}
+            >
+              <PencilIcon /> Rename
+            </DropdownMenu.Item>
+          {/if}
+          {#if status === "active"}
+            <DropdownMenu.Item
+              onSelect={() => openHidden(entry.kind, credential)}
+            >
+              <EyeOffIcon /> What it must not see
+            </DropdownMenu.Item>
+            <DropdownMenu.Separator />
+            <DropdownMenu.Item
+              variant="destructive"
+              onSelect={() => {
+                if (entry.kind === "token") {
+                  revokeTarget = entry.credential;
+                  revokeOpen = true;
+                } else {
+                  revokeConnection = entry.credential;
+                  revokeConnectionOpen = true;
+                }
+              }}
+            >
+              <BanIcon /> Revoke
+            </DropdownMenu.Item>
+          {/if}
+        </DropdownMenu.Content>
+      </DropdownMenu.Root>
+    </div>
+
+    <Disclosure title="Details">
+      <dl
+        class="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1.5 pb-1"
+      >
+        <dt class="text-muted-foreground">Can</dt>
+        <dd class="min-w-0">
+          <ul class="grid gap-0.5">
+            {#each credential.scopes as scope (scope)}
+              <li>{API_SCOPE_LABELS[scope as ApiScope] ?? scope}</li>
+            {/each}
+          </ul>
+        </dd>
+        <dt class="text-muted-foreground">Categories</dt>
+        <dd class="min-w-0 break-words">
+          {#if credential.categoryIds === null}
+            All
+          {:else}
+            {credential.categoryIds
+              .map((id) => names.get(id) ?? "Deleted category")
+              .join(", ")}
+          {/if}
+        </dd>
+        <dt class="text-muted-foreground">Accounts</dt>
+        <dd class="min-w-0 break-words">
+          {#if credential.accountIds === null}
+            All
+          {:else}
+            {credential.accountIds
+              .map((id) => accountNames.get(id) ?? "Deleted account")
+              .join(", ")}
+          {/if}
+        </dd>
+        <dt class="text-muted-foreground">Must not see</dt>
+        <dd class="min-w-0">
+          {#if credential.hiddenFields.length === 0}
+            Nothing hidden
+          {:else}
+            {credential.hiddenFields
+              .map((field) => HIDDEN_FIELD_LABELS[field].title)
+              .join(", ")}
+          {/if}
+        </dd>
+        <dt class="text-muted-foreground">
+          {entry.kind === "token" ? "Created" : "Connected"}
+        </dt>
+        <dd><LocalTime ms={credential.createdAt} /></dd>
+        {#if entry.kind === "token"}
+          <dt class="text-muted-foreground">Starts with</dt>
+          <dd class="font-mono text-xs break-all">
+            {entry.credential.prefix}…
+          </dd>
+        {/if}
+      </dl>
+    </Disclosure>
+  </li>
+{/snippet}
+
+<PageHeader
+  title="API tokens"
+  description="Let another app or AI assistant use your data. You choose what it may do and see."
+  class="mb-6"
+>
+  {#snippet actions()}
+    <Button type="button" onclick={openCreate}>
+      <PlusIcon /> Create token
+    </Button>
+  {/snippet}
+</PageHeader>
+
+<div class="grid grid-cols-[minmax(0,1fr)] gap-4">
   {#if shown && !dismissed}
     <TokenSecret
       name={shown.name}
@@ -147,312 +329,67 @@
 
   <Card.Root>
     <Card.Header>
-      <Card.Title>API tokens</Card.Title>
-      <Card.Description>
-        Let another app you run, or an AI assistant connected through MCP, read
-        your bills and payments, or change what you allow. A token works on <code
-          class="text-xs"
-        >
-          /api/external/v1/
-        </code>
-        and <code class="text-xs">/api/mcp</code>, can do exactly what you tick
-        below, and can be revoked at any time. It never grants access to your
-        login or settings.
-      </Card.Description>
+      <Card.Title>Tokens</Card.Title>
     </Card.Header>
-    <Card.Content class="grid gap-4">
-      <div>
-        <Button type="button" onclick={openCreate}>
-          <PlusIcon /> Create token
-        </Button>
-      </div>
-
-      {#if data.tokens.length === 0}
-        <p
-          class="text-muted-foreground rounded-md border border-dashed p-4 text-sm"
-        >
-          No tokens yet.
-        </p>
+    <Card.Content>
+      {#if activeTokens.length === 0}
+        <p class="text-muted-foreground text-sm">No active tokens.</p>
       {:else}
-        <ul class="grid gap-3">
-          {#each data.tokens as token (token.id)}
-            {@const status = tokenStatus(token)}
-            <li class="grid gap-3 rounded-lg border p-4 text-sm">
-              <div class="flex flex-wrap items-start justify-between gap-2">
-                <div class="grid min-w-0 gap-1">
-                  <p class="flex flex-wrap items-center gap-2 font-medium">
-                    <span class="break-words">{token.name}</span>
-                    {#if status === "active"}
-                      <Badge variant="secondary">Active</Badge>
-                    {:else if status === "revoked"}
-                      <Badge variant="outline">Revoked</Badge>
-                    {:else}
-                      <Badge variant="outline">Expired</Badge>
-                    {/if}
-                  </p>
-                  <code
-                    class="text-muted-foreground font-mono text-xs break-all"
-                  >
-                    {token.prefix}…
-                  </code>
-                </div>
-                {#if status === "active"}
-                  <div class="flex flex-wrap gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onclick={() => openHidden("token", token)}
-                    >
-                      <EyeOffIcon /> What it must not see
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      class="text-destructive"
-                      onclick={() => {
-                        revokeTarget = token;
-                        revokeOpen = true;
-                      }}
-                    >
-                      <BanIcon /> Revoke
-                    </Button>
-                  </div>
-                {/if}
-              </div>
-              <a
-                href="{resolve('/(app)/settings/changes')}?token={token.id}"
-                class="text-primary w-fit underline underline-offset-4"
-              >
-                See what this token changed
-              </a>
-              <dl
-                class="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1.5"
-              >
-                <dt class="text-muted-foreground">Can</dt>
-                <dd class="flex flex-wrap gap-1">
-                  {#each token.scopes as scope (scope)}
-                    <Badge variant="outline" class="font-mono text-xs">
-                      {scope}
-                    </Badge>
-                  {/each}
-                </dd>
-                <dt class="text-muted-foreground">Categories</dt>
-                <dd class="min-w-0 break-words">
-                  {#if token.categoryIds === null}
-                    All
-                  {:else}
-                    {token.categoryIds
-                      .map((id) => names.get(id) ?? "Deleted category")
-                      .join(", ")}
-                  {/if}
-                </dd>
-                <dt class="text-muted-foreground">Accounts</dt>
-                <dd class="min-w-0 break-words">
-                  {#if token.accountIds === null}
-                    All
-                  {:else}
-                    {token.accountIds
-                      .map((id) => accountNames.get(id) ?? "Deleted account")
-                      .join(", ")}
-                  {/if}
-                </dd>
-                <dt class="text-muted-foreground">Must not see</dt>
-                <dd class="flex flex-wrap gap-1">
-                  {#if token.hiddenFields.length === 0}
-                    Nothing hidden
-                  {:else}
-                    {#each token.hiddenFields as field (field)}
-                      <Badge variant="secondary">
-                        {HIDDEN_FIELD_LABELS[field].title}
-                      </Badge>
-                    {/each}
-                  {/if}
-                </dd>
-                <dt class="text-muted-foreground">Last used</dt>
-                <dd>
-                  {#if token.lastUsedAt !== null}
-                    <LocalTime ms={token.lastUsedAt} />
-                  {:else}
-                    Never
-                  {/if}
-                </dd>
-                <dt class="text-muted-foreground">Expires</dt>
-                <dd>
-                  {#if token.expiresAt !== null}
-                    {prefs.date(
-                      new Date(token.expiresAt).toISOString().slice(0, 10),
-                    )}
-                  {:else}
-                    Never
-                  {/if}
-                </dd>
-                <dt class="text-muted-foreground">Created</dt>
-                <dd><LocalTime ms={token.createdAt} /></dd>
-              </dl>
-            </li>
+        <ul class="divide-y">
+          {#each activeTokens as entry (entry.credential.id)}
+            {@render row(entry)}
           {/each}
         </ul>
       {/if}
     </Card.Content>
   </Card.Root>
 
-  <Card.Root>
-    <Card.Header>
-      <Card.Title>Connected apps</Card.Title>
-      <Card.Description>
-        Apps you signed in with, such as an AI assistant that connected to <code
-          class="text-xs"
-        >
-          /api/mcp
-        </code>
-        through its sign-in page. Each can do exactly what you allowed there. Revoking
-        one ends its access immediately. What an app with write permissions changed
-        is recorded in the change log, where you can revert it.
-      </Card.Description>
-    </Card.Header>
-    <Card.Content class="grid gap-4">
-      {#if data.connections.length === 0}
-        <p
-          class="text-muted-foreground rounded-md border border-dashed p-4 text-sm"
-        >
-          No connected apps. Add Kept as an MCP server in your assistant and
-          sign in when it asks.
-        </p>
-      {:else}
-        <ul class="grid gap-3">
-          {#each data.connections as connection (connection.id)}
-            {@const status = connectionStatus(connection)}
-            <li class="grid gap-3 rounded-lg border p-4 text-sm">
-              <div class="flex flex-wrap items-start justify-between gap-2">
-                <div class="grid min-w-0 gap-1">
-                  <p class="flex flex-wrap items-center gap-2 font-medium">
-                    <span class="break-words">{connection.name}</span>
-                    {#if status === "active"}
-                      <Badge variant="secondary">Active</Badge>
-                    {:else if status === "revoked"}
-                      <Badge variant="outline">Revoked</Badge>
-                    {:else}
-                      <Badge variant="outline">Expired</Badge>
-                    {/if}
-                  </p>
-                </div>
-                <div class="flex flex-wrap gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onclick={() => {
-                      renameErrors = {};
-                      renameTarget = connection;
-                      renameOpen = true;
-                    }}
-                  >
-                    <PencilIcon /> Rename
-                  </Button>
-                  {#if status === "active"}
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onclick={() => openHidden("connection", connection)}
-                    >
-                      <EyeOffIcon /> What it must not see
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      class="text-destructive"
-                      onclick={() => {
-                        revokeConnection = connection;
-                        revokeConnectionOpen = true;
-                      }}
-                    >
-                      <BanIcon /> Revoke
-                    </Button>
-                  {/if}
-                </div>
-              </div>
-              <a
-                href="{resolve(
-                  '/(app)/settings/changes',
-                )}?token={connection.id}"
-                class="text-primary w-fit underline underline-offset-4"
-              >
-                See what this app changed
-              </a>
-              <dl
-                class="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1.5"
-              >
-                <dt class="text-muted-foreground">Can</dt>
-                <dd class="flex flex-wrap gap-1">
-                  {#each connection.scopes as scope (scope)}
-                    <Badge variant="outline" class="font-mono text-xs">
-                      {scope}
-                    </Badge>
-                  {/each}
-                </dd>
-                <dt class="text-muted-foreground">Categories</dt>
-                <dd class="min-w-0 break-words">
-                  {#if connection.categoryIds === null}
-                    All
-                  {:else}
-                    {connection.categoryIds
-                      .map((id) => names.get(id) ?? "Deleted category")
-                      .join(", ")}
-                  {/if}
-                </dd>
-                <dt class="text-muted-foreground">Accounts</dt>
-                <dd class="min-w-0 break-words">
-                  {#if connection.accountIds === null}
-                    All
-                  {:else}
-                    {connection.accountIds
-                      .map((id) => accountNames.get(id) ?? "Deleted account")
-                      .join(", ")}
-                  {/if}
-                </dd>
-                <dt class="text-muted-foreground">Must not see</dt>
-                <dd class="flex flex-wrap gap-1">
-                  {#if connection.hiddenFields.length === 0}
-                    Nothing hidden
-                  {:else}
-                    {#each connection.hiddenFields as field (field)}
-                      <Badge variant="secondary">
-                        {HIDDEN_FIELD_LABELS[field].title}
-                      </Badge>
-                    {/each}
-                  {/if}
-                </dd>
-                <dt class="text-muted-foreground">Last used</dt>
-                <dd>
-                  {#if connection.lastUsedAt !== null}
-                    <LocalTime ms={connection.lastUsedAt} />
-                  {:else}
-                    Never
-                  {/if}
-                </dd>
-                <dt class="text-muted-foreground">Expires</dt>
-                <dd>
-                  {#if connection.expiresAt !== null}
-                    {prefs.date(
-                      new Date(connection.expiresAt).toISOString().slice(0, 10),
-                    )}
-                  {:else}
-                    Never
-                  {/if}
-                </dd>
-                <dt class="text-muted-foreground">Connected</dt>
-                <dd><LocalTime ms={connection.createdAt} /></dd>
-              </dl>
-            </li>
+  {#if activeConnections.length > 0}
+    <Card.Root>
+      <Card.Header>
+        <Card.Title>Connected apps</Card.Title>
+        <Card.Description>Apps you signed in to.</Card.Description>
+      </Card.Header>
+      <Card.Content>
+        <ul class="divide-y">
+          {#each activeConnections as entry (entry.credential.id)}
+            {@render row(entry)}
           {/each}
         </ul>
-      {/if}
-    </Card.Content>
-  </Card.Root>
+      </Card.Content>
+    </Card.Root>
+  {/if}
+
+  {#if inactive.length > 0}
+    <Disclosure title="Revoked and expired ({inactive.length})">
+      <Card.Root>
+        <Card.Content>
+          <ul class="divide-y">
+            {#each inactive as entry (entry.credential.id)}
+              {@render row(entry)}
+            {/each}
+          </ul>
+        </Card.Content>
+      </Card.Root>
+    </Disclosure>
+  {/if}
+
+  <Disclosure title="How to connect">
+    <ul class="text-muted-foreground grid list-disc gap-2 ps-5 text-sm">
+      <li>
+        Another app: create a token and use it on
+        <code class="text-xs break-all">/api/external/v1/</code>.
+      </li>
+      <li>
+        An AI assistant: add <code class="text-xs">/api/mcp</code> as an MCP server.
+        Paste a token, or sign in when it asks; it then appears under Connected apps.
+      </li>
+      <li>
+        Neither ever gets access to your login or settings. You can revoke
+        access at any time, and changes are listed in the change log.
+      </li>
+    </ul>
+  </Disclosure>
 </div>
 
 <Dialog.Root bind:open={createOpen}>
@@ -460,8 +397,7 @@
     <Dialog.Header>
       <Dialog.Title>Create API token</Dialog.Title>
       <Dialog.Description>
-        Give it a name, tick what it may do, and confirm it is you. Kept shows
-        the token once.
+        The token is shown once, right after you create it.
       </Dialog.Description>
     </Dialog.Header>
     <form

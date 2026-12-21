@@ -21,6 +21,7 @@
     notes = null,
     submitLabel,
     successMessage,
+    onSuccess,
   }: {
     action: string;
     /** Fixed when editing an existing year; editable when creating one. */
@@ -33,6 +34,7 @@
     notes?: string | null;
     submitLabel: string;
     successMessage?: string;
+    onSuccess?: () => void;
   } = $props();
 
   const uid = $props.id();
@@ -43,45 +45,60 @@
 <form
   method="POST"
   {action}
-  class="grid gap-4"
+  class="grid grid-cols-[minmax(0,1fr)] gap-4"
   use:enhance={submitHandler({
     setPending: (v) => (pending = v),
     setErrors: (e) => (errors = e),
     knownFields: ["year", "authority", "currency", "assessedTotal", "notes"],
     successMessage,
+    onSuccess: () => onSuccess?.(),
   })}
 >
   <FormAlert message={formError(errors)} />
-  <div class="grid gap-4 sm:grid-cols-2">
-    {#if year === null}
-      <FormField label="Tax year" for="{uid}-year" errors={errors.year}>
-        <Input
-          id="{uid}-year"
-          name="year"
-          inputmode="numeric"
-          maxlength={4}
-          required
-          class="tabular-nums"
-          placeholder="2025"
-          value={initialYear ?? ""}
-          aria-invalid={!!errors.year}
-        />
-      </FormField>
-    {:else}
-      <input type="hidden" name="year" value={year} />
-    {/if}
+  {#if year === null}
+    <FormField label="Tax year" for="{uid}-year" errors={errors.year}>
+      <Input
+        id="{uid}-year"
+        name="year"
+        inputmode="numeric"
+        maxlength={4}
+        required
+        class="tabular-nums"
+        placeholder="2025"
+        value={initialYear ?? ""}
+        aria-invalid={!!errors.year}
+      />
+    </FormField>
+  {:else}
+    <input type="hidden" name="year" value={year} />
+  {/if}
+  <FormField label="Tax office" for="{uid}-authority" errors={errors.authority}>
+    <Input
+      id="{uid}-authority"
+      name="authority"
+      maxlength={140}
+      placeholder="Name of the tax office"
+      value={authority ?? ""}
+      aria-invalid={!!errors.authority}
+    />
+  </FormField>
+  <div class="grid grid-cols-[minmax(0,1fr)_7rem] gap-4">
     <FormField
-      label="Tax authority"
-      for="{uid}-authority"
-      errors={errors.authority}
+      label="Final tax amount"
+      for="{uid}-assessed"
+      errors={errors.assessedTotal}
+      hint="From the final tax bill (assessment). Leave empty until you have it."
     >
       <Input
-        id="{uid}-authority"
-        name="authority"
-        maxlength={140}
-        placeholder="Name of the tax office"
-        value={authority ?? ""}
-        aria-invalid={!!errors.authority}
+        id="{uid}-assessed"
+        name="assessedTotal"
+        inputmode="decimal"
+        class="text-end tabular-nums"
+        placeholder="0.00"
+        value={assessedTotal === null
+          ? ""
+          : minorToInput(assessedTotal, currency)}
+        aria-invalid={!!errors.assessedTotal}
       />
     </FormField>
     <FormField label="Currency" for="{uid}-currency" errors={errors.currency}>
@@ -95,24 +112,6 @@
         aria-invalid={!!errors.currency}
       />
     </FormField>
-    <FormField
-      label="Assessed total (optional)"
-      for="{uid}-assessed"
-      errors={errors.assessedTotal}
-      hint="What the final assessment says is owed for the year."
-    >
-      <Input
-        id="{uid}-assessed"
-        name="assessedTotal"
-        inputmode="decimal"
-        class="tabular-nums"
-        placeholder="3000.00"
-        value={assessedTotal === null
-          ? ""
-          : minorToInput(assessedTotal, currency)}
-        aria-invalid={!!errors.assessedTotal}
-      />
-    </FormField>
   </div>
   <FormField label="Notes (optional)" for="{uid}-notes" errors={errors.notes}>
     <Textarea
@@ -124,10 +123,8 @@
       aria-invalid={!!errors.notes}
     />
   </FormField>
-  <div>
-    <Button type="submit" disabled={pending}>
-      {#if pending}<Spinner />{/if}
-      {submitLabel}
-    </Button>
-  </div>
+  <Button type="submit" disabled={pending} class="sm:justify-self-end">
+    {#if pending}<Spinner />{/if}
+    {submitLabel}
+  </Button>
 </form>

@@ -15,12 +15,14 @@
     color = "var(--color-chart-1)",
     range = "12m",
     label = "Net worth",
+    class: className,
   }: {
     currency: string;
     points: Point[];
     color?: string;
     range?: string;
     label?: string;
+    class?: string;
   } = $props();
 
   const exponent = $derived(currencyExponent(currency));
@@ -88,6 +90,7 @@
   aria-hidden="true"
   class={cn(
     "aspect-auto h-52 w-full sm:h-60",
+    className,
     // Depends on layerchart's internal class names (.lc-axis.placement-left, .lc-text-svg); recheck after upgrading it.
     prefs.blur && "[&_.lc-axis.placement-left_.lc-text-svg]:blur-sm",
   )}

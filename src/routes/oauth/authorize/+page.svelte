@@ -205,7 +205,7 @@
                   An assistant with write permissions can change bills, matches,
                   categories and notes, and it can be misled by text inside your
                   payments. Every change it makes is recorded in the change log,
-                  where you can revert it. Confirm it is you to grant this.
+                  where you can undo it. Confirm it is you to grant this.
                 </Alert.Description>
               </Alert.Root>
               <AdminConfirmFields

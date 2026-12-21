@@ -19,8 +19,6 @@
   import ScaleIcon from "@lucide/svelte/icons/scale";
   import FileTextIcon from "@lucide/svelte/icons/file-text";
   import SettingsIcon from "@lucide/svelte/icons/settings";
-  import UsersIcon from "@lucide/svelte/icons/users";
-  import DatabaseBackupIcon from "@lucide/svelte/icons/database-backup";
   import ChevronsUpDownIcon from "@lucide/svelte/icons/chevrons-up-down";
   import LogOutIcon from "@lucide/svelte/icons/log-out";
   import SunIcon from "@lucide/svelte/icons/sun";
@@ -34,7 +32,8 @@
   import * as Sidebar from "$lib/components/ui/sidebar/index.js";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
   import AppNav from "$lib/components/app/app-nav.svelte";
-  import type { NavItem } from "$lib/components/app/nav";
+  import type { NavGroup, NavItem } from "$lib/components/app/nav";
+  import { NavGroups } from "$lib/components/app/nav-groups.svelte";
   import type { LayoutProps } from "./$types";
 
   let { data, children }: LayoutProps = $props();
@@ -71,13 +70,10 @@
     await refreshAll();
   }
 
-  const nav: NavItem[] = $derived([
+  const primary: NavItem[] = $derived([
     { href: "/(app)", label: "Dashboard", icon: LayoutDashboardIcon },
-    { href: "/(app)/accounts", label: "Accounts", icon: LandmarkIcon },
     { href: "/(app)/payments", label: "Payments", icon: ListIcon },
-    { href: "/(app)/investments", label: "Investments", icon: ChartLineIcon },
-    { href: "/(app)/pillar-3a", label: "Pillar 3a", icon: VaultIcon },
-    { href: "/(app)/import", label: "Import", icon: UploadIcon },
+    { href: "/(app)/accounts", label: "Accounts", icon: LandmarkIcon },
     {
       href: "/(app)/bills",
       label: "Bills",
@@ -85,33 +81,63 @@
       badge: data.overdueBills,
     },
     { href: "/(app)/budgets", label: "Budgets", icon: PiggyBankIcon },
-    { href: "/(app)/forecast", label: "Forecast", icon: TrendingUpIcon },
-    { href: "/(app)/recurring", label: "Recurring", icon: RepeatIcon },
-    { href: "/(app)/taxes", label: "Taxes", icon: ScaleIcon },
-    { href: "/(app)/review", label: "Year in review", icon: CalendarRangeIcon },
-    { href: "/(app)/reports", label: "Reports", icon: FileTextIcon },
-    { href: "/(app)/settings/account", label: "Settings", icon: SettingsIcon },
-    ...(data.user.role === "admin"
-      ? [
-          {
-            href: "/(app)/admin/users" as const,
-            label: "Users",
-            icon: UsersIcon,
-          },
-          {
-            href: "/(app)/admin/backup" as const,
-            label: "Backup",
-            icon: DatabaseBackupIcon,
-          },
-        ]
-      : []),
+    { href: "/(app)/import", label: "Import", icon: UploadIcon },
   ]);
+
+  const groups: NavGroup[] = [
+    {
+      key: "planning",
+      label: "Planning",
+      items: [
+        { href: "/(app)/forecast", label: "Forecast", icon: TrendingUpIcon },
+        { href: "/(app)/recurring", label: "Recurring", icon: RepeatIcon },
+      ],
+    },
+    {
+      key: "wealth",
+      label: "Wealth",
+      items: [
+        {
+          href: "/(app)/investments",
+          label: "Investments",
+          icon: ChartLineIcon,
+        },
+        { href: "/(app)/pillar-3a", label: "Pillar 3a", icon: VaultIcon },
+      ],
+    },
+    {
+      key: "year-end",
+      label: "Year-end",
+      items: [
+        { href: "/(app)/taxes", label: "Taxes", icon: ScaleIcon },
+        {
+          href: "/(app)/review",
+          label: "Year in review",
+          icon: CalendarRangeIcon,
+        },
+        { href: "/(app)/reports", label: "Reports", icon: FileTextIcon },
+      ],
+    },
+  ];
+
+  const settings: NavItem[] = [
+    {
+      href: "/(app)/settings/account",
+      label: "Settings",
+      icon: SettingsIcon,
+    },
+  ];
+
+  // svelte-ignore state_referenced_locally
+  const navGroups = new NavGroups(data.navOpen);
 
   function isActive(routeId: string) {
     const href = routeId.replace("/(app)", "") || "/";
     const path = page.url.pathname;
     if (href === "/") return path === "/";
-    if (href === "/settings/account") return path.startsWith("/settings");
+    if (href === "/settings/account") {
+      return path.startsWith("/settings") || path.startsWith("/admin");
+    }
     return path === href || path.startsWith(href + "/");
   }
 
@@ -145,14 +171,15 @@
         </span>
       </a>
     </Sidebar.Header>
-    <Sidebar.Content>
+    <Sidebar.Content class="group-data-[collapsible=icon]:overflow-y-auto">
       <Sidebar.Group>
         <Sidebar.GroupContent>
-          <AppNav items={nav} {isActive} />
+          <AppNav items={primary} {groups} {navGroups} {isActive} />
         </Sidebar.GroupContent>
       </Sidebar.Group>
     </Sidebar.Content>
     <Sidebar.Footer>
+      <AppNav items={settings} {isActive} />
       <Sidebar.Menu>
         <Sidebar.MenuItem>
           <DropdownMenu.Root>
@@ -183,15 +210,6 @@
             </DropdownMenu.Trigger>
             <DropdownMenu.Content side="top" align="start" class="min-w-56">
               <DropdownMenu.Label class="truncate">{name}</DropdownMenu.Label>
-              <DropdownMenu.Separator />
-              <DropdownMenu.Item>
-                {#snippet child({ props })}
-                  <a href={resolve("/(app)/settings/account")} {...props}>
-                    <SettingsIcon />
-                    Account settings
-                  </a>
-                {/snippet}
-              </DropdownMenu.Item>
               <DropdownMenu.Separator />
               <DropdownMenu.Group>
                 <DropdownMenu.GroupHeading>Theme</DropdownMenu.GroupHeading>

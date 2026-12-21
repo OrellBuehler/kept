@@ -8,6 +8,7 @@
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Spinner } from "$lib/components/ui/spinner/index.js";
+  import Disclosure from "$lib/components/app/disclosure.svelte";
   import FormAlert from "$lib/components/app/form-alert.svelte";
   import LocalTime from "$lib/components/app/local-time.svelte";
   import { cn } from "$lib/utils";
@@ -20,6 +21,7 @@
 
   let {
     connection,
+    lastSync,
     documents,
     uploads,
     syncResult,
@@ -27,6 +29,7 @@
   }: {
     onresult: (result: NonNullable<typeof syncResult>) => void;
     connection: Connection;
+    lastSync: PageData["lastSync"];
     documents: PageData["recentDocuments"];
     uploads: PageData["uploads"];
     syncResult: Awaited<ReturnType<typeof syncConnection>> | null;
@@ -37,18 +40,19 @@
 
   const counts = $derived(
     syncResult
-      ? ([
-          ["Listed", syncResult.listed],
-          ["Imported", syncResult.imported],
-          ["Updated", syncResult.updated],
-          ["Unchanged", syncResult.unchanged],
-          ["Skipped", syncResult.skipped],
-          ["Failed", syncResult.failed],
-          ["Removed", syncResult.removed],
-          ["Flagged", syncResult.flagged],
-          ["Will retry", syncResult.pending],
-          ["Missing", syncResult.missing],
-        ] as const)
+      ? (
+          [
+            ["Imported", syncResult.imported],
+            ["Updated", syncResult.updated],
+            ["Unchanged", syncResult.unchanged],
+            ["Skipped", syncResult.skipped],
+            ["Failed", syncResult.failed],
+            ["Removed", syncResult.removed],
+            ["Flagged", syncResult.flagged],
+            ["Will retry", syncResult.pending],
+            ["Missing", syncResult.missing.length],
+          ] as const
+        ).filter(([, value]) => value > 0)
       : [],
   );
 
@@ -78,11 +82,23 @@
   <Card.Header>
     <Card.Title>Sync</Card.Title>
     <Card.Description>
-      Look for new and changed documents now, and push bill values back to
-      Paperless.
+      {#if connection.tokenUnreadable}
+        <span class="text-destructive">
+          The token must be entered again under Connection.
+        </span>
+      {:else if !connection.enabled}
+        Paused. Turn it on under Connection.
+      {:else if lastSync?.at}
+        Last sync <LocalTime ms={lastSync.at} />
+      {:else}
+        Not synced yet
+      {/if}
     </Card.Description>
   </Card.Header>
-  <Card.Content class="grid grid-cols-[minmax(0,1fr)] gap-6">
+  <Card.Content class="grid grid-cols-[minmax(0,1fr)] gap-4">
+    {#if lastSync?.message}
+      <FormAlert message={lastSync.message} />
+    {/if}
     <form
       method="POST"
       action="?/syncNow"
@@ -107,47 +123,29 @@
       <Button
         type="submit"
         disabled={pending || !connection.enabled || !connection.billSource}
-        class="self-start"
+        class="justify-self-start"
       >
         {#if pending}<Spinner />Syncing…{:else}<RefreshCwIcon />Sync now{/if}
       </Button>
       {#if !connection.billSource}
-        <p class="text-muted-foreground text-xs">Choose a bill source first.</p>
-      {:else if !connection.enabled}
         <p class="text-muted-foreground text-xs">
-          Sync is paused. Turn it on under Connection.
+          First choose below which documents are bills.
         </p>
       {/if}
     </form>
 
     {#if syncResult}
-      <dl
-        class="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7"
-        aria-label="Result of the last sync"
-      >
-        {#each counts as [label, value] (label)}
-          <div class="rounded-md border px-3 py-2">
-            <dt class="text-muted-foreground text-xs">{label}</dt>
-            <dd class="text-lg font-semibold tabular-nums">{value}</dd>
-          </div>
-        {/each}
-      </dl>
+      <p class="text-sm" role="status" aria-label="Result of the last sync">
+        {#if counts.length === 0}
+          No documents to import.
+        {:else}
+          {counts.map(([label, value]) => `${label} ${value}`).join(" · ")}
+        {/if}
+      </p>
     {/if}
 
-    <section
-      class="grid grid-cols-[minmax(0,1fr)] gap-2"
-      aria-labelledby="recent-docs-heading"
-    >
-      <h3 id="recent-docs-heading" class="text-sm font-medium">
-        Recent documents
-      </h3>
-      {#if documents.length === 0}
-        <p
-          class="text-muted-foreground rounded-md border border-dashed p-4 text-sm"
-        >
-          No documents yet. Documents appear here after the first sync.
-        </p>
-      {:else}
+    {#if documents.length > 0}
+      <Disclosure title="Recent documents ({documents.length})">
         <Table.Root>
           <Table.Header>
             <Table.Row>
@@ -204,22 +202,11 @@
             {/each}
           </Table.Body>
         </Table.Root>
-      {/if}
-    </section>
+      </Disclosure>
+    {/if}
 
-    <section
-      class="grid grid-cols-[minmax(0,1fr)] gap-2"
-      aria-labelledby="uploads-heading"
-    >
-      <h3 id="uploads-heading" class="text-sm font-medium">Report uploads</h3>
-      {#if uploads.length === 0}
-        <p
-          class="text-muted-foreground rounded-md border border-dashed p-4 text-sm"
-        >
-          No reports uploaded yet. Upload a PDF report to Paperless from the
-          Reports page.
-        </p>
-      {:else}
+    {#if uploads.length > 0}
+      <Disclosure title="Report uploads ({uploads.length})">
         <ul class="divide-y rounded-md border">
           {#each uploads as upload (upload.id)}
             <li
@@ -254,7 +241,7 @@
             </li>
           {/each}
         </ul>
-      {/if}
-    </section>
+      </Disclosure>
+    {/if}
   </Card.Content>
 </Card.Root>

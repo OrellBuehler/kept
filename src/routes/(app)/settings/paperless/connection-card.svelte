@@ -5,14 +5,13 @@
   import UnplugIcon from "@lucide/svelte/icons/unplug";
   import * as Card from "$lib/components/ui/card/index.js";
   import * as Alert from "$lib/components/ui/alert/index.js";
-  import { Badge } from "$lib/components/ui/badge/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
   import { Label } from "$lib/components/ui/label/index.js";
   import { Spinner } from "$lib/components/ui/spinner/index.js";
   import { Switch } from "$lib/components/ui/switch/index.js";
+  import Disclosure from "$lib/components/app/disclosure.svelte";
   import FormAlert from "$lib/components/app/form-alert.svelte";
-  import LocalTime from "$lib/components/app/local-time.svelte";
   import FormField from "$lib/components/FormField.svelte";
   import ConfirmActionDialog from "$lib/components/ConfirmActionDialog.svelte";
   import { formError, type FormErrors } from "$lib/form-errors";
@@ -48,26 +47,18 @@
   // Uncontrolled inputs: only the switch needs state, for the warning below it.
   // svelte-ignore state_referenced_locally
   let insecure = $state(data.connection?.allowInsecureTls ?? false);
+  let advancedOpen = $derived(!!saveErrors.allowInsecureTls);
+  // Folded once connected, unless there is something to read or fix.
+  let open = $derived(
+    !!connection?.tokenUnreadable ||
+      secret !== null ||
+      testResult !== null ||
+      testError !== null,
+  );
 </script>
 
-<Card.Root>
-  <Card.Header>
-    <div class="flex flex-wrap items-center justify-between gap-2">
-      <Card.Title>Connection</Card.Title>
-      {#if connection?.tokenUnreadable}
-        <Badge variant="destructive">Needs re-entry</Badge>
-      {:else if connection}
-        <Badge variant={connection.enabled ? "default" : "secondary"}>
-          {connection.enabled ? "Enabled" : "Paused"}
-        </Badge>
-      {/if}
-    </div>
-    <Card.Description>
-      Paperless-ngx {data.minVersion} or newer; 2.18 or newer is recommended. Use
-      a dedicated Paperless user and API token.
-    </Card.Description>
-  </Card.Header>
-  <Card.Content class="grid grid-cols-[minmax(0,1fr)] gap-6">
+{#snippet body()}
+  <div class="grid grid-cols-[minmax(0,1fr)] gap-6">
     {#if secret}
       <SecretBox {secret} ondismiss={ondismisssecret} />
     {/if}
@@ -78,7 +69,7 @@
       />
     {/if}
 
-    {#if connection}
+    {#if connection && !testResult}
       <dl
         class="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-6 gap-y-2 text-sm"
         aria-label="Connection status"
@@ -89,20 +80,6 @@
             ? `Paperless-ngx ${connection.serverVersion}`
             : "Not tested yet"}{#if connection.apiVersion}, API v{connection.apiVersion}{/if}
         </dd>
-        <dt class="text-muted-foreground">Last sync</dt>
-        <dd class="min-w-0">
-          {#if data.lastSync?.at}
-            <LocalTime ms={data.lastSync.at} />
-          {:else}
-            <span class="text-muted-foreground">Not synced yet</span>
-          {/if}
-        </dd>
-        {#if data.lastSync?.message}
-          <dt class="text-muted-foreground">Problem</dt>
-          <dd class="text-destructive min-w-0 break-words">
-            {data.lastSync.message}
-          </dd>
-        {/if}
       </dl>
     {/if}
 
@@ -178,34 +155,38 @@
           </p>
         </div>
       {/if}
-      <div class="grid gap-2">
-        <div class="flex items-center gap-3">
-          <Switch
-            id="allowInsecureTls"
-            name="allowInsecureTls"
-            bind:checked={insecure}
-          />
-          <Label for="allowInsecureTls">Allow self-signed certificates</Label>
+      <Disclosure title="Advanced" bind:open={advancedOpen}>
+        <div class="grid gap-2">
+          <div class="flex items-center gap-3">
+            <Switch
+              id="allowInsecureTls"
+              name="allowInsecureTls"
+              bind:checked={insecure}
+            />
+            <Label for="allowInsecureTls">Allow self-signed certificates</Label>
+          </div>
+          {#if insecure}
+            <Alert.Root
+              class="border-amber-500/50 bg-amber-50 text-amber-900 dark:bg-amber-400/10 dark:text-amber-200"
+            >
+              <TriangleAlertIcon />
+              <Alert.Description
+                class="text-amber-900/90 dark:text-amber-200/90"
+              >
+                Kept will not verify the identity of this server. Anyone on the
+                network path could read the token. Use this only for a server on
+                a network you trust.
+              </Alert.Description>
+            </Alert.Root>
+          {:else}
+            <p class="text-muted-foreground text-xs">
+              Only needed when Paperless uses a certificate that is not signed
+              by a public authority.
+            </p>
+          {/if}
         </div>
-        {#if insecure}
-          <Alert.Root
-            class="border-amber-500/50 bg-amber-50 text-amber-900 dark:bg-amber-400/10 dark:text-amber-200"
-          >
-            <TriangleAlertIcon />
-            <Alert.Description class="text-amber-900/90 dark:text-amber-200/90">
-              Kept will not verify the identity of this server. Anyone on the
-              network path could read the token. Use this only for a server on a
-              network you trust.
-            </Alert.Description>
-          </Alert.Root>
-        {:else}
-          <p class="text-muted-foreground text-xs">
-            Only needed when Paperless uses a certificate that is not signed by
-            a public authority.
-          </p>
-        {/if}
-      </div>
-      <Button type="submit" disabled={savePending} class="self-start">
+      </Disclosure>
+      <Button type="submit" disabled={savePending} class="justify-self-start">
         {#if savePending}<Spinner />Saving…{:else}{connection
             ? "Save changes"
             : "Connect"}{/if}
@@ -294,9 +275,27 @@
         {/if}
       </div>
     {/if}
+  </div>
+{/snippet}
 
-    <p class="text-muted-foreground text-xs">{data.notes.privateHosts}</p>
-  </Card.Content>
+<Card.Root>
+  {#if connection}
+    <Card.Content>
+      <Disclosure
+        title="Connection"
+        hint={connection.tokenUnreadable
+          ? "Needs re-entry"
+          : `${connection.enabled ? "Connected" : "Paused"} · address, token, disconnect`}
+        bind:open
+      >
+        {@render body()}
+      </Disclosure>
+    </Card.Content>
+  {:else}
+    <Card.Content>
+      {@render body()}
+    </Card.Content>
+  {/if}
 </Card.Root>
 
 {#if connection}

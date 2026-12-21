@@ -5,7 +5,8 @@
   import UserPlusIcon from "@lucide/svelte/icons/user-plus";
   import Trash2Icon from "@lucide/svelte/icons/trash-2";
   import ShieldOffIcon from "@lucide/svelte/icons/shield-off";
-  import * as Table from "$lib/components/ui/table/index.js";
+  import EllipsisIcon from "@lucide/svelte/icons/ellipsis";
+  import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import * as AlertDialog from "$lib/components/ui/alert-dialog/index.js";
   import * as Field from "$lib/components/ui/field/index.js";
@@ -15,17 +16,20 @@
     NativeSelectOption,
   } from "$lib/components/ui/native-select/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
-  import { Button } from "$lib/components/ui/button/index.js";
+  import { Button, buttonVariants } from "$lib/components/ui/button/index.js";
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Spinner } from "$lib/components/ui/spinner/index.js";
   import FormAlert from "$lib/components/app/form-alert.svelte";
   import AdminConfirmFields from "$lib/components/app/admin-confirm-fields.svelte";
   import LocalTime from "$lib/components/app/local-time.svelte";
+  import Disclosure from "$lib/components/app/disclosure.svelte";
+  import { usePreferences } from "$lib/preferences.svelte";
   import { fieldErrors, formError, hasError } from "$lib/form-errors";
   import type { PageProps } from "./$types";
 
   let { data, form }: PageProps = $props();
 
+  const prefs = usePreferences();
   const me = $derived(data.user.id);
 
   let addOpen = $state(false);
@@ -48,14 +52,14 @@
   };
 
   const createFailure = $derived(form && "values" in form ? form : null);
-  const formatDate = (d: Date) => d.toISOString().slice(0, 10);
+  const formatDate = (d: Date) => prefs.date(d.toISOString().slice(0, 10));
 </script>
 
 <svelte:head>
   <title>Users · Kept</title>
 </svelte:head>
 
-<PageHeader title="Users" class="mb-6">
+<PageHeader title="Users" description="People who can sign in." class="mb-6">
   {#snippet actions()}
     <Button onclick={() => (addOpen = true)}>
       <UserPlusIcon />
@@ -64,160 +68,100 @@
   {/snippet}
 </PageHeader>
 
-{#snippet roleBadge(role: string)}
-  <Badge variant={role === "admin" ? "default" : "secondary"}>
-    {role === "admin" ? "Admin" : "Member"}
-  </Badge>
-{/snippet}
-
-{#snippet resetButton(user: (typeof data.users)[number])}
-  {#if user.twoFactor}
-    <Button
-      variant="ghost"
-      size="icon"
-      aria-label={`Reset two-factor for ${user.username}`}
-      title="Reset two-factor authentication"
-      onclick={() => {
-        confirmError = undefined;
-        resetTarget = lastReset = user;
-      }}
-    >
-      <ShieldOffIcon />
-    </Button>
-  {/if}
-{/snippet}
-
-{#snippet deleteButton(user: (typeof data.users)[number])}
-  {#if user.id !== me}
-    <Button
-      variant="ghost"
-      size="icon"
-      class="text-destructive hover:text-destructive"
-      aria-label={`Delete ${user.username}`}
-      onclick={() => {
-        confirmError = undefined;
-        deleteTarget = lastTarget = user;
-      }}
-    >
-      <Trash2Icon />
-    </Button>
-  {/if}
-{/snippet}
-
-<div class="hidden md:block">
+<div class="grid grid-cols-[minmax(0,1fr)] gap-4">
   <Card.Root class="py-0">
-    <Table.Root>
-      <Table.Header>
-        <Table.Row>
-          <Table.Head>Username</Table.Head>
-          <Table.Head>Display name</Table.Head>
-          <Table.Head>Role</Table.Head>
-          <Table.Head>Created</Table.Head>
-          <Table.Head class="w-24">
-            <span class="sr-only">Actions</span>
-          </Table.Head>
-        </Table.Row>
-      </Table.Header>
-      <Table.Body>
+    <Card.Content class="px-0">
+      <ul class="divide-y">
         {#each data.users as user (user.id)}
-          <Table.Row>
-            <Table.Cell class="font-medium">{user.username}</Table.Cell>
-            <Table.Cell>
-              {#if user.displayName}{user.displayName}{:else}<span
-                  class="text-muted-foreground"
+          {@const canDelete = user.id !== me}
+          <li class="flex items-center gap-3 px-4 py-3">
+            <div class="min-w-0 flex-1">
+              <p class="flex min-w-0 items-center gap-2">
+                <span class="truncate font-medium">{user.username}</span>
+                {#if user.role === "admin"}
+                  <Badge variant="secondary">Admin</Badge>
+                {/if}
+              </p>
+              <p class="text-muted-foreground truncate text-sm">
+                {[user.displayName, `Added ${formatDate(user.createdAt)}`]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+            </div>
+            {#if user.twoFactor || canDelete}
+              <DropdownMenu.Root>
+                <DropdownMenu.Trigger
+                  class={buttonVariants({
+                    variant: "ghost",
+                    size: "icon-lg",
+                  })}
+                  aria-label={`More actions for ${user.username}`}
                 >
-                  —
-                </span>{/if}
-            </Table.Cell>
-            <Table.Cell>{@render roleBadge(user.role)}</Table.Cell>
-            <Table.Cell class="tabular-nums">
-              {formatDate(user.createdAt)}
-            </Table.Cell>
-            <Table.Cell class="text-end whitespace-nowrap">
-              {@render resetButton(user)}{@render deleteButton(user)}
-            </Table.Cell>
-          </Table.Row>
+                  <EllipsisIcon />
+                </DropdownMenu.Trigger>
+                <DropdownMenu.Content align="end" class="w-56">
+                  {#if user.twoFactor}
+                    <DropdownMenu.Item
+                      onSelect={() => {
+                        confirmError = undefined;
+                        resetTarget = lastReset = user;
+                      }}
+                    >
+                      <ShieldOffIcon /> Reset two-factor
+                    </DropdownMenu.Item>
+                  {/if}
+                  {#if canDelete}
+                    <DropdownMenu.Item
+                      variant="destructive"
+                      onSelect={() => {
+                        confirmError = undefined;
+                        deleteTarget = lastTarget = user;
+                      }}
+                    >
+                      <Trash2Icon /> Delete user
+                    </DropdownMenu.Item>
+                  {/if}
+                </DropdownMenu.Content>
+              </DropdownMenu.Root>
+            {/if}
+          </li>
         {/each}
-      </Table.Body>
-    </Table.Root>
+      </ul>
+    </Card.Content>
+  </Card.Root>
+
+  <Card.Root>
+    <Card.Content>
+      <Disclosure title="Recent admin activity">
+        {#if data.audit.length === 0}
+          <p class="text-muted-foreground text-sm">Nothing recorded yet.</p>
+        {:else}
+          <ul class="divide-y">
+            {#each data.audit as entry (entry.id)}
+              <li class="py-2 text-sm break-words">
+                <p>
+                  {ACTION_LABELS[entry.action] ?? entry.action}
+                  {#if entry.targetUsername}
+                    <span class="font-medium">{entry.targetUsername}</span>
+                  {/if}
+                  {#if entry.details}
+                    <span class="text-muted-foreground text-xs">
+                      ({entry.details})
+                    </span>
+                  {/if}
+                </p>
+                <p class="text-muted-foreground text-xs">
+                  {entry.actorUsername} ·
+                  <LocalTime ms={entry.createdAt.getTime()} />
+                </p>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      </Disclosure>
+    </Card.Content>
   </Card.Root>
 </div>
-
-<ul class="grid gap-3 md:hidden">
-  {#each data.users as user (user.id)}
-    <li>
-      <Card.Root class="py-4">
-        <Card.Content class="flex items-center gap-3 px-4">
-          <div class="min-w-0 flex-1">
-            <p class="truncate font-medium">{user.username}</p>
-            {#if user.displayName}
-              <p class="text-muted-foreground truncate text-sm">
-                {user.displayName}
-              </p>
-            {/if}
-            <div class="mt-2 flex items-center gap-2 text-xs">
-              {@render roleBadge(user.role)}
-              <span class="text-muted-foreground tabular-nums">
-                Created {formatDate(user.createdAt)}
-              </span>
-            </div>
-          </div>
-          {@render resetButton(user)}
-          {@render deleteButton(user)}
-        </Card.Content>
-      </Card.Root>
-    </li>
-  {/each}
-</ul>
-
-<Card.Root class="mt-8">
-  <Card.Header>
-    <Card.Title>Recent admin activity</Card.Title>
-    <Card.Description>
-      The latest {data.audit.length === 1 ? "action" : "actions"} taken by administrators.
-    </Card.Description>
-  </Card.Header>
-  <Card.Content>
-    {#if data.audit.length === 0}
-      <p
-        class="text-muted-foreground rounded-md border border-dashed p-4 text-sm"
-      >
-        Nothing recorded yet.
-      </p>
-    {:else}
-      <Table.Root>
-        <Table.Header>
-          <Table.Row>
-            <Table.Head>When</Table.Head>
-            <Table.Head>Admin</Table.Head>
-            <Table.Head>Action</Table.Head>
-          </Table.Row>
-        </Table.Header>
-        <Table.Body>
-          {#each data.audit as entry (entry.id)}
-            <Table.Row>
-              <Table.Cell class="text-xs whitespace-nowrap">
-                <LocalTime ms={entry.createdAt.getTime()} />
-              </Table.Cell>
-              <Table.Cell>{entry.actorUsername}</Table.Cell>
-              <Table.Cell>
-                {ACTION_LABELS[entry.action] ?? entry.action}
-                {#if entry.targetUsername}
-                  <span class="font-medium">{entry.targetUsername}</span>
-                {/if}
-                {#if entry.details}
-                  <span class="text-muted-foreground text-xs">
-                    ({entry.details})
-                  </span>
-                {/if}
-              </Table.Cell>
-            </Table.Row>
-          {/each}
-        </Table.Body>
-      </Table.Root>
-    {/if}
-  </Card.Content>
-</Card.Root>
 
 <Dialog.Root bind:open={addOpen}>
   <Dialog.Content class="sm:max-w-md">

@@ -11,7 +11,7 @@
 
   const prefs = usePreferences();
 
-  let { bill }: { bill: BillWithStatus } = $props();
+  let { bill, note }: { bill: BillWithStatus; note?: string } = $props();
 
   const hint = $derived(dueHint(bill));
   const showRemaining = $derived(
@@ -34,11 +34,13 @@
   >
     <div class="grid min-w-0 gap-1">
       <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <span class="truncate font-medium">
-          {bill.creditorName ?? "Unnamed creditor"}
+        <span class="min-w-0 font-medium break-words">
+          {bill.creditorName ?? "Unnamed bill"}
         </span>
-        <BillStatusBadge status={bill.status} />
-        {#if bill.kind === "credit_note"}
+        {#if bill.status !== "open"}
+          <BillStatusBadge status={bill.status} />
+        {/if}
+        {#if bill.kind === "credit_note" && bill.status !== "credit_due"}
           <span class="text-muted-foreground text-xs">
             {KIND_LABELS.credit_note}
           </span>
@@ -51,19 +53,8 @@
           <span class="sr-only">PDF attached</span>
         {/if}
       </div>
-      {#if bill.invoiceNumber}
-        <span class="text-muted-foreground truncate text-xs">
-          No. {bill.invoiceNumber}
-        </span>
-      {/if}
-      <span class="text-xs">
-        {#if bill.dueDate}
-          <span class="text-muted-foreground">
-            Due {prefs.date(bill.dueDate)}
-          </span>
-        {:else}
-          <span class="text-muted-foreground">No due date</span>
-        {/if}
+      <span class="text-muted-foreground text-xs">
+        {bill.dueDate ? `Due ${prefs.date(bill.dueDate)}` : "No due date"}
         {#if hint}
           <span
             class={cn(
@@ -74,17 +65,27 @@
             · {hint}
           </span>
         {/if}
+        {#if bill.invoiceNumber}
+          <span class="ms-1 max-sm:hidden">· No. {bill.invoiceNumber}</span>
+        {/if}
       </span>
+      {#if note}
+        <span
+          class="text-xs font-medium text-emerald-700 dark:text-emerald-400"
+        >
+          {note}
+        </span>
+      {/if}
     </div>
     <div class="grid shrink-0 justify-items-end gap-0.5 text-end">
       {#if bill.amount !== null}
         <Amount
           value={bill.amount}
           currency={bill.currency}
-          class="text-lg font-semibold"
+          class="text-base font-semibold sm:text-lg"
         />
       {:else}
-        <span class="text-muted-foreground text-sm">Open amount</span>
+        <span class="text-muted-foreground text-sm">No fixed amount</span>
       {/if}
       {#if showRemaining && bill.remaining !== null}
         <span class="text-muted-foreground text-xs tabular-nums">
@@ -92,10 +93,10 @@
             value={bill.remaining}
             currency={bill.currency}
             class="text-xs"
-          /> remaining
+          /> left
         </span>
       {:else if refundDue && bill.remaining !== null}
-        <span class="text-muted-foreground text-xs">Refund expected</span>
+        <span class="text-muted-foreground text-xs">to come back</span>
       {/if}
     </div>
   </a>

@@ -1,1 +1,7 @@
-export const tab = { label: "Market data", order: 35 };
+import type { SettingsTab } from "$lib/components/app/settings-nav";
+
+export const tab: SettingsTab = {
+  label: "Market data",
+  order: 25,
+  group: "data",
+};

@@ -22,13 +22,11 @@
 <li class="grid gap-1 p-3">
   <div class="flex items-center justify-between gap-3">
     <div class="grid min-w-0 gap-0.5 text-sm">
-      <span class="truncate">
-        {transaction.counterpartyName ??
-          transaction.description ??
-          "Transaction"}
+      <span class="break-words">
+        {transaction.counterpartyName ?? transaction.description ?? "Payment"}
       </span>
-      <span class="text-muted-foreground truncate text-xs">
-        {transaction.accountName} · {prefs.date(transaction.bookingDate)} ·
+      <span class="text-muted-foreground text-xs">
+        {prefs.date(transaction.bookingDate)} · {transaction.accountName} ·
         <Amount
           value={transaction.amount}
           currency={transaction.currency}
@@ -48,7 +46,7 @@
       })}
     >
       <input type="hidden" name="transactionId" value={transaction.id} />
-      <Button type="submit" variant="outline" size="sm" disabled={pending}>
+      <Button type="submit" variant="outline" disabled={pending}>
         {#if pending}<Spinner />{:else}<UndoIcon />{/if}
         Restore
       </Button>

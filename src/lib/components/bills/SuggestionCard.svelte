@@ -1,8 +1,6 @@
 <script lang="ts">
   import { enhance } from "$app/forms";
   import { resolve } from "$app/paths";
-  import FileTextIcon from "@lucide/svelte/icons/file-text";
-  import LandmarkIcon from "@lucide/svelte/icons/landmark";
   import LinkIcon from "@lucide/svelte/icons/link";
   import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert";
   import XIcon from "@lucide/svelte/icons/x";
@@ -13,6 +11,7 @@
   import type { FormErrors } from "$lib/form-errors";
   import { submitHandler } from "$lib/form-submit";
 
+  import { minor, type Minor } from "$lib/money";
   import type { SuggestionView } from "$lib/server/bills/suggestions";
   import { usePreferences } from "$lib/preferences.svelte";
 
@@ -24,6 +23,8 @@
     dismissAction,
     showBill = true,
     includeBillId = true,
+    confirmVariant = "default",
+    billRemaining = null,
   }: {
     /** One payment and every bill it is suggested for. */
     suggestions: SuggestionView[];
@@ -33,6 +34,9 @@
     showBill?: boolean;
     /** The overview actions need the bill id; the bill page actions do not. */
     includeBillId?: boolean;
+    confirmVariant?: "default" | "secondary" | "outline";
+    /** What is still to pay on the bill, to point out a part payment. */
+    billRemaining?: Minor | null;
   } = $props();
 
   let pending = $state<string | null>(null);
@@ -69,15 +73,6 @@
   }
 </script>
 
-{#snippet label(Icon: typeof FileTextIcon, text: string)}
-  <span
-    class="text-muted-foreground flex items-center gap-1.5 text-xs font-medium tracking-wide uppercase"
-  >
-    <Icon class="size-3.5" aria-hidden="true" />
-    {text}
-  </span>
-{/snippet}
-
 {#snippet actions(s: SuggestionView)}
   <div class="flex flex-wrap gap-2">
     <form
@@ -99,7 +94,11 @@
         name="amount"
         value={minorToSignedInput(s.amount, s.bill.currency)}
       />
-      <Button type="submit" size="sm" disabled={pending !== null}>
+      <Button
+        type="submit"
+        variant={confirmVariant}
+        disabled={pending !== null}
+      >
         {#if pending === `link:${s.billId}`}<Spinner />{:else}<LinkIcon />{/if}
         {several ? "It paid this one" : "Yes, link it"}
       </Button>
@@ -117,12 +116,7 @@
         <input type="hidden" name="billId" value={s.bill.id} />
       {/if}
       <input type="hidden" name="transactionId" value={tx.id} />
-      <Button
-        type="submit"
-        variant="outline"
-        size="sm"
-        disabled={pending !== null}
-      >
+      <Button type="submit" variant="ghost" disabled={pending !== null}>
         {#if pending === `no:${s.billId}`}<Spinner />{:else}<XIcon />{/if}
         {several ? "Not this one" : "No"}
       </Button>
@@ -130,26 +124,31 @@
   </div>
 {/snippet}
 
-<li class="grid gap-4 p-4">
-  <div class="grid gap-1 text-sm">
-    {@render label(LandmarkIcon, "Payment from your account")}
-    <span class="truncate font-medium">
-      {tx.counterpartyName ?? tx.description ?? "Transaction"}
-    </span>
+<li class="grid gap-3 p-4">
+  <div class="grid gap-0.5 text-sm">
+    <div class="flex items-start justify-between gap-3">
+      <span class="min-w-0 font-medium break-words">
+        {tx.counterpartyName ?? tx.description ?? "Payment"}
+      </span>
+      <Amount
+        value={tx.amount}
+        currency={tx.currency}
+        flow
+        class="font-semibold"
+      />
+    </div>
     <span class="text-muted-foreground text-xs">
-      {tx.accountName} · {prefs.date(tx.bookingDate)} ·
-      <Amount value={tx.amount} currency={tx.currency} flow class="text-xs" />
+      {prefs.date(tx.bookingDate)} · {tx.accountName}
     </span>
   </div>
 
   {#if showBill}
     <div class="grid gap-2">
-      {@render label(
-        FileTextIcon,
-        several
-          ? `Fits ${suggestions.length} of your bills. Which one did it pay?`
-          : "Did it pay this bill?",
-      )}
+      {#if several}
+        <p class="text-muted-foreground text-xs">
+          Fits {suggestions.length} of your bills. Which one did it pay?
+        </p>
+      {/if}
       {#if sameBillTwice}
         <p class="text-muted-foreground flex items-start gap-1.5 text-xs">
           <TriangleAlertIcon
@@ -168,12 +167,11 @@
             <div class="grid min-w-0 gap-0.5 text-sm">
               <a
                 href={resolve("/(app)/bills/[id]", { id: s.bill.id })}
-                class="truncate font-medium underline-offset-2 hover:underline"
+                class="truncate font-medium underline underline-offset-2"
               >
-                {s.bill.creditorName ?? "Unnamed creditor"}
+                {s.bill.creditorName ?? "Unnamed bill"}
               </a>
               <span class="text-muted-foreground text-xs">
-                {#if s.bill.invoiceNumber}No. {s.bill.invoiceNumber} ·{/if}
                 {#if s.bill.amount !== null}
                   <Amount
                     value={s.bill.amount}
@@ -181,12 +179,15 @@
                     class="text-xs"
                   />
                 {:else}
-                  Open amount
+                  No fixed amount
                 {/if}
                 ·
                 {s.bill.dueDate
                   ? `due ${prefs.date(s.bill.dueDate)}`
                   : "no due date"}
+                {#if s.bill.invoiceNumber}
+                  <span class="break-all">· No. {s.bill.invoiceNumber}</span>
+                {/if}
               </span>
               <span class="text-muted-foreground text-xs">
                 {s.rule === "reference"
@@ -219,6 +220,14 @@
           of it would count for this bill.
         {/if}
         {notes(s).join(" ")}
+        {#if billRemaining !== null && s.amount > 0 && s.amount < billRemaining}
+          It pays part of it:
+          <Amount
+            value={minor(billRemaining - s.amount)}
+            currency={s.bill.currency}
+            class="text-xs"
+          /> would stay open.
+        {/if}
         {#if s.otherBills > 0}
           This payment also fits another of your bills.
         {/if}

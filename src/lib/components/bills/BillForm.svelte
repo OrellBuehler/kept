@@ -1,6 +1,8 @@
 <script lang="ts">
   import { enhance } from "$app/forms";
+  import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
   import { Button } from "$lib/components/ui/button";
+  import * as Collapsible from "$lib/components/ui/collapsible";
   import { Input } from "$lib/components/ui/input";
   import { Textarea } from "$lib/components/ui/textarea";
   import * as Select from "$lib/components/ui/select";
@@ -18,6 +20,21 @@
   import type { FormErrors } from "$lib/form-errors";
   import { submitHandler } from "$lib/form-submit";
   import { formatIban } from "$lib/iban";
+  import { cn } from "$lib/utils";
+
+  /** The fields most bills do not need, folded away until they hold something. */
+  const MORE_FIELDS = [
+    "kind",
+    "invoiceNumber",
+    "creditorIban",
+    "issueDate",
+    "referenceType",
+    "reference",
+    "message",
+    "expectedAccountId",
+    "taxYear",
+    "notes",
+  ] as const;
 
   let {
     action,
@@ -53,6 +70,11 @@
   let expectedAccountId = $state(values.expectedAccountId);
   // svelte-ignore state_referenced_locally
   let currency = $state(values.currency);
+  let moreOpen = $state(
+    MORE_FIELDS.some((key) =>
+      key === "kind" ? values.kind !== "invoice" : values[key] !== "",
+    ),
+  );
 
   const accountLabel = $derived(
     accounts.find((a) => a.id === expectedAccountId)?.name ?? "None",
@@ -72,10 +94,13 @@
 <form
   method="POST"
   {action}
-  class="grid gap-4"
+  class="grid grid-cols-[minmax(0,1fr)] gap-4"
   use:enhance={submitHandler({
     setPending: (v) => (pending = v),
-    setErrors: (e) => (errors = e),
+    setErrors: (e) => {
+      errors = e;
+      if (MORE_FIELDS.some((key) => e[key]?.length)) moreOpen = true;
+    },
     knownFields: BILL_FIELDS,
     successMessage,
     onSuccess: () => onSuccess?.(),
@@ -88,85 +113,24 @@
   <input type="hidden" name="referenceType" value={referenceType} />
   <input type="hidden" name="expectedAccountId" value={expectedAccountId} />
 
-  <div class="grid gap-4 sm:grid-cols-2">
-    <FormField
-      label="Type"
-      for="{uid}-kind"
-      errors={errors.kind}
-      hint={lockKindAndCurrency
-        ? "Locked: payments are already matched to this bill."
-        : undefined}
-    >
-      <Select.Root
-        type="single"
-        bind:value={kind}
-        disabled={lockKindAndCurrency}
-      >
-        <Select.Trigger id="{uid}-kind" aria-label="Type" class="w-full">
-          {KIND_LABELS[kind]}
-        </Select.Trigger>
-        <Select.Content>
-          {#each BILL_KINDS as k (k)}
-            <Select.Item value={k} label={KIND_LABELS[k]}>
-              {KIND_LABELS[k]}
-            </Select.Item>
-          {/each}
-        </Select.Content>
-      </Select.Root>
-    </FormField>
-    <FormField
-      label="Invoice number (optional)"
-      for="{uid}-number"
-      errors={errors.invoiceNumber}
-    >
-      <Input
-        id="{uid}-number"
-        name="invoiceNumber"
-        maxlength={100}
-        autocomplete="off"
-        value={values.invoiceNumber}
-        aria-invalid={!!errors.invoiceNumber}
-      />
-    </FormField>
-  </div>
-
-  <FormField
-    label="Creditor name"
-    for="{uid}-creditor"
-    errors={errors.creditorName}
-  >
+  <FormField label="From" for="{uid}-creditor" errors={errors.creditorName}>
     <Input
       id="{uid}-creditor"
       name="creditorName"
       maxlength={140}
       autocomplete="off"
+      placeholder="Company or person"
       value={values.creditorName}
       aria-invalid={!!errors.creditorName}
     />
   </FormField>
-  <FormField
-    label="Creditor IBAN (optional)"
-    for="{uid}-iban"
-    errors={errors.creditorIban}
-  >
-    <Input
-      id="{uid}-iban"
-      name="creditorIban"
-      class="font-mono"
-      autocomplete="off"
-      spellcheck={false}
-      value={values.creditorIban}
-      onblur={groupIban}
-      aria-invalid={!!errors.creditorIban}
-    />
-  </FormField>
 
-  <div class="grid gap-4 sm:grid-cols-2">
+  <div class="grid grid-cols-[minmax(0,1fr)_7rem] gap-4">
     <FormField
-      label="Amount (optional)"
+      label="Amount"
       for="{uid}-amount"
       errors={errors.amount}
-      hint="Leave empty for an open amount."
+      hint="Leave empty if there is no fixed amount."
     >
       <Input
         id="{uid}-amount"
@@ -183,7 +147,7 @@
       label="Currency"
       for="{uid}-currency"
       errors={errors.currency}
-      hint={lockKindAndCurrency ? "Locked: payments are matched." : undefined}
+      hint={lockKindAndCurrency ? "Locked: has payments." : undefined}
     >
       {#if lockKindAndCurrency}
         <input type="hidden" name="currency" value={currency} />
@@ -210,148 +174,240 @@
     </FormField>
   </div>
 
-  <div class="grid gap-4 sm:grid-cols-2">
-    <FormField
-      label="Issue date (optional)"
-      for="{uid}-issue"
-      errors={errors.issueDate}
-    >
-      <Input
-        id="{uid}-issue"
-        name="issueDate"
-        type="date"
-        value={values.issueDate}
-        aria-invalid={!!errors.issueDate}
-      />
-    </FormField>
-    <FormField
-      label="Due date (optional)"
-      for="{uid}-due"
-      errors={errors.dueDate}
-    >
-      <Input
-        id="{uid}-due"
-        name="dueDate"
-        type="date"
-        value={values.dueDate}
-        aria-invalid={!!errors.dueDate}
-      />
-    </FormField>
-  </div>
-
-  <div class="grid gap-4 sm:grid-cols-[1fr_2fr]">
-    <FormField
-      label="Reference type"
-      for="{uid}-reftype"
-      errors={errors.referenceType}
-    >
-      <Select.Root type="single" bind:value={referenceType}>
-        <Select.Trigger
-          id="{uid}-reftype"
-          aria-label="Reference type"
-          class="w-full"
-        >
-          <span class="truncate">{REFERENCE_TYPE_LABELS[referenceType]}</span>
-        </Select.Trigger>
-        <Select.Content>
-          <Select.Item value="" label={REFERENCE_TYPE_LABELS[""]}>
-            {REFERENCE_TYPE_LABELS[""]}
-          </Select.Item>
-          {#each BILL_REFERENCE_TYPES as t (t)}
-            <Select.Item value={t} label={REFERENCE_TYPE_LABELS[t]}>
-              {REFERENCE_TYPE_LABELS[t]}
-            </Select.Item>
-          {/each}
-        </Select.Content>
-      </Select.Root>
-    </FormField>
-    <FormField
-      label="Reference (optional)"
-      for="{uid}-reference"
-      errors={errors.reference}
-    >
-      <Input
-        id="{uid}-reference"
-        name="reference"
-        class="font-mono"
-        autocomplete="off"
-        spellcheck={false}
-        maxlength={40}
-        value={values.reference}
-        onblur={groupReference}
-        aria-invalid={!!errors.reference}
-      />
-    </FormField>
-  </div>
-
-  <FormField
-    label="Message (optional)"
-    for="{uid}-message"
-    errors={errors.message}
-  >
+  <FormField label="Due date" for="{uid}-due" errors={errors.dueDate}>
     <Input
-      id="{uid}-message"
-      name="message"
-      maxlength={500}
-      autocomplete="off"
-      value={values.message}
-      aria-invalid={!!errors.message}
+      id="{uid}-due"
+      name="dueDate"
+      type="date"
+      class="sm:w-56"
+      value={values.dueDate}
+      aria-invalid={!!errors.dueDate}
     />
   </FormField>
 
-  <div class="grid gap-4 sm:grid-cols-[2fr_1fr]">
-    <FormField
-      label="Expected paying account (optional)"
-      for="{uid}-account"
-      errors={errors.expectedAccountId}
+  <Collapsible.Root bind:open={moreOpen} class="rounded-lg border">
+    <Collapsible.Trigger
+      class="focus-visible:ring-ring/50 flex w-full items-center gap-2 rounded-lg p-3 text-start text-sm outline-none focus-visible:ring-[3px]"
     >
-      <Select.Root type="single" bind:value={expectedAccountId}>
-        <Select.Trigger
-          id="{uid}-account"
-          aria-label="Expected paying account"
-          class="w-full"
-        >
-          <span class="truncate">{accountLabel}</span>
-        </Select.Trigger>
-        <Select.Content>
-          <Select.Item value="" label="None">None</Select.Item>
-          {#each accounts as a (a.id)}
-            <Select.Item value={a.id} label={a.name}>
-              {a.name} ({a.currency})
-            </Select.Item>
-          {/each}
-        </Select.Content>
-      </Select.Root>
-    </FormField>
-    <FormField
-      label="Tax year (optional)"
-      for="{uid}-taxyear"
-      errors={errors.taxYear}
-    >
-      <Input
-        id="{uid}-taxyear"
-        name="taxYear"
-        inputmode="numeric"
-        maxlength={4}
-        autocomplete="off"
-        class="tabular-nums"
-        placeholder="YYYY"
-        value={values.taxYear}
-        aria-invalid={!!errors.taxYear}
+      <ChevronRightIcon
+        class={cn(
+          "size-4 shrink-0 transition-transform motion-reduce:transition-none",
+          moreOpen && "rotate-90",
+        )}
       />
-    </FormField>
-  </div>
+      <span class="grid min-w-0">
+        <span class="font-medium">More details</span>
+        <span class="text-muted-foreground text-xs">
+          IBAN, reference, tax year, notes and more. All optional.
+        </span>
+      </span>
+    </Collapsible.Trigger>
+    <Collapsible.Content forceMount>
+      {#snippet child({ props, open })}
+        <div
+          {...props}
+          class={cn(
+            "grid grid-cols-[minmax(0,1fr)] gap-4 p-3 pt-1",
+            !open && "hidden",
+          )}
+        >
+          <div class="grid gap-4 sm:grid-cols-2">
+            <FormField
+              label="Type"
+              for="{uid}-kind"
+              errors={errors.kind}
+              hint={lockKindAndCurrency
+                ? "Locked: payments are linked to this bill."
+                : "A credit note is money owed to you."}
+            >
+              <Select.Root
+                type="single"
+                bind:value={kind}
+                disabled={lockKindAndCurrency}
+              >
+                <Select.Trigger
+                  id="{uid}-kind"
+                  aria-label="Type"
+                  class="w-full"
+                >
+                  {KIND_LABELS[kind]}
+                </Select.Trigger>
+                <Select.Content>
+                  {#each BILL_KINDS as k (k)}
+                    <Select.Item value={k} label={KIND_LABELS[k]}>
+                      {KIND_LABELS[k]}
+                    </Select.Item>
+                  {/each}
+                </Select.Content>
+              </Select.Root>
+            </FormField>
+            <FormField
+              label="Invoice number"
+              for="{uid}-number"
+              errors={errors.invoiceNumber}
+            >
+              <Input
+                id="{uid}-number"
+                name="invoiceNumber"
+                maxlength={100}
+                autocomplete="off"
+                value={values.invoiceNumber}
+                aria-invalid={!!errors.invoiceNumber}
+              />
+            </FormField>
+          </div>
 
-  <FormField label="Notes (optional)" for="{uid}-notes" errors={errors.notes}>
-    <Textarea
-      id="{uid}-notes"
-      name="notes"
-      rows={3}
-      maxlength={2000}
-      value={values.notes}
-      aria-invalid={!!errors.notes}
-    />
-  </FormField>
+          <FormField
+            label="IBAN to pay to"
+            for="{uid}-iban"
+            errors={errors.creditorIban}
+          >
+            <Input
+              id="{uid}-iban"
+              name="creditorIban"
+              class="font-mono"
+              autocomplete="off"
+              spellcheck={false}
+              value={values.creditorIban}
+              onblur={groupIban}
+              aria-invalid={!!errors.creditorIban}
+            />
+          </FormField>
+
+          <div class="grid gap-4 sm:grid-cols-[1fr_2fr]">
+            <FormField
+              label="Reference type"
+              for="{uid}-reftype"
+              errors={errors.referenceType}
+            >
+              <Select.Root type="single" bind:value={referenceType}>
+                <Select.Trigger
+                  id="{uid}-reftype"
+                  aria-label="Reference type"
+                  class="w-full"
+                >
+                  <span class="truncate">
+                    {REFERENCE_TYPE_LABELS[referenceType]}
+                  </span>
+                </Select.Trigger>
+                <Select.Content>
+                  <Select.Item value="" label={REFERENCE_TYPE_LABELS[""]}>
+                    {REFERENCE_TYPE_LABELS[""]}
+                  </Select.Item>
+                  {#each BILL_REFERENCE_TYPES as t (t)}
+                    <Select.Item value={t} label={REFERENCE_TYPE_LABELS[t]}>
+                      {REFERENCE_TYPE_LABELS[t]}
+                    </Select.Item>
+                  {/each}
+                </Select.Content>
+              </Select.Root>
+            </FormField>
+            <FormField
+              label="Reference"
+              for="{uid}-reference"
+              errors={errors.reference}
+            >
+              <Input
+                id="{uid}-reference"
+                name="reference"
+                class="font-mono"
+                autocomplete="off"
+                spellcheck={false}
+                maxlength={40}
+                value={values.reference}
+                onblur={groupReference}
+                aria-invalid={!!errors.reference}
+              />
+            </FormField>
+          </div>
+
+          <FormField
+            label="Message"
+            for="{uid}-message"
+            errors={errors.message}
+          >
+            <Input
+              id="{uid}-message"
+              name="message"
+              maxlength={500}
+              autocomplete="off"
+              value={values.message}
+              aria-invalid={!!errors.message}
+            />
+          </FormField>
+
+          <div class="grid gap-4 sm:grid-cols-2">
+            <FormField
+              label="Issue date"
+              for="{uid}-issue"
+              errors={errors.issueDate}
+            >
+              <Input
+                id="{uid}-issue"
+                name="issueDate"
+                type="date"
+                value={values.issueDate}
+                aria-invalid={!!errors.issueDate}
+              />
+            </FormField>
+            <FormField
+              label="Account you pay from"
+              for="{uid}-account"
+              errors={errors.expectedAccountId}
+            >
+              <Select.Root type="single" bind:value={expectedAccountId}>
+                <Select.Trigger
+                  id="{uid}-account"
+                  aria-label="Account you pay from"
+                  class="w-full"
+                >
+                  <span class="truncate">{accountLabel}</span>
+                </Select.Trigger>
+                <Select.Content>
+                  <Select.Item value="" label="None">None</Select.Item>
+                  {#each accounts as a (a.id)}
+                    <Select.Item value={a.id} label={a.name}>
+                      {a.name} ({a.currency})
+                    </Select.Item>
+                  {/each}
+                </Select.Content>
+              </Select.Root>
+            </FormField>
+          </div>
+
+          <FormField
+            label="Tax year"
+            for="{uid}-taxyear"
+            errors={errors.taxYear}
+            hint="Only for tax bills: the payment then counts on the Taxes page."
+          >
+            <Input
+              id="{uid}-taxyear"
+              name="taxYear"
+              inputmode="numeric"
+              maxlength={4}
+              autocomplete="off"
+              class="tabular-nums sm:w-56"
+              placeholder="YYYY"
+              value={values.taxYear}
+              aria-invalid={!!errors.taxYear}
+            />
+          </FormField>
+
+          <FormField label="Notes" for="{uid}-notes" errors={errors.notes}>
+            <Textarea
+              id="{uid}-notes"
+              name="notes"
+              rows={3}
+              maxlength={2000}
+              value={values.notes}
+              aria-invalid={!!errors.notes}
+            />
+          </FormField>
+        </div>
+      {/snippet}
+    </Collapsible.Content>
+  </Collapsible.Root>
 
   {#if errors.form?.length}
     <p class="text-destructive text-sm" role="alert">{errors.form.join(" ")}</p>

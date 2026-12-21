@@ -1,0 +1,116 @@
+<script lang="ts">
+  import ExternalLinkIcon from "@lucide/svelte/icons/external-link";
+  import ExternalLinks from "$lib/components/ExternalLinks.svelte";
+  import * as Card from "$lib/components/ui/card";
+  import { formatIban } from "$lib/iban";
+  import { formatReference } from "$lib/references";
+  import { usePreferences } from "$lib/preferences.svelte";
+  import type { PageProps } from "./$types";
+
+  const prefs = usePreferences();
+
+  let { data }: { data: PageProps["data"] } = $props();
+
+  const bill = $derived(data.bill);
+  const externalUrl = $derived(
+    bill.externalUrl && /^https?:\/\//i.test(bill.externalUrl)
+      ? bill.externalUrl
+      : null,
+  );
+  const expectedAccount = $derived(
+    data.accounts.find((a) => a.id === bill.expectedAccountId)?.name ?? null,
+  );
+  const hasDetails = $derived(
+    !!(
+      (bill.creditorIban && prefs.ibanDisplay !== "hidden") ||
+      bill.reference ||
+      bill.message ||
+      bill.issueDate ||
+      expectedAccount ||
+      bill.taxYear ||
+      bill.notes ||
+      externalUrl ||
+      data.links.length > 0
+    ),
+  );
+
+  let showIban = $state(false);
+</script>
+
+{#if hasDetails}
+  <Card.Root>
+    <Card.Header>
+      <h2 class="text-base leading-none font-semibold">Details</h2>
+    </Card.Header>
+    <Card.Content>
+      <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
+        {#if bill.creditorIban && prefs.ibanDisplay !== "hidden"}
+          <dt class="text-muted-foreground">IBAN</dt>
+          <dd class="flex flex-wrap items-center gap-2">
+            <span class="font-mono break-all">
+              {showIban
+                ? formatIban(bill.creditorIban)
+                : prefs.iban(bill.creditorIban)}
+            </span>
+            {#if prefs.ibanDisplay === "masked"}
+              <button
+                type="button"
+                class="text-muted-foreground text-xs underline"
+                aria-pressed={showIban}
+                aria-label={showIban ? "Hide full IBAN" : "Show full IBAN"}
+                onclick={() => (showIban = !showIban)}
+              >
+                {showIban ? "hide" : "show"}
+              </button>
+            {/if}
+          </dd>
+        {/if}
+        {#if bill.reference}
+          <dt class="text-muted-foreground">Reference</dt>
+          <dd class="font-mono break-all">
+            {formatReference(bill.reference)}
+          </dd>
+        {/if}
+        {#if bill.message}
+          <dt class="text-muted-foreground">Message</dt>
+          <dd class="break-words">{bill.message}</dd>
+        {/if}
+        {#if bill.issueDate}
+          <dt class="text-muted-foreground">Issued</dt>
+          <dd>{prefs.date(bill.issueDate)}</dd>
+        {/if}
+        {#if expectedAccount}
+          <dt class="text-muted-foreground">Pays from</dt>
+          <dd class="break-words">{expectedAccount}</dd>
+        {/if}
+        {#if bill.taxYear}
+          <dt class="text-muted-foreground">Tax year</dt>
+          <dd class="tabular-nums">{bill.taxYear}</dd>
+        {/if}
+        {#if bill.notes}
+          <dt class="text-muted-foreground">Notes</dt>
+          <dd class="break-words whitespace-pre-line">{bill.notes}</dd>
+        {/if}
+        {#if externalUrl}
+          <dt class="text-muted-foreground">Source</dt>
+          <dd>
+            <a
+              href={externalUrl}
+              target="_blank"
+              rel="external noopener noreferrer"
+              class="inline-flex items-center gap-1 underline"
+            >
+              Open source document <ExternalLinkIcon class="size-3.5" />
+            </a>
+          </dd>
+        {/if}
+        {#if data.links.length > 0}
+          <dt class="text-muted-foreground">Links</dt>
+          <dd class="min-w-0">
+            <ExternalLinks links={data.links} prefix={false} />
+          </dd>
+        {/if}
+      </dl>
+    </Card.Content>
+  </Card.Root>
+{/if}

@@ -10,6 +10,7 @@
   import { fieldErrors, hasError, type FormErrors } from "$lib/form-errors";
   import * as Field from "$lib/components/ui/field/index.js";
   import { Checkbox } from "$lib/components/ui/checkbox/index.js";
+  import Disclosure from "$lib/components/app/disclosure.svelte";
   import HiddenFields from "$lib/components/app/hidden-fields.svelte";
   import { Input } from "$lib/components/ui/input/index.js";
   import { Label } from "$lib/components/ui/label/index.js";
@@ -64,6 +65,18 @@
       : list.filter((v) => v !== value);
   }
 
+  const LIMIT_FIELDS = ["categoryIds", "accountIds", "hiddenFields", "expires"];
+  // Folded unless something in it is already set; an error opens it.
+  // svelte-ignore state_referenced_locally
+  let limitsOpen = $state(
+    restrict || restrictAccounts || hiddenFields.length > 0 || expires !== "",
+  );
+  $effect(() => {
+    if (LIMIT_FIELDS.some((field) => errors?.[field]?.length)) {
+      limitsOpen = true;
+    }
+  });
+
   $effect.pre(() => {
     granted = scopes.filter((s) => !conflictOf(s));
   });
@@ -89,15 +102,15 @@
 </script>
 
 <Field.Set>
-  <Field.Legend variant="label">Permissions</Field.Legend>
+  <Field.Legend variant="label">What it may do</Field.Legend>
   {#each scopes.filter((s) => !conflictOf(s)) as scope (scope)}
     <input type="hidden" name="scope" value={scope} />
   {/each}
   <div class="grid gap-4">
     {#each scopeGroups as group (group.title)}
-      <div class="grid gap-2">
-        <p class="text-muted-foreground text-xs font-medium uppercase">
-          {group.title}
+      <div class="grid gap-2.5">
+        <p class="text-muted-foreground text-xs font-medium">
+          {group.title === "Write" ? "Change" : group.title}
         </p>
         {#each group.scopes as scope (scope)}
           {@const conflict = conflictOf(scope)}
@@ -112,14 +125,14 @@
             />
             <Label
               for="{idPrefix}-scope-{scope}"
-              class="grid gap-0.5 leading-snug"
+              class="grid min-w-0 gap-0.5 leading-snug font-normal"
             >
-              <span class="font-mono text-xs">{scope}</span>
-              <span class="text-muted-foreground font-normal">
-                {API_SCOPE_LABELS[scope as ApiScope]}
+              <span>{API_SCOPE_LABELS[scope as ApiScope]}</span>
+              <span class="text-muted-foreground font-mono text-xs">
+                {scope}
               </span>
               {#if conflict}
-                <span class="text-xs font-normal">{conflict}</span>
+                <span class="text-xs">{conflict}</span>
               {/if}
             </Label>
           </div>
@@ -130,150 +143,169 @@
   <Field.Error errors={fieldErrors(errors, "scopes")} />
 </Field.Set>
 
-<div class="grid gap-1 border-t pt-4">
-  <p class="text-sm font-medium">Limit what it can see</p>
-  <p class="text-muted-foreground text-xs">
-    Optional. Narrow it to some categories or accounts, or keep some kinds of
-    information from it altogether.
-  </p>
-</div>
-
-<Field.Set>
-  <Field.Legend variant="label">Categories</Field.Legend>
-  {#if restrict}<input type="hidden" name="restrict" value="on" />{/if}
-  <div class="flex items-start gap-3">
-    <Checkbox
-      id="{idPrefix}-restrict"
-      class="mt-0.5"
-      bind:checked={restrict}
-      aria-describedby="{idPrefix}-restrict-hint"
-    />
-    <div class="grid gap-1">
-      <Label for="{idPrefix}-restrict" class="leading-snug">
-        Only show transactions in chosen categories
-      </Label>
-      <p id="{idPrefix}-restrict-hint" class="text-muted-foreground text-xs">
-        Applies to transactions and categories. Totals across all categories
-        (balances, budgets, recurring payments, the forecast, taxes) and editing
-        categories are not available to such a token. Bills and accounts are not
-        tied to a category: a bill's paid amount counts payments in any
-        category.
-      </p>
-    </div>
-  </div>
-  {#if restrict}
-    {#each categoryIds as id (id)}
-      <input type="hidden" name="categoryId" value={id} />
-    {/each}
-    {#if categories.length === 0}
-      <p class="text-muted-foreground text-sm">You have no categories yet.</p>
-    {:else}
-      <div class="grid max-h-48 gap-2 overflow-y-auto rounded-md border p-3">
-        {#each categories as category (category.id)}
-          <div class="flex items-center gap-3">
-            <Checkbox
-              id="{idPrefix}-cat-{category.id}"
-              checked={categoryIds.includes(category.id)}
-              onCheckedChange={(v) =>
-                (categoryIds = toggle(categoryIds, category.id, v === true))}
-            />
-            <Label
-              for="{idPrefix}-cat-{category.id}"
-              class="font-normal break-words"
-            >
-              {names.get(category.id)}
-            </Label>
-          </div>
-        {/each}
+<Disclosure
+  title="Limits and end date"
+  hint="Optional: only some categories or accounts, hidden information"
+  bind:open={limitsOpen}
+  class="border-t pt-2"
+>
+  <div class="grid gap-6">
+    <Field.Set>
+      <Field.Legend variant="label">Categories</Field.Legend>
+      {#if restrict}<input type="hidden" name="restrict" value="on" />{/if}
+      <div class="flex items-start gap-3">
+        <Checkbox
+          id="{idPrefix}-restrict"
+          class="mt-0.5"
+          bind:checked={restrict}
+          aria-describedby="{idPrefix}-restrict-hint"
+        />
+        <div class="grid gap-1">
+          <Label for="{idPrefix}-restrict" class="leading-snug">
+            Only show payments in chosen categories
+          </Label>
+          <p
+            id="{idPrefix}-restrict-hint"
+            class="text-muted-foreground text-xs"
+          >
+            Totals (balances, budgets, recurring payments, forecast, taxes) and
+            editing categories are then not available. A bill's paid amount
+            still counts payments in any category.
+          </p>
+        </div>
       </div>
-    {/if}
-    <Field.Error errors={fieldErrors(errors, "categoryIds")} />
-  {/if}
-</Field.Set>
+      {#if restrict}
+        {#each categoryIds as id (id)}
+          <input type="hidden" name="categoryId" value={id} />
+        {/each}
+        {#if categories.length === 0}
+          <p class="text-muted-foreground text-sm">
+            You have no categories yet.
+          </p>
+        {:else}
+          <div
+            class="grid max-h-48 gap-2 overflow-y-auto rounded-md border p-3"
+          >
+            {#each categories as category (category.id)}
+              <div class="flex items-center gap-3">
+                <Checkbox
+                  id="{idPrefix}-cat-{category.id}"
+                  checked={categoryIds.includes(category.id)}
+                  onCheckedChange={(v) =>
+                    (categoryIds = toggle(
+                      categoryIds,
+                      category.id,
+                      v === true,
+                    ))}
+                />
+                <Label
+                  for="{idPrefix}-cat-{category.id}"
+                  class="font-normal break-words"
+                >
+                  {names.get(category.id)}
+                </Label>
+              </div>
+            {/each}
+          </div>
+        {/if}
+        <Field.Error errors={fieldErrors(errors, "categoryIds")} />
+      {/if}
+    </Field.Set>
 
-<Field.Set>
-  <Field.Legend variant="label">Accounts</Field.Legend>
-  {#if restrictAccounts}
-    <input type="hidden" name="restrictAccounts" value="on" />
-  {/if}
-  <div class="flex items-start gap-3">
-    <Checkbox
-      id="{idPrefix}-restrict-accounts"
-      class="mt-0.5"
-      bind:checked={restrictAccounts}
-      aria-describedby="{idPrefix}-restrict-accounts-hint"
+    <Field.Set>
+      <Field.Legend variant="label">Accounts</Field.Legend>
+      {#if restrictAccounts}
+        <input type="hidden" name="restrictAccounts" value="on" />
+      {/if}
+      <div class="flex items-start gap-3">
+        <Checkbox
+          id="{idPrefix}-restrict-accounts"
+          class="mt-0.5"
+          bind:checked={restrictAccounts}
+          aria-describedby="{idPrefix}-restrict-accounts-hint"
+        />
+        <div class="grid gap-1">
+          <Label for="{idPrefix}-restrict-accounts" class="leading-snug">
+            Only show chosen accounts
+          </Label>
+          <p
+            id="{idPrefix}-restrict-accounts-hint"
+            class="text-muted-foreground text-xs"
+          >
+            Totals (net worth, budgets, recurring payments, forecast, pillar 3a,
+            taxes) and editing categories are then not available. A bill's paid
+            amount still counts payments in any account.
+          </p>
+        </div>
+      </div>
+      {#if restrictAccounts}
+        {#each accountIds as id (id)}
+          <input type="hidden" name="accountId" value={id} />
+        {/each}
+        {#if accounts.length === 0}
+          <p class="text-muted-foreground text-sm">You have no accounts yet.</p>
+        {:else}
+          <div
+            class="grid max-h-48 gap-2 overflow-y-auto rounded-md border p-3"
+          >
+            {#each accounts as account (account.id)}
+              <div class="flex items-center gap-3">
+                <Checkbox
+                  id="{idPrefix}-acc-{account.id}"
+                  checked={accountIds.includes(account.id)}
+                  onCheckedChange={(v) =>
+                    (accountIds = toggle(accountIds, account.id, v === true))}
+                />
+                <Label
+                  for="{idPrefix}-acc-{account.id}"
+                  class="font-normal break-words"
+                >
+                  {account.name}{account.archived ? " (archived)" : ""}
+                </Label>
+              </div>
+            {/each}
+          </div>
+        {/if}
+        <Field.Error errors={fieldErrors(errors, "accountIds")} />
+      {/if}
+    </Field.Set>
+
+    <HiddenFields
+      {idPrefix}
+      bind:hiddenFields
+      {scopes}
+      {scopeConflicts}
+      {errors}
     />
-    <div class="grid gap-1">
-      <Label for="{idPrefix}-restrict-accounts" class="leading-snug">
-        Only show chosen accounts
-      </Label>
+
+    {#if (restrict || restrictAccounts) && scopes.includes("bills:read") && !conflictOf("bills:read")}
       <p
-        id="{idPrefix}-restrict-accounts-hint"
-        class="text-muted-foreground text-xs"
+        class="text-muted-foreground rounded-md border border-dashed p-3 text-xs"
       >
-        Applies to payments, balances, accounts and holdings. Totals across all
-        accounts (net worth, budgets, recurring payments, the forecast, pillar
-        3a, taxes) and editing categories are not available to such a token. A
-        bill's paid amount still counts payments in any account.
+        A restriction does not hide payments from bills. With <span
+          class="font-mono"
+        >
+          bills:read
+        </span>, a bill's paid and remaining amounts and its last payment date
+        still count payments in any account or category.
       </p>
-    </div>
-  </div>
-  {#if restrictAccounts}
-    {#each accountIds as id (id)}
-      <input type="hidden" name="accountId" value={id} />
-    {/each}
-    {#if accounts.length === 0}
-      <p class="text-muted-foreground text-sm">You have no accounts yet.</p>
-    {:else}
-      <div class="grid max-h-48 gap-2 overflow-y-auto rounded-md border p-3">
-        {#each accounts as account (account.id)}
-          <div class="flex items-center gap-3">
-            <Checkbox
-              id="{idPrefix}-acc-{account.id}"
-              checked={accountIds.includes(account.id)}
-              onCheckedChange={(v) =>
-                (accountIds = toggle(accountIds, account.id, v === true))}
-            />
-            <Label
-              for="{idPrefix}-acc-{account.id}"
-              class="font-normal break-words"
-            >
-              {account.name}{account.archived ? " (archived)" : ""}
-            </Label>
-          </div>
-        {/each}
-      </div>
     {/if}
-    <Field.Error errors={fieldErrors(errors, "accountIds")} />
-  {/if}
-</Field.Set>
 
-<HiddenFields {idPrefix} bind:hiddenFields {scopes} {scopeConflicts} {errors} />
-
-{#if (restrict || restrictAccounts) && scopes.includes("bills:read") && !conflictOf("bills:read")}
-  <p class="text-muted-foreground rounded-md border border-dashed p-3 text-xs">
-    A restriction does not hide payments from bills. With <span
-      class="font-mono"
-    >
-      bills:read
-    </span>, a bill's paid and remaining amounts and its last payment date still
-    count payments in any account or category.
-  </p>
-{/if}
-
-<Field.Field>
-  <Field.Label for="{idPrefix}-expires">
-    Expires <span class="text-muted-foreground">(optional)</span>
-  </Field.Label>
-  <Input
-    id="{idPrefix}-expires"
-    name="expires"
-    type="date"
-    value={expires}
-    aria-invalid={hasError(errors, "expires")}
-  />
-  <Field.Description>
-    Valid through the end of that day (UTC).
-  </Field.Description>
-  <Field.Error errors={fieldErrors(errors, "expires")} />
-</Field.Field>
+    <Field.Field>
+      <Field.Label for="{idPrefix}-expires">
+        Expires <span class="text-muted-foreground">(optional)</span>
+      </Field.Label>
+      <Input
+        id="{idPrefix}-expires"
+        name="expires"
+        type="date"
+        value={expires}
+        aria-invalid={hasError(errors, "expires")}
+      />
+      <Field.Description>
+        Valid through the end of that day (UTC).
+      </Field.Description>
+      <Field.Error errors={fieldErrors(errors, "expires")} />
+    </Field.Field>
+  </div>
+</Disclosure>

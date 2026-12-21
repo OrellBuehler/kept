@@ -1,7 +1,6 @@
 <script lang="ts">
   import { enhance } from "$app/forms";
   import * as Card from "$lib/components/ui/card/index.js";
-  import { Badge } from "$lib/components/ui/badge/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
   import { Label } from "$lib/components/ui/label/index.js";
@@ -33,33 +32,37 @@
   let selected = $state(String(connection.billSource?.id ?? ""));
 
   const KIND_LABEL = { tag: "Tag", saved_view: "Saved view" } as const;
+
+  // Folded once a source is chosen.
+  let editing = $derived(!connection.billSource);
 </script>
 
 <Card.Root>
   <Card.Header>
-    <Card.Title>Bill source</Card.Title>
-    <Card.Description>
-      Documents with this tag, or matching this saved view, are imported as
-      bills.
-    </Card.Description>
-  </Card.Header>
-  <Card.Content class="grid grid-cols-[minmax(0,1fr)] gap-4">
-    <p class="text-sm">
+    <Card.Title>Which documents are bills</Card.Title>
+    <Card.Description class="break-words">
       {#if connection.billSource}
-        Currently:
-        <Badge variant="secondary" class="ms-1 max-w-full">
-          <span class="truncate">
-            {KIND_LABEL[connection.billSource.kind]}: {connection.billSource
-              .label}
-          </span>
-        </Badge>
+        {KIND_LABEL[connection.billSource.kind]}: {connection.billSource.label}
       {:else}
-        <span class="text-muted-foreground">
-          No source chosen yet. Nothing is imported until you pick one.
-        </span>
+        Nothing is imported until you pick a tag or saved view.
       {/if}
-    </p>
-
+    </Card.Description>
+    {#if connection.billSource}
+      <Card.Action class="self-center">
+        <Button
+          type="button"
+          variant="outline"
+          aria-expanded={editing}
+          onclick={() => (editing = !editing)}
+        >
+          {editing ? "Cancel" : "Change"}
+        </Button>
+      </Card.Action>
+    {/if}
+  </Card.Header>
+  <Card.Content
+    class={["grid grid-cols-[minmax(0,1fr)] gap-4", !editing && "hidden"]}
+  >
     <form
       method="POST"
       action="?/setSource"
@@ -69,6 +72,7 @@
         setErrors: (e) => (errors = e),
         knownFields: ["kind", "id"],
         successMessage: "Bill source saved.",
+        onSuccess: () => (editing = false),
       })}
     >
       <FormAlert message={formError(errors)} />
@@ -171,8 +175,12 @@
         </p>
       {/await}
 
-      <Button type="submit" disabled={pending || !selected} class="self-start">
-        {#if pending}<Spinner />Saving…{:else}Save source{/if}
+      <Button
+        type="submit"
+        disabled={pending || !selected}
+        class="justify-self-start"
+      >
+        {#if pending}<Spinner />Saving…{:else}Save changes{/if}
       </Button>
     </form>
   </Card.Content>
