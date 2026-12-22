@@ -67,7 +67,7 @@
       deleting.side === "split"
         ? `The split (${ratio(deleting)}) of ${deleting.securityName}`
         : `The ${deleting.side === "sell" ? "sale" : "purchase"} of ${qty(deleting.quantity)} × ${deleting.securityName}`;
-    return `${what} on ${prefs.date(deleting.date)} will be removed and the holdings recalculated. Your transactions are not affected.`;
+    return `${what} on ${prefs.date(deleting.date)} will be removed and the holdings recalculated. Your payments are not affected.`;
   });
   const qty = (v: Parameters<typeof formatFixed>[0]) =>
     formatFixed(v, prefs.locale);
@@ -83,8 +83,7 @@
   <Card.Header>
     <Card.Title>Holdings</Card.Title>
     <Card.Description>
-      What you hold, valued at the latest price. The account total is the cash
-      balance plus these holdings.
+      Valued at the latest price and added to the cash balance.
     </Card.Description>
     <Card.Action>
       <Button size="sm" variant="outline" onclick={askAdd}>
@@ -97,9 +96,8 @@
       <Alert.Root>
         <TriangleAlertIcon />
         <Alert.Description>
-          Balance snapshots now count as the cash balance only. A snapshot that
-          recorded the total value, holdings included, counts them twice: remove
-          it or replace it with the cash balance.
+          Recorded balances now count as cash only. One that includes your
+          holdings counts them twice: remove it, or record just the cash.
         </Alert.Description>
       </Alert.Root>
     {/if}
@@ -209,8 +207,8 @@
               <Empty.Media variant="icon"><ChartLineIcon /></Empty.Media>
               <Empty.Title>No trades</Empty.Title>
               <Empty.Description>
-                Trades do not create cash transactions. Your imported statements
-                already contain the cash side.
+                Trades do not add payments. Your imported files already contain
+                the money side.
               </Empty.Description>
             </Empty.Header>
             <Empty.Content>

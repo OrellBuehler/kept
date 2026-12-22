@@ -401,7 +401,7 @@ describe("MT940 import flow", () => {
     const id = await uploadFixture(user.id, account.id, "mt940/empty.sta");
     const p = await buildPreview(user.id, id);
     expect(p.errors).toEqual([]);
-    expect(p.warnings).toContain("The file contains no transactions.");
+    expect(p.warnings).toContain("The file contains no payments.");
     await confirmImport(user.id, id);
     expect(await rowsOf(account.id)).toEqual([]);
     expect((await snapshotsOf(account.id)).map((s) => s.amount)).toEqual([

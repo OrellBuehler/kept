@@ -3,7 +3,9 @@
  * the formatting of before / after values. Client-safe (no server imports);
  * `changes.test.ts` fails when an action has no label.
  */
+import { ACCOUNT_TYPE_LABELS } from "$lib/account-types";
 import { formatShare, type Minor } from "$lib/money";
+import { DEDUCTION_LABELS } from "$lib/tax-deductions";
 
 export const ACTION_LABELS: Record<string, string> = {
   "bill.create": "Created a bill",
@@ -11,11 +13,11 @@ export const ACTION_LABELS: Record<string, string> = {
   "bill.cancel": "Cancelled a bill",
   "bill.uncancel": "Restored a cancelled bill",
   "bill.delete": "Deleted a bill",
-  "allocation.create": "Matched a payment to a bill",
-  "allocation.auto_match": "Matched a payment to a bill automatically",
-  "allocation.delete": "Removed a payment from a bill",
-  "match_dismissal.create": "Dismissed a match suggestion",
-  "match_dismissal.delete": "Brought back a dismissed match suggestion",
+  "allocation.create": "Linked a payment to a bill",
+  "allocation.auto_match": "Linked a payment to a bill automatically",
+  "allocation.delete": "Unlinked a payment from a bill",
+  "match_dismissal.create": "Dismissed a suggested link",
+  "match_dismissal.delete": "Restored a dismissed suggestion",
   "transaction.create": "Added a payment",
   "transaction.update": "Edited a payment",
   "transaction.delete": "Deleted a payment",
@@ -32,9 +34,9 @@ export const ACTION_LABELS: Record<string, string> = {
   "account.unarchive": "Unarchived an account",
   "account.check": "Confirmed an account has no new transactions",
   "account.delete": "Deleted an account",
-  "institution.create": "Created an institution",
-  "institution.update": "Edited an institution",
-  "institution.delete": "Deleted an institution",
+  "institution.create": "Created a bank or provider",
+  "institution.update": "Edited a bank or provider",
+  "institution.delete": "Deleted a bank or provider",
   "snapshot.create": "Recorded a balance",
   "snapshot.delete": "Deleted a recorded balance",
   "budget.create": "Created a budget",
@@ -68,12 +70,15 @@ export function actionLabel(action: string): string {
 export const ENTITY_LABELS: Record<string, { one: string; many: string }> = {
   bill: { one: "Bill", many: "Bills" },
   allocation: { one: "Bill payment", many: "Bill payments" },
-  match_dismissal: { one: "Dismissed match", many: "Dismissed matches" },
+  match_dismissal: {
+    one: "Dismissed suggestion",
+    many: "Dismissed suggestions",
+  },
   transaction: { one: "Payment", many: "Payments" },
   category: { one: "Category", many: "Categories" },
   category_rule: { one: "Category rule", many: "Category rules" },
   account: { one: "Account", many: "Accounts" },
-  institution: { one: "Institution", many: "Institutions" },
+  institution: { one: "Bank or provider", many: "Banks and providers" },
   snapshot: { one: "Balance", many: "Balances" },
   budget: { one: "Budget", many: "Budgets" },
   planned_item: { one: "Planned item", many: "Planned items" },
@@ -131,8 +136,8 @@ export function humanize(key: string): string {
 
 export const FIELD_LABELS: Record<string, string> = {
   kind: "Kind",
-  creditorName: "Creditor",
-  creditorIban: "Creditor IBAN",
+  creditorName: "From",
+  creditorIban: "IBAN to pay to",
   amount: "Amount",
   currency: "Currency",
   issueDate: "Issue date",
@@ -156,7 +161,7 @@ export const FIELD_LABELS: Record<string, string> = {
   createdAt: "Created",
   billId: "Bill",
   transactionId: "Payment",
-  origin: "Matched",
+  origin: "Linked",
   name: "Name",
   parentId: "Parent category",
   color: "Colour",
@@ -164,13 +169,13 @@ export const FIELD_LABELS: Record<string, string> = {
   categoryId: "Category",
   accountId: "Account",
   priority: "Priority",
-  counterpartyContains: "Counterparty contains",
+  counterpartyContains: "Payee or payer contains",
   descriptionContains: "Description contains",
-  counterpartyIban: "Counterparty IBAN",
+  counterpartyIban: "Their IBAN",
   amountSign: "Direction",
   type: "Type",
   iban: "IBAN",
-  institutionId: "Institution",
+  institutionId: "Bank or provider",
   contractNumber: "Contract number",
   websiteUrl: "Website",
   depositIban: "Deposit or top-up IBAN",
@@ -191,7 +196,7 @@ export const FIELD_LABELS: Record<string, string> = {
   bookingDate: "Booking date",
   valueDate: "Value date",
   description: "Description",
-  counterpartyName: "Counterparty",
+  counterpartyName: "Payee or payer",
   threshold: "Low balance warning",
   defaultPayment: "Default account for bills",
   status: "Status",
@@ -208,13 +213,21 @@ export const FIELD_LABELS: Record<string, string> = {
   blurAmounts: "Blur amounts",
   defaultCurrency: "Default currency",
   ibanDisplay: "IBAN display",
-  pageSize: "Page size",
+  pageSize: "Payments per page",
+  investmentCashLiquid: "Count investment cash as available",
+  childIds: "Subcategories",
+  transactionIds: "Payments",
+  deductionMappings: "Tax deduction mappings",
+  categorized: "Payments categorized",
   tooLarge: "Too large to restore",
 };
 
 export function fieldLabel(key: string): string {
   return FIELD_LABELS[key] ?? humanize(key);
 }
+
+/** Bookkeeping that means nothing to the person reading the log. */
+const INTERNAL_FIELDS: ReadonlySet<string> = new Set(["seq", "byCategory"]);
 
 /** Fields holding minor units; the currency comes from the same record. */
 export const MONEY_FIELDS: ReadonlySet<string> = new Set([
@@ -246,6 +259,34 @@ const ENUM_FIELDS: ReadonlySet<string> = new Set([
   "deductionType",
   "freeWithdrawalPeriod",
 ]);
+
+/** Stored values that stay unclear when only capitalised. */
+const VALUE_LABELS: Record<string, Record<string, string>> = {
+  origin: { auto: "Automatically", user: "By hand" },
+  referenceType: {
+    QRR: "QR reference",
+    SCOR: "Creditor reference",
+    NON: "None",
+  },
+  amountSign: { income: "Money in", expense: "Money out" },
+  kind: { expense: "Spending" },
+  type: ACCOUNT_TYPE_LABELS,
+  deductionType: DEDUCTION_LABELS,
+  source: { manual: "By hand", mirror: "Copied from a transfer" },
+  linkedType: { transaction: "Payment" },
+  ibanDisplay: {
+    full: "In full",
+    masked: "Start and last 4 characters",
+    hidden: "Never",
+  },
+  locale: {
+    "en-GB": "English (UK)",
+    "de-CH": "Deutsch (Schweiz)",
+    "de-DE": "Deutsch (Deutschland)",
+    "fr-CH": "Français (Suisse)",
+    "en-US": "English (US)",
+  },
+};
 
 export interface ChangeReferencesLike {
   categories: Record<string, string>;
@@ -292,7 +333,7 @@ function isTruncated(value: unknown): value is { count: number } {
 function reference(
   field: string,
   id: string,
-  refs: ChangeReferencesLike,
+  { refs, date }: FormatContext,
 ): string | null {
   switch (field) {
     case "categoryId":
@@ -302,7 +343,7 @@ function reference(
     case "expectedAccountId":
       return refs.accounts[id]?.name ?? "Deleted account";
     case "institutionId":
-      return refs.institutions[id] ?? "Deleted institution";
+      return refs.institutions[id] ?? "Deleted bank or provider";
     case "billId": {
       const bill = refs.bills[id];
       return bill ? (bill.name ?? "Unnamed bill") : "Deleted bill";
@@ -310,7 +351,8 @@ function reference(
     case "transactionId": {
       const tx = refs.transactions[id];
       if (!tx) return "Deleted payment";
-      return tx.name ? `${tx.name}, ${tx.bookingDate}` : tx.bookingDate;
+      const booked = date(tx.bookingDate);
+      return tx.name ? `${tx.name}, ${booked}` : booked;
     }
     default:
       return null;
@@ -385,23 +427,51 @@ export function formatChangeValue(
     return String(value);
   }
   if (typeof value === "string") {
-    const ref = reference(field, value, ctx.refs);
+    const ref = reference(field, value, ctx);
     if (ref !== null) return ref;
     if (IBAN_FIELDS.has(field)) return ctx.iban(value) ?? "Hidden";
     if (ISO_DATE.test(value)) return ctx.date(value);
+    const label = VALUE_LABELS[field]?.[value];
+    if (label) return label;
+    if (field === "documentId") return "Attached";
+    if (field === "icon") return humanize(value.replace(/-/g, "_"));
     if (ENUM_FIELDS.has(field)) return humanize(value);
     return clip(value);
   }
   if (Array.isArray(value)) {
     if (value.length === 0) return EMPTY;
-    if (value.every((v) => typeof v !== "object" || v === null)) {
+    if (
+      !field.endsWith("Ids") &&
+      value.every((v) => typeof v !== "object" || v === null)
+    ) {
       return clip(
         value.map((v) => formatChangeValue(field, v, ctx, currency)).join(", "),
       );
     }
     return `${value.length} ${value.length === 1 ? "item" : "items"}`;
   }
+  if (field === "extraction") return "Read from the document";
   return clip(JSON.stringify(value));
+}
+
+/** The server's one-line summary of an entry, with its date and wording adjusted. */
+export function formatSummary(
+  summary: string,
+  { date }: Pick<Formatters, "date">,
+): string {
+  const payment = /^Payment of (\d{4}-\d{2}-\d{2})$/.exec(summary);
+  if (payment) return `Payment of ${date(payment[1]!)}`;
+  const filed = /^Categorized (\d+) transactions?$/.exec(summary);
+  if (filed) {
+    const n = Number(filed[1]);
+    return `${n} ${n === 1 ? "payment" : "payments"} categorized`;
+  }
+  const cleared = /^Uncategorized (\d+) transactions?$/.exec(summary);
+  if (cleared) {
+    const n = Number(cleared[1]);
+    return `${n} ${n === 1 ? "payment" : "payments"} left without a category`;
+  }
+  return summary;
 }
 
 export interface DiffRow {
@@ -433,7 +503,7 @@ export function diffRows(entry: DiffEntry, ctx: FormatContext): DiffRow[] {
       ...Object.keys(entry.after ?? {}),
       ...Object.keys(entry.before ?? {}),
     ]),
-  ];
+  ].filter((field) => !INTERNAL_FIELDS.has(field));
   const whole = entry.before === null || entry.after === null;
   const rows = keys.map((field) => ({
     field,

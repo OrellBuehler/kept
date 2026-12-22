@@ -1,37 +1,33 @@
 <script lang="ts">
+  import FoldChevron from "$lib/components/app/fold-chevron.svelte";
   import { enhance } from "$app/forms";
   import { resolve } from "$app/paths";
-  import ArrowLeftRightIcon from "@lucide/svelte/icons/arrow-left-right";
-  import ChevronLeftIcon from "@lucide/svelte/icons/chevron-left";
-  import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
+  import { page } from "$app/state";
   import CircleAlertIcon from "@lucide/svelte/icons/circle-alert";
-  import InfoIcon from "@lucide/svelte/icons/info";
   import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert";
   import * as Alert from "$lib/components/ui/alert";
-  import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
-  import * as Card from "$lib/components/ui/card";
   import { Spinner } from "$lib/components/ui/spinner";
-  import * as Table from "$lib/components/ui/table";
   import Amount from "$lib/components/Amount.svelte";
   import FormAlert from "$lib/components/app/form-alert.svelte";
-  import ImportSteps from "$lib/components/import/ImportSteps.svelte";
+  import PageHeader from "$lib/components/app/page-header.svelte";
   import LocalTime from "$lib/components/import/LocalTime.svelte";
-
   import { formError } from "$lib/form-errors";
   import { submitHandler } from "$lib/form-submit";
   import { FORMAT_LABELS, formatPeriod, plural } from "$lib/import-ui";
-  import { cn } from "$lib/utils";
-  import type { PageProps } from "./$types";
   import { usePreferences } from "$lib/preferences.svelte";
+  import { cn } from "$lib/utils";
+  import type { PreviewRowView, RowStatus } from "$lib/server/imports";
+  import Pager from "../../payments/Pager.svelte";
+  import PaymentList from "../../payments/PaymentList.svelte";
+  import { paymentTitle, type PaymentRow } from "../../payments/payment-rows";
+  import type { PageProps } from "./$types";
+
+  const SAMPLE_SIZE = 5;
 
   const prefs = usePreferences();
 
   let { data }: PageProps = $props();
-
-  const warningCount = $derived(
-    data.warnings.length + data.balanceWarnings.length,
-  );
 
   let confirming = $state(false);
   let cancelling = $state(false);
@@ -45,29 +41,99 @@
       pendingId: data.pendingId,
     }),
   );
-  const nothingNew = $derived(data.counts.new === 0);
-  const brandNew = $derived(data.counts.new - data.counts.replacesMirror);
+  const warningCount = $derived(
+    data.warnings.length + data.balanceWarnings.length,
+  );
   const otherErrors = $derived(
     data.errors.filter((e) => e !== "mapping_required"),
   );
-  const firstRow = $derived((data.page - 1) * data.pageSize + 1);
-  const lastRow = $derived(
-    Math.min(data.page * data.pageSize, data.filteredTotal),
+  const nothingNew = $derived(data.canConfirm && data.counts.new === 0);
+  // A file that cannot be opened at all is not something the column setup can mend.
+  const unreadable = $derived(
+    otherErrors.some((e) =>
+      /^(Unterminated quoted|XLSX |File is (empty|a legacy|not an XLSX))/.test(
+        e,
+      ),
+    ),
+  );
+  // A spreadsheet whose rows cannot be read can usually be fixed in the column setup.
+  const fixColumns = $derived(
+    data.needsMapping ||
+      (isTabular && !data.canConfirm && data.counts.total === 0 && !unreadable),
+  );
+  // Nothing left to do here but leave.
+  const deadEnd = $derived(!data.canConfirm && !fixColumns);
+  const brandNew = $derived(data.counts.new - data.counts.replacesMirror);
+
+  const heading = $derived.by(() => {
+    if (data.needsMapping) return "Set up the columns first";
+    if (!data.canConfirm) return "This file cannot be imported";
+    if (data.counts.total === 0) return "No payments found";
+    if (data.counts.new === 0) return "Nothing new to import";
+    return plural(data.counts.new, "new payment");
+  });
+
+  const facts = $derived(
+    [
+      data.counts.duplicate > 0
+        ? `${data.counts.duplicate} already there`
+        : null,
+      data.counts.replacesMirror > 0
+        ? `${data.counts.replacesMirror} replacing ${data.counts.replacesMirror === 1 ? "a filled-in transfer" : "filled-in transfers"}`
+        : null,
+      `into ${data.account.name}`,
+    ]
+      .filter(Boolean)
+      .join(" · "),
   );
 
-  function query(filter: string, pageNumber: number) {
-    const parts: string[] = [];
-    if (filter !== "all") parts.push(`filter=${filter}`);
-    if (pageNumber > 1) parts.push(`page=${pageNumber}`);
-    return parts.length > 0 ? `?${parts.join("&")}` : "";
+  const period = $derived(
+    data.statement && (data.statement.fromDate || data.statement.toDate)
+      ? formatPeriod(
+          data.statement.fromDate,
+          data.statement.toDate,
+          prefs.locale,
+        )
+      : null,
+  );
+
+  const STATUS: Record<RowStatus, string> = {
+    new: "New",
+    replaces_mirror: "Replaces a transfer Kept filled in",
+    duplicate: "Already there",
+    duplicate_in_file: "Listed twice in the file",
+  };
+
+  const expanded = $derived(
+    page.url.searchParams.has("show") || data.filter !== "all" || data.page > 1,
+  );
+
+  const newRows = $derived(
+    data.rows.filter(
+      (r) => r.status === "new" || r.status === "replaces_mirror",
+    ),
+  );
+
+  function toRow(row: PreviewRowView, labelNew: boolean): PaymentRow {
+    const tx = row.tx;
+    return {
+      id: String(row.index),
+      date: tx.bookingDate,
+      title: paymentTitle(tx),
+      extra:
+        [tx.counterpartyName ? tx.description : null, tx.reference]
+          .filter(Boolean)
+          .join(" · ") || null,
+      meta: row.status === "new" && !labelNew ? [] : [STATUS[row.status]],
+      amount: tx.amount,
+      currency: tx.currency,
+      muted: row.status === "duplicate" || row.status === "duplicate_in_file",
+    };
   }
 
-  function pageHref(filter: string, pageNumber: number) {
-    return (
-      resolve("/(app)/import/[pendingId]", { pendingId: data.pendingId }) +
-      query(filter, pageNumber)
-    );
-  }
+  const sample = $derived(
+    newRows.slice(0, SAMPLE_SIZE).map((r) => toRow(r, false)),
+  );
 
   const filters = $derived([
     { value: "all", label: "All", count: data.counts.total },
@@ -76,177 +142,55 @@
       ? [
           {
             value: "replaces_mirror",
-            label: "Replaces mirror",
+            label: "Replacing",
             count: data.counts.replacesMirror,
           },
         ]
       : []),
-    { value: "duplicate", label: "Duplicates", count: data.counts.duplicate },
+    {
+      value: "duplicate",
+      label: "Already there",
+      count: data.counts.duplicate,
+    },
   ]);
 
-  const statusLabel = {
-    new: "New",
-    replaces_mirror: "Replaces mirror",
-    duplicate: "Duplicate",
-    duplicate_in_file: "Duplicate in file",
-  } as const;
+  function query(filter: string, pageNumber: number) {
+    const parts = ["show=all"];
+    if (filter !== "all") parts.push(`filter=${filter}`);
+    if (pageNumber > 1) parts.push(`page=${pageNumber}`);
+    return `?${parts.join("&")}`;
+  }
+
+  function pageHref(pageNumber: number) {
+    return (
+      resolve("/(app)/import/[pendingId]", { pendingId: data.pendingId }) +
+      query(data.filter, pageNumber)
+    );
+  }
 </script>
 
-{#snippet statusBadge(
-  status: keyof typeof statusLabel,
-  matchedBy: "id" | "legacy_id" | null,
-)}
-  {#if status === "new"}
-    <Badge
-      variant="outline"
-      class="border-emerald-500/50 text-emerald-700 dark:text-emerald-400"
-    >
-      {statusLabel[status]}
-    </Badge>
-  {:else if status === "replaces_mirror"}
-    <Badge
-      variant="outline"
-      class="border-sky-500/50 text-sky-700 dark:text-sky-400"
-    >
-      <ArrowLeftRightIcon aria-hidden="true" />{statusLabel[status]}
-    </Badge>
-    <div class="text-muted-foreground mt-1 text-xs">
-      Takes over a transaction Kept created from a transfer.
-    </div>
-  {:else}
-    <Badge variant="secondary">{statusLabel[status]}</Badge>
-    {#if matchedBy === "legacy_id"}
-      <div class="text-muted-foreground mt-1 text-xs">
-        Matched an earlier import by its old id.
-      </div>
-    {/if}
-  {/if}
-{/snippet}
-
 <svelte:head>
-  <title>Review import · Kept</title>
+  <title>Check import · Kept</title>
 </svelte:head>
 
-<div class="grid gap-6">
-  <div class="grid gap-3">
-    <h1 class="text-2xl font-semibold tracking-tight md:text-3xl">
-      Review import
-    </h1>
-    <ImportSteps current={3} />
-  </div>
+{#snippet description()}
+  <span class="text-foreground block text-base break-words">{facts}</span>
+  <span class="block">
+    <span class="break-all">{data.fileName}</span>
+    {#if period}· {period}{/if}
+  </span>
+{/snippet}
 
-  <Card.Root>
-    <Card.Header>
-      <Card.Title class="flex flex-wrap items-center gap-2">
-        <span class="min-w-0 break-all">{data.fileName}</span>
-        <Badge variant="outline">{FORMAT_LABELS[data.format]}</Badge>
-      </Card.Title>
-      <Card.Description>
-        Into {data.account.name}{data.account.iban &&
-        prefs.iban(data.account.iban)
-          ? ` · ${prefs.iban(data.account.iban)}`
-          : ""}
-      </Card.Description>
-    </Card.Header>
-    <Card.Content class="grid gap-5">
-      <dl class="grid grid-cols-2 gap-x-6 gap-y-4 text-sm md:grid-cols-4">
-        <div class="col-span-2 min-w-0">
-          <dt class="text-muted-foreground text-xs">Statement period</dt>
-          <dd class="font-medium">
-            {#if data.statement}
-              {formatPeriod(
-                data.statement.fromDate,
-                data.statement.toDate,
-                prefs.locale,
-              )}
-            {:else}
-              <span class="text-muted-foreground font-normal">Unknown</span>
-            {/if}
-          </dd>
-        </div>
-        <div>
-          <dt class="text-muted-foreground text-xs">Opening balance</dt>
-          <dd class="font-medium">
-            {#if data.statement?.openingBalance}
-              <Amount
-                value={data.statement.openingBalance.amount}
-                currency={data.statement.openingBalance.currency}
-              />
-              <div class="text-muted-foreground text-xs font-normal">
-                {prefs.date(data.statement.openingBalance.date)}
-              </div>
-            {:else}
-              <span class="text-muted-foreground font-normal">Not in file</span>
-            {/if}
-          </dd>
-        </div>
-        <div>
-          <dt class="text-muted-foreground text-xs">Closing balance</dt>
-          <dd class="font-medium">
-            {#if data.statement?.closingBalance}
-              <Amount
-                value={data.statement.closingBalance.amount}
-                currency={data.statement.closingBalance.currency}
-              />
-              <div class="text-muted-foreground text-xs font-normal">
-                {prefs.date(data.statement.closingBalance.date)}
-              </div>
-            {:else}
-              <span class="text-muted-foreground font-normal">Not in file</span>
-            {/if}
-          </dd>
-        </div>
-      </dl>
-      <dl
-        class={cn(
-          "grid gap-3 text-center",
-          data.counts.replacesMirror > 0
-            ? "grid-cols-2 sm:grid-cols-4"
-            : "grid-cols-3",
-        )}
-      >
-        <div class="rounded-lg border p-3">
-          <dt class="text-muted-foreground text-xs">New</dt>
-          <dd class="text-xl font-semibold tabular-nums">{brandNew}</dd>
-        </div>
-        {#if data.counts.replacesMirror > 0}
-          <div class="rounded-lg border p-3">
-            <dt class="text-muted-foreground text-xs">Replaces mirror</dt>
-            <dd class="text-xl font-semibold tabular-nums">
-              {data.counts.replacesMirror}
-            </dd>
-          </div>
-        {/if}
-        <div class="rounded-lg border p-3">
-          <dt class="text-muted-foreground text-xs">Duplicates</dt>
-          <dd class="text-xl font-semibold tabular-nums">
-            {data.counts.duplicate}
-          </dd>
-        </div>
-        <div class="rounded-lg border p-3">
-          <dt class="text-muted-foreground text-xs">Total</dt>
-          <dd class="text-xl font-semibold tabular-nums">
-            {data.counts.total}
-          </dd>
-        </div>
-      </dl>
-    </Card.Content>
-  </Card.Root>
+<div class="grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-5">
+  <PageHeader title={heading} {description} />
 
   {#if data.alreadyImportedAt}
-    <Alert.Root>
-      <InfoIcon />
-      <Alert.Title>This file was imported before</Alert.Title>
-      <Alert.Description>
-        <p>
-          An identical file was imported <LocalTime
-            ms={data.alreadyImportedAt}
-            mode="datetime"
-          />. Importing it again adds only transactions that are not in the
-          account yet.
-        </p>
-      </Alert.Description>
-    </Alert.Root>
+    <p class="text-muted-foreground text-sm">
+      This exact file was imported before, on <LocalTime
+        ms={data.alreadyImportedAt}
+        mode="datetime"
+      />. Only payments that are not in the account yet are added.
+    </p>
   {/if}
 
   {#if warningCount > 0}
@@ -254,32 +198,29 @@
       class="border-amber-500/50 bg-amber-500/10 text-amber-900 dark:text-amber-200"
     >
       <TriangleAlertIcon />
-      <Alert.Title>{plural(warningCount, "warning")}</Alert.Title>
+      <Alert.Title>Check before you import</Alert.Title>
       <Alert.Description class="text-inherit">
-        <ul class="list-disc ps-4">
+        <ul class={cn(warningCount > 1 && "list-disc ps-4")}>
           {#each data.warnings as warning (warning)}
             <li>{warning}</li>
           {/each}
           {#each data.balanceWarnings as w (w.code)}
             <li>
               {#if w.code === "opening_mismatch"}
-                The file's opening balance (<Amount
+                The file starts at <Amount
                   value={w.fileAmount}
                   currency={w.currency}
                 />
-                on {prefs.date(w.date)}) does not match the ledger balance at
-                the end of the previous day (<Amount
-                  value={w.ledgerAmount}
-                  currency={w.currency}
-                />).
+                on {prefs.date(w.date)}, but Kept has
+                <Amount value={w.ledgerAmount} currency={w.currency} /> at the end
+                of the day before.
               {:else}
-                After this import the ledger balance on {prefs.date(w.date)}
-                would be
-                <Amount value={w.ledgerAmount} currency={w.currency} />, but the
-                file's closing balance is
+                After this import Kept would show
+                <Amount value={w.ledgerAmount} currency={w.currency} /> on
+                {prefs.date(w.date)}, but the file says
                 <Amount value={w.fileAmount} currency={w.currency} />.
               {/if}
-              This usually means a gap between imports or missing transactions.
+              Some payments may be missing.
             </li>
           {/each}
         </ul>
@@ -287,229 +228,217 @@
     </Alert.Root>
   {/if}
 
-  {#if data.errors.length > 0}
+  {#if data.needsMapping}
+    <p class="text-sm">
+      Kept needs to know which columns hold the date and the amount. You only do
+      this once for this account.
+    </p>
+  {/if}
+
+  {#if fixColumns && !data.needsMapping}
+    <p class="text-sm">
+      If your bank changed its export, check the column setup again.
+    </p>
+  {/if}
+
+  {#if otherErrors.length > 0}
     <Alert.Root variant="destructive" class="border-destructive/40">
       <CircleAlertIcon />
-      <Alert.Title>This file cannot be imported yet</Alert.Title>
       <Alert.Description>
-        <ul class="list-disc ps-4">
-          {#if data.needsMapping}
-            <li>This file needs a column mapping before it can be imported.</li>
-          {/if}
+        <ul class={cn(otherErrors.length > 1 && "list-disc ps-4")}>
           {#each otherErrors as error (error)}
-            <li>{error}</li>
+            <li class="break-words">{error}</li>
           {/each}
         </ul>
-        {#if data.needsMapping}
-          <Button href={mappingHref} class="mt-3">Map columns</Button>
-        {/if}
       </Alert.Description>
     </Alert.Root>
   {/if}
 
-  {#if isTabular && !data.needsMapping}
-    <div>
-      <Button href={mappingHref} variant="secondary" size="sm">
-        Edit column mapping
-      </Button>
-    </div>
+  {#if data.counts.total > 0}
+    <section
+      class="grid grid-cols-[minmax(0,1fr)] gap-3"
+      aria-label="Payments in the file"
+    >
+      {#if !expanded}
+        {#if sample.length > 0}
+          <PaymentList rows={sample} groupByDay={false} />
+        {/if}
+        <div class="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+          {#if sample.length === 0 && data.counts.new > 0}
+            <a
+              class="py-2 font-medium underline underline-offset-4"
+              href="{resolve('/(app)/import/[pendingId]', {
+                pendingId: data.pendingId,
+              })}{query('new', 1)}"
+              data-sveltekit-reset="false"
+            >
+              See the new payments
+            </a>
+          {/if}
+          {#if data.counts.total > sample.length}
+            <a
+              class="py-2 font-medium underline underline-offset-4"
+              href="{resolve('/(app)/import/[pendingId]', {
+                pendingId: data.pendingId,
+              })}{query('all', 1)}"
+              data-sveltekit-reset="false"
+            >
+              Show all {data.counts.total} payments in the file
+            </a>
+          {/if}
+        </div>
+      {:else}
+        <nav
+          class="bg-muted text-muted-foreground flex max-w-full items-center gap-1 justify-self-start overflow-x-auto rounded-lg p-1"
+          aria-label="Filter payments"
+        >
+          {#each filters as tab (tab.value)}
+            <a
+              href="{resolve('/(app)/import/[pendingId]', {
+                pendingId: data.pendingId,
+              })}{query(tab.value, 1)}"
+              aria-current={data.filter === tab.value ? "page" : undefined}
+              class={cn(
+                "inline-flex h-9 items-center rounded-md px-3 text-sm font-medium whitespace-nowrap",
+                data.filter === tab.value
+                  ? "bg-background text-foreground dark:bg-input/40 shadow-sm"
+                  : "hover:text-foreground",
+              )}
+              data-sveltekit-reset="false"
+            >
+              {tab.label} ({tab.count})
+            </a>
+          {/each}
+        </nav>
+        {#if data.rows.length === 0}
+          <p
+            class="text-muted-foreground rounded-lg border border-dashed p-6 text-center text-sm"
+          >
+            No payments in this list.
+          </p>
+        {:else}
+          <PaymentList
+            rows={data.rows.map((r) => toRow(r, true))}
+            groupByDay={false}
+          />
+          <Pager
+            page={data.page}
+            pageSize={data.pageSize}
+            pageCount={data.pageCount}
+            total={data.filteredTotal}
+            href={pageHref}
+          />
+        {/if}
+      {/if}
+    </section>
   {/if}
 
-  <section
-    class="grid grid-cols-[minmax(0,1fr)] gap-3"
-    aria-labelledby="rows-heading"
-  >
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <h2 id="rows-heading" class="text-lg font-semibold">Transactions</h2>
-      <nav
-        class="bg-muted text-muted-foreground inline-flex h-9 max-w-full items-center overflow-x-auto rounded-lg p-[3px]"
-        aria-label="Filter transactions"
+  {#if isTabular && (data.canConfirm || data.counts.total > 0)}
+    <p class="text-muted-foreground text-sm">
+      Dates or amounts wrong, or money in and out the wrong way round?
+      <a
+        class="text-foreground font-medium underline underline-offset-4"
+        href={mappingHref}
       >
-        {#each filters as tab (tab.value)}
-          <a
-            href="{resolve('/(app)/import/[pendingId]', {
-              pendingId: data.pendingId,
-            })}{query(tab.value, 1)}"
-            aria-current={data.filter === tab.value ? "page" : undefined}
-            class={cn(
-              "inline-flex h-[calc(100%-1px)] items-center rounded-md border border-transparent px-3 text-sm font-medium whitespace-nowrap transition-colors",
-              data.filter === tab.value
-                ? "bg-background text-foreground dark:border-input dark:bg-input/30 shadow-sm"
-                : "hover:text-foreground",
-            )}
-            data-sveltekit-noscroll
-            data-sveltekit-keepfocus
-          >
-            {tab.label} ({tab.count})
-          </a>
-        {/each}
-      </nav>
-    </div>
+        Change the column setup
+      </a>
+    </p>
+  {/if}
 
-    {#if data.rows.length === 0}
-      <p
-        class="text-muted-foreground rounded-lg border border-dashed p-6 text-center text-sm"
+  {#if !data.needsMapping}
+    <details class="rounded-lg border">
+      <summary
+        class="focus-visible:ring-ring/50 flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium outline-none focus-visible:ring-[3px] [&::-webkit-details-marker]:hidden"
       >
-        {#if data.counts.total === 0}
-          No transactions could be read from this file.
-        {:else}
-          No {data.filter === "new"
-            ? "new transactions"
-            : data.filter === "replaces_mirror"
-              ? "transactions that replace a mirror"
-              : "duplicates"} in this file.
-        {/if}
-      </p>
-    {:else}
-      <div class="hidden rounded-lg border md:block">
-        <Table.Root>
-          <Table.Header>
-            <Table.Row>
-              <Table.Head class="w-28">Date</Table.Head>
-              <Table.Head>Counterparty / description</Table.Head>
-              <Table.Head class="text-end">Amount</Table.Head>
-              <Table.Head class="w-40">Status</Table.Head>
-            </Table.Row>
-          </Table.Header>
-          <Table.Body>
-            {#each data.rows as row (row.index)}
-              <Table.Row>
-                <Table.Cell class="align-top whitespace-nowrap">
-                  {prefs.date(row.tx.bookingDate)}
-                </Table.Cell>
-                <Table.Cell class="max-w-md align-top whitespace-normal">
-                  <div class="font-medium break-words">
-                    {row.tx.counterpartyName ?? row.tx.description ?? "—"}
-                  </div>
-                  {#if row.tx.counterpartyName && row.tx.description}
-                    <div class="text-muted-foreground text-xs break-words">
-                      {row.tx.description}
-                    </div>
-                  {/if}
-                  {#if row.tx.reference}
-                    <div
-                      class="text-muted-foreground font-mono text-xs break-all"
-                    >
-                      {row.tx.reference}
-                    </div>
-                  {/if}
-                </Table.Cell>
-                <Table.Cell class="text-end align-top">
-                  <Amount
-                    value={row.tx.amount}
-                    currency={row.tx.currency}
-                    flow
-                  />
-                </Table.Cell>
-                <Table.Cell class="align-top">
-                  {@render statusBadge(row.status, row.matchedBy)}
-                </Table.Cell>
-              </Table.Row>
-            {/each}
-          </Table.Body>
-        </Table.Root>
-      </div>
-
-      <ul class="divide-y rounded-lg border md:hidden">
-        {#each data.rows as row (row.index)}
-          <li class="grid gap-1 px-3 py-3 text-sm">
-            <div class="flex items-start justify-between gap-3">
-              <div class="min-w-0 font-medium break-words">
-                {row.tx.counterpartyName ?? row.tx.description ?? "—"}
-              </div>
-              <Amount
-                value={row.tx.amount}
-                currency={row.tx.currency}
-                flow
-                class="font-medium"
-              />
-            </div>
-            {#if row.tx.counterpartyName && row.tx.description}
-              <div class="text-muted-foreground text-xs break-words">
-                {row.tx.description}
-              </div>
-            {/if}
-            {#if row.tx.reference}
-              <div class="text-muted-foreground font-mono text-xs break-all">
-                {row.tx.reference}
-              </div>
-            {/if}
-            <div class="grid justify-items-start gap-1">
-              <span class="text-muted-foreground text-xs">
-                {prefs.date(row.tx.bookingDate)}
-              </span>
-              <div>{@render statusBadge(row.status, row.matchedBy)}</div>
-            </div>
-          </li>
-        {/each}
-      </ul>
-
-      {#if data.pageCount > 1}
-        <nav
-          class="flex flex-wrap items-center justify-between gap-2 text-sm"
-          aria-label="Pagination"
-        >
-          <span class="text-muted-foreground tabular-nums">
-            {firstRow}–{lastRow} of {data.filteredTotal}
-          </span>
-          <div class="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              href={pageHref(data.filter, data.page - 1)}
-              disabled={data.page <= 1}
-              aria-disabled={data.page <= 1}
-            >
-              <ChevronLeftIcon /> Previous
-            </Button>
-            <span class="tabular-nums">{data.page} / {data.pageCount}</span>
-            <Button
-              variant="outline"
-              size="sm"
-              href={pageHref(data.filter, data.page + 1)}
-              disabled={data.page >= data.pageCount}
-              aria-disabled={data.page >= data.pageCount}
-            >
-              Next <ChevronRightIcon />
-            </Button>
+        <FoldChevron />
+        File details
+      </summary>
+      <dl class="grid grid-cols-2 gap-x-6 gap-y-3 border-t px-4 py-3 text-sm">
+        <div>
+          <dt class="text-muted-foreground text-xs">Format</dt>
+          <dd>{FORMAT_LABELS[data.format]}</dd>
+        </div>
+        {#if data.account.iban && prefs.iban(data.account.iban)}
+          <div class="min-w-0">
+            <dt class="text-muted-foreground text-xs">Account IBAN</dt>
+            <dd class="break-words">{prefs.iban(data.account.iban)}</dd>
           </div>
-        </nav>
-      {/if}
-    {/if}
-  </section>
+        {/if}
+        {#each [{ label: "Opening balance", balance: data.statement?.openingBalance }, { label: "Closing balance", balance: data.statement?.closingBalance }] as item (item.label)}
+          <div>
+            <dt class="text-muted-foreground text-xs">{item.label}</dt>
+            <dd>
+              {#if item.balance}
+                <Amount
+                  value={item.balance.amount}
+                  currency={item.balance.currency}
+                />
+                <span class="text-muted-foreground block text-xs">
+                  {prefs.date(item.balance.date)}
+                </span>
+              {:else}
+                <span class="text-muted-foreground">Not in the file</span>
+              {/if}
+            </dd>
+          </div>
+        {/each}
+      </dl>
+    </details>
+  {/if}
 
   <div
-    class="bg-background/95 sticky bottom-0 z-10 -mx-4 grid gap-2 border-t px-4 py-3 backdrop-blur md:-mx-6 md:px-6"
+    class="bg-background/95 sticky bottom-0 z-10 -mx-4 grid gap-2 border-t px-4 py-3 backdrop-blur md:-mx-8 md:px-8"
   >
     <FormAlert message={formError(confirmErrors) ?? formError(cancelErrors)} />
     <div class="flex flex-wrap items-center justify-between gap-3">
       <form
         method="POST"
         action="?/cancel"
+        class={cn((nothingNew || deadEnd) && "ms-auto")}
         use:enhance={submitHandler({
           setPending: (v) => (cancelling = v),
           setErrors: (e) => (cancelErrors = e),
         })}
       >
-        <Button type="submit" variant="outline" disabled={busy}>
-          {#if cancelling}<Spinner />Cancelling…{:else}Cancel{/if}
+        <Button
+          type="submit"
+          class="h-10"
+          variant={nothingNew || deadEnd ? "default" : "outline"}
+          disabled={busy}
+        >
+          {#if cancelling}
+            <Spinner />Closing…
+          {:else if nothingNew}
+            Done
+          {:else if deadEnd}
+            Choose another file
+          {:else}
+            Cancel
+          {/if}
         </Button>
       </form>
-      <form
-        method="POST"
-        action="?/confirm"
-        class="flex items-center gap-3"
-        use:enhance={submitHandler({
-          setPending: (v) => (confirming = v),
-          setErrors: (e) => (confirmErrors = e),
-        })}
-      >
-        <Button type="submit" disabled={busy || !data.canConfirm || nothingNew}>
-          {#if confirming}<Spinner
-            />Importing…{:else if data.canConfirm && nothingNew}Nothing new to
-            import{:else}Import {plural(data.counts.new, "transaction")}{/if}
+      {#if fixColumns}
+        <Button href={mappingHref} class="h-10">
+          {data.needsMapping ? "Set up columns" : "Check column setup"}
         </Button>
-      </form>
+      {:else if data.canConfirm && !nothingNew}
+        <form
+          method="POST"
+          action="?/confirm"
+          use:enhance={submitHandler({
+            setPending: (v) => (confirming = v),
+            setErrors: (e) => (confirmErrors = e),
+          })}
+        >
+          <Button type="submit" class="h-10" disabled={busy}>
+            {#if confirming}
+              <Spinner />Importing…
+            {:else}
+              Import {plural(data.counts.new, "payment")}
+            {/if}
+          </Button>
+        </form>
+      {/if}
     </div>
   </div>
 </div>

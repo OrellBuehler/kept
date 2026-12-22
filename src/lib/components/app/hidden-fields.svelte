@@ -53,10 +53,8 @@
 <Field.Set class="rounded-md border p-3">
   <Field.Legend variant="label">What this connection must not see</Field.Legend>
   <p class="text-muted-foreground text-xs">
-    Whatever you tick is left out of everything an AI assistant or app receives
-    from Kept. It is told that something was withheld, never given a made-up
-    value, and cannot search or sort by it. Leave everything unticked to share
-    it all.
+    Ticked information is never sent to the app or assistant, and it cannot
+    search or sort by it. It is told that something was left out.
   </p>
   {#each hiddenFields as field (field)}
     <input type="hidden" name="hidden" value={field} />

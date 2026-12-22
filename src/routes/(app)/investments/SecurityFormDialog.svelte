@@ -1,7 +1,9 @@
 <script lang="ts">
+  import FoldChevron from "$lib/components/app/fold-chevron.svelte";
   import { enhance } from "$app/forms";
   import { resolve } from "$app/paths";
   import { untrack } from "svelte";
+  import * as Collapsible from "$lib/components/ui/collapsible";
   import * as Dialog from "$lib/components/ui/dialog";
   import * as Select from "$lib/components/ui/select";
   import { Badge } from "$lib/components/ui/badge";
@@ -34,6 +36,8 @@
     security = null,
     canLookup,
     lookupEnabled,
+    firstStep = false,
+    onCreated,
   }: {
     open?: boolean;
     security?: Security | null;
@@ -41,6 +45,9 @@
     canLookup: boolean;
     /** The user turned market data on (a provider may still be missing). */
     lookupEnabled: boolean;
+    /** Opened on the way to adding a trade. */
+    firstStep?: boolean;
+    onCreated?: (id: string) => void;
   } = $props();
 
   const uid = $props.id();
@@ -52,6 +59,11 @@
   let isin = $state("");
   let symbol = $state("");
   let currency = $state("");
+  let moreChoice = $state(false);
+  // A new security only needs a name; editing shows everything.
+  const moreOpen = $derived(
+    editing || moreChoice || !!errors.isin || !!errors.symbol,
+  );
 
   let query = $state("");
   let searching = $state(false);
@@ -62,6 +74,7 @@
     if (!open) return;
     untrack(() => {
       errors = {};
+      moreChoice = false;
       name = security?.name ?? "";
       kind = security?.kind ?? "etf";
       isin = security?.isin ?? "";
@@ -79,6 +92,7 @@
     if (m.kind) kind = m.kind;
     if (m.isin) isin = m.isin;
     if (m.currency) currency = m.currency;
+    moreChoice = true;
     matches = null;
   }
 </script>
@@ -86,10 +100,20 @@
 <Dialog.Root bind:open>
   <Dialog.Content class="max-h-[90dvh] overflow-y-auto">
     <Dialog.Header>
-      <Dialog.Title>{editing ? "Edit security" : "Add security"}</Dialog.Title>
+      <Dialog.Title>
+        {editing
+          ? "Edit security"
+          : firstStep
+            ? "What did you buy?"
+            : "Add security"}
+      </Dialog.Title>
       <Dialog.Description>
-        An ETF, stock or fund you hold. Without a symbol, prices are entered by
-        hand.
+        {#if firstStep}
+          Name the fund, ETF or share. Next you enter how many and for how much.
+        {:else}
+          An ETF, stock or fund you hold. Without a symbol, prices are entered
+          by hand.
+        {/if}
       </Dialog.Description>
     </Dialog.Header>
 
@@ -194,6 +218,9 @@
         knownFields: ["name", "kind", "isin", "symbol", "currency"],
         successMessage: editing ? "Security updated" : "Security added",
         onSuccess: () => (open = false),
+        onSuccessData: (data) => {
+          if (!editing && typeof data?.id === "string") onCreated?.(data.id);
+        },
       })}
     >
       {#if security}
@@ -255,41 +282,56 @@
         </FormField>
       </div>
 
-      <div class="grid gap-4 sm:grid-cols-2">
-        <FormField
-          label="ISIN (optional)"
-          for="{uid}-isin"
-          errors={errors.isin}
-        >
-          <Input
-            id="{uid}-isin"
-            name="isin"
-            maxlength={12}
-            autocapitalize="characters"
-            autocomplete="off"
-            class="font-mono uppercase"
-            bind:value={isin}
-            aria-invalid={!!errors.isin}
-          />
-        </FormField>
-        <FormField
-          label="Symbol (optional)"
-          for="{uid}-symbol"
-          errors={errors.symbol}
-          hint="For automatic prices, e.g. VWRL.SW. Leave empty to enter prices by hand."
-        >
-          <Input
-            id="{uid}-symbol"
-            name="symbol"
-            maxlength={24}
-            autocapitalize="characters"
-            autocomplete="off"
-            class="font-mono uppercase"
-            bind:value={symbol}
-            aria-invalid={!!errors.symbol}
-          />
-        </FormField>
-      </div>
+      <Collapsible.Root
+        bind:open={() => moreOpen, (v) => (moreChoice = v)}
+        class="grid gap-4"
+      >
+        {#if !editing}
+          <Collapsible.Trigger
+            class="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 flex min-h-10 w-fit items-center gap-2 rounded-md text-sm outline-none focus-visible:ring-[3px]"
+          >
+            <FoldChevron />
+            More options
+          </Collapsible.Trigger>
+        {/if}
+        <Collapsible.Content>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <FormField
+              label="ISIN (optional)"
+              for="{uid}-isin"
+              errors={errors.isin}
+            >
+              <Input
+                id="{uid}-isin"
+                name="isin"
+                maxlength={12}
+                autocapitalize="characters"
+                autocomplete="off"
+                class="font-mono uppercase"
+                bind:value={isin}
+                aria-invalid={!!errors.isin}
+              />
+            </FormField>
+            <FormField
+              label="Symbol (optional)"
+              for="{uid}-symbol"
+              errors={errors.symbol}
+              hint="For automatic prices, e.g. VWRL.SW. Leave empty to enter prices by hand."
+            >
+              <Input
+                id="{uid}-symbol"
+                name="symbol"
+                maxlength={24}
+                autocapitalize="characters"
+                autocomplete="off"
+                class="font-mono uppercase"
+                bind:value={symbol}
+                aria-invalid={!!errors.symbol}
+              />
+            </FormField>
+          </div>
+        </Collapsible.Content>
+      </Collapsible.Root>
 
       {#if errors.form?.length}
         <p class="text-destructive text-sm" role="alert">
@@ -307,7 +349,7 @@
         </Button>
         <Button type="submit" disabled={pending}>
           {#if pending}<Spinner />{/if}
-          {editing ? "Save" : "Add security"}
+          {editing ? "Save" : firstStep ? "Continue" : "Add security"}
         </Button>
       </Dialog.Footer>
     </form>

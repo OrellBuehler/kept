@@ -35,6 +35,7 @@
       pending = false;
       if (result.type === "success") {
         await update({ reset: false, navigate: false });
+        toast.success("Category saved");
       } else {
         // Put the saved category back; the select would otherwise keep showing the failed choice.
         selected = categoryId ?? "";

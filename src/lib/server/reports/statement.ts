@@ -98,7 +98,7 @@ export async function accountStatementReport(
           summaryRow("Total in", money(incoming as Minor, cur)),
           summaryRow("Total out", money(outgoing as Minor, cur)),
           summaryRow("Closing balance", money(input.closingBalance, cur)),
-          summaryRow("Transactions", String(transactions.length)),
+          summaryRow("Payments", String(transactions.length)),
         ],
       },
       layout: "noBorders",
@@ -113,7 +113,7 @@ export async function accountStatementReport(
           } as Content,
         ]
       : []),
-    sectionTitle("Transactions"),
+    sectionTitle("Payments"),
     transactions.length
       ? table(
           [62, "*", "auto"],
@@ -126,7 +126,7 @@ export async function accountStatementReport(
             ...rows,
           ],
         )
-      : { text: "No transactions in this period.", italics: true },
+      : { text: "No payments in this period.", italics: true },
   ];
 
   return renderPdf(

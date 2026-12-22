@@ -285,7 +285,7 @@ describe("validateAllocation", () => {
 
   it("rejects exceeding the transaction", () => {
     expect(validateAllocation(bill(), tx(), minor(10001), [])).toMatch(
-      /exceeds/,
+      /more than what is left/,
     );
   });
 
@@ -293,7 +293,7 @@ describe("validateAllocation", () => {
     const existing = [alloc("b2", "t1", 7000)];
     expect(validateAllocation(bill(), tx(), minor(3000), existing)).toBeNull();
     expect(validateAllocation(bill(), tx(), minor(3001), existing)).toMatch(
-      /exceeds/,
+      /more than what is left/,
     );
   });
 
@@ -324,7 +324,7 @@ describe("validateAllocation", () => {
       validateAllocation(bill(), refund, minor(-500), existing),
     ).toBeNull();
     expect(validateAllocation(bill(), refund, minor(-501), existing)).toMatch(
-      /exceeds the unallocated/,
+      /more than what is left/,
     );
   });
 
@@ -344,7 +344,9 @@ describe("validateAllocation", () => {
     expect(validateAllocation(b2, payment, minor(4000), a1)).toBeNull();
     const a2 = [...a1, alloc("b2", "t1", 4000)];
     expect(unallocatedAmount(payment, a2)).toBe(0);
-    expect(validateAllocation(b2, payment, minor(1), a2)).toMatch(/exceeds/);
+    expect(validateAllocation(b2, payment, minor(1), a2)).toMatch(
+      /more than what is left/,
+    );
   });
 });
 

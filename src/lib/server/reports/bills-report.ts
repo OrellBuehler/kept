@@ -22,7 +22,7 @@ export const billsReportTitle = (input: BillsReportInput) =>
 
 function label(b: BillWithStatus): Content {
   const lines: Content[] = [
-    { text: b.creditorName ?? "Unknown creditor", bold: true },
+    { text: b.creditorName ?? "Unnamed bill", bold: true },
   ];
   if (b.invoiceNumber) {
     lines.push({ text: `No. ${b.invoiceNumber}`, color: "#52525b" });
@@ -114,10 +114,10 @@ export async function billsReport(
     ...section("Due within 14 days", groups.dueSoon, toPay, "Still to pay"),
     ...section("Other open bills", groups.openOther, toPay, "Still to pay"),
     ...section(
-      "Awaiting refund",
+      "Waiting for refund",
       groups.awaitingRefund,
       toGetBack,
-      "To get back",
+      "Refund",
     ),
   ];
   if (unpaid.length + groups.awaitingRefund.length === 0) {
@@ -135,7 +135,7 @@ export async function billsReport(
           [
             headerCell("Currency"),
             headerCell("Still to pay", "right"),
-            headerCell("To get back", "right"),
+            headerCell("Refund", "right"),
           ],
           ...currencies.map((c): TableCell[] => [
             { text: c },

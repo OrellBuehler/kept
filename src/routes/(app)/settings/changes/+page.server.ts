@@ -154,7 +154,7 @@ export const actions: Actions = {
     if (!parsed.success) {
       return fail(400, {
         errors: {
-          form: [`Choose between 1 and ${MAX_SELECTED} changes to revert.`],
+          form: [`Choose between 1 and ${MAX_SELECTED} changes to undo.`],
         },
       });
     }
@@ -185,7 +185,7 @@ export const actions: Actions = {
     }
     if (ids.length === 0) {
       return fail(400, {
-        errors: { form: ["This connection has no changes left to revert."] },
+        errors: { form: ["This connection has no changes left to undo."] },
       });
     }
     return bulkOutcome(

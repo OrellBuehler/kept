@@ -416,7 +416,7 @@ describe("allocations", () => {
     expect(
       (await fails(() => allocate(u.id, b.id, tx.id, minor(5000), "user")))
         .message,
-    ).toMatch(/unallocated/);
+    ).toMatch(/more than what is left/);
     await allocate(u.id, b.id, tx.id, minor(4000), "user");
     expect(
       (await fails(() => allocate(u.id, b.id, tx.id, minor(1), "user"))).code,

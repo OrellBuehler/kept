@@ -1,21 +1,16 @@
 <script lang="ts">
-  import { enhance } from "$app/forms";
-  import { toast } from "svelte-sonner";
+  import FoldChevron from "$lib/components/app/fold-chevron.svelte";
+  import { resolve } from "$app/paths";
   import PageHeader from "$lib/components/app/page-header.svelte";
   import * as Card from "$lib/components/ui/card";
+  import * as Collapsible from "$lib/components/ui/collapsible";
   import * as Empty from "$lib/components/ui/empty";
-  import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
   import Amount from "$lib/components/Amount.svelte";
-  import { submitHandler } from "$lib/form-submit";
-  import { CADENCE_LABELS } from "$lib/recurring-types";
-  import CheckIcon from "@lucide/svelte/icons/check";
-  import PencilIcon from "@lucide/svelte/icons/pencil";
   import RepeatIcon from "@lucide/svelte/icons/repeat";
-  import UndoIcon from "@lucide/svelte/icons/undo-2";
-  import XIcon from "@lucide/svelte/icons/x";
   import type { PageData, PageProps } from "./$types";
   import SeriesEditDialog from "./SeriesEditDialog.svelte";
+  import SeriesRow from "./SeriesRow.svelte";
 
   type Series = PageData["series"][number];
 
@@ -23,6 +18,7 @@
 
   let editOpen = $state(false);
   let editing = $state<Series | null>(null);
+  let dismissedOpen = $state(false);
 
   const confirmed = $derived(
     data.series.filter((s) => s.status === "confirmed"),
@@ -33,125 +29,26 @@
   const dismissed = $derived(
     data.series.filter((s) => s.status === "dismissed"),
   );
+  const groups = $derived(
+    [
+      { title: "Money out", items: confirmed.filter((s) => s.amount < 0) },
+      { title: "Money in", items: confirmed.filter((s) => s.amount >= 0) },
+    ].filter((g) => g.items.length > 0),
+  );
 
-  const submit = (message: string) =>
-    submitHandler({
-      setPending: () => {},
-      setErrors: (e) => {
-        const text = Object.values(e).flat().join(" ");
-        if (text) toast.error(text);
-      },
-      successMessage: message,
-    });
+  function edit(series: Series) {
+    editing = series;
+    editOpen = true;
+  }
 </script>
 
 <svelte:head>
   <title>Recurring · Kept</title>
 </svelte:head>
 
-{#snippet actionForm(
-  action: string,
-  id: string,
-  label: string,
-  message: string,
-  variant: "default" | "outline" | "ghost",
-)}
-  <form method="POST" action="?/{action}" use:enhance={submit(message)}>
-    <input type="hidden" name="id" value={id} />
-    <Button type="submit" size="sm" {variant}>
-      {#if action === "confirm"}<CheckIcon
-        />{:else if action === "dismiss"}<XIcon />{:else}<UndoIcon />{/if}
-      {label}
-    </Button>
-  </form>
-{/snippet}
-
-{#snippet row(s: Series)}
-  <li class="flex flex-wrap items-center justify-between gap-3 py-3">
-    <div class="min-w-0">
-      <div class="flex flex-wrap items-center gap-2">
-        <span class="truncate font-medium">{s.name}</span>
-        <Badge variant="secondary">{CADENCE_LABELS[s.cadence]}</Badge>
-        {#if s.priceChange}
-          <Badge variant="destructive">
-            Price changed
-            <Amount value={s.priceChange.previous} currency={s.currency} />
-            →
-            <Amount value={s.priceChange.latest} currency={s.currency} />
-          </Badge>
-        {/if}
-        {#if s.overdue && s.status === "confirmed"}
-          <Badge variant="outline">Overdue</Badge>
-        {/if}
-      </div>
-      <p class="text-muted-foreground mt-1 text-xs">
-        Last seen {s.lastDate} · next expected {s.nextExpected} · {s.occurrences}
-        payments
-      </p>
-    </div>
-    <div class="flex flex-wrap items-center gap-3">
-      <div class="text-right text-sm">
-        <Amount value={s.amount} currency={s.currency} flow />
-        <p class="text-muted-foreground text-xs">
-          <Amount
-            value={s.annualCost}
-            currency={s.currency}
-            class="text-muted-foreground"
-          /> per year
-        </p>
-      </div>
-      <div class="flex items-center gap-1">
-        {#if s.status === "suggested"}
-          {@render actionForm(
-            "confirm",
-            s.id,
-            "Confirm",
-            "Series confirmed",
-            "default",
-          )}
-          {@render actionForm(
-            "dismiss",
-            s.id,
-            "Dismiss",
-            "Series dismissed",
-            "outline",
-          )}
-        {:else if s.status === "confirmed"}
-          {@render actionForm(
-            "dismiss",
-            s.id,
-            "Dismiss",
-            "Series dismissed",
-            "ghost",
-          )}
-        {:else}
-          {@render actionForm(
-            "restore",
-            s.id,
-            "Restore",
-            "Series restored",
-            "outline",
-          )}
-        {/if}
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Edit {s.name}"
-          onclick={() => {
-            editing = s;
-            editOpen = true;
-          }}
-        >
-          <PencilIcon />
-        </Button>
-      </div>
-    </div>
-  </li>
-{/snippet}
-
 <PageHeader
   title="Recurring"
-  description="Subscriptions, rent, salary and other payments that repeat. Detected from your transactions."
+  description="Rent, subscriptions, salary and other payments that repeat."
   class="mb-6"
 />
 
@@ -161,56 +58,29 @@
       <Empty.Media variant="icon"><RepeatIcon /></Empty.Media>
       <Empty.Title>No recurring payments found</Empty.Title>
       <Empty.Description>
-        Import a few months of transactions. Payments to the same counterparty
-        at a regular interval show up here.
+        Import a few months of statements. Anything you pay or receive regularly
+        shows up here.
       </Empty.Description>
     </Empty.Header>
+    <Empty.Content>
+      <Button href={resolve("/(app)/import")}>Import statement</Button>
+    </Empty.Content>
   </Empty.Root>
 {:else}
-  <div class="grid gap-4">
-    {#if data.totals.length > 0}
-      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {#each data.totals as t (t.currency)}
-          <Card.Root>
-            <Card.Header>
-              <Card.Title>{t.currency}</Card.Title>
-              <Card.Description>Confirmed recurring payments</Card.Description>
-            </Card.Header>
-            <Card.Content class="grid gap-1 text-sm">
-              <p class="flex justify-between">
-                <span class="text-muted-foreground">Monthly</span>
-                <Amount value={t.outflowMonthly} currency={t.currency} />
-              </p>
-              <p class="flex justify-between">
-                <span class="text-muted-foreground">Annual</span>
-                <Amount value={t.outflowAnnual} currency={t.currency} />
-              </p>
-              {#if t.inflowAnnual > 0}
-                <p class="flex justify-between">
-                  <span class="text-muted-foreground">
-                    Recurring income, annual
-                  </span>
-                  <Amount value={t.inflowAnnual} currency={t.currency} />
-                </p>
-              {/if}
-            </Card.Content>
-          </Card.Root>
-        {/each}
-      </div>
-    {/if}
-
+  <div class="grid grid-cols-[minmax(0,1fr)] gap-4">
     {#if suggested.length > 0}
-      <Card.Root>
+      <Card.Root class="border-primary/40">
         <Card.Header>
-          <Card.Title>To review</Card.Title>
+          <Card.Title>{suggested.length} new to check</Card.Title>
           <Card.Description>
-            Confirm the ones that are real; dismissed ones are not suggested
-            again.
+            Confirm what really repeats. Dismissed ones are not suggested again.
           </Card.Description>
         </Card.Header>
         <Card.Content>
           <ul class="divide-y">
-            {#each suggested as s (s.id)}{@render row(s)}{/each}
+            {#each suggested as s (s.id)}
+              <SeriesRow series={s} onEdit={edit} />
+            {/each}
           </ul>
         </Card.Content>
       </Card.Root>
@@ -218,24 +88,74 @@
 
     {#if confirmed.length > 0}
       <Card.Root>
-        <Card.Header><Card.Title>Confirmed</Card.Title></Card.Header>
-        <Card.Content>
-          <ul class="divide-y">
-            {#each confirmed as s (s.id)}{@render row(s)}{/each}
-          </ul>
+        <Card.Header>
+          <div class="flex flex-wrap gap-x-10 gap-y-3">
+            {#each data.totals as t (t.currency)}
+              <div>
+                <Card.Description>Confirmed, per month</Card.Description>
+                <p class="text-3xl font-semibold tracking-tight">
+                  <Amount value={t.outflowMonthly} currency={t.currency} />
+                </p>
+                <p class="text-muted-foreground text-sm">
+                  <Amount
+                    value={t.outflowAnnual}
+                    currency={t.currency}
+                    class="text-muted-foreground"
+                  /> a year
+                </p>
+                {#if t.inflowAnnual > 0}
+                  <p class="text-muted-foreground text-sm">
+                    Income
+                    <Amount
+                      value={t.inflowAnnual}
+                      currency={t.currency}
+                      class="text-muted-foreground"
+                    /> a year
+                  </p>
+                {/if}
+              </div>
+            {/each}
+          </div>
+        </Card.Header>
+        <Card.Content class="grid gap-4">
+          {#each groups as g (g.title)}
+            <div>
+              {#if groups.length > 1}
+                <h2 class="text-muted-foreground text-sm font-medium">
+                  {g.title}
+                </h2>
+              {/if}
+              <ul class="divide-y">
+                {#each g.items as s (s.id)}
+                  <SeriesRow series={s} onEdit={edit} />
+                {/each}
+              </ul>
+            </div>
+          {/each}
         </Card.Content>
       </Card.Root>
     {/if}
 
     {#if dismissed.length > 0}
-      <Card.Root>
-        <Card.Header><Card.Title>Dismissed</Card.Title></Card.Header>
-        <Card.Content>
-          <ul class="divide-y">
-            {#each dismissed as s (s.id)}{@render row(s)}{/each}
-          </ul>
-        </Card.Content>
-      </Card.Root>
+      <Collapsible.Root bind:open={dismissedOpen} class="grid gap-2">
+        <Collapsible.Trigger
+          class="text-muted-foreground hover:bg-muted/50 focus-visible:ring-ring/50 flex min-h-10 w-full items-center gap-2 rounded-md px-2 text-start text-sm outline-none focus-visible:ring-[3px]"
+        >
+          <FoldChevron />
+          <span>Dismissed ({dismissed.length})</span>
+        </Collapsible.Trigger>
+        <Collapsible.Content>
+          <Card.Root>
+            <Card.Content>
+              <ul class="divide-y">
+                {#each dismissed as s (s.id)}
+                  <SeriesRow series={s} onEdit={edit} />
+                {/each}
+              </ul>
+            </Card.Content>
+          </Card.Root>
+        </Collapsible.Content>
+      </Collapsible.Root>
     {/if}
   </div>
 {/if}

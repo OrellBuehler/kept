@@ -383,7 +383,7 @@ async function assertCoversAllocationsInTx(
   if (flips || allocated > Math.abs(amount)) {
     throw new LedgerError(
       "conflict",
-      "This payment is allocated to bills. Remove or reduce the allocations before changing its amount.",
+      "This payment is linked to bills. Remove or reduce the links before changing its amount.",
       "amount",
     );
   }
@@ -484,7 +484,7 @@ export async function updateTransaction(
     });
   } else {
     if (!("bookingDate" in input)) {
-      throw new LedgerError("invalid", "Missing transaction fields.");
+      throw new LedgerError("invalid", "Missing payment fields.");
     }
     await transaction(
       async (tx) => {
@@ -562,7 +562,7 @@ export async function deleteTransaction(
   if (current.source !== "manual") {
     throw new LedgerError(
       "conflict",
-      "Imported transactions cannot be deleted. Delete the import instead.",
+      "Imported payments cannot be deleted. Delete the import instead.",
     );
   }
   await removeRow(userId, id);

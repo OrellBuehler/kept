@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FoldChevron from "$lib/components/app/fold-chevron.svelte";
   import { resolve } from "$app/paths";
   import { page } from "$app/state";
   import { SvelteURLSearchParams } from "svelte/reactivity";
@@ -9,6 +10,8 @@
   import UndoIcon from "@lucide/svelte/icons/undo-2";
   import UserIcon from "@lucide/svelte/icons/user";
   import HistoryIcon from "@lucide/svelte/icons/history";
+  import ListChecksIcon from "@lucide/svelte/icons/list-checks";
+  import ListFilterIcon from "@lucide/svelte/icons/list-filter";
   import {
     ACTOR_FILTER_LABELS,
     actionLabel,
@@ -16,6 +19,7 @@
     diffRows,
     ENTITY_LABELS,
     entityLabel,
+    formatSummary,
     MONEY_FIELDS,
     revertEffect,
     type FormatContext,
@@ -34,6 +38,7 @@
   import ConfirmActionDialog from "$lib/components/ConfirmActionDialog.svelte";
   import FormAlert from "$lib/components/app/form-alert.svelte";
   import LocalTime from "$lib/components/app/local-time.svelte";
+  import PageHeader from "$lib/components/app/page-header.svelte";
   import type { PageProps } from "./$types";
 
   let { data, form }: PageProps = $props();
@@ -93,6 +98,16 @@
     data.actors.find((a) => a.tokenId === data.filters.token)?.kind ?? null,
   );
 
+  // Folded until asked for, unless a filter is already applied.
+  // svelte-ignore state_referenced_locally
+  let filterOpen = $state(
+    !!(data.filters.actor || data.filters.token || data.filters.type),
+  );
+  const filterCount = $derived(
+    [data.filters.actor, data.filters.token, data.filters.type].filter(Boolean)
+      .length,
+  );
+  let selecting = $state(false);
   let selected = $state<string[]>([]);
   const revertibleIds = $derived(
     new Set(data.items.filter((e) => e.blocked === null).map((e) => e.id)),
@@ -104,8 +119,15 @@
   let selectedOpen = $state(false);
   let allOpen = $state(false);
 
+  const summaryOf = (entry: Row) =>
+    entry.summary ? formatSummary(entry.summary, ctx) : "";
+
   function toggle(id: string, on: boolean) {
     selected = on ? [...selected, id] : selected.filter((v) => v !== id);
+  }
+
+  function apply(event: Event) {
+    (event.currentTarget as HTMLSelectElement).form?.requestSubmit();
   }
 
   const result = $derived(
@@ -148,112 +170,146 @@
   <title>Change log · Settings · Kept</title>
 </svelte:head>
 
-<div class="grid gap-6">
-  <Card.Root>
-    <Card.Header>
-      <Card.Title>Change log</Card.Title>
-      <Card.Description>
-        Every change to your data, newest first: what you did in the web app,
-        what an assistant did through MCP, and what an API token, the mobile app
-        or Kept itself did. Most changes can be reverted here.
-      </Card.Description>
-    </Card.Header>
-    <Card.Content class="grid gap-4">
-      <form
-        method="GET"
-        action={href({})}
-        class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
-        aria-label="Filter the change log"
-      >
-        <div class="grid gap-1.5">
-          <Label for="{uid}-actor">Who</Label>
-          <NativeSelect
-            id="{uid}-actor"
-            name="actor"
-            class="w-full"
-            value={data.filters.actor ?? ""}
-          >
-            <NativeSelectOption value="">Everyone</NativeSelectOption>
-            {#each Object.entries(ACTOR_FILTER_LABELS) as [kind, label] (kind)}
-              <NativeSelectOption value={kind}>{label}</NativeSelectOption>
-            {/each}
-          </NativeSelect>
-        </div>
-        <div class="grid gap-1.5">
-          <Label for="{uid}-token">Token or connection</Label>
-          <NativeSelect
-            id="{uid}-token"
-            name="token"
-            class="w-full"
-            value={data.filters.token ?? ""}
-          >
-            <NativeSelectOption value="">Any</NativeSelectOption>
-            {#each data.actors as actor (actor.tokenId)}
-              <NativeSelectOption value={actor.tokenId}>
-                {actorText({ kind: actor.kind, label: actor.label })}
-              </NativeSelectOption>
-            {/each}
-            {#if data.filters.token && !data.actors.some((a) => a.tokenId === data.filters.token)}
-              <NativeSelectOption value={data.filters.token}>
-                Unknown connection
-              </NativeSelectOption>
-            {/if}
-          </NativeSelect>
-        </div>
-        <div class="grid gap-1.5">
-          <Label for="{uid}-type">What</Label>
-          <NativeSelect
-            id="{uid}-type"
-            name="type"
-            class="w-full"
-            value={data.filters.type ?? ""}
-          >
-            <NativeSelectOption value="">Everything</NativeSelectOption>
-            {#each data.entityTypes as type (type)}
-              <NativeSelectOption value={type}>
-                {ENTITY_LABELS[type]?.many ?? type}
-              </NativeSelectOption>
-            {/each}
-          </NativeSelect>
-        </div>
-        <div class="flex items-end gap-2">
-          <Button type="submit">Apply</Button>
-          {#if filtered}
-            <Button variant="outline" href={href({})}>Clear</Button>
-          {/if}
-        </div>
-        {#if data.filters.entity}
-          <input type="hidden" name="entity" value={data.filters.entity} />
-        {/if}
-      </form>
+<PageHeader
+  title="Change log"
+  description="Everything that changed, newest first. Most changes can be undone."
+  class="mb-6"
+/>
 
-      {#if data.filters.entity}
-        <p class="flex flex-wrap items-center gap-2 text-sm">
-          <HistoryIcon class="text-muted-foreground size-4" />
-          Showing the history of one
-          {data.filters.type
-            ? entityLabel(data.filters.type).toLowerCase()
-            : "record"}.
-          <a
-            class="text-primary underline underline-offset-4"
-            href="{resolve('/(app)/settings/changes')}{query({
-              ...filterParams,
-              entity: null,
-            })}"
-          >
-            Show all
-          </a>
-        </p>
+<div class="grid grid-cols-[minmax(0,1fr)] gap-4">
+  {#if data.items.length > 0 || filtered}
+    <div class="flex flex-wrap gap-2">
+      <Button
+        type="button"
+        variant="outline"
+        aria-expanded={filterOpen}
+        aria-controls="{uid}-filters"
+        onclick={() => (filterOpen = !filterOpen)}
+      >
+        <ListFilterIcon />
+        Filter
+        {#if filterCount > 0}
+          <Badge variant="secondary">{filterCount}</Badge>
+        {/if}
+      </Button>
+      {#if revertibleIds.size > 0}
+        <Button
+          type="button"
+          variant="outline"
+          aria-pressed={selecting}
+          onclick={() => {
+            selecting = !selecting;
+            selected = [];
+          }}
+        >
+          <ListChecksIcon />
+          {selecting ? "Done selecting" : "Select"}
+        </Button>
       {/if}
-    </Card.Content>
-  </Card.Root>
+    </div>
+  {/if}
+
+  <form
+    id="{uid}-filters"
+    method="GET"
+    action={href({})}
+    class={cn(
+      "gap-3 sm:grid-cols-3 [&_[data-slot=native-select-wrapper]]:w-full",
+      filterOpen ? "grid" : "hidden",
+    )}
+    aria-label="Filter the change log"
+    data-sveltekit-reset="false"
+  >
+    <div class="grid gap-1.5">
+      <Label for="{uid}-actor">Who</Label>
+      <NativeSelect
+        id="{uid}-actor"
+        name="actor"
+        class="w-full"
+        value={data.filters.actor ?? ""}
+        onchange={apply}
+      >
+        <NativeSelectOption value="">Everyone</NativeSelectOption>
+        {#each Object.entries(ACTOR_FILTER_LABELS) as [kind, label] (kind)}
+          <NativeSelectOption value={kind}>{label}</NativeSelectOption>
+        {/each}
+      </NativeSelect>
+    </div>
+    <div class="grid gap-1.5">
+      <Label for="{uid}-token">Token or app</Label>
+      <NativeSelect
+        id="{uid}-token"
+        name="token"
+        class="w-full"
+        value={data.filters.token ?? ""}
+        onchange={apply}
+      >
+        <NativeSelectOption value="">Any</NativeSelectOption>
+        {#each data.actors as actor (actor.tokenId)}
+          <NativeSelectOption value={actor.tokenId}>
+            {actorText({ kind: actor.kind, label: actor.label })}
+          </NativeSelectOption>
+        {/each}
+        {#if data.filters.token && !data.actors.some((a) => a.tokenId === data.filters.token)}
+          <NativeSelectOption value={data.filters.token}>
+            Unknown connection
+          </NativeSelectOption>
+        {/if}
+      </NativeSelect>
+    </div>
+    <div class="grid gap-1.5">
+      <Label for="{uid}-type">What</Label>
+      <NativeSelect
+        id="{uid}-type"
+        name="type"
+        class="w-full"
+        value={data.filters.type ?? ""}
+        onchange={apply}
+      >
+        <NativeSelectOption value="">Everything</NativeSelectOption>
+        {#each data.entityTypes as type (type)}
+          <NativeSelectOption value={type}>
+            {ENTITY_LABELS[type]?.many ?? type}
+          </NativeSelectOption>
+        {/each}
+      </NativeSelect>
+    </div>
+    {#if data.filters.entity}
+      <input type="hidden" name="entity" value={data.filters.entity} />
+    {/if}
+    <noscript><Button type="submit">Apply</Button></noscript>
+    {#if filtered}
+      <div class="sm:col-span-3">
+        <Button variant="ghost" size="sm" href={href({})}>Clear filters</Button>
+      </div>
+    {/if}
+  </form>
+
+  {#if data.filters.entity}
+    <p class="flex flex-wrap items-center gap-2 text-sm">
+      <HistoryIcon class="text-muted-foreground size-4" />
+      Showing the history of one
+      {data.filters.type
+        ? entityLabel(data.filters.type).toLowerCase()
+        : "record"}.
+      <a
+        class="text-primary underline underline-offset-4"
+        href="{resolve('/(app)/settings/changes')}{query({
+          ...filterParams,
+          entity: null,
+        })}"
+      >
+        Show all
+      </a>
+    </p>
+  {/if}
 
   {#if result}
     <Alert.Root role="status">
       <Alert.Title>
         {result.reverted === 0
-          ? "Nothing was reverted"
-          : `Reverted ${plural(result.reverted, "change", "changes")}`}
+          ? "Nothing was undone"
+          : `Undid ${plural(result.reverted, "change", "changes")}`}
       </Alert.Title>
       <Alert.Description class="grid gap-1">
         {#if result.stoppedAt}
@@ -284,28 +340,20 @@
 
   {#if data.filters.token}
     <Card.Root class="border-primary/40">
-      <Card.Header>
-        <Card.Title class="flex flex-wrap items-center gap-2 text-base">
+      <Card.Content class="flex flex-wrap items-center gap-3">
+        <p class="flex min-w-0 flex-1 items-center gap-2 text-sm font-medium">
           {#if tokenKind === "mcp"}<BotIcon
-              class="size-4"
-            />{:else}<KeyRoundIcon class="size-4" />{/if}
-          {tokenLabel}
-        </Card.Title>
-        <Card.Description>
-          You are looking at what this {tokenKind === "mcp"
-            ? "assistant connection"
-            : "token"} changed. You can undo all of it at once; Kept stops at the
-          first change it cannot undo and tells you why.
-        </Card.Description>
-      </Card.Header>
-      <Card.Content>
+              class="size-4 shrink-0"
+            />{:else}<KeyRoundIcon class="size-4 shrink-0" />{/if}
+          <span class="break-words">Changes by {tokenLabel}</span>
+        </p>
         <Button
           type="button"
           variant="outline"
           class="text-destructive"
           onclick={() => (allOpen = true)}
         >
-          <UndoIcon /> Revert all changes of this connection
+          <UndoIcon /> Undo all
         </Button>
       </Card.Content>
     </Card.Root>
@@ -313,7 +361,7 @@
 
   {#if chosen.length > 0}
     <div
-      class="bg-card sticky top-2 z-10 flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 shadow-sm"
+      class="bg-card sticky top-14 z-10 flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 shadow-sm"
       role="region"
       aria-label="Selected changes"
     >
@@ -330,7 +378,7 @@
           class="text-destructive"
           onclick={() => (selectedOpen = true)}
         >
-          <UndoIcon /> Revert selected
+          <UndoIcon /> Undo selected
         </Button>
       </div>
     </div>
@@ -346,7 +394,7 @@
         <Empty.Description>
           {filtered
             ? "Try a different filter."
-            : "Changes you, an assistant, an API token or the app make will show up here."}
+            : "Changes you, an assistant, another app or the mobile app make will show up here."}
         </Empty.Description>
       </Empty.Header>
       {#if filtered}
@@ -356,123 +404,75 @@
       {/if}
     </Empty.Root>
   {:else}
-    <ol class="grid gap-3" aria-label="Changes, newest first">
-      {#each data.items as entry (entry.id)}
-        {@const Icon = actorIcons[entry.actor.kind]}
-        {@const rows = diffRows(entry, ctx)}
-        {@const link = entityRef(entry)}
-        <li
-          id="entry-{entry.id}"
-          class={cn(
-            "bg-card target:ring-ring/60 scroll-mt-4 rounded-lg border p-4 text-sm target:ring-2",
-            entry.actor.kind === "mcp" && "border-l-primary border-l-4",
-            entry.revertedAt !== null && "opacity-80",
-          )}
-        >
-          <div class="flex items-start gap-3">
-            {#if entry.blocked === null}
-              <Checkbox
-                class="mt-0.5"
-                aria-label="Select this change for reverting"
-                checked={chosen.includes(entry.id)}
-                onCheckedChange={(on) => toggle(entry.id, on === true)}
-              />
-            {/if}
-            <div class="grid min-w-0 flex-1 gap-2">
-              <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <Badge
-                  variant={entry.actor.kind === "mcp"
-                    ? "default"
-                    : entry.actor.kind === "web"
-                      ? "secondary"
-                      : "outline"}
-                >
-                  <Icon aria-hidden="true" />
-                  {actorText(entry.actor)}
-                </Badge>
-                <span class="text-muted-foreground text-xs">
-                  <LocalTime ms={entry.at} />
-                </span>
-                {#if entry.revertedAt !== null}
-                  <Badge variant="outline">
-                    Reverted <LocalTime ms={entry.revertedAt} />
-                  </Badge>
-                {/if}
-                {#if entry.revertOfEntryId}
-                  <Badge variant="outline">Revert</Badge>
+    <Card.Root class="py-0">
+      <ol class="divide-y" aria-label="Changes, newest first">
+        {#each data.items as entry (entry.id)}
+          {@const Icon = actorIcons[entry.actor.kind]}
+          {@const rows = diffRows(entry, ctx)}
+          {@const link = entityRef(entry)}
+          <li
+            id="entry-{entry.id}"
+            class="target:bg-accent/60 flex scroll-mt-16 items-start gap-3 px-4 text-sm"
+          >
+            {#if selecting}
+              <div class="flex w-4 shrink-0 justify-center pt-4">
+                {#if entry.blocked === null}
+                  <Checkbox
+                    aria-label="Select: {actionLabel(entry.action)} {summaryOf(
+                      entry,
+                    )}"
+                    checked={chosen.includes(entry.id)}
+                    onCheckedChange={(on) => toggle(entry.id, on === true)}
+                  />
                 {/if}
               </div>
-              <p class="font-medium break-words">
-                {actionLabel(entry.action)}
-                {#if entry.summary}
-                  <span class="text-muted-foreground font-normal">
-                    ·
-                    {#if link}
-                      <a
-                        class="text-foreground underline underline-offset-4"
-                        href={link}
-                      >
-                        {entry.summary}
-                      </a>
-                    {:else}
-                      {entry.summary}
+            {/if}
+            <details
+              class="min-w-0 flex-1"
+              open={page.url.hash === `#entry-${entry.id}`}
+            >
+              <summary
+                class="focus-visible:ring-ring/50 flex min-h-13 cursor-pointer list-none items-center gap-3 rounded-md py-2 outline-none focus-visible:ring-[3px] [&::-webkit-details-marker]:hidden"
+              >
+                <FoldChevron />
+                <Icon
+                  class={cn(
+                    "size-4 shrink-0",
+                    entry.actor.kind === "mcp"
+                      ? "text-primary"
+                      : "text-muted-foreground",
+                  )}
+                  aria-hidden="true"
+                />
+                <span class="min-w-0 flex-1">
+                  <span class="block break-words">
+                    <span class="font-medium">{actionLabel(entry.action)}</span>
+                    {#if entry.summary}
+                      <span class="text-muted-foreground">
+                        · {summaryOf(entry)}
+                      </span>
                     {/if}
                   </span>
+                  <span class="text-muted-foreground block text-xs">
+                    {actorText(entry.actor)} · <LocalTime ms={entry.at} />
+                    {#if entry.revertOfEntryId}· made by undo{/if}
+                  </span>
+                </span>
+                {#if entry.revertedAt !== null}
+                  <span class="text-muted-foreground text-xs">Undone</span>
                 {/if}
-              </p>
-              <p class="text-muted-foreground text-xs">
-                {entityLabel(entry.entityType)}
-                ·
-                <a
-                  class="underline underline-offset-4"
-                  href="{resolve('/(app)/settings/changes')}{query({
-                    type: entry.entityType,
-                    entity: entry.entityId,
-                  })}"
-                >
-                  History
-                </a>
-                {#if entry.revertOfEntryId}
-                  ·
-                  <a
-                    class="underline underline-offset-4"
-                    href="{resolve('/(app)/settings/changes')}{query(
-                      { type: entry.entityType, entity: entry.entityId },
-                      `entry-${entry.revertOfEntryId}`,
-                    )}"
-                  >
-                    Undoes an earlier change
-                  </a>
-                {/if}
-                {#if entry.revertedByEntryId}
-                  ·
-                  <a
-                    class="underline underline-offset-4"
-                    href="{resolve('/(app)/settings/changes')}{query(
-                      { type: entry.entityType, entity: entry.entityId },
-                      `entry-${entry.revertedByEntryId}`,
-                    )}"
-                  >
-                    See the revert
-                  </a>
-                {/if}
-              </p>
+              </summary>
 
-              {#if rows.length > 0}
-                <details class="group">
-                  <summary
-                    class="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 w-fit cursor-pointer rounded text-xs underline underline-offset-4 outline-none focus-visible:ring-[3px]"
-                  >
-                    {plural(rows.length, "field", "fields")}
-                  </summary>
-                  <dl class="mt-2 grid gap-2">
+              <div class="grid gap-3 ps-7 pb-4">
+                {#if rows.length > 0}
+                  <dl class="grid gap-2">
                     {#each rows as row (row.field)}
                       <div
                         class={cn(
                           "grid gap-x-3 gap-y-0.5 border-t pt-2",
                           row.before !== null && row.after !== null
-                            ? "sm:grid-cols-[10rem_minmax(0,1fr)_minmax(0,1fr)]"
-                            : "sm:grid-cols-[10rem_minmax(0,1fr)]",
+                            ? "sm:grid-cols-[8rem_minmax(0,1fr)_minmax(0,1fr)]"
+                            : "sm:grid-cols-[8rem_minmax(0,1fr)]",
                         )}
                       >
                         <dt class="text-muted-foreground">{row.label}</dt>
@@ -483,7 +483,6 @@
                               row.after !== null &&
                                 "text-muted-foreground line-through",
                               MONEY_FIELDS.has(row.field) &&
-                                row.before !== null &&
                                 row.after !== null &&
                                 "sm:text-right",
                             )}
@@ -499,7 +498,6 @@
                               "min-w-0 break-words tabular-nums",
                               MONEY_FIELDS.has(row.field) &&
                                 row.before !== null &&
-                                row.after !== null &&
                                 "sm:text-right",
                             )}
                           >
@@ -511,32 +509,79 @@
                       </div>
                     {/each}
                   </dl>
-                </details>
-              {/if}
+                {/if}
 
-              {#if entry.blocked === null}
-                <div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    class="text-destructive"
-                    onclick={() => {
-                      revertTarget = entry;
-                      revertOpen = true;
-                    }}
+                <p class="text-muted-foreground text-xs">
+                  {entityLabel(entry.entityType)}
+                  {#if entry.revertedAt !== null}
+                    · Undone <LocalTime ms={entry.revertedAt} />
+                  {/if}
+                  {#if link}
+                    ·
+                    <a class="underline underline-offset-4" href={link}>
+                      Open bill
+                    </a>
+                  {/if}
+                  ·
+                  <a
+                    class="underline underline-offset-4"
+                    href="{resolve('/(app)/settings/changes')}{query({
+                      type: entry.entityType,
+                      entity: entry.entityId,
+                    })}"
                   >
-                    <UndoIcon /> Revert
-                  </Button>
-                </div>
-              {:else if entry.revertedAt === null}
-                <p class="text-muted-foreground text-xs">{entry.blocked}</p>
-              {/if}
-            </div>
-          </div>
-        </li>
-      {/each}
-    </ol>
+                    History
+                  </a>
+                  {#if entry.revertOfEntryId}
+                    ·
+                    <a
+                      class="underline underline-offset-4"
+                      href="{resolve('/(app)/settings/changes')}{query(
+                        { type: entry.entityType, entity: entry.entityId },
+                        `entry-${entry.revertOfEntryId}`,
+                      )}"
+                    >
+                      What it undid
+                    </a>
+                  {/if}
+                  {#if entry.revertedByEntryId}
+                    ·
+                    <a
+                      class="underline underline-offset-4"
+                      href="{resolve('/(app)/settings/changes')}{query(
+                        { type: entry.entityType, entity: entry.entityId },
+                        `entry-${entry.revertedByEntryId}`,
+                      )}"
+                    >
+                      See the undo
+                    </a>
+                  {/if}
+                </p>
+
+                {#if entry.blocked === null}
+                  <div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      class="text-destructive"
+                      onclick={() => {
+                        revertTarget = entry;
+                        revertOpen = true;
+                      }}
+                    >
+                      <UndoIcon /> Undo this change
+                    </Button>
+                  </div>
+                {:else if entry.revertedAt === null}
+                  <p class="text-muted-foreground text-xs">{entry.blocked}</p>
+                {/if}
+              </div>
+            </details>
+          </li>
+        {/each}
+      </ol>
+    </Card.Root>
 
     <nav
       class="flex flex-wrap items-center justify-between gap-2"
@@ -556,8 +601,6 @@
         >
           Older changes
         </Button>
-      {:else}
-        <p class="text-muted-foreground text-sm">That is everything.</p>
       {/if}
     </nav>
   {/if}
@@ -565,23 +608,23 @@
 
 <ConfirmActionDialog
   bind:open={revertOpen}
-  title="Revert this change?"
+  title="Undo this change?"
   description={revertTarget
-    ? `${actionLabel(revertTarget.action)}${revertTarget.summary ? `: ${revertTarget.summary}` : ""}. ${revertEffect(revertTarget.action, entityLabel(revertTarget.entityType))} Kept refuses if the data was changed since in a way this would lose.`
+    ? `${actionLabel(revertTarget.action)}${revertTarget.summary ? `: ${summaryOf(revertTarget)}` : ""}. ${revertEffect(revertTarget.action, entityLabel(revertTarget.entityType))} Kept refuses if the data was changed since in a way this would lose.`
     : ""}
   action={actionUrl("revert")}
   fields={{ entryId: revertTarget?.id ?? "" }}
-  confirmLabel="Revert"
-  successMessage="Change reverted"
+  confirmLabel="Undo change"
+  successMessage="Change undone"
 />
 
 <ConfirmActionDialog
   bind:open={selectedOpen}
-  title="Revert {plural(chosen.length, 'change', 'changes')}?"
+  title="Undo {plural(chosen.length, 'change', 'changes')}?"
   description="Each change is undone on its own, newest first: what was created is deleted, what was deleted is restored, edited fields go back to their earlier values. Kept stops at the first one it cannot undo and tells you why."
   action={actionUrl("revertSelected")}
-  confirmLabel="Revert selected"
-  successMessage="Changes reverted"
+  confirmLabel="Undo selected"
+  successMessage="Changes undone"
 >
   {#each chosen as id (id)}
     <input type="hidden" name="entryId" value={id} />
@@ -590,11 +633,11 @@
 
 <ConfirmActionDialog
   bind:open={allOpen}
-  title="Revert all changes of this connection?"
+  title="Undo all changes of this connection?"
   description="Every change {tokenLabel ??
-    'it'} made that can still be undone is reverted, newest first, up to {data.revertAllLimit} at a time. Created records are deleted, deleted ones restored, edited fields set back. Kept stops at the first change it cannot undo and tells you why."
+    'it'} made that can still be undone is undone, newest first, up to {data.revertAllLimit} at a time. Created records are deleted, deleted ones restored, edited fields set back. Kept stops at the first change it cannot undo and tells you why."
   action={actionUrl("revertAll")}
   fields={{ tokenId: data.filters.token ?? "" }}
-  confirmLabel="Revert all"
-  successMessage="Changes reverted"
+  confirmLabel="Undo all"
+  successMessage="Changes undone"
 />

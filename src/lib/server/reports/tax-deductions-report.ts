@@ -29,7 +29,7 @@ export async function taxDeductionsReport(
 
   if (summary.totals.length === 0) {
     content.push({
-      text: "No deductible transactions for this year.",
+      text: "No deductible payments for this year.",
       italics: true,
       margin: [0, 10, 0, 0],
     });
@@ -84,7 +84,7 @@ export async function taxDeductionsReport(
   }
   if (summary.excluded.length > 0) {
     content.push({
-      text: `${summary.excluded.length} transaction(s) are excluded from these totals.`,
+      text: `${summary.excluded.length} payment(s) are excluded from these totals.`,
       italics: true,
       margin: [0, 10, 0, 0],
     });

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount, tick } from "svelte";
   import { enhance } from "$app/forms";
   import { refreshAll } from "$app/navigation";
   import {
@@ -6,9 +7,13 @@
     startRegistration,
   } from "@simplewebauthn/browser";
   import { toast } from "svelte-sonner";
+  import EllipsisIcon from "@lucide/svelte/icons/ellipsis";
   import KeyRoundIcon from "@lucide/svelte/icons/key-round";
+  import PencilIcon from "@lucide/svelte/icons/pencil";
   import Trash2Icon from "@lucide/svelte/icons/trash-2";
   import * as Card from "$lib/components/ui/card/index.js";
+  import * as Dialog from "$lib/components/ui/dialog/index.js";
+  import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
   import * as Field from "$lib/components/ui/field/index.js";
   import * as InputOTP from "$lib/components/ui/input-otp/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
@@ -17,7 +22,15 @@
   import { Spinner } from "$lib/components/ui/spinner/index.js";
   import FormAlert from "$lib/components/app/form-alert.svelte";
   import CopyButton from "$lib/components/app/copy-button.svelte";
-  import { fieldErrors, formError, hasError } from "$lib/form-errors";
+  import PageHeader from "$lib/components/app/page-header.svelte";
+  import ConfirmActionDialog from "$lib/components/ConfirmActionDialog.svelte";
+  import {
+    fieldErrors,
+    formError,
+    hasError,
+    type FormErrors,
+  } from "$lib/form-errors";
+  import { submitHandler } from "$lib/form-submit";
   import type { PageProps } from "./$types";
 
   let { data, form }: PageProps = $props();
@@ -29,8 +42,49 @@
   let passkeyName = $state("");
   let passkeyBusy = $state(false);
   let passkeyError = $state<string | undefined>();
-  const passkeysSupported =
-    typeof window !== "undefined" && !!window.PublicKeyCredential;
+  let passkeysSupported = $state(true);
+  onMount(() => (passkeysSupported = !!window.PublicKeyCredential));
+
+  type Passkey = (typeof data.passkeys)[number];
+  let totpOpen = $state(false);
+  let passkeyOpen = $state(false);
+  let renameTarget = $state<Passkey | null>(null);
+  let renameOpen = $state(false);
+  let renamePending = $state(false);
+  let renameErrors = $state<NonNullable<FormErrors>>({});
+  let removeTarget = $state<Passkey | null>(null);
+  let removeOpen = $state(false);
+
+  async function focus(id: string) {
+    await tick();
+    document.getElementById(id)?.focus();
+  }
+
+  async function openTotp() {
+    totpOpen = true;
+    await focus(data.status.totpEnabled ? "regen-password" : "start-password");
+  }
+
+  async function openPasskey() {
+    passkeyOpen = true;
+    await focus(data.reauthed ? "passkey-name" : "stepup-password");
+  }
+
+  function startRename(passkey: Passkey) {
+    renameErrors = {};
+    renameTarget = passkey;
+    renameOpen = true;
+  }
+
+  function startRemove(passkey: Passkey) {
+    if (!data.reauthed) {
+      toast.info("Confirm it is you first, then remove the passkey.");
+      void openPasskey();
+      return;
+    }
+    removeTarget = passkey;
+    removeOpen = true;
+  }
 
   const errorsFor = (action: string) =>
     lastAction === action && form && "errors" in form ? form.errors : undefined;
@@ -52,6 +106,7 @@
           const codes = result.data?.recoveryCodes;
           if (Array.isArray(codes)) shownCodes = codes as string[];
           confirmCode = "";
+          if (action !== "stepUp") totpOpen = false;
           if (done) toast.success(done);
         } else if (result.type === "error") {
           toast.error("Something went wrong. Please try again.");
@@ -59,6 +114,9 @@
       };
     };
   }
+
+  // The "turn off" button posts the same form, so its errors are kept under it too.
+  const totpErrors = $derived(errorsFor("regenerateRecoveryCodes"));
 
   const passkeyOnly = $derived(
     !data.status.totpEnabled && data.status.passkeyCount > 0,
@@ -130,6 +188,7 @@
         throw new Error(body?.message ?? "The passkey could not be verified.");
       }
       passkeyName = "";
+      passkeyOpen = false;
       toast.success("Passkey added.");
       await refreshAll();
     } catch (err) {
@@ -149,23 +208,27 @@
   <title>Security · Kept</title>
 </svelte:head>
 
-<h1 class="mb-6 text-2xl font-semibold tracking-tight md:text-3xl">Security</h1>
+<PageHeader
+  title="Security"
+  description="Add a second check when you sign in."
+  class="mb-6"
+/>
 
-<div class="grid max-w-xl gap-6">
+<div class="grid gap-4">
   {#if shownCodes}
-    <Card.Root>
+    <Card.Root class="border-primary/40">
       <Card.Header>
-        <Card.Title>Recovery codes</Card.Title>
+        <Card.Title>Save your recovery codes</Card.Title>
         <Card.Description>
-          Store these somewhere safe. Each code works once and they are shown
-          only now.
+          They get you in if you lose your phone. Each works once, and they are
+          shown only now.
         </Card.Description>
       </Card.Header>
       <Card.Content class="flex flex-col gap-4">
         <ul class="grid grid-cols-2 gap-2 font-mono text-sm">
           {#each shownCodes as code (code)}<li>{code}</li>{/each}
         </ul>
-        <div class="flex gap-2">
+        <div class="flex flex-wrap gap-2">
           <CopyButton value={shownCodes.join("\n")} label="Copy codes" />
           <Button variant="outline" onclick={() => (shownCodes = null)}>
             I have saved them
@@ -177,90 +240,35 @@
 
   <Card.Root>
     <Card.Header>
-      <Card.Title class="flex items-center gap-2">
+      <Card.Title class="flex flex-wrap items-center gap-2">
         Authenticator app
         <Badge variant={data.status.totpEnabled ? "default" : "secondary"}>
           {data.status.totpEnabled ? "On" : "Off"}
         </Badge>
       </Card.Title>
       <Card.Description>
-        Ask for a 6-digit code from an authenticator app after your password.
+        {#if data.status.totpEnabled}
+          {data.status.recoveryCodesRemaining}
+          {data.status.recoveryCodesRemaining === 1
+            ? "recovery code"
+            : "recovery codes"} left.
+          {#if data.status.recoveryCodesRemaining <= 2}
+            <span class="text-destructive">Make new ones soon.</span>
+          {/if}
+        {:else}
+          A code from your phone, asked after your password.
+        {/if}
       </Card.Description>
+      {#if !totpOpen && !data.enrolment}
+        <Card.Action class="self-center">
+          <Button variant="outline" onclick={openTotp}>
+            {data.status.totpEnabled ? "Manage" : "Set up"}
+          </Button>
+        </Card.Action>
+      {/if}
     </Card.Header>
-    <Card.Content class="flex flex-col gap-4">
-      {#if data.status.totpEnabled}
-        <p class="text-muted-foreground text-sm">
-          {data.status.recoveryCodesRemaining} recovery codes left.
-        </p>
-        <form
-          method="POST"
-          action="?/regenerateRecoveryCodes"
-          class="flex flex-col gap-3"
-          use:enhance={submit("regenerateRecoveryCodes")}
-        >
-          <FormAlert
-            message={formError(errorsFor("regenerateRecoveryCodes"))}
-          />
-          <Field.Group>
-            <Field.Field>
-              <Field.Label for="regen-password">Password</Field.Label>
-              <Input
-                id="regen-password"
-                name="password"
-                type="password"
-                autocomplete="current-password"
-                required
-                aria-invalid={hasError(
-                  errorsFor("regenerateRecoveryCodes"),
-                  "password",
-                )}
-              />
-              <Field.Error
-                errors={fieldErrors(
-                  errorsFor("regenerateRecoveryCodes"),
-                  "password",
-                )}
-              />
-            </Field.Field>
-            <Field.Field>
-              <Field.Label for="regen-code">Authenticator code</Field.Label>
-              <Input
-                id="regen-code"
-                name="code"
-                inputmode="numeric"
-                autocomplete="one-time-code"
-                required
-                aria-invalid={hasError(
-                  errorsFor("regenerateRecoveryCodes"),
-                  "code",
-                )}
-              />
-              <Field.Error
-                errors={fieldErrors(
-                  errorsFor("regenerateRecoveryCodes"),
-                  "code",
-                )}
-              />
-            </Field.Field>
-          </Field.Group>
-          <div class="flex flex-wrap gap-2">
-            <Button type="submit" variant="outline" disabled={pending !== null}>
-              {#if pending === "regenerateRecoveryCodes"}<Spinner />{/if}
-              Regenerate recovery codes
-            </Button>
-            <Button
-              type="submit"
-              variant="destructive"
-              formaction="?/disableTotp"
-              disabled={pending !== null}
-              onclick={() => (lastAction = "disableTotp")}
-            >
-              Disable
-            </Button>
-          </div>
-          <FormAlert message={formError(errorsFor("disableTotp"))} />
-        </form>
-      {:else if data.enrolment}
+    {#if data.enrolment}
+      <Card.Content class="flex flex-col gap-4">
         <div class="flex flex-col items-center gap-3">
           <img
             src={data.enrolment.qr}
@@ -270,7 +278,7 @@
             class="rounded-md bg-white"
           />
           <p class="text-muted-foreground text-sm">
-            Or enter this key manually:
+            Scan it, or type this key into the app:
           </p>
           <code class="bg-muted rounded px-2 py-1 text-sm break-all">
             {data.enrolment.secret}
@@ -280,7 +288,7 @@
           method="POST"
           action="?/confirmTotp"
           class="flex flex-col gap-3"
-          use:enhance={submit("confirmTotp", "Authenticator app enabled.")}
+          use:enhance={submit("confirmTotp", "Authenticator app is on.")}
         >
           <FormAlert message={formError(errorsFor("confirmTotp"))} />
           <Field.Field>
@@ -298,9 +306,7 @@
             />
           </Field.Field>
           <Field.Field>
-            <Field.Label for="confirm-code">
-              Enter the current code to finish
-            </Field.Label>
+            <Field.Label for="confirm-code">Code from the app</Field.Label>
             <InputOTP.Root
               id="confirm-code"
               maxlength={6}
@@ -321,17 +327,17 @@
               errors={fieldErrors(errorsFor("confirmTotp"), "code")}
             />
           </Field.Field>
-          <div class="flex gap-2">
+          <div class="flex flex-wrap gap-2">
             <Button
               type="submit"
               disabled={pending !== null || confirmCode.length < 6}
             >
               {#if pending === "confirmTotp"}<Spinner />{/if}
-              Enable
+              Turn on
             </Button>
             <Button
               type="submit"
-              variant="outline"
+              variant="ghost"
               formaction="?/cancelTotp"
               formnovalidate
               disabled={pending !== null}
@@ -340,7 +346,67 @@
             </Button>
           </div>
         </form>
-      {:else}
+      </Card.Content>
+    {:else if totpOpen && data.status.totpEnabled}
+      <Card.Content>
+        <form
+          method="POST"
+          action="?/regenerateRecoveryCodes"
+          class="flex flex-col gap-3"
+          use:enhance={submit("regenerateRecoveryCodes")}
+        >
+          <FormAlert message={formError(totpErrors)} />
+          <Field.Group>
+            <Field.Field>
+              <Field.Label for="regen-password">Password</Field.Label>
+              <Input
+                id="regen-password"
+                name="password"
+                type="password"
+                autocomplete="current-password"
+                required
+                aria-invalid={hasError(totpErrors, "password")}
+              />
+              <Field.Error errors={fieldErrors(totpErrors, "password")} />
+            </Field.Field>
+            <Field.Field>
+              <Field.Label for="regen-code">Code from the app</Field.Label>
+              <Input
+                id="regen-code"
+                name="code"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                required
+                aria-invalid={hasError(totpErrors, "code")}
+              />
+              <Field.Error errors={fieldErrors(totpErrors, "code")} />
+            </Field.Field>
+          </Field.Group>
+          <div class="flex flex-wrap gap-2">
+            <Button type="submit" variant="outline" disabled={pending !== null}>
+              {#if pending === "regenerateRecoveryCodes"}<Spinner />{/if}
+              New recovery codes
+            </Button>
+            <Button
+              type="submit"
+              variant="destructive"
+              formaction="?/disableTotp"
+              disabled={pending !== null}
+            >
+              Turn off
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onclick={() => (totpOpen = false)}
+            >
+              Cancel
+            </Button>
+          </div>
+        </form>
+      </Card.Content>
+    {:else if totpOpen}
+      <Card.Content>
         <form
           method="POST"
           action="?/startTotp"
@@ -362,181 +428,250 @@
               errors={fieldErrors(errorsFor("startTotp"), "password")}
             />
           </Field.Field>
-          <Button type="submit" class="self-start" disabled={pending !== null}>
-            Set up authenticator app
-          </Button>
+          <div class="flex flex-wrap gap-2">
+            <Button type="submit" disabled={pending !== null}>
+              {#if pending === "startTotp"}<Spinner />{/if}
+              Continue
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onclick={() => (totpOpen = false)}
+            >
+              Cancel
+            </Button>
+          </div>
         </form>
-      {/if}
-    </Card.Content>
+      </Card.Content>
+    {/if}
   </Card.Root>
 
   <Card.Root>
     <Card.Header>
-      <Card.Title class="flex items-center gap-2">
-        Passkeys
-        <Badge variant={data.passkeys.length > 0 ? "default" : "secondary"}>
-          {data.passkeys.length}
-        </Badge>
-      </Card.Title>
+      <Card.Title>Passkeys</Card.Title>
       <Card.Description>
-        Passkeys can be used instead of a password, or as the second step after
-        it.
+        Sign in with your fingerprint, face or a security key.
       </Card.Description>
+      {#if !passkeyOpen && passkeysSupported}
+        <Card.Action class="self-center">
+          <Button variant="outline" onclick={openPasskey}>Add passkey</Button>
+        </Card.Action>
+      {/if}
     </Card.Header>
-    <Card.Content class="flex flex-col gap-4">
-      <ul class="grid gap-3">
-        {#each data.passkeys as passkey (passkey.id)}
-          <li class="flex items-end gap-2">
-            <form
-              method="POST"
-              action="?/renamePasskey"
-              class="flex min-w-0 flex-1 items-end gap-2"
-              use:enhance={submit("renamePasskey", "Passkey renamed.")}
-            >
-              <input type="hidden" name="id" value={passkey.id} />
-              <Field.Field class="min-w-0 flex-1">
-                <Field.Label for={`pk-${passkey.id}`}>
-                  <KeyRoundIcon class="size-4" />
-                  Name
-                </Field.Label>
-                <Input
-                  id={`pk-${passkey.id}`}
-                  name="name"
-                  value={passkey.name}
-                  maxlength={64}
-                  required
+    {#if data.passkeys.length > 0 || passkeyOpen || !passkeysSupported}
+      <Card.Content class="flex flex-col gap-4">
+        {#if data.passkeys.length > 0}
+          <ul class="divide-y rounded-md border">
+            {#each data.passkeys as passkey (passkey.id)}
+              <li class="flex min-h-11 items-center gap-3 py-1 ps-3 pe-1">
+                <KeyRoundIcon
+                  class="text-muted-foreground size-4 shrink-0"
+                  aria-hidden="true"
                 />
-              </Field.Field>
-              <Button
-                type="submit"
-                variant="outline"
-                disabled={pending !== null}
-              >
-                Rename
-              </Button>
-            </form>
-            <form
-              method="POST"
-              action="?/deletePasskey"
-              use:enhance={submit("deletePasskey", "Passkey removed.")}
-            >
-              <input type="hidden" name="id" value={passkey.id} />
-              <Button
-                type="submit"
-                variant="ghost"
-                size="icon"
-                class="text-destructive hover:text-destructive"
-                aria-label={`Delete ${passkey.name}`}
-                disabled={pending !== null}
-              >
-                <Trash2Icon />
-              </Button>
-            </form>
-          </li>
-        {/each}
-      </ul>
-      <FormAlert
-        message={formError(errorsFor("renamePasskey")) ??
-          formError(errorsFor("deletePasskey"))}
-      />
-      {#if !data.reauthed}
-        <form
-          method="POST"
-          action="?/stepUp"
-          class="flex flex-col gap-3"
-          use:enhance={submit(
-            "stepUp",
-            "Confirmed. You can change passkeys for 5 minutes.",
-          )}
-        >
+                <span class="min-w-0 flex-1 truncate text-sm">
+                  {passkey.name}
+                </span>
+                <DropdownMenu.Root>
+                  <DropdownMenu.Trigger>
+                    {#snippet child({ props })}
+                      <Button
+                        {...props}
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Actions for {passkey.name}"
+                      >
+                        <EllipsisIcon />
+                      </Button>
+                    {/snippet}
+                  </DropdownMenu.Trigger>
+                  <DropdownMenu.Content align="end">
+                    <DropdownMenu.Item onSelect={() => startRename(passkey)}>
+                      <PencilIcon /> Rename
+                    </DropdownMenu.Item>
+                    <DropdownMenu.Item
+                      variant="destructive"
+                      onSelect={() => startRemove(passkey)}
+                    >
+                      <Trash2Icon /> Remove
+                    </DropdownMenu.Item>
+                  </DropdownMenu.Content>
+                </DropdownMenu.Root>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+
+        {#if !passkeysSupported}
           <p class="text-muted-foreground text-sm">
-            Confirm it is you to add or remove passkeys.
+            This browser does not support passkeys, or the page is not served
+            over HTTPS.
           </p>
-          <FormAlert message={formError(errorsFor("stepUp"))} />
-          <Field.Group>
-            <Field.Field>
-              <Field.Label for="stepup-password">Password</Field.Label>
-              <Input
-                id="stepup-password"
-                name="password"
-                type="password"
-                autocomplete="current-password"
-                required
-                bind:value={stepUpPassword}
-                aria-invalid={hasError(errorsFor("stepUp"), "password")}
-              />
-              <Field.Error
-                errors={fieldErrors(errorsFor("stepUp"), "password")}
-              />
-            </Field.Field>
-            {#if data.status.totpEnabled}
+        {/if}
+
+        {#if passkeyOpen && !data.reauthed}
+          <form
+            method="POST"
+            action="?/stepUp"
+            class="flex flex-col gap-3"
+            use:enhance={submit(
+              "stepUp",
+              "Confirmed. You can change passkeys for 5 minutes.",
+            )}
+          >
+            <p class="text-muted-foreground text-sm">
+              First confirm it is you.
+            </p>
+            <FormAlert message={formError(errorsFor("stepUp"))} />
+            <Field.Group>
               <Field.Field>
-                <Field.Label for="stepup-code">Authenticator code</Field.Label>
+                <Field.Label for="stepup-password">Password</Field.Label>
                 <Input
-                  id="stepup-code"
-                  name="code"
-                  inputmode="numeric"
-                  autocomplete="one-time-code"
+                  id="stepup-password"
+                  name="password"
+                  type="password"
+                  autocomplete="current-password"
                   required
-                  aria-invalid={hasError(errorsFor("stepUp"), "code")}
+                  bind:value={stepUpPassword}
+                  aria-invalid={hasError(errorsFor("stepUp"), "password")}
                 />
                 <Field.Error
-                  errors={fieldErrors(errorsFor("stepUp"), "code")}
+                  errors={fieldErrors(errorsFor("stepUp"), "password")}
                 />
               </Field.Field>
-            {/if}
-          </Field.Group>
-          <FormAlert message={passkeyError} />
-          {#if passkeyOnly}
-            <Button
-              type="button"
-              class="self-start"
-              disabled={passkeyBusy || stepUpPassword.length === 0}
-              onclick={confirmWithPasskey}
-            >
-              {#if passkeyBusy}<Spinner />{/if}
-              Confirm with passkey
-            </Button>
-          {:else}
-            <Button
-              type="submit"
-              class="self-start"
-              disabled={pending !== null}
-            >
-              {#if pending === "stepUp"}<Spinner />{/if}
-              Confirm
-            </Button>
-          {/if}
-        </form>
-      {/if}
-      {#if passkeysSupported}
-        <div class="flex flex-col gap-3">
-          <FormAlert message={passkeyError} />
-          <Field.Field>
-            <Field.Label for="passkey-name">New passkey name</Field.Label>
-            <Input
-              id="passkey-name"
-              bind:value={passkeyName}
-              placeholder="e.g. Laptop"
-              maxlength={64}
-            />
-          </Field.Field>
-          <Button
-            type="button"
-            class="self-start"
-            disabled={passkeyBusy || !data.reauthed}
-            onclick={addPasskey}
+              {#if data.status.totpEnabled}
+                <Field.Field>
+                  <Field.Label for="stepup-code">Code from the app</Field.Label>
+                  <Input
+                    id="stepup-code"
+                    name="code"
+                    inputmode="numeric"
+                    autocomplete="one-time-code"
+                    required
+                    aria-invalid={hasError(errorsFor("stepUp"), "code")}
+                  />
+                  <Field.Error
+                    errors={fieldErrors(errorsFor("stepUp"), "code")}
+                  />
+                </Field.Field>
+              {/if}
+            </Field.Group>
+            <FormAlert message={passkeyError} />
+            <div class="flex flex-wrap gap-2">
+              {#if passkeyOnly}
+                <Button
+                  type="button"
+                  disabled={passkeyBusy || stepUpPassword.length === 0}
+                  onclick={confirmWithPasskey}
+                >
+                  {#if passkeyBusy}<Spinner />{/if}
+                  Confirm with passkey
+                </Button>
+              {:else}
+                <Button type="submit" disabled={pending !== null}>
+                  {#if pending === "stepUp"}<Spinner />{/if}
+                  Confirm
+                </Button>
+              {/if}
+              <Button
+                type="button"
+                variant="ghost"
+                onclick={() => (passkeyOpen = false)}
+              >
+                Cancel
+              </Button>
+            </div>
+          </form>
+        {:else if passkeyOpen && passkeysSupported}
+          <form
+            class="flex flex-col gap-3"
+            onsubmit={(e) => {
+              e.preventDefault();
+              void addPasskey();
+            }}
           >
-            {#if passkeyBusy}<Spinner />{/if}
-            Add passkey
-          </Button>
-        </div>
-      {:else}
-        <p class="text-muted-foreground text-sm">
-          This browser does not support passkeys, or the page is not served over
-          HTTPS.
-        </p>
-      {/if}
-    </Card.Content>
+            <FormAlert message={passkeyError} />
+            <Field.Field>
+              <Field.Label for="passkey-name">Name</Field.Label>
+              <Input
+                id="passkey-name"
+                bind:value={passkeyName}
+                placeholder="e.g. Laptop"
+                maxlength={64}
+              />
+            </Field.Field>
+            <div class="flex flex-wrap gap-2">
+              <Button type="submit" disabled={passkeyBusy}>
+                {#if passkeyBusy}<Spinner />{/if}
+                Add passkey
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                onclick={() => (passkeyOpen = false)}
+              >
+                Cancel
+              </Button>
+            </div>
+          </form>
+        {/if}
+      </Card.Content>
+    {/if}
   </Card.Root>
 </div>
+
+<Dialog.Root bind:open={renameOpen}>
+  <Dialog.Content class="sm:max-w-md">
+    <Dialog.Header>
+      <Dialog.Title>Rename passkey</Dialog.Title>
+    </Dialog.Header>
+    <form
+      method="POST"
+      action="?/renamePasskey"
+      class="grid gap-4"
+      use:enhance={submitHandler({
+        setPending: (v) => (renamePending = v),
+        setErrors: (e) => (renameErrors = e),
+        knownFields: ["name"],
+        successMessage: "Passkey renamed.",
+        onSuccess: () => (renameOpen = false),
+      })}
+    >
+      <FormAlert message={formError(renameErrors)} />
+      <input type="hidden" name="id" value={renameTarget?.id ?? ""} />
+      <Field.Field>
+        <Field.Label for="passkey-rename">Name</Field.Label>
+        <Input
+          id="passkey-rename"
+          name="name"
+          required
+          maxlength={64}
+          value={renameTarget?.name ?? ""}
+          aria-invalid={hasError(renameErrors, "name")}
+        />
+        <Field.Error errors={fieldErrors(renameErrors, "name")} />
+      </Field.Field>
+      <Dialog.Footer>
+        <Button
+          type="button"
+          variant="outline"
+          onclick={() => (renameOpen = false)}
+        >
+          Cancel
+        </Button>
+        <Button type="submit" disabled={renamePending}>
+          {#if renamePending}<Spinner />Saving…{:else}Save changes{/if}
+        </Button>
+      </Dialog.Footer>
+    </form>
+  </Dialog.Content>
+</Dialog.Root>
+
+<ConfirmActionDialog
+  bind:open={removeOpen}
+  title={`Remove "${removeTarget?.name ?? ""}"?`}
+  description="You can no longer sign in with this passkey. Your other devices are signed out."
+  action="?/deletePasskey"
+  fields={{ id: removeTarget?.id ?? "" }}
+  confirmLabel="Remove passkey"
+  successMessage="Passkey removed."
+/>

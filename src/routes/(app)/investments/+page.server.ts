@@ -20,6 +20,7 @@ import {
   updateSecurity,
 } from "$lib/server/investments";
 import { localToday } from "$lib/server/ledger";
+import { listAccounts } from "$lib/server/ledger/accounts";
 import { ledgerFailure, orNotFoundAsync } from "$lib/server/ledger/http";
 import { idFormSchema, idSchema } from "$lib/server/ledger/schemas";
 import type { Actions, PageServerLoad } from "./$types";
@@ -51,9 +52,18 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   const securityId = query.data.prices ?? null;
   const all = query.data.all === "1";
   const settings = await getMarketDataSettings(user.id);
+  const overview = await investmentsOverview(user.id, localToday());
+  const holding = new Set(
+    overview.securities.flatMap((s) => s.positions.map((p) => p.accountId)),
+  );
   return {
-    overview: await investmentsOverview(user.id, localToday()),
+    overview,
     securities: await listSecurities(user.id),
+    tradeAccounts: (await listAccounts(user.id))
+      .filter(
+        (a) => !a.archived && (a.type === "investment" || holding.has(a.id)),
+      )
+      .map((a) => ({ id: a.id, name: a.name, currency: a.currency })),
     marketData: {
       enabled: settings.enabled,
       canLookup: settings.enabled && getQuoteProvider() !== null,

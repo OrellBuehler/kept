@@ -69,7 +69,6 @@
   <Card.Root>
     <Card.Header>
       <Card.Title class="text-xl">Log in</Card.Title>
-      <Card.Description>Sign in to your Kept account.</Card.Description>
     </Card.Header>
     <Card.Content>
       <form

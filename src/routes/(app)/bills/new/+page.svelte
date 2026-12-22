@@ -1,11 +1,11 @@
 <script lang="ts">
   import { page } from "$app/state";
   import { resolve } from "$app/paths";
-  import ArrowLeftIcon from "@lucide/svelte/icons/arrow-left";
   import CircleCheckIcon from "@lucide/svelte/icons/circle-check";
   import InfoIcon from "@lucide/svelte/icons/info";
   import PencilLineIcon from "@lucide/svelte/icons/pencil-line";
   import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert";
+  import PageHeader from "$lib/components/app/page-header.svelte";
   import * as Alert from "$lib/components/ui/alert";
   import * as Card from "$lib/components/ui/card";
   import { Button } from "$lib/components/ui/button";
@@ -45,41 +45,26 @@
   <title>Add bill · Kept</title>
 </svelte:head>
 
-<div class="mx-auto grid w-full max-w-2xl gap-6">
-  <div class="grid gap-1">
-    <a
-      href={resolve("/(app)/bills")}
-      class="text-muted-foreground hover:text-foreground flex w-fit items-center gap-1 text-sm"
-    >
-      <ArrowLeftIcon class="size-4" /> Bills
-    </a>
-    <h1 class="text-2xl font-semibold tracking-tight md:text-3xl">Add bill</h1>
-  </div>
+<div class="grid w-full max-w-2xl grid-cols-[minmax(0,1fr)] gap-6">
+  <PageHeader
+    title="Add bill"
+    back={{ href: resolve("/(app)/bills"), label: "Bills" }}
+  />
 
   {#if !showForm}
-    <Card.Root>
-      <Card.Header>
-        <Card.Title>Upload the bill</Card.Title>
-        <Card.Description>
-          Kept reads the QR code of a Swiss QR-bill and fills the form for you.
-          Nothing is saved until you check the values and press Save.
-        </Card.Description>
-      </Card.Header>
-      <Card.Content class="grid gap-4">
-        <DocumentUpload action="?/upload" />
-        <p class="text-muted-foreground text-xs">
-          eBill: download the invoice PDF in your e-banking and upload it here.
-        </p>
-        <div class="flex items-center gap-3">
-          <div class="bg-border h-px flex-1"></div>
-          <span class="text-muted-foreground text-xs">or</span>
-          <div class="bg-border h-px flex-1"></div>
-        </div>
-        <Button variant="outline" onclick={() => (manual = true)}>
-          <PencilLineIcon /> Enter manually
-        </Button>
-      </Card.Content>
-    </Card.Root>
+    <DocumentUpload
+      action="?/upload"
+      title="Upload the bill as a PDF"
+      hint="Drop it here or tap to choose, up to 20 MB"
+    />
+    <p class="text-muted-foreground text-sm">
+      Kept fills in the form from the PDF; a QR code reads best. Nothing is
+      saved until you check it. For eBill, download the PDF in your e-banking
+      first.
+    </p>
+    <Button variant="ghost" class="w-fit" onclick={() => (manual = true)}>
+      <PencilLineIcon /> Add by hand
+    </Button>
   {:else}
     {#if source === "qr"}
       <Alert.Root
@@ -106,8 +91,8 @@
         <InfoIcon />
         <Alert.Title>Nothing could be read</Alert.Title>
         <Alert.Description>
-          The PDF has no QR code or recognisable text. Enter the details
-          yourself; the PDF is kept with the bill.
+          The PDF has no QR code or readable text. Type in the details; the PDF
+          is kept with the bill.
         </Alert.Description>
       </Alert.Root>
     {/if}
@@ -141,8 +126,7 @@
     </Card.Root>
     {#if data.documentId}
       <p class="text-muted-foreground text-xs">
-        The uploaded PDF is attached when you save. A preview is available on
-        the bill's page.
+        The PDF is saved with the bill.
       </p>
     {/if}
   {/if}

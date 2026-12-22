@@ -310,7 +310,11 @@ async function assertInstitutionOwned(
       .limit(1),
   );
   if (!found) {
-    throw new LedgerError("invalid", "Unknown institution.", "institutionId");
+    throw new LedgerError(
+      "invalid",
+      "Unknown bank or provider.",
+      "institutionId",
+    );
   }
 }
 
@@ -581,7 +585,7 @@ async function updateAccountInTx(
     if (used) {
       throw new LedgerError(
         "conflict",
-        "The currency cannot change while the account has transactions, balances, trades, portfolio values or an opening balance. Set the opening balance to zero first.",
+        "The currency cannot change while the account has payments, balances, trades, portfolio values or an opening balance. Set the opening balance to zero first.",
         "currency",
       );
     }
@@ -608,7 +612,7 @@ async function updateAccountInTx(
   ) {
     throw new LedgerError(
       "invalid",
-      "Turning this off deletes the transactions Kept created from transfers. Confirm to continue.",
+      "Turning this off deletes the payments Kept created from transfers. Confirm to continue.",
       "fillFromTransfers",
     );
   }
@@ -632,7 +636,7 @@ async function updateAccountInTx(
     if (hasStatements) {
       throw new LedgerError(
         "invalid",
-        "This account has imported statement transactions, which already contain the trades. Turning this on would count them twice.",
+        "This account has imported statement payments, which already contain the trades. Turning this on would count them twice.",
         "tradesMoveCash",
       );
     }

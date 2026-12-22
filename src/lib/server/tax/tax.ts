@@ -101,6 +101,7 @@ export interface TaxYearSummary {
   balance: TaxBalance;
   discrepancies: number;
   reconciled: boolean;
+  hasStatement: boolean;
 }
 
 /** Wider than the matching tolerance: a hint, not a decision. */
@@ -660,6 +661,7 @@ async function listTaxYearsSnapshot(userId: string): Promise<TaxYearSummary[]> {
       balance: rec.balance,
       discrepancies,
       reconciled: rec.reconciled,
+      hasStatement: rec.rows.some((r) => r.office !== null),
     });
   }
   return out;

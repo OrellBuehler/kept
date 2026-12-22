@@ -1,8 +1,7 @@
 <script lang="ts">
   import { enhance } from "$app/forms";
-  import Trash2Icon from "@lucide/svelte/icons/trash-2";
+  import UnlinkIcon from "@lucide/svelte/icons/unlink";
   import Amount from "$lib/components/Amount.svelte";
-  import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
   import { Spinner } from "$lib/components/ui/spinner";
   import type { FormErrors } from "$lib/form-errors";
@@ -24,45 +23,43 @@
   const messages = $derived(Object.values(errors).flat());
 </script>
 
-<li class="grid gap-1 p-4">
-  <div class="flex items-start justify-between gap-3">
-    <div class="grid min-w-0 gap-0.5 text-sm">
-      <span class="font-medium break-words">
-        {tx.counterpartyName ?? tx.description ?? "Transaction"}
-      </span>
-      <span class="text-muted-foreground truncate text-xs">
-        {tx.accountName} · {prefs.date(tx.bookingDate)}
-      </span>
-      <span>
-        <Badge variant={allocation.origin === "auto" ? "secondary" : "outline"}>
-          {allocation.origin === "auto" ? "auto" : "manual"}
-        </Badge>
+<li class="grid gap-1 p-3">
+  <div class="flex items-center gap-1">
+    <div class="grid min-w-0 flex-1 gap-0.5">
+      <div class="flex items-start justify-between gap-2 text-sm">
+        <span class="min-w-0 font-medium break-words">
+          {tx.counterpartyName ?? tx.description ?? "Payment"}
+        </span>
+        <Amount value={allocation.amount} {currency} class="font-semibold" />
+      </div>
+      <span class="text-muted-foreground text-xs">
+        {prefs.date(tx.bookingDate)} · {tx.accountName}
+        {#if allocation.amount < 0}· refund{/if}
+        {#if allocation.origin === "auto"}· linked automatically{/if}
       </span>
     </div>
-    <div class="flex shrink-0 items-center gap-1">
-      <Amount value={allocation.amount} {currency} flow class="font-semibold" />
-      <form
-        method="POST"
-        action="?/removeAllocation"
-        use:enhance={submitHandler({
-          setPending: (v) => (pending = v),
-          setErrors: (e) => (errors = e),
-          knownFields: [],
-          successMessage: "Payment removed",
-        })}
+    <form
+      method="POST"
+      action="?/removeAllocation"
+      use:enhance={submitHandler({
+        setPending: (v) => (pending = v),
+        setErrors: (e) => (errors = e),
+        knownFields: [],
+        successMessage: "Payment unlinked",
+      })}
+    >
+      <input type="hidden" name="allocationId" value={allocation.id} />
+      <Button
+        type="submit"
+        variant="ghost"
+        size="icon"
+        aria-label="Unlink this payment from the bill"
+        title="Unlink payment"
+        disabled={pending}
       >
-        <input type="hidden" name="allocationId" value={allocation.id} />
-        <Button
-          type="submit"
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Remove this payment from the bill"
-          disabled={pending}
-        >
-          {#if pending}<Spinner />{:else}<Trash2Icon />{/if}
-        </Button>
-      </form>
-    </div>
+        {#if pending}<Spinner />{:else}<UnlinkIcon />{/if}
+      </Button>
+    </form>
   </div>
   {#if messages.length}
     <p class="text-destructive text-sm" role="alert">{messages.join(" ")}</p>

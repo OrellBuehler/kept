@@ -9,11 +9,11 @@ import type { Minor } from "$lib/money";
 import { formatReference } from "$lib/references";
 
 export const STATUS_LABELS: Record<BillStatusName, string> = {
-  open: "Open",
+  open: "Still to pay",
   partially_paid: "Partially paid",
   paid: "Paid",
   overpaid: "Overpaid",
-  credit_due: "Credit due",
+  credit_due: "Waiting for refund",
   cancelled: "Cancelled",
 };
 
@@ -166,7 +166,7 @@ const PDF_KEYS = [
  * Overlays the values read from a PDF onto the stored bill for review.
  * Only fields the PDF actually yielded replace stored ones; kind is never
  * changed, and currency only from a QR code (the text fallback defaults it)
- * and only while no payments are matched.
+ * and only while no payments are linked.
  */
 export function mergeRereadDraft(
   base: BillFormValues,

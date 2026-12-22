@@ -650,7 +650,7 @@ describe("syncConnection", () => {
     expect(await linkOf(71)).toMatchObject({
       status: "failed",
       billId: null,
-      error: "No creditor name or IBAN was found in the document.",
+      error: "No sender name or IBAN was found in the document.",
     });
     expect(await getDB().select().from(documents)).toHaveLength(0);
     // A failed document is not retried until it changes.

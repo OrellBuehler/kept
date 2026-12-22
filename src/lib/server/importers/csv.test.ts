@@ -265,8 +265,8 @@ describe("amount modes", () => {
       ["2024-01-02", "", ""],
     ];
     const result = previewTabular(rows, p);
-    expect(result[0]!.error).toMatch(/both credit and debit are filled/);
-    expect(result[1]!.error).toMatch(/both credit and debit are empty/);
+    expect(result[0]!.error).toMatch(/both money in and money out are filled/);
+    expect(result[1]!.error).toMatch(/both money in and money out are empty/);
   });
 
   it("single_with_indicator uses the indicator, not the sign", () => {
@@ -304,8 +304,10 @@ describe("amount modes", () => {
     const r = previewTabular(rows, p);
     expect(r[0]!.transaction!.amount).toBe(1000);
     expect(r[1]!.transaction!.amount).toBe(-1000);
-    expect(r[2]!.error).toMatch(/not configured as credit or debit/);
-    expect(r[3]!.error).toMatch(/indicator is empty/);
+    expect(r[2]!.error).toMatch(
+      /not one of the words for money in or money out/,
+    );
+    expect(r[3]!.error).toMatch(/"in or out" column is empty/);
   });
 
   it("inverts signs for credit card style exports and keeps original amounts", () => {
@@ -412,7 +414,7 @@ describe("description columns and column addressing", () => {
         profile({ columns: { bookingDate: "Date", amount: "Sum" } }),
       ),
     ).toThrow(
-      /Column "Sum" \(columns\.amount\) not found in header row 1; available columns: "DATE", "amount"/,
+      /^Column "Sum" for the amount was not found\. The column names in line 1 are "DATE", "amount"\.$/,
     );
   });
 
@@ -469,7 +471,7 @@ describe("dates", () => {
       /not a real calendar date/,
     );
     expect(dateOf("DD.MM.YYYY", "03/05/2024")).toMatch(/does not match/);
-    expect(dateOf("YYYY-MM-DD", "")).toMatch(/bookingDate is empty/);
+    expect(dateOf("YYYY-MM-DD", "")).toMatch(/^date is empty/);
   });
 });
 
@@ -784,7 +786,7 @@ describe("row errors", () => {
     expect(r.map((x) => [x.rowNumber, x.transaction ? "ok" : x.error])).toEqual(
       [
         [2, "ok"],
-        [3, expect.stringMatching(/bookingDate .*not a real calendar date/)],
+        [3, expect.stringMatching(/^date .*not a real calendar date/)],
         [4, expect.stringMatching(/amount column is not a valid amount/)],
         [5, expect.stringMatching(/more than 2 decimal places/)],
         [6, "ok"],

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FoldChevron from "$lib/components/app/fold-chevron.svelte";
   import { enhance } from "$app/forms";
   import { resolve } from "$app/paths";
   import DownloadIcon from "@lucide/svelte/icons/download";
@@ -7,10 +8,12 @@
   import Amount from "$lib/components/Amount.svelte";
   import FormAlert from "$lib/components/app/form-alert.svelte";
   import * as Card from "$lib/components/ui/card";
-  import * as Empty from "$lib/components/ui/empty";
+  import * as Collapsible from "$lib/components/ui/collapsible";
   import { Button } from "$lib/components/ui/button";
   import * as NativeSelect from "$lib/components/ui/native-select";
   import { submitHandler } from "$lib/form-submit";
+  import type { Minor } from "$lib/money";
+  import { PILLAR_3A_CURRENCY } from "$lib/pillar-3a";
   import { usePreferences } from "$lib/preferences.svelte";
   import { DEDUCTION_LABELS, DEDUCTION_TYPES } from "$lib/tax-deductions";
   import type {
@@ -21,7 +24,18 @@
   let {
     summary,
     mappings,
-  }: { summary: DeductionSummary; mappings: DeductionMappingView[] } = $props();
+    pillar3a,
+  }: {
+    summary: DeductionSummary;
+    mappings: DeductionMappingView[];
+    pillar3a: {
+      limit: Minor | null;
+      limitUnconfirmed: boolean;
+      ordinary: Minor;
+      buyIn: Minor;
+      excluded: Minor;
+    } | null;
+  } = $props();
 
   const prefs = usePreferences();
 
@@ -35,114 +49,193 @@
   const reportHref = $derived(
     `${resolve("/(app)/reports/[kind]", { kind: "tax-deductions" })}?year=${encodeURIComponent(String(summary.year))}`,
   );
+  const mixedCurrencies = $derived(
+    new Set(summary.totals.map((t) => t.currency)).size > 1,
+  );
+  const hasPillar3aGroup = $derived(
+    summary.totals.some(
+      (t) => t.type === "pillar_3a" && t.currency === PILLAR_3A_CURRENCY,
+    ),
+  );
+  let toggled = $state<Record<string, boolean>>({});
+
+  // svelte-ignore state_referenced_locally
+  let mappingOpen = $state(summary.totals.length === 0);
 </script>
 
-<div class="grid gap-6">
-  <FormAlert message={error || undefined} />
-
-  <Card.Root>
-    <Card.Header>
-      <Card.Title>Deductions {summary.year}</Card.Title>
-      <Card.Description>
-        Spending in your mapped categories, per deduction type and currency.
-        Refunds reduce the total. A transaction counts for its deduction year
-        when it has one, otherwise for the year of its booking date.
-      </Card.Description>
-      <Card.Action>
-        <Button
-          variant="outline"
-          href={reportHref}
-          data-sveltekit-reload
-          download
-        >
-          <DownloadIcon /> PDF report
-        </Button>
-      </Card.Action>
-    </Card.Header>
-    <Card.Content class="grid gap-4">
-      {#if summary.totals.length === 0}
-        <Empty.Root class="border border-dashed">
-          <Empty.Header>
-            <Empty.Title>No deductions for {summary.year}</Empty.Title>
-            <Empty.Description>
-              Map your categories to deduction types below.
-            </Empty.Description>
-          </Empty.Header>
-        </Empty.Root>
-      {:else}
-        {#each summary.totals as group (group.type + group.currency)}
-          <section class="grid gap-2 rounded-md border p-3">
-            <div class="flex items-center justify-between gap-2">
-              <h3 class="font-medium">
-                {DEDUCTION_LABELS[group.type]}
-                <span class="text-muted-foreground text-sm">
-                  ({group.currency})
-                </span>
-              </h3>
-              <Amount
-                value={group.total}
-                currency={group.currency}
-                class="font-medium"
-              />
-            </div>
-            <ul class="grid gap-1">
-              {#each group.lines as line (line.key)}
-                <li class="flex items-center justify-between gap-2 text-sm">
-                  <span class="min-w-0 truncate">
-                    {prefs.date(line.date)}
-                    {#if line.label}· {line.label}{/if}
-                    {#if line.explicitYear}
-                      <span class="text-muted-foreground text-xs">
-                        · deduction year set
-                      </span>
-                    {/if}
-                  </span>
-                  <span class="flex items-center gap-1">
-                    <Amount value={line.amount} currency={line.currency} />
-                    {#if line.transactionId}
-                      <form
-                        method="POST"
-                        action="?/excludeDeduction"
-                        use:enhance={action}
-                      >
-                        <input
-                          type="hidden"
-                          name="transactionId"
-                          value={line.transactionId}
-                        />
-                        <Button
-                          type="submit"
-                          variant="ghost"
-                          size="icon"
-                          class="size-7"
-                          aria-label="Exclude this transaction from the deductions"
-                        >
-                          <XIcon />
-                        </Button>
-                      </form>
-                    {/if}
-                  </span>
-                </li>
-              {/each}
-            </ul>
-          </section>
-        {/each}
+{#snippet pillar3aNote()}
+  {#if pillar3a}
+    <p class="text-muted-foreground text-xs">
+      Private retirement savings.
+      {#if pillar3a.limit !== null}
+        Limit <Amount
+          value={pillar3a.limit}
+          currency={PILLAR_3A_CURRENCY}
+          class="text-xs"
+        />{pillar3a.limitUnconfirmed ? " (estimate)" : ""}.
       {/if}
+      Regular payments <Amount
+        value={pillar3a.ordinary}
+        currency={PILLAR_3A_CURRENCY}
+        class="text-xs"
+      />{#if pillar3a.buyIn !== 0}, catch-up payments <Amount
+          value={pillar3a.buyIn}
+          currency={PILLAR_3A_CURRENCY}
+          class="text-xs"
+        />{/if}{#if pillar3a.excluded !== 0}, excluded <Amount
+          value={pillar3a.excluded}
+          currency={PILLAR_3A_CURRENCY}
+          class="text-xs"
+        />{/if}.
+      <a
+        class="underline underline-offset-2"
+        href={resolve("/(app)/pillar-3a")}
+      >
+        Open Pillar 3a
+      </a>
+    </p>
+  {/if}
+{/snippet}
 
-      {#if summary.excluded.length > 0}
-        <section class="grid gap-2">
-          <h3 class="text-muted-foreground text-sm font-medium">Excluded</h3>
-          <ul class="grid gap-1">
+<FormAlert message={error || undefined} />
+
+<Card.Root>
+  <Card.Header>
+    <h2 class="text-base leading-snug font-semibold">
+      Deductions {summary.year}
+    </h2>
+    <Card.Description>
+      Spending you can usually subtract from your taxable income.
+    </Card.Description>
+    <Card.Action>
+      <Button
+        variant="outline"
+        href={reportHref}
+        aria-label="Deductions report as PDF"
+        data-sveltekit-reload
+        download
+      >
+        <DownloadIcon /> PDF
+      </Button>
+    </Card.Action>
+  </Card.Header>
+  <Card.Content class="grid grid-cols-[minmax(0,1fr)] gap-3">
+    {#if summary.totals.length === 0}
+      <p class="text-muted-foreground text-sm">
+        Nothing to deduct for {summary.year} yet. Choose below which of your categories
+        count.
+      </p>
+    {:else}
+      <ul class="divide-y rounded-lg border">
+        {#each summary.totals as group (group.type + group.currency)}
+          {@const key = group.type + group.currency}
+          <li>
+            <Collapsible.Root
+              bind:open={
+                () => toggled[key] ?? group.lines.some((l) => l.explicitYear),
+                (open) => (toggled[key] = open)
+              }
+            >
+              <Collapsible.Trigger
+                class="focus-visible:ring-ring/50 flex w-full items-center gap-2 p-3 text-start text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
+              >
+                <FoldChevron />
+                <span class="min-w-0 flex-1 font-medium">
+                  {DEDUCTION_LABELS[group.type]}
+                  {#if mixedCurrencies}
+                    <span class="text-muted-foreground">
+                      ({group.currency})
+                    </span>
+                  {/if}
+                </span>
+                <Amount
+                  value={group.total}
+                  currency={group.currency}
+                  class="font-semibold"
+                />
+              </Collapsible.Trigger>
+              <Collapsible.Content>
+                <ul class="grid grid-cols-[minmax(0,1fr)] gap-1 px-3 ps-9 pb-3">
+                  {#each group.lines as line (line.key)}
+                    <li class="flex items-center justify-between gap-2 text-sm">
+                      <span class="min-w-0 break-words">
+                        {prefs.date(line.date)}
+                        {#if line.label}· {line.label}{/if}
+                        {#if line.explicitYear}
+                          <span class="text-muted-foreground text-xs">
+                            · year set by hand
+                          </span>
+                        {/if}
+                      </span>
+                      <span class="flex shrink-0 items-center gap-1">
+                        <Amount value={line.amount} currency={line.currency} />
+                        {#if line.transactionId}
+                          <form
+                            method="POST"
+                            action="?/excludeDeduction"
+                            use:enhance={action}
+                          >
+                            <input
+                              type="hidden"
+                              name="transactionId"
+                              value={line.transactionId}
+                            />
+                            <Button
+                              type="submit"
+                              variant="ghost"
+                              size="icon"
+                              aria-label="Leave this payment out of the deductions"
+                              title="Leave out"
+                            >
+                              <XIcon />
+                            </Button>
+                          </form>
+                        {/if}
+                      </span>
+                    </li>
+                  {/each}
+                </ul>
+              </Collapsible.Content>
+            </Collapsible.Root>
+            {#if group.type === "pillar_3a" && group.currency === PILLAR_3A_CURRENCY && pillar3a}
+              <div class="px-3 ps-9 pb-3">{@render pillar3aNote()}</div>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+    {/if}
+
+    {#if pillar3a && !hasPillar3aGroup}
+      <div class="grid gap-1 rounded-lg border p-3">
+        <p class="text-sm font-medium">
+          Pillar 3a: nothing to deduct for {summary.year} yet
+        </p>
+        {@render pillar3aNote()}
+      </div>
+    {/if}
+
+    {#if summary.excluded.length > 0}
+      <Collapsible.Root>
+        <Collapsible.Trigger>
+          {#snippet child({ props })}
+            <Button {...props} variant="ghost" size="sm">
+              <FoldChevron />
+              Left out ({summary.excluded.length})
+            </Button>
+          {/snippet}
+        </Collapsible.Trigger>
+        <Collapsible.Content>
+          <ul class="grid grid-cols-[minmax(0,1fr)] gap-1 ps-3 pt-2">
             {#each summary.excluded as line (line.key)}
               <li
                 class="text-muted-foreground flex items-center justify-between gap-2 text-sm"
               >
-                <span class="min-w-0 truncate">
+                <span class="min-w-0 break-words">
                   {prefs.date(line.date)}
                   {#if line.label}· {line.label}{/if}
                   · {DEDUCTION_LABELS[line.type]}
                 </span>
-                <span class="flex items-center gap-1">
+                <span class="flex shrink-0 items-center gap-1">
                   <Amount value={line.amount} currency={line.currency} />
                   <form
                     method="POST"
@@ -158,8 +251,8 @@
                       type="submit"
                       variant="ghost"
                       size="icon"
-                      class="size-7"
-                      aria-label="Include this transaction in the deductions again"
+                      aria-label="Count this payment as a deduction again"
+                      title="Count again"
                     >
                       <UndoIcon />
                     </Button>
@@ -168,71 +261,71 @@
               </li>
             {/each}
           </ul>
-        </section>
-      {/if}
-    </Card.Content>
-  </Card.Root>
+        </Collapsible.Content>
+      </Collapsible.Root>
+    {/if}
+  </Card.Content>
+</Card.Root>
 
-  <Card.Root>
-    <Card.Header>
-      <Card.Title>Category mapping</Card.Title>
-      <Card.Description>
-        Choose which deduction type each of your categories belongs to.
-        Subcategories use their parent's type unless you set their own.
-      </Card.Description>
-    </Card.Header>
-    <Card.Content>
-      {#if mappings.length === 0}
-        <Empty.Root class="border border-dashed">
-          <Empty.Header>
-            <Empty.Title>No categories yet</Empty.Title>
-            <Empty.Description>
-              <a
-                class="underline underline-offset-2"
-                href={resolve("/(app)/settings/categories")}
-              >
-                Create categories
-              </a> to map them to deduction types.
-            </Empty.Description>
-          </Empty.Header>
-        </Empty.Root>
-      {:else}
-        <ul class="grid gap-2">
-          {#each mappings as m (m.categoryId)}
-            <li
-              class="flex flex-wrap items-center justify-between gap-2 {m.parentId
-                ? 'pl-6'
-                : ''}"
+<Collapsible.Root bind:open={mappingOpen} class="bg-card rounded-lg border">
+  <Collapsible.Trigger
+    class="focus-visible:ring-ring/50 flex w-full items-center gap-2 rounded-lg p-4 text-start text-sm font-semibold outline-none focus-visible:ring-[3px]"
+  >
+    <FoldChevron />
+    Which categories count
+  </Collapsible.Trigger>
+  <Collapsible.Content class="grid grid-cols-[minmax(0,1fr)] gap-3 px-4 pb-4">
+    <p class="text-muted-foreground text-sm">
+      Choose a deduction type per category. Subcategories follow their parent
+      unless you set their own. Refunds reduce the total. A payment counts for
+      the year you set on it, otherwise the year it was booked.
+    </p>
+    {#if mappings.length === 0}
+      <p class="text-sm">
+        No categories yet.
+        <a
+          class="underline underline-offset-2"
+          href={resolve("/(app)/settings/categories")}
+        >
+          Create categories
+        </a> first.
+      </p>
+    {:else}
+      <ul class="grid gap-2">
+        {#each mappings as m (m.categoryId)}
+          <li
+            class="flex flex-wrap items-center justify-between gap-2 {m.parentId
+              ? 'pl-6'
+              : ''}"
+          >
+            <span class="text-sm">{m.name}</span>
+            <form
+              method="POST"
+              action="?/setDeduction"
+              use:enhance={action}
+              onchange={(e) => e.currentTarget.requestSubmit()}
             >
-              <span class="text-sm">{m.name}</span>
-              <form
-                method="POST"
-                action="?/setDeduction"
-                use:enhance={action}
-                onchange={(e) => e.currentTarget.requestSubmit()}
+              <input type="hidden" name="categoryId" value={m.categoryId} />
+              <NativeSelect.Root
+                name="deductionType"
+                value={m.own ?? ""}
+                aria-label="Deduction type for {m.name}"
               >
-                <input type="hidden" name="categoryId" value={m.categoryId} />
-                <NativeSelect.Root
-                  name="deductionType"
-                  value={m.own ?? ""}
-                  aria-label="Deduction type for {m.name}"
-                >
-                  <NativeSelect.Option value="">
-                    {m.inherited && m.effective
-                      ? `Inherited: ${DEDUCTION_LABELS[m.effective]}`
-                      : "Not a deduction"}
+                <NativeSelect.Option value="">
+                  {m.inherited && m.effective
+                    ? `Inherited: ${DEDUCTION_LABELS[m.effective]}`
+                    : "Not a deduction"}
+                </NativeSelect.Option>
+                {#each DEDUCTION_TYPES as type (type)}
+                  <NativeSelect.Option value={type}>
+                    {DEDUCTION_LABELS[type]}
                   </NativeSelect.Option>
-                  {#each DEDUCTION_TYPES as type (type)}
-                    <NativeSelect.Option value={type}>
-                      {DEDUCTION_LABELS[type]}
-                    </NativeSelect.Option>
-                  {/each}
-                </NativeSelect.Root>
-              </form>
-            </li>
-          {/each}
-        </ul>
-      {/if}
-    </Card.Content>
-  </Card.Root>
-</div>
+                {/each}
+              </NativeSelect.Root>
+            </form>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+  </Collapsible.Content>
+</Collapsible.Root>

@@ -179,7 +179,7 @@ export function validateAllocation(
 ): string | null {
   if (bill.cancelled) return "Bill is cancelled";
   if (!sameCurrency(bill.currency, tx.currency)) {
-    return "Currency of bill and transaction differ";
+    return "Currency of bill and payment differ";
   }
   if (amount === 0) return "Amount must not be zero";
   const direction = Math.sign(billDirectionAmount(bill, tx));
@@ -189,7 +189,7 @@ export function validateAllocation(
       : "Credit notes are settled by incoming payments; a reversal must be negative";
   }
   if (Math.abs(amount) > Math.abs(unallocatedAmount(tx, allocations))) {
-    return "Amount exceeds the unallocated part of the transaction";
+    return "Amount is more than what is left of the payment";
   }
   if (amount < 0 && computeBillStatus(bill, allocations).settled + amount < 0) {
     return "Refund exceeds the amount settled on the bill";

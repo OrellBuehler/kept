@@ -23,13 +23,15 @@
     open = $bindable(false),
     budget = null,
     currency = "",
+    presetCategoryId = "",
     categories,
     currencies,
   }: {
     open?: boolean;
     budget?: Editable | null;
-    /** The currency of the budget being edited. */
+    /** The currency of the budget being edited or added. */
     currency?: string;
+    presetCategoryId?: string;
     categories: CategoryOption[];
     currencies: string[];
   } = $props();
@@ -39,14 +41,28 @@
   let pending = $state(false);
   let errors = $state<NonNullable<FormErrors>>({});
   let categoryId = $state("");
+  let chooseCurrency = $state(false);
 
   $effect(() => {
     if (!open) return;
     untrack(() => {
       errors = {};
-      categoryId = budget?.categoryId ?? categories[0]?.id ?? "";
+      chooseCurrency = false;
+      categoryId =
+        budget?.categoryId ?? (presetCategoryId || (categories[0]?.id ?? ""));
     });
   });
+
+  const defaultCurrency = $derived(
+    currency || currencies[0] || prefs.defaultCurrency,
+  );
+  // With one currency there is nothing to choose; the field opens on demand.
+  const showCurrency = $derived(
+    chooseCurrency ||
+      !!errors.currency ||
+      currencies.length !== 1 ||
+      defaultCurrency !== currencies[0],
+  );
 
   const editing = $derived(budget !== null);
   const amountText = $derived(
@@ -59,14 +75,13 @@
     <Dialog.Header>
       <Dialog.Title>{editing ? "Edit budget" : "Add budget"}</Dialog.Title>
       <Dialog.Description>
-        A monthly spending limit for a category, in one currency. It includes
-        the category's subcategories.
+        A monthly spending limit. Subcategories count too.
       </Dialog.Description>
     </Dialog.Header>
     <form
       method="POST"
       action={editing ? "?/updateBudget" : "?/createBudget"}
-      class="grid gap-4"
+      class="grid gap-4 [&_[data-slot=native-select-wrapper]]:w-full"
       use:enhance={submitHandler({
         setPending: (v) => (pending = v),
         setErrors: (e) => (errors = e),
@@ -97,7 +112,25 @@
           {/each}
         </NativeSelect.Root>
       </FormField>
-      <div class="grid gap-4 sm:grid-cols-2">
+      <FormField
+        label={showCurrency
+          ? "Monthly limit"
+          : `Monthly limit (${defaultCurrency})`}
+        for="{uid}-amount"
+        errors={errors.amount}
+      >
+        <Input
+          id="{uid}-amount"
+          name="amount"
+          required
+          inputmode="decimal"
+          class="tabular-nums"
+          placeholder="400.00"
+          value={amountText}
+          aria-invalid={!!errors.amount}
+        />
+      </FormField>
+      {#if showCurrency}
         <FormField
           label="Currency"
           for="{uid}-currency"
@@ -111,7 +144,7 @@
             list="{uid}-currencies"
             class="font-mono uppercase"
             placeholder="CHF"
-            value={currency || currencies[0] || prefs.defaultCurrency}
+            value={defaultCurrency}
             aria-invalid={!!errors.currency}
           />
           <datalist id="{uid}-currencies">
@@ -120,23 +153,18 @@
             {/each}
           </datalist>
         </FormField>
-        <FormField
-          label="Monthly amount"
-          for="{uid}-amount"
-          errors={errors.amount}
+      {:else}
+        <input type="hidden" name="currency" value={defaultCurrency} />
+        <Button
+          type="button"
+          variant="link"
+          size="sm"
+          class="text-muted-foreground -mt-2 w-fit px-0"
+          onclick={() => (chooseCurrency = true)}
         >
-          <Input
-            id="{uid}-amount"
-            name="amount"
-            required
-            inputmode="decimal"
-            class="tabular-nums"
-            placeholder="400.00"
-            value={amountText}
-            aria-invalid={!!errors.amount}
-          />
-        </FormField>
-      </div>
+          Use another currency
+        </Button>
+      {/if}
       {#if errors.form?.length}
         <p class="text-destructive text-sm" role="alert">
           {errors.form.join(" ")}

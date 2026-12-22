@@ -23,11 +23,11 @@ export type ApiScope = (typeof API_SCOPES)[number];
 
 export const API_SCOPE_LABELS: Record<ApiScope, string> = {
   "bills:read": "Read bills and their status",
-  "transactions:read": "Read transactions",
+  "transactions:read": "Read payments",
   "recurring:read": "Read recurring payments",
   "categories:read": "Read categories",
   "accounts:read": "Read account names and types",
-  "links:write": "Add and remove links on bills and transactions",
+  "links:write": "Add and remove web links on bills and payments",
   "balances:read": "Read account balances and net worth",
   "budgets:read": "Read budgets and spending per category",
   "forecast:read": "Read the cash-flow forecast and planned items",
@@ -37,10 +37,10 @@ export const API_SCOPE_LABELS: Record<ApiScope, string> = {
   "changes:read": "Read the change log entries this token made",
   "bills:write": "Create, edit, cancel and delete bills",
   "matches:write":
-    "Match payments to bills: allocate, remove, dismiss, auto-match",
+    "Link payments to bills: link, unlink, dismiss suggestions, link automatically",
   "transactions:write": "Change the category and note of a payment",
   "categories:write": "Create, edit and delete categories and category rules",
-  "changes:revert": "Revert changes this token made (also lets it read them)",
+  "changes:revert": "Undo changes this token made (also lets it read them)",
 };
 
 /** The permissions the token form groups together. */
@@ -199,10 +199,10 @@ export const SCOPE_CONFLICTS: Partial<
     notes: "a bill is written with its notes",
   },
   "matches:write": {
-    what: "match payments to bills",
-    amounts: "allocating a payment names the amount",
+    what: "link payments to bills",
+    amounts: "linking a payment names the amount",
     account_numbers:
-      "automatic matching compares references and IBANs, and which pairs match would reveal them",
+      "automatic linking compares references and IBANs, and which payments it links would reveal them",
   },
   "transactions:write": {
     what: "change the category and note of a payment",

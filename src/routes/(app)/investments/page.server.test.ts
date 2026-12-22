@@ -68,6 +68,7 @@ describe("investments page", () => {
     expect(await loaded(u)).toEqual({
       overview: { totals: [], securities: [] },
       securities: [],
+      tradeAccounts: [],
       marketData: { enabled: false, canLookup: false },
       priceHistory: null,
     });
@@ -92,6 +93,32 @@ describe("investments page", () => {
     expect(
       v.priceHistory?.prices.map((p: { source: string }) => p.source).sort(),
     ).toEqual(["manual", "provider"]);
+  });
+
+  it("offers investment accounts and accounts with holdings for trades", async () => {
+    const u = await createTestUser();
+    const other = await createTestUser();
+    const investment = await seedAccount(u.id, {
+      name: "Example Broker",
+      type: "investment",
+    });
+    const savings = await seedAccount(u.id, {
+      name: "Example Savings",
+      type: "savings",
+    });
+    await seedAccount(u.id, { type: "current" });
+    await seedAccount(other.id, { type: "investment" });
+    const sec = await seedSecurity(u.id);
+    await seedTrade(u.id, savings.id, sec.id, {
+      qty: "1",
+      price: "10",
+      amount: 1000,
+    });
+
+    const { tradeAccounts } = await loaded(u);
+    expect(tradeAccounts.map((a: { id: string }) => a.id).sort()).toEqual(
+      [investment.id, savings.id].sort(),
+    );
   });
 
   it("limits the price history and can show all of it", async () => {

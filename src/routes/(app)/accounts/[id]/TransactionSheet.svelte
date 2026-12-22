@@ -1,18 +1,21 @@
 <script lang="ts">
+  import FoldChevron from "$lib/components/app/fold-chevron.svelte";
   import * as Sheet from "$lib/components/ui/sheet";
   import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
   import Amount from "$lib/components/Amount.svelte";
+  import CategorySelect from "$lib/components/CategorySelect.svelte";
   import ExternalLinks from "$lib/components/ExternalLinks.svelte";
 
   import { formatIban } from "$lib/iban";
   import { resolve } from "$app/paths";
-  import ArrowLeftRightIcon from "@lucide/svelte/icons/arrow-left-right";
+  import { FULL_SHARE_BPS, shareOf } from "$lib/money";
   import Trash2Icon from "@lucide/svelte/icons/trash-2";
   import TaxYearTag from "./TaxYearTag.svelte";
   import DeductionYearTag from "./DeductionYearTag.svelte";
   import TransactionForm from "./TransactionForm.svelte";
   import TransferSection from "./TransferSection.svelte";
+  import { paymentTitle } from "../../payments/payment-rows";
   import type { PageData } from "./$types";
   import { usePreferences } from "$lib/preferences.svelte";
 
@@ -24,13 +27,19 @@
     open = $bindable(false),
     transaction,
     links = [],
+    categories,
+    accountId,
     currency,
+    shareBps = FULL_SHARE_BPS,
     onDelete,
   }: {
     open?: boolean;
     transaction: Tx | null;
     links?: { id: string; label: string; url: string; source: string }[];
+    categories: PageData["categories"];
+    accountId: string;
     currency: string;
+    shareBps?: number;
     onDelete: (tx: Tx) => void;
   } = $props();
 
@@ -45,62 +54,86 @@
   const mirror = $derived(transaction?.source === "mirror");
   /** Imported rows and mirrors can only have their note changed. */
   const locked = $derived(imported || mirror);
+  const hasTax = $derived(
+    transaction != null &&
+      (transaction.taxYear !== null || transaction.deductionYear !== null),
+  );
 </script>
 
 <Sheet.Root bind:open>
   <Sheet.Content class="w-full overflow-y-auto sm:max-w-md">
     {#if transaction}
-      <Sheet.Header>
-        <Sheet.Title class="flex flex-wrap items-center gap-2">
-          Transaction
-          {#if mirror && transaction.mirrorOf}
-            <Badge
-              variant="outline"
-              href={resolve("/(app)/accounts/[id]", {
-                id: transaction.mirrorOf.accountId,
-              })}
-            >
-              <ArrowLeftRightIcon aria-hidden="true" />
-              mirrored
-              <span class="sr-only">
-                from {transaction.mirrorOf.accountName}
-              </span>
-            </Badge>
-          {:else}
-            <Badge variant={imported ? "outline" : "secondary"}>
-              {imported ? "imported" : "manual"}
-            </Badge>
-          {/if}
-          {#if transaction.reversal}
-            <Badge variant="outline">reversal</Badge>
-          {/if}
+      <Sheet.Header class="pe-12">
+        <Sheet.Title class="break-words">
+          {paymentTitle(transaction)}
         </Sheet.Title>
         <Sheet.Description class="flex flex-col gap-1">
-          <span>{prefs.date(transaction.bookingDate)}</span>
+          <span class="flex flex-wrap items-center gap-2">
+            {prefs.date(transaction.bookingDate)}
+            {#if transaction.source === "manual"}
+              <Badge variant="secondary">Added by hand</Badge>
+            {/if}
+            {#if transaction.reversal}
+              <Badge variant="outline">Reversal</Badge>
+            {/if}
+          </span>
           <Amount
             value={transaction.amount}
             {currency}
             flow
             class="text-foreground text-2xl font-semibold"
           />
+          {#if shareBps < FULL_SHARE_BPS}
+            <span class="text-xs">
+              My share
+              <Amount
+                value={shareOf(transaction.amount, shareBps)}
+                {currency}
+                flow
+              />
+            </span>
+          {/if}
         </Sheet.Description>
       </Sheet.Header>
 
-      <div class="grid gap-4 px-4 pb-4">
+      <div class="grid gap-5 px-4 pb-4">
         <ExternalLinks {links} />
+
+        <div class="grid gap-1.5">
+          <span class="text-sm leading-none font-medium" aria-hidden="true">
+            Category
+          </span>
+          {#key transaction.id}
+            <CategorySelect
+              transactionId={transaction.id}
+              categoryId={transaction.categoryId}
+              {categories}
+              class="[&_[data-slot=native-select-wrapper]]:w-full [&_[data-slot=native-select]]:h-10 [&_[data-slot=native-select]]:text-sm"
+            />
+          {/key}
+        </div>
+
         {#if locked}
-          <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-            {#if transaction.valueDate}
+          <dl
+            class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm"
+          >
+            {#if transaction.counterpartyName}
+              <dt class="text-muted-foreground">
+                {transaction.amount < 0 ? "Paid to" : "From"}
+              </dt>
+              <dd class="break-words">{transaction.counterpartyName}</dd>
+            {/if}
+            {#if transaction.description}
+              <dt class="text-muted-foreground">Description</dt>
+              <dd class="break-words">{transaction.description}</dd>
+            {/if}
+            {#if transaction.valueDate && transaction.valueDate !== transaction.bookingDate}
               <dt class="text-muted-foreground">Value date</dt>
               <dd>{prefs.date(transaction.valueDate)}</dd>
             {/if}
-            {#if transaction.counterpartyName}
-              <dt class="text-muted-foreground">Counterparty</dt>
-              <dd class="break-words">{transaction.counterpartyName}</dd>
-            {/if}
             {#if transaction.counterpartyIban && prefs.ibanDisplay !== "hidden"}
               <dt class="text-muted-foreground">IBAN</dt>
-              <dd class="flex items-center gap-2">
+              <dd class="flex flex-wrap items-center gap-2">
                 <span class="font-mono break-all">
                   {showIban
                     ? formatIban(transaction.counterpartyIban)
@@ -116,10 +149,6 @@
                   </button>
                 {/if}
               </dd>
-            {/if}
-            {#if transaction.description}
-              <dt class="text-muted-foreground">Description</dt>
-              <dd class="break-words">{transaction.description}</dd>
             {/if}
             {#if transaction.reference}
               <dt class="text-muted-foreground">Reference</dt>
@@ -144,23 +173,29 @@
           </dl>
           {#if mirror}
             <p class="text-muted-foreground text-xs">
-              Kept created this transaction from a transfer{transaction.mirrorOf
+              Kept added this from a transfer{transaction.mirrorOf
                 ? ` in ${transaction.mirrorOf.accountName}`
-                : ""}. Only the note can be changed. It follows the source and
-              is replaced when you import a statement that contains it.
+                : ""}. A bank statement that contains it will replace it.
             </p>
             {#if transaction.mirrorOf?.noBankCounterpart}
               <p
                 class="rounded-md border border-amber-500/50 bg-amber-500/10 p-2 text-xs text-amber-900 dark:text-amber-200"
               >
-                An imported statement covers this date, but none of its rows
-                matches this transaction. Check it against your bank.
+                Your bank statement covers this date but does not contain this
+                payment. Check it with your bank.
               </p>
             {/if}
           {:else}
             <p class="text-muted-foreground text-xs">
-              Imported transactions can only have their note changed. Delete the
-              import to remove them.
+              From a bank statement. To remove it, undo the import in
+              <a
+                class="underline underline-offset-2"
+                href={resolve("/(app)/accounts/[id]/imports", {
+                  id: accountId,
+                })}
+              >
+                import history
+              </a>.
             </p>
           {/if}
         {/if}
@@ -171,24 +206,9 @@
             {currency}
             {transaction}
             noteOnly={locked}
-            submitLabel="Save"
-            successMessage="Transaction updated"
+            submitLabel={locked ? "Save note" : "Save"}
+            successMessage="Payment updated"
             onSuccess={() => (open = false)}
-            onCancel={() => (open = false)}
-          />
-        {/key}
-
-        {#key transaction.id + ":" + transaction.taxYear}
-          <TaxYearTag
-            transactionId={transaction.id}
-            taxYear={transaction.taxYear}
-          />
-        {/key}
-
-        {#key transaction.id + ":" + transaction.deductionYear}
-          <DeductionYearTag
-            transactionId={transaction.id}
-            deductionYear={transaction.deductionYear}
           />
         {/key}
 
@@ -196,15 +216,40 @@
           <TransferSection {transaction} />
         {/key}
 
+        {#key transaction.id}
+          <details class="rounded-lg border" open={hasTax}>
+            <summary
+              class="focus-visible:ring-ring/50 flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-lg px-3 text-sm font-medium outline-none focus-visible:ring-[3px] [&::-webkit-details-marker]:hidden"
+            >
+              <FoldChevron />
+              Tax options
+            </summary>
+            <div class="grid gap-3 px-3 pb-3">
+              {#key transaction.id + ":" + transaction.taxYear}
+                <TaxYearTag
+                  transactionId={transaction.id}
+                  taxYear={transaction.taxYear}
+                />
+              {/key}
+              {#key transaction.id + ":" + transaction.deductionYear}
+                <DeductionYearTag
+                  transactionId={transaction.id}
+                  deductionYear={transaction.deductionYear}
+                />
+              {/key}
+            </div>
+          </details>
+        {/key}
+
         {#if !imported}
           <Button
             type="button"
-            variant="outline"
-            class="text-destructive"
+            variant="ghost"
+            class="text-destructive justify-self-start"
             onclick={() => transaction && onDelete(transaction)}
           >
             <Trash2Icon />
-            {mirror ? "Remove mirror" : "Delete transaction"}
+            {mirror ? "Remove" : "Delete payment"}
           </Button>
         {/if}
       </div>

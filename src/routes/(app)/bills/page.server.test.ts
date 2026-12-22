@@ -40,6 +40,17 @@ const daysFromToday = (n: number) => {
 describe("bills overview", () => {
   useTestDB();
 
+  it("lists open bills that are due later, or have no due date, apart from the groups", async () => {
+    const u = await createTestUser();
+    const later = await seedBill(u.id, { dueDate: daysFromToday(40) });
+    const undated = await seedBill(u.id, { dueDate: null });
+    await seedBill(u.id, { dueDate: daysFromToday(3) });
+
+    const r = await loadAs(u);
+    const v = (r as { value: { openLater: { id: string }[] } }).value;
+    expect(v.openLater.map((b) => b.id)).toEqual([later.id, undated.id]);
+  });
+
   it("groups bills and reports counts; the exact reference match waits for the user", async () => {
     const u = await createTestUser();
     const account = await seedAccount(u.id);

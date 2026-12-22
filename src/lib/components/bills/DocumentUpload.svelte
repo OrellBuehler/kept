@@ -1,6 +1,8 @@
 <script lang="ts">
   import { enhance } from "$app/forms";
   import FileUpIcon from "@lucide/svelte/icons/file-up";
+  import PaperclipIcon from "@lucide/svelte/icons/paperclip";
+  import { buttonVariants } from "$lib/components/ui/button";
   import { Spinner } from "$lib/components/ui/spinner";
   import type { FormErrors } from "$lib/form-errors";
   import { submitHandler } from "$lib/form-submit";
@@ -14,14 +16,15 @@
     hint = "QR-bill or invoice, up to 20 MB",
     pendingLabel = "Reading the bill…",
     successMessage,
-    compact = false,
+    button = false,
   }: {
     action: string;
     title?: string;
     hint?: string;
     pendingLabel?: string;
     successMessage?: string;
-    compact?: boolean;
+    /** A small button instead of the drop zone, for when the upload is a side matter. */
+    button?: boolean;
   } = $props();
 
   const uid = $props.id();
@@ -66,7 +69,7 @@
   method="POST"
   {action}
   enctype="multipart/form-data"
-  class="grid gap-2"
+  class="grid"
   use:enhance={submitHandler({
     setPending: (v) => (pending = v),
     setErrors: (e) => {
@@ -89,15 +92,20 @@
     ondragleave={() => (dragging = false)}
     ondrop={onDrop}
     class={cn(
-      "focus-within:ring-ring/50 flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-4 text-center transition-colors focus-within:ring-[3px]",
-      compact ? "py-4" : "py-10",
-      dragging ? "border-primary bg-primary/5" : "hover:bg-muted/50",
+      "focus-within:ring-ring/50 cursor-pointer focus-within:ring-[3px]",
+      button
+        ? cn(buttonVariants({ variant: "outline" }), "w-fit")
+        : "hover:bg-muted/50 flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-4 py-10 text-center transition-colors",
+      dragging && "border-primary bg-primary/5",
       pending && "pointer-events-none opacity-70",
     )}
   >
     {#if pending}
-      <Spinner class="size-6" />
+      <Spinner class={button ? undefined : "size-6"} />
       <span class="text-sm font-medium" aria-hidden="true">{pendingLabel}</span>
+    {:else if button}
+      <PaperclipIcon />
+      {title}
     {:else}
       <FileUpIcon class="text-muted-foreground size-6" />
       <span class="text-sm font-medium">{title}</span>
@@ -118,7 +126,7 @@
     {#if pending}
       <span class="sr-only">{pendingLabel}</span>
     {:else if messages.length}
-      <p class="text-destructive">{messages.join(" ")}</p>
+      <p class="text-destructive mt-2">{messages.join(" ")}</p>
     {/if}
   </div>
 </form>

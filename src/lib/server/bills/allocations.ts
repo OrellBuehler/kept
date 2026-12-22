@@ -199,7 +199,7 @@ export async function allocateRow(
   if (row.source === "mirror") {
     throw new LedgerError(
       "invalid",
-      "A mirrored transfer cannot be allocated to a bill.",
+      "A payment Kept added from a transfer cannot be linked to a bill.",
       "transactionId",
     );
   }
@@ -226,7 +226,7 @@ export async function allocateRow(
   ) {
     throw new LedgerError(
       "conflict",
-      "This payment is already allocated to the bill.",
+      "This payment is already linked to the bill.",
       "transactionId",
     );
   }

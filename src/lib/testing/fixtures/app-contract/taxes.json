@@ -17,7 +17,8 @@
           "refundExpected": 0
         },
         "discrepancies": 5,
-        "reconciled": false
+        "reconciled": false,
+        "hasStatement": true
       }
     ],
     "defaultYear": 2025,

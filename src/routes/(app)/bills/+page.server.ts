@@ -51,6 +51,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
       dueSoon: all.dueSoon,
       awaitingRefund: all.awaitingRefund,
     },
+    openLater: all.openOther,
     suggestions,
     suggestionsTruncated,
     matchingFailed,

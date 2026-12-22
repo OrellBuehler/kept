@@ -223,7 +223,7 @@ describe("buildPreview: camt.053", () => {
       total: 0,
     });
     expect(p.statement?.closingBalance?.amount).toBe(minor(7500));
-    expect(p.warnings).toContain("The file contains no transactions.");
+    expect(p.warnings).toContain("The file contains no payments.");
   });
 
   it("rows without bank references still get distinct stable ids", async () => {
@@ -543,7 +543,7 @@ describe("buildPreview: continuity and repeats", () => {
       currency: "CHF",
     });
     expect(balanceWarningText(p.balanceWarnings[0]!)).toContain(
-      "gap between imports or missing transactions",
+      "gap between imports or missing payments",
     );
   });
 

@@ -169,7 +169,7 @@
     <form
       method="POST"
       action={editing ? "?/updateContribution" : "?/addContribution"}
-      class="grid gap-4"
+      class="grid gap-4 [&_[data-slot=native-select-wrapper]]:w-full"
       use:enhance={submitHandler({
         setPending: (v) => (pending = v),
         setErrors: (e) => (errors = e),

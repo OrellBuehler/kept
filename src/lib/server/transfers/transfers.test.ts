@@ -1947,7 +1947,7 @@ describe("consumers", () => {
     ).not.toContain(mirror.id);
     await expect(
       allocate(user.id, bill.id, mirror.id, m(10000), "user"),
-    ).rejects.toThrow(/mirrored transfer/);
+    ).rejects.toThrow(/added from a transfer/);
     expect(
       (await unmatchedTransactions(user.id, { today: "2026-03-20" })).count,
     ).toBe(0);
@@ -2005,13 +2005,13 @@ describe("consumers", () => {
 
     await expect(
       setTransactionTaxYear(user.id, mirror.id, 2025),
-    ).rejects.toThrow(/mirrored transfer/);
+    ).rejects.toThrow(/added from a transfer/);
     await expect(
       setTransactionDeductionYear(user.id, mirror.id, 2025),
-    ).rejects.toThrow(/mirrored transfer/);
+    ).rejects.toThrow(/added from a transfer/);
     await expect(
       setTransactionDeductionExcluded(user.id, mirror.id, true),
-    ).rejects.toThrow(/mirrored transfer/);
+    ).rejects.toThrow(/added from a transfer/);
   });
 
   it("keep mirrors out of pillar 3a contribution detection", async () => {

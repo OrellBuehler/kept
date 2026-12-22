@@ -55,6 +55,27 @@ class RowProblem extends Error {}
 type ColumnKey = keyof CsvMappingProfile["columns"];
 type ResolvedColumns = Partial<Record<ColumnKey, number[]>>;
 
+/** What each column is for, in the words of the mapping page. */
+export const COLUMN_WORDS: Record<ColumnKey, string> = {
+  bookingDate: "the date",
+  valueDate: "the value date",
+  amount: "the amount",
+  credit: "money in",
+  debit: "money out",
+  indicator: "in or out",
+  currency: "the currency",
+  originalAmount: "the original amount",
+  originalCurrency: "the original currency",
+  counterpartyName: "who you paid or were paid by",
+  counterpartyIban: "their IBAN",
+  description: "the description",
+  reference: "the payment reference",
+  externalId: "the bank's own ID",
+  balance: "the balance",
+};
+
+const fieldName = (key: ColumnKey) => COLUMN_WORDS[key].replace(/^the /, "");
+
 interface Layout {
   columns: ResolvedColumns;
   dataStart: number;
@@ -70,7 +91,7 @@ function isBlank(row: string[]): boolean {
 
 function resolveRef(
   ref: ColumnRef,
-  key: string,
+  key: ColumnKey,
   header: string[] | null,
   headerRow: number,
 ): number {
@@ -78,7 +99,7 @@ function resolveRef(
   if (header === null) {
     if (/^\d+$/.test(ref)) return Number(ref);
     throw new ImportFormatError(
-      `Column "${ref}" (${key}) is addressed by name but the profile has no header row`,
+      `The column "${ref}" was chosen for ${COLUMN_WORDS[key]}, but this file is read without column names. Choose the column by its position.`,
     );
   }
   const exact = header.findIndex(
@@ -90,9 +111,9 @@ function resolveRef(
       : header.findIndex((h) => normalizeHeader(h) === normalizeHeader(ref));
   if (index < 0) {
     throw new ImportFormatError(
-      `Column "${ref}" (${key}) not found in header row ${headerRow}; available columns: ${header
+      `Column "${ref}" for ${COLUMN_WORDS[key]} was not found. The column names in line ${headerRow} are ${header
         .map((h) => `"${normalizeText(h)}"`)
-        .join(", ")}`,
+        .join(", ")}.`,
     );
   }
   return index;
@@ -145,7 +166,7 @@ function layoutOf(rows: string[][], profile: CsvMappingProfile): Layout {
     if (value === undefined) continue;
     const refs = Array.isArray(value) ? value : [value];
     columns[key as ColumnKey] = refs.map((r) =>
-      resolveRef(r, `columns.${key}`, header, headerRow),
+      resolveRef(r, key as ColumnKey, header, headerRow),
     );
   }
 
@@ -336,30 +357,34 @@ function parseRow(
       // Fixed messages only: never echo the cell value.
       if (e instanceof RowProblem) {
         throw new RowProblem(
-          `${key} column is not a valid amount (${e.message})`,
+          `${fieldName(key)} column is not a valid amount (${e.message})`,
         );
       }
       if (e instanceof RangeError || e instanceof SyntaxError) {
-        throw new RowProblem(`${key} column is not a valid amount`);
+        throw new RowProblem(`${fieldName(key)} column is not a valid amount`);
       }
       throw e;
     }
   };
   const need = (key: ColumnKey, decimals: number): Minor => {
     const v = amountCell(key, decimals);
-    if (v === null) throw new RowProblem(`${key} column is empty`);
+    if (v === null) {
+      throw new RowProblem(`${fieldName(key)} column is empty`);
+    }
     return v;
   };
   const dateCell = (key: ColumnKey, required: boolean): string | null => {
     const text = cell(key);
     if (text === "") {
-      if (required) throw new RowProblem(`${key} is empty`);
+      if (required) throw new RowProblem(`${fieldName(key)} is empty`);
       return null;
     }
     try {
       return parseDate(text, profile);
     } catch (e) {
-      if (e instanceof RowProblem) throw new RowProblem(`${key} ${e.message}`);
+      if (e instanceof RowProblem) {
+        throw new RowProblem(`${fieldName(key)} ${e.message}`);
+      }
       throw e;
     }
   };
@@ -370,7 +395,7 @@ function parseRow(
   const currencyText = cell("currency").toUpperCase();
   const currency = currencyText || profile.defaultCurrency;
   if (!currency)
-    throw new RowProblem("currency is empty and no defaultCurrency is set");
+    throw new RowProblem("currency is empty and no default currency is set");
   if (!/^[A-Z]{3}$/.test(currency)) {
     throw new RowProblem(`currency "${currencyText}" is not a 3-letter code`);
   }
@@ -392,8 +417,8 @@ function parseRow(
     if (isCredit === isDebit) {
       throw new RowProblem(
         indicator === ""
-          ? "indicator is empty"
-          : `indicator "${cell("indicator")}" is not configured as credit or debit`,
+          ? 'the "in or out" column is empty'
+          : `"${cell("indicator")}" in the "in or out" column is not one of the words for money in or money out`,
       );
     }
     amount = negate(magnitude, isDebit);
@@ -401,10 +426,10 @@ function parseRow(
     const credit = amountCell("credit", exp);
     const debit = amountCell("debit", exp);
     if (credit === null && debit === null) {
-      throw new RowProblem("both credit and debit are empty");
+      throw new RowProblem("both money in and money out are empty");
     }
     if ((credit ?? 0) !== 0 && (debit ?? 0) !== 0) {
-      throw new RowProblem("both credit and debit are filled");
+      throw new RowProblem("both money in and money out are filled");
     }
     amount = minor(abs(credit ?? (0 as Minor)) - abs(debit ?? (0 as Minor)));
   }
@@ -417,12 +442,12 @@ function parseRow(
   if (origAmountText !== "" || origCurrencyText !== "") {
     if (origAmountText === "" || origCurrencyText === "") {
       throw new RowProblem(
-        "originalAmount and originalCurrency must both be filled",
+        "original amount and original currency must both be filled",
       );
     }
     if (!/^[A-Z]{3}$/.test(origCurrencyText)) {
       throw new RowProblem(
-        `originalCurrency "${origCurrencyText}" is not a 3-letter code`,
+        `original currency "${origCurrencyText}" is not a 3-letter code`,
       );
     }
     // The original amount takes the direction of the booked amount; the exports carry it unsigned.
@@ -435,7 +460,7 @@ function parseRow(
 
   const ibanText = cell("counterpartyIban").replace(/\s+/g, "").toUpperCase();
   if (ibanText !== "" && !isValidIban(ibanText)) {
-    throw new RowProblem("counterpartyIban is not a valid IBAN");
+    throw new RowProblem("the counterparty's IBAN is not a valid IBAN");
   }
 
   const description = (cols.description ?? [])
@@ -647,7 +672,7 @@ export function parseTabular(
   const currencies = [...new Set(items.map((i) => i.tx.currency))];
   if (currencies.length > 1) {
     throw new ImportFormatError(
-      `File mixes currencies (${currencies.join(", ")}); import one currency per file or use originalAmount/originalCurrency for foreign amounts`,
+      `File mixes currencies (${currencies.join(", ")}); import one currency per file or use the original amount and original currency columns for foreign amounts`,
     );
   }
   // "XXX" is the ISO 4217 code for "no currency": an empty file with no defaultCurrency.

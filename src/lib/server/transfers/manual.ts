@@ -225,14 +225,14 @@ async function linkManuallyInTx(
   inId: string,
 ): Promise<string> {
   if (outId === inId) {
-    throw new LedgerError("invalid", "Choose two different transactions.");
+    throw new LedgerError("invalid", "Choose two different payments.");
   }
   const out = await ownedTransaction(tx, userId, outId);
   const into = await ownedTransaction(tx, userId, inId);
   if (out.accountId === into.accountId) {
     throw new LedgerError(
       "invalid",
-      "The two transactions must be on different accounts.",
+      "The two payments must be on different accounts.",
     );
   }
   if (!(out.amount < 0 && into.amount > 0)) {
@@ -247,7 +247,7 @@ async function linkManuallyInTx(
     ) {
       throw new LedgerError(
         "conflict",
-        "One of the transactions is already part of a transfer.",
+        "One of the payments is already part of a transfer.",
       );
     }
   }
@@ -534,7 +534,7 @@ export async function resolveNeedsAmount(
       );
       if (counterpart) {
         throw new LinkInsteadError(
-          `The receiving account has a transaction on ${counterpart.bookingDate} that may be the other side of this transfer. Link it instead of entering an amount.`,
+          `The receiving account has a payment on ${counterpart.bookingDate} that may be the other side of this transfer. Link it instead of entering an amount.`,
           counterpart.id,
         );
       }
@@ -567,7 +567,7 @@ export async function resolveNeedsAmount(
       if (!mirror) {
         throw new LedgerError(
           "conflict",
-          "A counter-transaction for this transfer already exists.",
+          "The other side of this transfer already exists.",
         );
       }
       await recordChange({
@@ -614,7 +614,7 @@ export async function linkNeedsAmountTo(
       if (peer.accountId !== (outgoing ? row.toAccountId : row.fromAccountId)) {
         throw new LedgerError(
           "invalid",
-          "Choose a transaction of the receiving account.",
+          "Choose a payment of the receiving account.",
         );
       }
       return outgoing

@@ -11,6 +11,7 @@
     byIndex,
     required = false,
     disabled = false,
+    onpick,
   }: {
     id: string;
     label: string;
@@ -20,6 +21,7 @@
     byIndex: boolean;
     required?: boolean;
     disabled?: boolean;
+    onpick?: (value: string) => void;
   } = $props();
 
   const key = (c: DetectedColumn) => (byIndex ? String(c.index) : c.name);
@@ -47,6 +49,7 @@
     {disabled}
     class="w-full"
     aria-invalid={unknown}
+    onchange={(e) => onpick?.(e.currentTarget.value)}
   >
     <option value="">{required ? "Choose a column" : "— none —"}</option>
     {#if unknown}

@@ -12,7 +12,7 @@
     <Card.Title>Needs amount</Card.Title>
     <Card.Description>
       {plural(items.length, "transfer")} in another currency. Enter the amount this
-      account booked and Kept creates the transaction.
+      account booked and Kept adds the payment.
     </Card.Description>
   </Card.Header>
   <Card.Content>

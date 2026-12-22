@@ -29,7 +29,7 @@
     <Card.Header>
       <Card.Title class="text-xl">Welcome to Kept</Card.Title>
       <Card.Description>
-        Create the first admin account. This account will be the administrator.
+        You are the first user, so you become the administrator.
       </Card.Description>
     </Card.Header>
     <Card.Content>
@@ -117,7 +117,7 @@
           </Field.Field>
         </Field.Group>
         <Button type="submit" disabled={pending} class="w-full">
-          {#if pending}<Spinner />Creating account…{:else}Create admin account{/if}
+          {#if pending}<Spinner />Creating user…{:else}Create admin user{/if}
         </Button>
       </form>
     </Card.Content>

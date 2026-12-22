@@ -53,14 +53,14 @@
     <Dialog.Header>
       <Dialog.Title>Edit recurring payment</Dialog.Title>
       <Dialog.Description>
-        Your changes are kept when the transactions are scanned again.
+        Your changes are kept when your payments are checked again.
       </Dialog.Description>
     </Dialog.Header>
     {#if series}
       <form
         method="POST"
         action="?/edit"
-        class="grid gap-4"
+        class="grid gap-4 [&_[data-slot=native-select-wrapper]]:w-full"
         use:enhance={submitHandler({
           setPending: (v) => (pending = v),
           setErrors: (e) => (errors = e),

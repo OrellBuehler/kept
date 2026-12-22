@@ -6,6 +6,7 @@
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
   import { Spinner } from "$lib/components/ui/spinner";
+  import Disclosure from "$lib/components/app/disclosure.svelte";
   import FormField from "$lib/components/FormField.svelte";
   import {
     categoryLabel,
@@ -40,6 +41,16 @@
   let errors = $state<NonNullable<FormErrors>>({});
   let categoryId = $state("");
   let amountSign = $state("");
+  const MORE = [
+    "descriptionContains",
+    "counterpartyIban",
+    "amountSign",
+    "priority",
+  ];
+  let moreOpen = $state(false);
+  $effect(() => {
+    if (MORE.some((field) => errors[field]?.length)) moreOpen = true;
+  });
 
   $effect(() => {
     if (!open) return;
@@ -47,6 +58,14 @@
       errors = {};
       categoryId = rule?.categoryId ?? categories[0]?.id ?? "";
       amountSign = rule?.amountSign ?? "";
+      // Open when the rule already uses one of these.
+      moreOpen = !!(
+        rule &&
+        (rule.descriptionContains ||
+          rule.counterpartyIban ||
+          rule.amountSign ||
+          rule.priority !== 100)
+      );
     });
   });
 
@@ -58,14 +77,14 @@
     <Dialog.Header>
       <Dialog.Title>{editing ? "Edit rule" : "Add rule"}</Dialog.Title>
       <Dialog.Description>
-        A transaction gets the category when it matches every condition you set.
-        Text matching ignores upper and lower case.
+        A payment gets the category when it matches every condition you set.
+        Upper and lower case don't matter.
       </Dialog.Description>
     </Dialog.Header>
     <form
       method="POST"
       action={editing ? "?/updateRule" : "?/createRule"}
-      class="grid gap-4"
+      class="grid gap-4 [&_[data-slot=native-select-wrapper]]:w-full"
       use:enhance={submitHandler({
         setPending: (v) => (pending = v),
         setErrors: (e) => (errors = e),
@@ -85,7 +104,7 @@
         <input type="hidden" name="id" value={rule.id} />
       {/if}
       <FormField
-        label="Counterparty contains"
+        label="Payee or payer contains"
         for="{uid}-counterparty"
         errors={errors.counterpartyContains}
       >
@@ -99,84 +118,92 @@
         />
       </FormField>
       <FormField
-        label="Description contains"
-        for="{uid}-description"
-        errors={errors.descriptionContains}
+        label="Category"
+        for="{uid}-category"
+        errors={errors.categoryId}
       >
-        <Input
-          id="{uid}-description"
-          name="descriptionContains"
-          maxlength={100}
-          value={rule?.descriptionContains ?? ""}
-          aria-invalid={!!errors.descriptionContains}
-        />
-      </FormField>
-      <FormField
-        label="Counterparty IBAN equals"
-        for="{uid}-iban"
-        errors={errors.counterpartyIban}
-      >
-        <Input
-          id="{uid}-iban"
-          name="counterpartyIban"
-          maxlength={42}
-          class="font-mono uppercase"
-          value={rule?.counterpartyIban ?? ""}
-          aria-invalid={!!errors.counterpartyIban}
-        />
-      </FormField>
-      <FormField label="Direction" for="{uid}-sign" errors={errors.amountSign}>
         <NativeSelect.Root
-          id="{uid}-sign"
-          name="amountSign"
+          id="{uid}-category"
+          name="categoryId"
           class="w-full"
-          bind:value={amountSign}
+          required
+          bind:value={categoryId}
         >
-          <NativeSelect.Option value="">Any</NativeSelect.Option>
-          <NativeSelect.Option value="expense">
-            Money out (expense)
-          </NativeSelect.Option>
-          <NativeSelect.Option value="income">
-            Money in (income)
-          </NativeSelect.Option>
+          {#each categories as c (c.id)}
+            <NativeSelect.Option value={c.id}>
+              {categoryLabel(c, categories)}
+            </NativeSelect.Option>
+          {/each}
         </NativeSelect.Root>
       </FormField>
-      <div class="grid gap-4 sm:grid-cols-[2fr_1fr]">
-        <FormField
-          label="Category"
-          for="{uid}-category"
-          errors={errors.categoryId}
-        >
-          <NativeSelect.Root
-            id="{uid}-category"
-            name="categoryId"
-            class="w-full"
-            required
-            bind:value={categoryId}
+      <Disclosure
+        title="More options"
+        hint="Description, IBAN, money in or out, priority"
+        bind:open={moreOpen}
+      >
+        <div class="grid gap-4">
+          <FormField
+            label="Description contains"
+            for="{uid}-description"
+            errors={errors.descriptionContains}
           >
-            {#each categories as c (c.id)}
-              <NativeSelect.Option value={c.id}>
-                {categoryLabel(c, categories)}
+            <Input
+              id="{uid}-description"
+              name="descriptionContains"
+              maxlength={100}
+              value={rule?.descriptionContains ?? ""}
+              aria-invalid={!!errors.descriptionContains}
+            />
+          </FormField>
+          <FormField
+            label="Their IBAN is"
+            for="{uid}-iban"
+            errors={errors.counterpartyIban}
+          >
+            <Input
+              id="{uid}-iban"
+              name="counterpartyIban"
+              maxlength={42}
+              class="font-mono uppercase"
+              value={rule?.counterpartyIban ?? ""}
+              aria-invalid={!!errors.counterpartyIban}
+            />
+          </FormField>
+          <FormField
+            label="Money in or out"
+            for="{uid}-sign"
+            errors={errors.amountSign}
+          >
+            <NativeSelect.Root
+              id="{uid}-sign"
+              name="amountSign"
+              class="w-full"
+              bind:value={amountSign}
+            >
+              <NativeSelect.Option value="">Any</NativeSelect.Option>
+              <NativeSelect.Option value="expense">
+                Money out
               </NativeSelect.Option>
-            {/each}
-          </NativeSelect.Root>
-        </FormField>
-        <FormField
-          label="Priority"
-          for="{uid}-priority"
-          errors={errors.priority}
-          hint="Lower runs first."
-        >
-          <Input
-            id="{uid}-priority"
-            name="priority"
-            inputmode="numeric"
-            class="tabular-nums"
-            value={String(rule?.priority ?? 100)}
-            aria-invalid={!!errors.priority}
-          />
-        </FormField>
-      </div>
+              <NativeSelect.Option value="income">Money in</NativeSelect.Option>
+            </NativeSelect.Root>
+          </FormField>
+          <FormField
+            label="Priority"
+            for="{uid}-priority"
+            errors={errors.priority}
+            hint="Lower numbers are checked first."
+          >
+            <Input
+              id="{uid}-priority"
+              name="priority"
+              inputmode="numeric"
+              class="tabular-nums"
+              value={String(rule?.priority ?? 100)}
+              aria-invalid={!!errors.priority}
+            />
+          </FormField>
+        </div>
+      </Disclosure>
       {#if errors.form?.length}
         <p class="text-destructive text-sm" role="alert">
           {errors.form.join(" ")}
@@ -193,7 +220,7 @@
         </Button>
         <Button type="submit" disabled={pending}>
           {#if pending}<Spinner />{/if}
-          {editing ? "Save" : "Add rule"}
+          {editing ? "Save changes" : "Add rule"}
         </Button>
       </Dialog.Footer>
     </form>

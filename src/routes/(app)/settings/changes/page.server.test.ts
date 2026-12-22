@@ -177,8 +177,8 @@ describe("settings/changes load", () => {
     const revert = data.items[0]!;
     const original = data.items[1]!;
     expect(revert.revertOfEntryId).toBe(original.id);
-    expect(revert.blocked).toMatch(/itself a revert/);
-    expect(original.blocked).toMatch(/reverted already/);
+    expect(revert.blocked).toMatch(/itself an undo/);
+    expect(original.blocked).toMatch(/undone already/);
     expect(original.revertedByEntryId).toBe(revert.id);
     expect(await listBills(u.id)).toEqual([]);
     expect(bill.id).toBe(original.entityId);
