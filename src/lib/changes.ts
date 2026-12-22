@@ -13,11 +13,11 @@ export const ACTION_LABELS: Record<string, string> = {
   "bill.cancel": "Cancelled a bill",
   "bill.uncancel": "Restored a cancelled bill",
   "bill.delete": "Deleted a bill",
-  "allocation.create": "Matched a payment to a bill",
-  "allocation.auto_match": "Matched a payment to a bill automatically",
-  "allocation.delete": "Removed a payment from a bill",
-  "match_dismissal.create": "Dismissed a match suggestion",
-  "match_dismissal.delete": "Brought back a dismissed match suggestion",
+  "allocation.create": "Linked a payment to a bill",
+  "allocation.auto_match": "Linked a payment to a bill automatically",
+  "allocation.delete": "Unlinked a payment from a bill",
+  "match_dismissal.create": "Dismissed a suggested link",
+  "match_dismissal.delete": "Restored a dismissed suggestion",
   "transaction.create": "Added a payment",
   "transaction.update": "Edited a payment",
   "transaction.delete": "Deleted a payment",
@@ -34,9 +34,9 @@ export const ACTION_LABELS: Record<string, string> = {
   "account.unarchive": "Unarchived an account",
   "account.check": "Confirmed an account has no new transactions",
   "account.delete": "Deleted an account",
-  "institution.create": "Created an institution",
-  "institution.update": "Edited an institution",
-  "institution.delete": "Deleted an institution",
+  "institution.create": "Created a bank or provider",
+  "institution.update": "Edited a bank or provider",
+  "institution.delete": "Deleted a bank or provider",
   "snapshot.create": "Recorded a balance",
   "snapshot.delete": "Deleted a recorded balance",
   "budget.create": "Created a budget",
@@ -70,12 +70,15 @@ export function actionLabel(action: string): string {
 export const ENTITY_LABELS: Record<string, { one: string; many: string }> = {
   bill: { one: "Bill", many: "Bills" },
   allocation: { one: "Bill payment", many: "Bill payments" },
-  match_dismissal: { one: "Dismissed match", many: "Dismissed matches" },
+  match_dismissal: {
+    one: "Dismissed suggestion",
+    many: "Dismissed suggestions",
+  },
   transaction: { one: "Payment", many: "Payments" },
   category: { one: "Category", many: "Categories" },
   category_rule: { one: "Category rule", many: "Category rules" },
   account: { one: "Account", many: "Accounts" },
-  institution: { one: "Institution", many: "Institutions" },
+  institution: { one: "Bank or provider", many: "Banks and providers" },
   snapshot: { one: "Balance", many: "Balances" },
   budget: { one: "Budget", many: "Budgets" },
   planned_item: { one: "Planned item", many: "Planned items" },
@@ -133,8 +136,8 @@ export function humanize(key: string): string {
 
 export const FIELD_LABELS: Record<string, string> = {
   kind: "Kind",
-  creditorName: "Creditor",
-  creditorIban: "Creditor IBAN",
+  creditorName: "From",
+  creditorIban: "IBAN to pay to",
   amount: "Amount",
   currency: "Currency",
   issueDate: "Issue date",
@@ -158,7 +161,7 @@ export const FIELD_LABELS: Record<string, string> = {
   createdAt: "Created",
   billId: "Bill",
   transactionId: "Payment",
-  origin: "Matched",
+  origin: "Linked",
   name: "Name",
   parentId: "Parent category",
   color: "Colour",
@@ -172,7 +175,7 @@ export const FIELD_LABELS: Record<string, string> = {
   amountSign: "Direction",
   type: "Type",
   iban: "IBAN",
-  institutionId: "Institution",
+  institutionId: "Bank or provider",
   contractNumber: "Contract number",
   websiteUrl: "Website",
   depositIban: "Deposit or top-up IBAN",
@@ -340,7 +343,7 @@ function reference(
     case "expectedAccountId":
       return refs.accounts[id]?.name ?? "Deleted account";
     case "institutionId":
-      return refs.institutions[id] ?? "Deleted institution";
+      return refs.institutions[id] ?? "Deleted bank or provider";
     case "billId": {
       const bill = refs.bills[id];
       return bill ? (bill.name ?? "Unnamed bill") : "Deleted bill";
@@ -458,6 +461,11 @@ export function formatSummary(
 ): string {
   const payment = /^Payment of (\d{4}-\d{2}-\d{2})$/.exec(summary);
   if (payment) return `Payment of ${date(payment[1]!)}`;
+  const filed = /^Categorized (\d+) transactions?$/.exec(summary);
+  if (filed) {
+    const n = Number(filed[1]);
+    return `${n} ${n === 1 ? "payment" : "payments"} categorized`;
+  }
   const cleared = /^Uncategorized (\d+) transactions?$/.exec(summary);
   if (cleared) {
     const n = Number(cleared[1]);

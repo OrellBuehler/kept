@@ -29,7 +29,7 @@
   <title>Dashboard · Kept</title>
 </svelte:head>
 
-<PageHeader title="Dashboard" class="mb-4 items-center">
+<PageHeader title="Dashboard" class="mb-4">
   {#snippet actions()}
     {#if started && d.hasShared}
       <BasisToggle bind:basis />

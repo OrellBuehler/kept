@@ -107,7 +107,7 @@ describe("report builders", () => {
       ...statementInput(),
       transactions: [],
     });
-    expect(await pdfText(empty)).toContain("No transactions in this period.");
+    expect(await pdfText(empty)).toContain("No payments in this period.");
 
     const many = await accountStatementReport({
       ...statementInput(),
@@ -183,7 +183,7 @@ describe("report builders", () => {
     ]) {
       expect(text, s).toContain(s);
     }
-    expect(text).not.toContain("Awaiting refund");
+    expect(text).not.toContain("Waiting for refund");
     expect(
       await pdfText(await billsReport({ bills: [], asOf: TODAY })),
     ).toContain("No open bills.");

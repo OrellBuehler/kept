@@ -12,7 +12,7 @@ export function transferSummary(outcome: TransferOutcome): string | null {
   if (outcome.linked > 0)
     parts.push(`${plural(outcome.linked, "transfer")} linked`);
   if (outcome.mirrored > 0)
-    parts.push(`${plural(outcome.mirrored, "transaction")} filled in`);
+    parts.push(`${plural(outcome.mirrored, "payment")} filled in`);
   if (outcome.needsAmount > 0)
     parts.push(
       `${plural(outcome.needsAmount, "transfer")} ${outcome.needsAmount === 1 ? "needs" : "need"} an amount`,

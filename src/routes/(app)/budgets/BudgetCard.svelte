@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FoldChevron from "$lib/components/app/fold-chevron.svelte";
   import * as Card from "$lib/components/ui/card";
   import * as Collapsible from "$lib/components/ui/collapsible";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
@@ -8,7 +9,6 @@
   import CategoryBadge from "$lib/components/CategoryBadge.svelte";
   import { minor } from "$lib/money";
   import { cn } from "$lib/utils";
-  import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import MoreHorizontalIcon from "@lucide/svelte/icons/ellipsis";
   import PencilIcon from "@lucide/svelte/icons/pencil";
   import PlusIcon from "@lucide/svelte/icons/plus";
@@ -204,8 +204,9 @@
         bind:open={() => unbudgetedOpen, (v) => (unbudgetedChoice = v)}
       >
         <Collapsible.Trigger
-          class="text-muted-foreground hover:bg-muted/50 focus-visible:ring-ring/50 -mx-2 flex min-h-10 w-[calc(100%+1rem)] items-center justify-between gap-3 rounded-md px-2 text-start text-sm outline-none focus-visible:ring-[3px]"
+          class="text-muted-foreground hover:bg-muted/50 focus-visible:ring-ring/50 -mx-2 flex min-h-10 w-[calc(100%+1rem)] items-center gap-2 rounded-md px-2 text-start text-sm outline-none focus-visible:ring-[3px]"
         >
+          <FoldChevron />
           <span>
             Spent without a budget:
             <Amount
@@ -214,13 +215,6 @@
               class="text-muted-foreground"
             />
           </span>
-          <ChevronDownIcon
-            class={cn(
-              "size-4 shrink-0 transition-transform motion-reduce:transition-none",
-              unbudgetedOpen && "rotate-180",
-            )}
-            aria-hidden="true"
-          />
         </Collapsible.Trigger>
         <Collapsible.Content>
           <ul class="divide-y">

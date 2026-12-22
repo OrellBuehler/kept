@@ -68,7 +68,7 @@
       </Empty.Description>
     </Empty.Header>
     <Empty.Content>
-      <Button href={resolve("/(app)/import")}>Import a statement</Button>
+      <Button href={resolve("/(app)/import")}>Import statement</Button>
     </Empty.Content>
   </Empty.Root>
 {:else}

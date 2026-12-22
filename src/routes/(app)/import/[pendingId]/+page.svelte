@@ -1,8 +1,8 @@
 <script lang="ts">
+  import FoldChevron from "$lib/components/app/fold-chevron.svelte";
   import { enhance } from "$app/forms";
   import { resolve } from "$app/paths";
   import { page } from "$app/state";
-  import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import CircleAlertIcon from "@lucide/svelte/icons/circle-alert";
   import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert";
   import * as Alert from "$lib/components/ui/alert";
@@ -346,15 +346,12 @@
   {/if}
 
   {#if !data.needsMapping}
-    <details class="group rounded-lg border">
+    <details class="rounded-lg border">
       <summary
-        class="focus-visible:ring-ring/50 flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-4 py-2 text-sm font-medium outline-none focus-visible:ring-[3px] [&::-webkit-details-marker]:hidden"
+        class="focus-visible:ring-ring/50 flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium outline-none focus-visible:ring-[3px] [&::-webkit-details-marker]:hidden"
       >
+        <FoldChevron />
         File details
-        <ChevronDownIcon
-          class="size-4 shrink-0 group-open:rotate-180"
-          aria-hidden="true"
-        />
       </summary>
       <dl class="grid grid-cols-2 gap-x-6 gap-y-3 border-t px-4 py-3 text-sm">
         <div>

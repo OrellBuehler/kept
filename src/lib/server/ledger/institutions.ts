@@ -39,7 +39,7 @@ function mapNameViolation(err: unknown): never {
   if (isUniqueViolation(err)) {
     throw new LedgerError(
       "conflict",
-      "An institution with this name already exists.",
+      "A bank or provider with this name already exists.",
       "name",
     );
   }
@@ -75,7 +75,7 @@ export async function getInstitution(
   id: string,
 ): Promise<InstitutionView> {
   const found = (await listInstitutions(userId)).find((i) => i.id === id);
-  if (!found) throw notFound("Institution");
+  if (!found) throw notFound("Bank or provider");
   return found;
 }
 
@@ -120,7 +120,7 @@ export async function updateInstitution(
           .where(and(eq(institutions.userId, userId), eq(institutions.id, id)))
           .limit(1),
       );
-      if (!before) throw notFound("Institution");
+      if (!before) throw notFound("Bank or provider");
       const next = {
         ...input,
         websiteUrl:
@@ -159,7 +159,7 @@ export async function deleteInstitution(
         .where(and(eq(institutions.userId, userId), eq(institutions.id, id)))
         .limit(1),
     );
-    if (!found) throw notFound("Institution");
+    if (!found) throw notFound("Bank or provider");
     const accountCount = (await first(
       tx
         .select({ n: count() })
@@ -170,7 +170,7 @@ export async function deleteInstitution(
     if (accountCount > 0) {
       throw new LedgerError(
         "conflict",
-        "This institution still has accounts. Move or delete them first.",
+        "This bank or provider still has accounts. Move or delete them first.",
       );
     }
     await tx

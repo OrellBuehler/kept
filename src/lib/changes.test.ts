@@ -154,6 +154,12 @@ describe("formatSummary", () => {
     expect(formatSummary("Uncategorized 3 transactions", ctx)).toBe(
       "3 payments left without a category",
     );
+    expect(formatSummary("Categorized 1 transaction", ctx)).toBe(
+      "1 payment categorized",
+    );
+    expect(formatSummary("Categorized 3 transactions", ctx)).toBe(
+      "3 payments categorized",
+    );
   });
 
   it("leaves names alone, also ones that contain a date", () => {

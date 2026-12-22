@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FoldChevron from "$lib/components/app/fold-chevron.svelte";
   import * as Card from "$lib/components/ui/card";
   import * as Collapsible from "$lib/components/ui/collapsible";
   import { Progress } from "$lib/components/ui/progress";
@@ -7,7 +8,6 @@
   import { PILLAR_3A_DEDUCTION_LABELS } from "$lib/pillar-3a-types";
   import type { Pillar3aYearOverview } from "$lib/server/pillar3a";
   import { cn } from "$lib/utils";
-  import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import CircleCheckIcon from "@lucide/svelte/icons/circle-check";
   import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert";
   import YearLimitForm from "./YearLimitForm.svelte";
@@ -107,21 +107,13 @@
 
     <Collapsible.Root bind:open={limitOpen} class="grid gap-2 border-t pt-2">
       <Collapsible.Trigger
-        class="hover:bg-muted/50 focus-visible:ring-ring/50 -mx-2 flex min-h-10 items-center justify-between gap-3 rounded-md px-2 text-start text-sm outline-none focus-visible:ring-[3px]"
+        class="hover:bg-muted/50 focus-visible:ring-ring/50 -mx-2 flex min-h-10 items-center gap-2 rounded-md px-2 text-start text-sm outline-none focus-visible:ring-[3px]"
       >
-        <span class="text-muted-foreground min-w-0">
+        <FoldChevron />
+        <span class="text-muted-foreground min-w-0 flex-1">
           {PILLAR_3A_DEDUCTION_LABELS[row.deduction]}
         </span>
-        <span class="flex shrink-0 items-center gap-1">
-          Change
-          <ChevronDownIcon
-            class={cn(
-              "size-4 transition-transform motion-reduce:transition-none",
-              limitOpen && "rotate-180",
-            )}
-            aria-hidden="true"
-          />
-        </span>
+        <span class="shrink-0">Change</span>
       </Collapsible.Trigger>
       <Collapsible.Content>
         <YearLimitForm {row} />

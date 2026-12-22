@@ -1,11 +1,10 @@
 <script lang="ts">
+  import FoldChevron from "$lib/components/app/fold-chevron.svelte";
   import * as Card from "$lib/components/ui/card";
   import * as Collapsible from "$lib/components/ui/collapsible";
   import Amount from "$lib/components/Amount.svelte";
   import { PILLAR_3A_CURRENCY } from "$lib/pillar-3a";
   import type { Pillar3aYearOverview } from "$lib/server/pillar3a";
-  import { cn } from "$lib/utils";
-  import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import CircleCheckIcon from "@lucide/svelte/icons/circle-check";
   import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert";
   import YearLimitForm from "./YearLimitForm.svelte";
@@ -30,8 +29,9 @@
             }
           >
             <Collapsible.Trigger
-              class="hover:bg-muted/50 focus-visible:ring-ring/50 -mx-2 flex min-h-12 w-[calc(100%+1rem)] items-center gap-3 rounded-md px-2 text-start text-sm outline-none focus-visible:ring-[3px]"
+              class="hover:bg-muted/50 focus-visible:ring-ring/50 -mx-2 flex min-h-12 w-[calc(100%+1rem)] items-center gap-2 rounded-md px-2 text-start text-sm outline-none focus-visible:ring-[3px]"
             >
+              <FoldChevron />
               <span class="font-semibold tabular-nums">{row.year}</span>
               <span
                 class="flex min-w-0 flex-1 items-center justify-end gap-1.5"
@@ -67,13 +67,6 @@
                   Paid in full
                 {/if}
               </span>
-              <ChevronDownIcon
-                class={cn(
-                  "text-muted-foreground size-4 shrink-0 transition-transform motion-reduce:transition-none",
-                  open[row.year] && "rotate-180",
-                )}
-                aria-hidden="true"
-              />
             </Collapsible.Trigger>
             <Collapsible.Content>
               <div class="grid gap-3 pt-1 pb-3">

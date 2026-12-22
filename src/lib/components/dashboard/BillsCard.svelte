@@ -66,7 +66,7 @@
           >
             <span class="min-w-0">
               {refund.count}
-              {refund.count === 1 ? "bill" : "bills"} awaiting a refund
+              {refund.count === 1 ? "bill" : "bills"} waiting for refund
             </span>
             <span class="flex flex-col items-end">
               {#each refund.totals as t (t.currency)}

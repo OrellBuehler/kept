@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FoldChevron from "$lib/components/app/fold-chevron.svelte";
   import { resolve } from "$app/paths";
   import * as Card from "$lib/components/ui/card";
   import * as Collapsible from "$lib/components/ui/collapsible";
@@ -6,8 +7,6 @@
   import { Button } from "$lib/components/ui/button";
   import Amount from "$lib/components/Amount.svelte";
   import { usePreferences } from "$lib/preferences.svelte";
-  import { cn } from "$lib/utils";
-  import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import MoreHorizontalIcon from "@lucide/svelte/icons/ellipsis";
   import PencilIcon from "@lucide/svelte/icons/pencil";
   import Trash2Icon from "@lucide/svelte/icons/trash-2";
@@ -180,19 +179,13 @@
     {#if later.length > 0}
       <Collapsible.Root bind:open={laterOpen}>
         <Collapsible.Trigger
-          class="text-muted-foreground hover:bg-muted/50 focus-visible:ring-ring/50 -mx-2 flex min-h-10 w-[calc(100%+1rem)] items-center justify-between gap-3 rounded-md px-2 text-start text-sm outline-none focus-visible:ring-[3px]"
+          class="text-muted-foreground hover:bg-muted/50 focus-visible:ring-ring/50 -mx-2 flex min-h-10 w-[calc(100%+1rem)] items-center gap-2 rounded-md px-2 text-start text-sm outline-none focus-visible:ring-[3px]"
         >
+          <FoldChevron />
           <span>
             {later.length} planned
             {later.length === 1 ? "payment" : "payments"} after {prefs.date(to)}
           </span>
-          <ChevronDownIcon
-            class={cn(
-              "size-4 shrink-0 transition-transform motion-reduce:transition-none",
-              laterOpen && "rotate-180",
-            )}
-            aria-hidden="true"
-          />
         </Collapsible.Trigger>
         <Collapsible.Content>
           <ul class="divide-y">

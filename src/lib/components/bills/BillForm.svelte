@@ -1,6 +1,6 @@
 <script lang="ts">
+  import FoldChevron from "$lib/components/app/fold-chevron.svelte";
   import { enhance } from "$app/forms";
-  import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
   import { Button } from "$lib/components/ui/button";
   import * as Collapsible from "$lib/components/ui/collapsible";
   import { Input } from "$lib/components/ui/input";
@@ -189,14 +189,9 @@
     <Collapsible.Trigger
       class="focus-visible:ring-ring/50 flex w-full items-center gap-2 rounded-lg p-3 text-start text-sm outline-none focus-visible:ring-[3px]"
     >
-      <ChevronRightIcon
-        class={cn(
-          "size-4 shrink-0 transition-transform motion-reduce:transition-none",
-          moreOpen && "rotate-90",
-        )}
-      />
+      <FoldChevron />
       <span class="grid min-w-0">
-        <span class="font-medium">More details</span>
+        <span class="font-medium">More options</span>
         <span class="text-muted-foreground text-xs">
           IBAN, reference, tax year, notes and more. All optional.
         </span>

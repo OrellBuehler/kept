@@ -481,11 +481,11 @@
               {total.count === 1 ? "payment" : "payments"}
             </span>
             <span>
-              In
+              Money in
               <Amount value={total.inflow} currency={total.currency} flow />
             </span>
             <span>
-              Out
+              Money out
               <Amount value={total.outflow} currency={total.currency} />
             </span>
           </p>

@@ -232,9 +232,8 @@
           {:else}
             No {currency} payment left to link.
             <a class="underline" href={resolve("/(app)/import")}>
-              Import a newer statement
+              Import statement
             </a>
-            and it will show up here.
           {/if}
         </p>
       {/if}

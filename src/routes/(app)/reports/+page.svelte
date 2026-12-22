@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FoldChevron from "$lib/components/app/fold-chevron.svelte";
   import PageHeader from "$lib/components/app/page-header.svelte";
   import { resolve } from "$app/paths";
   import { untrack } from "svelte";
@@ -17,7 +18,6 @@
   import { Switch } from "$lib/components/ui/switch";
   import FormField from "$lib/components/FormField.svelte";
   import { usePreferences } from "$lib/preferences.svelte";
-  import { cn } from "$lib/utils";
   import type { PageProps } from "./$types";
 
   const prefs = usePreferences();
@@ -104,13 +104,8 @@
         <Collapsible.Trigger>
           {#snippet child({ props })}
             <Button {...props} variant="outline" class="ms-auto">
+              <FoldChevron />
               Choose account
-              <ChevronDownIcon
-                class={cn(
-                  "transition-transform motion-reduce:transition-none",
-                  statementOpen && "rotate-180",
-                )}
-              />
             </Button>
           {/snippet}
         </Collapsible.Trigger>
@@ -197,7 +192,11 @@
   </Collapsible.Root>
 
   <div class="flex flex-wrap items-center gap-3 p-4">
-    {@render heading("Bills", "Which bills are paid or open?", ReceiptIcon)}
+    {@render heading(
+      "Bills",
+      "Which bills are paid or still to pay?",
+      ReceiptIcon,
+    )}
     <Button
       variant="outline"
       class="ms-auto"

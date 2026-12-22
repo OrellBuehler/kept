@@ -26,7 +26,7 @@ export async function assertNotMirror(
   if (row.source === "mirror") {
     throw new LedgerError(
       "conflict",
-      `A mirrored transfer cannot be ${action}.`,
+      `A payment Kept added from a transfer cannot be ${action}.`,
     );
   }
 }

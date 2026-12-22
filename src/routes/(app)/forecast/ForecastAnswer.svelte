@@ -260,7 +260,7 @@
         {:else if atRisk.length === 0}
           <p class="text-muted-foreground text-sm">
             {#if noBalances}
-              Import payments or enter a balance on an account to see whether
+              Import a statement or enter a balance on an account to see whether
               money runs short.
             {:else}
               No account goes below zero or below your limit.

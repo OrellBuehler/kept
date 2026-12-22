@@ -93,7 +93,7 @@ export async function loadAccountStatement(
   if (rows.length > MAX_STATEMENT_TRANSACTIONS) {
     throw new LedgerError(
       "invalid",
-      "Too many transactions in this period; choose a shorter one.",
+      "Too many payments in this period; choose a shorter one.",
       "from",
     );
   }

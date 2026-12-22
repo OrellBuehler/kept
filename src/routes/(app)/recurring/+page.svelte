@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FoldChevron from "$lib/components/app/fold-chevron.svelte";
   import { resolve } from "$app/paths";
   import PageHeader from "$lib/components/app/page-header.svelte";
   import * as Card from "$lib/components/ui/card";
@@ -6,8 +7,6 @@
   import * as Empty from "$lib/components/ui/empty";
   import { Button } from "$lib/components/ui/button";
   import Amount from "$lib/components/Amount.svelte";
-  import { cn } from "$lib/utils";
-  import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import RepeatIcon from "@lucide/svelte/icons/repeat";
   import type { PageData, PageProps } from "./$types";
   import SeriesEditDialog from "./SeriesEditDialog.svelte";
@@ -59,12 +58,12 @@
       <Empty.Media variant="icon"><RepeatIcon /></Empty.Media>
       <Empty.Title>No recurring payments found</Empty.Title>
       <Empty.Description>
-        Import a few months of payments. Anything you pay or receive regularly
+        Import a few months of statements. Anything you pay or receive regularly
         shows up here.
       </Empty.Description>
     </Empty.Header>
     <Empty.Content>
-      <Button href={resolve("/(app)/import")}>Import payments</Button>
+      <Button href={resolve("/(app)/import")}>Import statement</Button>
     </Empty.Content>
   </Empty.Root>
 {:else}
@@ -140,16 +139,10 @@
     {#if dismissed.length > 0}
       <Collapsible.Root bind:open={dismissedOpen} class="grid gap-2">
         <Collapsible.Trigger
-          class="text-muted-foreground hover:bg-muted/50 focus-visible:ring-ring/50 flex min-h-10 w-full items-center justify-between gap-3 rounded-md px-2 text-start text-sm outline-none focus-visible:ring-[3px]"
+          class="text-muted-foreground hover:bg-muted/50 focus-visible:ring-ring/50 flex min-h-10 w-full items-center gap-2 rounded-md px-2 text-start text-sm outline-none focus-visible:ring-[3px]"
         >
+          <FoldChevron />
           <span>Dismissed ({dismissed.length})</span>
-          <ChevronDownIcon
-            class={cn(
-              "size-4 shrink-0 transition-transform motion-reduce:transition-none",
-              dismissedOpen && "rotate-180",
-            )}
-            aria-hidden="true"
-          />
         </Collapsible.Trigger>
         <Collapsible.Content>
           <Card.Root>

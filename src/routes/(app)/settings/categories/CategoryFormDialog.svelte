@@ -137,7 +137,11 @@
           </NativeSelect.Root>
         </FormField>
       </div>
-      <Disclosure title="Colour and icon" bind:open={lookOpen}>
+      <Disclosure
+        title="More options"
+        hint="Colour and icon"
+        bind:open={lookOpen}
+      >
         <div class="grid gap-4">
           <div class="grid gap-1.5">
             <span class="text-sm leading-none font-medium">Colour</span>

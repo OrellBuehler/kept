@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FoldChevron from "$lib/components/app/fold-chevron.svelte";
   import { LineChart } from "layerchart";
   import * as Card from "$lib/components/ui/card";
   import * as Collapsible from "$lib/components/ui/collapsible";
@@ -6,8 +7,6 @@
   import Amount from "$lib/components/Amount.svelte";
   import { formatReturn, PILLAR_3A_CURRENCY } from "$lib/pillar-3a";
   import { usePreferences } from "$lib/preferences.svelte";
-  import { cn } from "$lib/utils";
-  import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import type {
     Pillar3aPortfolioOverview,
     PortfolioPerformance,
@@ -135,16 +134,10 @@
     <Collapsible.Root bind:open>
       <Card.Header>
         <Collapsible.Trigger
-          class="focus-visible:ring-ring/50 flex min-h-10 w-full items-center justify-between gap-3 rounded-md text-start outline-none focus-visible:ring-[3px]"
+          class="focus-visible:ring-ring/50 flex min-h-10 w-full items-center gap-2 rounded-md text-start outline-none focus-visible:ring-[3px]"
         >
+          <FoldChevron />
           <Card.Title>Performance over time</Card.Title>
-          <ChevronDownIcon
-            class={cn(
-              "text-muted-foreground size-4 shrink-0 transition-transform motion-reduce:transition-none",
-              open && "rotate-180",
-            )}
-            aria-hidden="true"
-          />
         </Collapsible.Trigger>
       </Card.Header>
       <Collapsible.Content>

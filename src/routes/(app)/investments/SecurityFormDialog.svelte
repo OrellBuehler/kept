@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FoldChevron from "$lib/components/app/fold-chevron.svelte";
   import { enhance } from "$app/forms";
   import { resolve } from "$app/paths";
   import { untrack } from "svelte";
@@ -16,8 +17,6 @@
   import { SECURITY_KIND_LABELS } from "$lib/investment-labels";
   import { SECURITY_KINDS, type SecurityKind } from "$lib/investment-types";
   import { usePreferences } from "$lib/preferences.svelte";
-  import { cn } from "$lib/utils";
-  import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import SearchIcon from "@lucide/svelte/icons/search";
   import type { PageData } from "./$types";
 
@@ -289,16 +288,10 @@
       >
         {#if !editing}
           <Collapsible.Trigger
-            class="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 flex min-h-10 w-fit items-center gap-1 rounded-md text-sm outline-none focus-visible:ring-[3px]"
+            class="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 flex min-h-10 w-fit items-center gap-2 rounded-md text-sm outline-none focus-visible:ring-[3px]"
           >
-            More details
-            <ChevronDownIcon
-              class={cn(
-                "size-4 transition-transform motion-reduce:transition-none",
-                moreOpen && "rotate-180",
-              )}
-              aria-hidden="true"
-            />
+            <FoldChevron />
+            More options
           </Collapsible.Trigger>
         {/if}
         <Collapsible.Content>

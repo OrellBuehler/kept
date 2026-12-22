@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
+  import FoldChevron from "./fold-chevron.svelte";
   import { cn } from "$lib/utils";
 
   /**
@@ -26,10 +26,7 @@
   <summary
     class="focus-visible:ring-ring/50 flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-md text-sm outline-none focus-visible:ring-[3px] [&::-webkit-details-marker]:hidden"
   >
-    <ChevronRightIcon
-      class="text-muted-foreground size-4 shrink-0 transition-transform motion-reduce:transition-none [details[open]>summary>&]:rotate-90"
-      aria-hidden="true"
-    />
+    <FoldChevron />
     <span class="min-w-0">
       <span class="font-medium">{title}</span>
       {#if hint}

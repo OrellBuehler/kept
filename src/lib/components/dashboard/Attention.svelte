@@ -166,7 +166,7 @@
         key: "matches",
         icon: LinkIcon,
         tone: WARNING,
-        text: `${plural(matches, "payment match", "payment matches")} to confirm`,
+        text: `${plural(matches, "payment")} to link to a bill`,
         href: resolve("/(app)/bills"),
         action: "Review",
       });
@@ -202,7 +202,7 @@
           tone: NEUTRAL,
           text: `${a.name} has no payments or balance yet`,
           href: `${resolve("/(app)/import")}?account=${a.id}`,
-          action: "Import",
+          action: "Import statement",
         });
       }
     }
@@ -273,9 +273,9 @@
                   size="sm"
                   class="h-9 sm:h-8"
                   href="{resolve('/(app)/import')}?account={a.id}"
-                  aria-label="Import a statement for {a.name}"
+                  aria-label="Import statement for {a.name}"
                 >
-                  Import
+                  Import statement
                 </Button>
                 {#if a.lastImportAt !== null}
                   <form

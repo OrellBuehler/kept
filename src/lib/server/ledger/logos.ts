@@ -105,7 +105,7 @@ export async function setInstitutionLogo(
     .set({ logo: Buffer.from(bytes), logoMime: mime, logoVersion: version })
     .where(and(eq(institutions.userId, userId), eq(institutions.id, id)))
     .returning({ id: institutions.id });
-  if (updated.length === 0) throw notFound("Institution");
+  if (updated.length === 0) throw notFound("Bank or provider");
   return version;
 }
 
@@ -118,7 +118,7 @@ export async function removeInstitutionLogo(
     .set({ logo: null, logoMime: null, logoVersion: null })
     .where(and(eq(institutions.userId, userId), eq(institutions.id, id)))
     .returning({ id: institutions.id });
-  if (updated.length === 0) throw notFound("Institution");
+  if (updated.length === 0) throw notFound("Bank or provider");
 }
 
 export async function readInstitutionLogo(
@@ -136,7 +136,7 @@ export async function readInstitutionLogo(
       .where(and(eq(institutions.userId, userId), eq(institutions.id, id)))
       .limit(1),
   );
-  if (!row) throw notFound("Institution");
+  if (!row) throw notFound("Bank or provider");
   if (!row.logo || !row.mime || !row.version) throw notFound("Logo");
   return {
     bytes: new Uint8Array(row.logo),

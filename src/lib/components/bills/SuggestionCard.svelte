@@ -1,5 +1,7 @@
 <script lang="ts">
   import { enhance } from "$app/forms";
+  import type { SubmitFunction } from "$app/forms";
+  import { tick } from "svelte";
   import { resolve } from "$app/paths";
   import LinkIcon from "@lucide/svelte/icons/link";
   import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert";
@@ -25,6 +27,7 @@
     includeBillId = true,
     confirmVariant = "default",
     billRemaining = null,
+    onAnswered,
   }: {
     /** One payment and every bill it is suggested for. */
     suggestions: SuggestionView[];
@@ -37,6 +40,8 @@
     confirmVariant?: "default" | "secondary" | "outline";
     /** What is still to pay on the bill, to point out a part payment. */
     billRemaining?: Minor | null;
+    /** After a yes or no, once the page shows it: the pressed button is gone. */
+    onAnswered?: () => void;
   } = $props();
 
   let pending = $state<string | null>(null);
@@ -58,6 +63,20 @@
   const known = ["amount", "billId", "transactionId"];
   const messages = $derived(Object.values(errors).flat());
 
+  function answering(submit: SubmitFunction): SubmitFunction {
+    return (input) => {
+      const prepared = submit(input);
+      const done = onAnswered;
+      return async (event) => {
+        const finish = await prepared;
+        await finish?.(event);
+        if (event.result.type !== "success") return;
+        await tick();
+        done?.();
+      };
+    };
+  }
+
   function notes(s: SuggestionView): string[] {
     const out: string[] = [];
     if (s.amount < 0) out.push("This is a refund for the bill.");
@@ -78,12 +97,14 @@
     <form
       method="POST"
       action={confirmAction}
-      use:enhance={submitHandler({
-        setPending: (v) => (pending = v ? `link:${s.billId}` : null),
-        setErrors: (e) => (errors = e),
-        knownFields: known,
-        successMessage: "Payment linked to the bill",
-      })}
+      use:enhance={answering(
+        submitHandler({
+          setPending: (v) => (pending = v ? `link:${s.billId}` : null),
+          setErrors: (e) => (errors = e),
+          knownFields: known,
+          successMessage: "Payment linked to the bill",
+        }),
+      )}
     >
       {#if includeBillId}
         <input type="hidden" name="billId" value={s.bill.id} />
@@ -106,11 +127,13 @@
     <form
       method="POST"
       action={dismissAction}
-      use:enhance={submitHandler({
-        setPending: (v) => (pending = v ? `no:${s.billId}` : null),
-        setErrors: (e) => (errors = e),
-        knownFields: known,
-      })}
+      use:enhance={answering(
+        submitHandler({
+          setPending: (v) => (pending = v ? `no:${s.billId}` : null),
+          setErrors: (e) => (errors = e),
+          knownFields: known,
+        }),
+      )}
     >
       {#if includeBillId}
         <input type="hidden" name="billId" value={s.bill.id} />

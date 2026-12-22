@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FoldChevron from "$lib/components/app/fold-chevron.svelte";
   import * as Sheet from "$lib/components/ui/sheet";
   import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
@@ -9,7 +10,6 @@
   import { formatIban } from "$lib/iban";
   import { resolve } from "$app/paths";
   import { FULL_SHARE_BPS, shareOf } from "$lib/money";
-  import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import Trash2Icon from "@lucide/svelte/icons/trash-2";
   import TaxYearTag from "./TaxYearTag.svelte";
   import DeductionYearTag from "./DeductionYearTag.svelte";
@@ -217,15 +217,12 @@
         {/key}
 
         {#key transaction.id}
-          <details class="group rounded-lg border" open={hasTax}>
+          <details class="rounded-lg border" open={hasTax}>
             <summary
-              class="focus-visible:ring-ring/50 flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-3 text-sm font-medium outline-none focus-visible:ring-[3px] [&::-webkit-details-marker]:hidden"
+              class="focus-visible:ring-ring/50 flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-lg px-3 text-sm font-medium outline-none focus-visible:ring-[3px] [&::-webkit-details-marker]:hidden"
             >
+              <FoldChevron />
               Tax options
-              <ChevronDownIcon
-                class="text-muted-foreground size-4 transition-transform group-open:rotate-180"
-                aria-hidden="true"
-              />
             </summary>
             <div class="grid gap-3 px-3 pb-3">
               {#key transaction.id + ":" + transaction.taxYear}

@@ -338,7 +338,7 @@ export async function updateBill(
     ) {
       throw new LedgerError(
         "conflict",
-        "Remove the allocated payments before changing the type or currency.",
+        "Remove the linked payments before changing the type or currency.",
         input.kind !== current.kind ? "kind" : "currency",
       );
     }

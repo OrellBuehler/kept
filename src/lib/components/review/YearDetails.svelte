@@ -37,7 +37,7 @@
         value: "payees",
         label: "Paid to",
         title: "Who you paid the most",
-        empty: "No expenses with a name.",
+        empty: "No payments with a name.",
         rows: c.counterparties.map((p) => ({
           key: p.name,
           name: p.name,
@@ -48,16 +48,16 @@
       ...[
         {
           value: "expenses",
-          label: "Expenses",
-          title: "Your largest single expenses",
-          empty: "No expenses.",
+          label: "Money out",
+          title: "Your largest single payments",
+          empty: "No money out.",
           list: c.largestExpenses,
         },
         {
           value: "income",
-          label: "Income",
-          title: "Your largest income",
-          empty: "No income.",
+          label: "Money in",
+          title: "The most you received at once",
+          empty: "No money in.",
           list: c.largestIncome,
         },
       ].map(({ list, ...tab }) => ({
@@ -80,7 +80,7 @@
         title: `Biggest differences from ${year - 1}`,
         empty: "No differences.",
         rows: c.changes.map((ch) => {
-          const side = ch.side === "income" ? "Income" : "Spending";
+          const side = ch.side === "income" ? "Income" : "Expenses";
           const direction = ch.change > 0 ? "up" : "down";
           const pct =
             ch.changePct === null

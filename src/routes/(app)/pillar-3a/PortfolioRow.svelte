@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FoldChevron from "$lib/components/app/fold-chevron.svelte";
   import { resolve } from "$app/paths";
   import * as Collapsible from "$lib/components/ui/collapsible";
   import { Button } from "$lib/components/ui/button";
@@ -6,8 +7,6 @@
   import { formatReturn, PILLAR_3A_CURRENCY } from "$lib/pillar-3a";
   import { usePreferences } from "$lib/preferences.svelte";
   import type { Pillar3aPortfolioOverview } from "$lib/server/pillar3a";
-  import { cn } from "$lib/utils";
-  import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import LockIcon from "@lucide/svelte/icons/lock";
 
   let {
@@ -23,6 +22,19 @@
 <li class="py-1">
   <Collapsible.Root bind:open>
     <div class="flex items-center gap-2">
+      <Collapsible.Trigger>
+        {#snippet child({ props })}
+          <Button
+            {...props}
+            variant="ghost"
+            size="icon"
+            class="-ms-2"
+            aria-label="Details of {p.name}"
+          >
+            <FoldChevron />
+          </Button>
+        {/snippet}
+      </Collapsible.Trigger>
       <div class="min-w-0 flex-1 py-1">
         <a
           href={resolve("/(app)/accounts/[id]", { id: p.accountId })}
@@ -50,24 +62,6 @@
           </p>
         {/if}
       </div>
-      <Collapsible.Trigger>
-        {#snippet child({ props })}
-          <Button
-            {...props}
-            variant="ghost"
-            size="icon"
-            class="-me-2"
-            aria-label="Details of {p.name}"
-          >
-            <ChevronDownIcon
-              class={cn(
-                "transition-transform motion-reduce:transition-none",
-                open && "rotate-180",
-              )}
-            />
-          </Button>
-        {/snippet}
-      </Collapsible.Trigger>
     </div>
     <Collapsible.Content>
       <dl class="bg-muted/50 grid gap-1 rounded-md p-3 text-sm">

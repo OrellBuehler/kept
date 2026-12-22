@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FoldChevron from "$lib/components/app/fold-chevron.svelte";
   import { enhance } from "$app/forms";
   import { untrack } from "svelte";
   import * as Dialog from "$lib/components/ui/dialog";
@@ -12,7 +13,6 @@
   import InstitutionLogo from "$lib/components/InstitutionLogo.svelte";
   import { cn } from "$lib/utils";
   import CheckIcon from "@lucide/svelte/icons/check";
-  import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
 
   let {
     open = $bindable(false),
@@ -80,7 +80,7 @@
   <Dialog.Content class="max-h-[90dvh] overflow-y-auto">
     <Dialog.Header>
       <Dialog.Title>
-        {editing ? "Edit institution" : "Add institution"}
+        {editing ? "Edit bank or provider" : "Add bank or provider"}
       </Dialog.Title>
       <Dialog.Description>
         The bank or provider that holds your accounts.
@@ -98,7 +98,9 @@
           if (e.bic || e.color || e.logo) moreOpen = true;
         },
         knownFields: ["name", "bic", "color", "websiteUrl", "logo"],
-        successMessage: editing ? "Institution updated" : "Institution added",
+        successMessage: editing
+          ? "Bank or provider updated"
+          : "Bank or provider added",
         onSuccess: () => (open = false),
       })}
     >
@@ -133,15 +135,17 @@
           aria-invalid={!!errors.websiteUrl}
         />
       </FormField>
-      <details class="group" bind:open={moreOpen}>
+      <details bind:open={moreOpen}>
         <summary
           class="focus-visible:ring-ring/50 flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-md text-sm font-medium outline-none focus-visible:ring-[3px] [&::-webkit-details-marker]:hidden"
         >
-          <ChevronRightIcon
-            class="size-4 group-open:rotate-90"
-            aria-hidden="true"
-          />
-          BIC, logo and colour
+          <FoldChevron />
+          <span>
+            <span class="block">More options</span>
+            <span class="text-muted-foreground block text-xs font-normal">
+              BIC, logo and colour
+            </span>
+          </span>
         </summary>
         <div class="grid gap-4 pt-3">
           <FormField
@@ -271,7 +275,7 @@
         </Button>
         <Button type="submit" disabled={pending}>
           {#if pending}<Spinner />{/if}
-          {editing ? "Save" : "Add institution"}
+          {editing ? "Save" : "Add bank or provider"}
         </Button>
       </Dialog.Footer>
     </form>

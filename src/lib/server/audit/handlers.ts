@@ -98,7 +98,7 @@ function snapshotOf(value: Snapshot | null, what: string): Snapshot {
   if (value === null) {
     throw new RevertError(
       "not_revertible",
-      `This entry has no saved ${what}, so it cannot be reverted.`,
+      `This entry has no saved ${what}, so it cannot be undone.`,
     );
   }
   return value;
@@ -115,7 +115,7 @@ function assertUnchanged(
   );
   if (changed.length > 0) {
     throw conflict(
-      `${what} was changed after this entry (${changed.join(", ")}). Revert refused so that later changes are not lost.`,
+      `${what} was changed after this entry (${changed.join(", ")}). Not undone, so that later changes are not lost.`,
     );
   }
 }
@@ -263,7 +263,7 @@ async function revertBillCreate({
   const links = await billLinks(tx, userId, current.id);
   if (links.allocations > 0 || links.dismissals > 0) {
     throw conflict(
-      "Payments were matched to this bill after it was created. Undo those first.",
+      "Payments were linked to this bill after it was created. Undo those first.",
     );
   }
   await tx
@@ -314,7 +314,7 @@ async function revertBillUpdate({
     (await billLinks(tx, userId, current.id)).allocations > 0
   ) {
     throw conflict(
-      "Payments are matched to this bill now, which fixes its type and currency. Undo those first.",
+      "Payments are linked to this bill now, which fixes its type and currency. Undo those first.",
     );
   }
   if (
@@ -438,7 +438,7 @@ async function revertBillDelete({
   }
   if (lost > 0) {
     warnings.push(
-      `${plural(lost, "matched payment")} could not be matched again (the payment is gone or matched elsewhere).`,
+      `${plural(lost, "linked payment")} could not be linked again (the payment is gone or linked elsewhere).`,
     );
   }
   for (const d of saved.dismissals ?? []) {
@@ -494,7 +494,7 @@ const allocationHandler: RevertHandler = {
           )
           .limit(1),
       );
-      if (!current) throw conflict("This payment match was removed already.");
+      if (!current) throw conflict("This payment link was removed already.");
       assertUnchanged(allocationSnapshot(current), saved, "The match");
       const removed = await removeAllocationInTx(tx, userId, entry.entityId);
       const bill = await getBillInTx(tx, userId, removed.billId);
@@ -535,7 +535,7 @@ const allocationHandler: RevertHandler = {
         )
         .limit(1),
     );
-    if (taken) throw conflict("This payment match exists again already.");
+    if (taken) throw conflict("This payment link exists again already.");
     const amount = saved.amount as Minor;
     const origin = saved.origin as AllocationOrigin;
     await asConflict(
@@ -656,12 +656,12 @@ async function categoryExists(
 
 function transactionBlocker(entry: ChangeEntry): string | null {
   if (entry.action !== "transaction.update") {
-    return "Adding or deleting a payment cannot be reverted. Delete or re-enter it by hand.";
+    return "Adding or deleting a payment cannot be undone. Delete or re-enter it by hand.";
   }
   const keys = Object.keys(entry.after ?? {});
   const allowed: readonly string[] = REVERTIBLE_TRANSACTION_FIELDS;
   if (keys.length === 0 || keys.some((k) => !allowed.includes(k))) {
-    return "Only category, note and tax changes of a payment can be reverted.";
+    return "Only category, note and tax changes of a payment can be undone.";
   }
   return null;
 }
@@ -1065,7 +1065,7 @@ async function revertRuleApply({
   }
   if (changed > 0) {
     throw conflict(
-      `${plural(changed, "payment")} of ${total} were filed differently since. Revert refused so that those edits are not lost.`,
+      `${plural(changed, "payment")} of ${total} were filed differently since. Not undone, so that those edits are not lost.`,
     );
   }
   // The rows were read without a row lock (assigning a category does not take
@@ -1087,7 +1087,7 @@ async function revertRuleApply({
       .returning({ id: transactions.id });
     if (updated.length !== ids.length) {
       throw conflict(
-        `${plural(ids.length - updated.length, "payment")} were filed differently while reverting. Revert refused so that those edits are not lost.`,
+        `${plural(ids.length - updated.length, "payment")} were filed differently while undoing. Not undone, so that those edits are not lost.`,
       );
     }
     cleared += updated.length;

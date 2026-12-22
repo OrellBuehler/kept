@@ -102,7 +102,7 @@ export const billInputSchema = billFormSchema.transform((v, ctx): BillInput => {
     ctx.issues.push({ code: "custom", message, input: v, path: [path] });
 
   if (v.creditorName === null && v.creditorIban === null) {
-    issue("creditorName", "Enter a creditor name or an IBAN.");
+    issue("creditorName", "Enter who the bill is from, or an IBAN.");
   }
 
   let amount: Minor | null = null;

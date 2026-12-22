@@ -1,9 +1,9 @@
 <script lang="ts">
+  import FoldChevron from "$lib/components/app/fold-chevron.svelte";
   import { enhance } from "$app/forms";
   import { resolve } from "$app/paths";
   import { page } from "$app/state";
   import { tick, untrack } from "svelte";
-  import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import FileIcon from "@lucide/svelte/icons/file-text";
   import LandmarkIcon from "@lucide/svelte/icons/landmark";
   import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert";
@@ -358,18 +358,15 @@
   {/if}
 
   {#if data.inbox.enabled}
-    <details class="group rounded-lg border">
+    <details class="rounded-lg border">
       <summary
-        class="focus-visible:ring-ring/50 flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium outline-none focus-visible:ring-[3px] [&::-webkit-details-marker]:hidden"
+        class="focus-visible:ring-ring/50 flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium outline-none focus-visible:ring-[3px] [&::-webkit-details-marker]:hidden"
       >
+        <FoldChevron />
         <span class="flex-1">Watch folder</span>
         {#if failed > 0}
           <span class="text-destructive text-xs">{failed} failed</span>
         {/if}
-        <ChevronDownIcon
-          class="size-4 shrink-0 group-open:rotate-180"
-          aria-hidden="true"
-        />
       </summary>
       <div class="grid gap-2 border-t px-3 py-3 text-sm">
         <p class="text-muted-foreground">

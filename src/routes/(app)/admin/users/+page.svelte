@@ -168,7 +168,7 @@
     <Dialog.Header>
       <Dialog.Title>Add user</Dialog.Title>
       <Dialog.Description>
-        Create a new account. The user can change the password after logging in.
+        The new user can change the password after signing in.
       </Dialog.Description>
     </Dialog.Header>
     <form
@@ -255,7 +255,7 @@
           idPrefix="new"
           mode={data.confirmMode}
           errors={createFailure?.errors}
-          description="Confirm it is you before creating an account."
+          description="Confirm it is you before adding a user."
         />
       </Field.Group>
       <Dialog.Footer>
@@ -284,8 +284,8 @@
     <AlertDialog.Header>
       <AlertDialog.Title>Delete {lastTarget?.username}?</AlertDialog.Title>
       <AlertDialog.Description>
-        This permanently removes the account and signs the user out everywhere.
-        This cannot be undone.
+        This permanently removes the user and signs them out everywhere. This
+        cannot be undone.
       </AlertDialog.Description>
     </AlertDialog.Header>
     <form

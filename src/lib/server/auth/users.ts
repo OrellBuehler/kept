@@ -176,10 +176,7 @@ interface DeletableUser {
 
 function assertNotSelf(actorId: string, targetId: string): void {
   if (actorId === targetId) {
-    throw new AuthError(
-      "cannot_delete_self",
-      "You cannot delete your own account.",
-    );
+    throw new AuthError("cannot_delete_self", "You cannot delete yourself.");
   }
 }
 

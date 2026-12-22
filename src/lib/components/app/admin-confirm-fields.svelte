@@ -47,7 +47,7 @@
   </Field.Field>
 {:else if mode === "passkey"}
   <Field.Description>
-    Your account uses passkeys: confirm with a passkey on the
+    You sign in with passkeys: confirm with a passkey on the
     <a href={resolve("/(app)/settings/security")} class="underline">
       security page
     </a> first, then submit this form within five minutes.

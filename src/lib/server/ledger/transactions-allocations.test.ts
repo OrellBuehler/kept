@@ -58,7 +58,7 @@ const rejects = async (p: Promise<unknown>) => {
   );
   expect(err).toBeInstanceOf(LedgerError);
   expect((err as LedgerError).code).toBe("conflict");
-  expect((err as LedgerError).message).toMatch(/allocated/i);
+  expect((err as LedgerError).message).toMatch(/linked to bills/);
 };
 
 describe("editing a manual payment that is allocated to a bill", () => {

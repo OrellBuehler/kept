@@ -1,6 +1,9 @@
 <script lang="ts">
+  import FoldChevron from "$lib/components/app/fold-chevron.svelte";
   import { deserialize, enhance, type SubmitFunction } from "$app/forms";
   import { resolve } from "$app/paths";
+  import { goto } from "$app/navigation";
+  import { toast } from "svelte-sonner";
   import { tick, untrack } from "svelte";
   import * as Dialog from "$lib/components/ui/dialog";
   import * as AlertDialog from "$lib/components/ui/alert-dialog";
@@ -11,7 +14,6 @@
   import { Label } from "$lib/components/ui/label";
   import { Spinner } from "$lib/components/ui/spinner";
   import FormField from "$lib/components/FormField.svelte";
-  import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import {
     ACCOUNT_TYPES,
     NOTICE_ACCOUNT_TYPES,
@@ -167,7 +169,7 @@
   );
   const institutionLabel = $derived(
     institutionId === NEW_INSTITUTION
-      ? "New institution"
+      ? "New bank or provider"
       : (options.find((i) => i.id === institutionId)?.name ?? "None"),
   );
 
@@ -185,16 +187,32 @@
       }
       errors = {
         institutionName: [
-          failureMessage(result, "Could not add the institution."),
+          failureMessage(result, "Could not add the bank or provider."),
         ],
       };
     } catch (err) {
-      console.error("could not add the institution", err);
+      console.error("could not add the bank or provider", err);
       errors = {
-        institutionName: ["Could not add the institution. Please try again."],
+        institutionName: [
+          "Could not add the bank or provider. Please try again.",
+        ],
       };
     }
     return null;
+  }
+
+  function offerImport(data: Record<string, unknown> | undefined) {
+    const id = data?.id;
+    toast.success("Account added", {
+      duration: 10_000,
+      action:
+        typeof id === "string"
+          ? {
+              label: "Import statement",
+              onClick: () => goto(resolve(`/(app)/import?account=${id}`)),
+            }
+          : undefined,
+    });
   }
 
   const save = (input: Parameters<SubmitFunction>[0]) =>
@@ -213,8 +231,9 @@
         "openingDate",
         ...MORE_FIELDS,
       ],
-      successMessage: account ? "Account updated" : "Account added",
+      successMessage: account ? "Account updated" : undefined,
       onSuccess: () => (open = false),
+      onSuccessData: account ? undefined : offerImport,
     })(input);
 
   // A new institution is added first, so that one dialog is enough.
@@ -324,8 +343,11 @@
                     {inst.name}
                   </Select.Item>
                 {/each}
-                <Select.Item value={NEW_INSTITUTION} label="New institution">
-                  New institution…
+                <Select.Item
+                  value={NEW_INSTITUTION}
+                  label="New bank or provider"
+                >
+                  New bank or provider…
                 </Select.Item>
               </Select.Content>
             </Select.Root>
@@ -335,7 +357,7 @@
           <FormField
             label={options.length === 0
               ? "Bank or provider (optional)"
-              : "Name of the new institution"}
+              : "Name of the new bank or provider"}
             for="{uid}-institution-name"
             errors={errors.institutionName ??
               (options.length === 0 ? errors.institutionId : undefined)}
@@ -425,23 +447,20 @@
 
       <!-- Native, so the folded fields are still part of the form. -->
       <details
-        class="group rounded-lg border"
+        class="rounded-lg border"
         bind:open={moreOpen}
         oninvalidcapture={() => (moreOpen = true)}
       >
         <summary
-          class="focus-visible:ring-ring/50 flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-3 py-2 outline-none focus-visible:ring-[3px] [&::-webkit-details-marker]:hidden"
+          class="focus-visible:ring-ring/50 flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg px-3 py-2 outline-none focus-visible:ring-[3px] [&::-webkit-details-marker]:hidden"
         >
+          <FoldChevron />
           <span class="grid">
             <span class="text-sm font-medium">More options</span>
             <span class="text-muted-foreground text-xs">
               IBAN, sharing, website{hasNotice ? ", notice period" : ""}
             </span>
           </span>
-          <ChevronDownIcon
-            class="text-muted-foreground size-4 shrink-0 transition-transform group-open:rotate-180"
-            aria-hidden="true"
-          />
         </summary>
         <div class="grid gap-4 px-3 pt-2 pb-3">
           <FormField
@@ -551,7 +570,7 @@
             label="Website (optional)"
             for="{uid}-website"
             errors={errors.websiteUrl}
-            hint="Where you log in. Empty uses the institution's website."
+            hint="Where you log in. Empty uses the bank's or provider's website."
           >
             <Input
               id="{uid}-website"

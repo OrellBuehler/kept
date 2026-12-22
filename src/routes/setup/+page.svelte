@@ -117,7 +117,7 @@
           </Field.Field>
         </Field.Group>
         <Button type="submit" disabled={pending} class="w-full">
-          {#if pending}<Spinner />Creating account…{:else}Create admin account{/if}
+          {#if pending}<Spinner />Creating user…{:else}Create admin user{/if}
         </Button>
       </form>
     </Card.Content>

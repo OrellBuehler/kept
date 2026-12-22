@@ -24,11 +24,11 @@ import {
  */
 export function whyNotRevertible(entry: ChangeEntry): string | null {
   if (entry.revertOfEntryId !== null) {
-    return "This entry is itself a revert. Make the change again by hand if you want it back.";
+    return "This entry is itself an undo. Make the change again by hand if you want it back.";
   }
-  if (entry.revertedAt !== null) return "This change was reverted already.";
+  if (entry.revertedAt !== null) return "This change was undone already.";
   const handler = HANDLERS[entry.entityType];
-  if (!handler) return "Changes to this kind of data cannot be reverted.";
+  if (!handler) return "Changes to this kind of data cannot be undone.";
   return handler.blocker(entry);
 }
 
@@ -110,7 +110,7 @@ export async function revertChange(
         if (marked.length === 0) {
           throw new RevertError(
             "already_reverted",
-            "This change was reverted already.",
+            "This change was undone already.",
           );
         }
         return written;
@@ -126,7 +126,7 @@ export async function revertChange(
     if (isUniqueViolation(err)) {
       throw new RevertError(
         "conflict",
-        "The data changed while reverting, try again.",
+        "The data changed while undoing, try again.",
       );
     }
     throw err;

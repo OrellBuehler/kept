@@ -204,7 +204,7 @@
                 </Button>
               {/snippet}
             </DropdownMenu.Trigger>
-            <DropdownMenu.Content align="end" class="w-52">
+            <DropdownMenu.Content align="end" class="w-60">
               <DropdownMenu.Item
                 onSelect={() => openAddAccount(institution.id)}
               >
@@ -227,13 +227,13 @@
               <DropdownMenu.Item
                 onSelect={() => openEditInstitution(institution)}
               >
-                <PencilIcon /> Edit institution
+                <PencilIcon /> Edit bank or provider
               </DropdownMenu.Item>
               <DropdownMenu.Item
                 variant="destructive"
                 onSelect={() => askDeleteInstitution(institution)}
               >
-                <Trash2Icon /> Delete institution
+                <Trash2Icon /> Delete bank or provider
               </DropdownMenu.Item>
             </DropdownMenu.Content>
           </DropdownMenu.Root>
@@ -321,7 +321,7 @@
       class={["text-muted-foreground h-10", archivedCount === 0 && "-ms-3"]}
       onclick={openAddInstitution}
     >
-      Add institution
+      Add bank or provider
     </Button>
   </div>
 </div>
@@ -340,11 +340,11 @@
 
 <ConfirmActionDialog
   bind:open={deleteInstitutionOpen}
-  title="Delete {deletingInstitution?.name ?? 'institution'}?"
+  title="Delete {deletingInstitution?.name ?? 'bank or provider'}?"
   description={deletingInstitution?.accountCount
-    ? "Only institutions without accounts can be deleted. Move or delete its accounts first."
+    ? "Only a bank or provider without accounts can be deleted. Move or delete its accounts first."
     : "It has no accounts. This cannot be undone."}
   action="?/deleteInstitution"
   fields={{ id: deletingInstitution?.id ?? "" }}
-  successMessage="Institution deleted"
+  successMessage="Bank or provider deleted"
 />

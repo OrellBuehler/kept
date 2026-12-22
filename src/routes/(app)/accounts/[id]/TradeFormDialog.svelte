@@ -112,8 +112,8 @@
           cost basis stays the same and the cost per share is divided.
         {:else}
           A trade changes the holdings, not the cash. Kept does not create a
-          cash transaction for it: import your statements or add the cash
-          movement by hand.
+          cash payment for it: import your statements or add the cash movement
+          by hand.
         {/if}
       </Dialog.Description>
     </Dialog.Header>

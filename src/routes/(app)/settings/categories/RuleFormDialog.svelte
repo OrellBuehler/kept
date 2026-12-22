@@ -136,7 +136,11 @@
           {/each}
         </NativeSelect.Root>
       </FormField>
-      <Disclosure title="More conditions" bind:open={moreOpen}>
+      <Disclosure
+        title="More options"
+        hint="Description, IBAN, money in or out, priority"
+        bind:open={moreOpen}
+      >
         <div class="grid gap-4">
           <FormField
             label="Description contains"

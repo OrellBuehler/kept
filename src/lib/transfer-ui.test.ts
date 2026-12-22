@@ -13,10 +13,10 @@ describe("transferSummary", () => {
       "1 transfer linked",
     );
     expect(transferSummary({ linked: 2, mirrored: 3, needsAmount: 1 })).toBe(
-      "2 transfers linked, 3 transactions filled in, 1 transfer needs an amount",
+      "2 transfers linked, 3 payments filled in, 1 transfer needs an amount",
     );
     expect(transferSummary({ linked: 0, mirrored: 1, needsAmount: 2 })).toBe(
-      "1 transaction filled in, 2 transfers need an amount",
+      "1 payment filled in, 2 transfers need an amount",
     );
   });
 });

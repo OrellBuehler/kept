@@ -109,8 +109,7 @@
           <Empty.Media variant="icon"><HandCoinsIcon /></Empty.Media>
           <Empty.Title>No contributions yet</Empty.Title>
           <Empty.Description>
-            Import payments that carry a portfolio's reference, or add one by
-            hand.
+            Import a statement that has them, or add one by hand.
           </Empty.Description>
         </Empty.Header>
       </Empty.Root>

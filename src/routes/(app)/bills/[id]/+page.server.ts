@@ -165,7 +165,7 @@ export const actions: Actions = {
     if (!owned) {
       return fail(404, {
         action: "removeAllocation",
-        errors: { form: ["Allocation not found."] },
+        errors: { form: ["Linked payment not found."] },
         values,
       });
     }

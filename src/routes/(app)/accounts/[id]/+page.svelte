@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PageHeader from "$lib/components/app/page-header.svelte";
   import InstitutionLogo from "$lib/components/InstitutionLogo.svelte";
   import { enhance } from "$app/forms";
   import { afterNavigate, replaceState } from "$app/navigation";
@@ -20,11 +21,9 @@
   import ArchiveIcon from "@lucide/svelte/icons/archive";
   import ArchiveRestoreIcon from "@lucide/svelte/icons/archive-restore";
   import CheckIcon from "@lucide/svelte/icons/check";
-  import ChevronLeftIcon from "@lucide/svelte/icons/chevron-left";
   import CopyIcon from "@lucide/svelte/icons/copy";
   import ExternalLinkIcon from "@lucide/svelte/icons/external-link";
   import HistoryIcon from "@lucide/svelte/icons/history";
-  import MoreHorizontalIcon from "@lucide/svelte/icons/ellipsis";
   import PencilIcon from "@lucide/svelte/icons/pencil";
   import PlusIcon from "@lucide/svelte/icons/plus";
   import ScaleIcon from "@lucide/svelte/icons/scale";
@@ -147,249 +146,219 @@
   <title>{account.name} · Kept</title>
 </svelte:head>
 
-<div class="grid grid-cols-[minmax(0,1fr)] gap-6">
-  <header class="grid gap-4">
-    <Button
-      variant="ghost"
-      size="sm"
-      href={resolve("/(app)/accounts")}
-      class="text-muted-foreground -ms-2 w-fit"
-    >
-      <ChevronLeftIcon /> Accounts
-    </Button>
+{#snippet subtitle()}
+  <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+    {#if account.institution}
+      <InstitutionLogo institution={account.institution} size="sm" />
+      <span>{account.institution.name}</span>
+    {/if}
+    {#if account.type !== "other"}
+      {#if account.institution}
+        <span aria-hidden="true">·</span>
+      {/if}
+      <span>{ACCOUNT_TYPE_LABELS[account.type]}</span>
+    {/if}
+    {#if account.archived}
+      <Badge variant="outline">Archived</Badge>
+    {/if}
+  </span>
+  {#if account.iban && prefs.ibanDisplay !== "hidden"}
+    <div class="text-muted-foreground flex items-center gap-1 text-sm">
+      <span class="min-w-0 font-mono text-xs break-all">
+        {prefs.iban(account.iban)}
+      </span>
+      <Button
+        variant="ghost"
+        size="icon"
+        onclick={() => copyIban(account.iban)}
+        aria-label="Copy IBAN"
+      >
+        <CopyIcon />
+      </Button>
+    </div>
+  {/if}
+  {#if topUpIban && prefs.ibanDisplay !== "hidden"}
+    <div class="text-muted-foreground flex items-center gap-1 text-sm">
+      <span class="min-w-0 text-xs">
+        Top up via
+        <span class="font-mono break-all">{prefs.iban(topUpIban)}</span>
+      </span>
+      <Button
+        variant="ghost"
+        size="icon"
+        onclick={() => copyIban(topUpIban, "Top-up IBAN copied")}
+        aria-label="Copy top-up IBAN"
+      >
+        <CopyIcon />
+      </Button>
+    </div>
+  {/if}
+{/snippet}
 
-    <div class="flex items-start justify-between gap-3">
-      <div class="grid min-w-0 gap-1">
-        <h1
-          class="text-2xl font-semibold tracking-tight break-words md:text-3xl"
-        >
-          {account.name}
-        </h1>
-        <div
-          class="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-sm"
-        >
-          {#if account.institution}
-            <InstitutionLogo institution={account.institution} size="sm" />
-            <span>{account.institution.name}</span>
-          {/if}
-          {#if account.type !== "other"}
-            {#if account.institution}
-              <span aria-hidden="true">·</span>
-            {/if}
-            <span>{ACCOUNT_TYPE_LABELS[account.type]}</span>
-          {/if}
+{#snippet primary()}
+  {#if mainAction === "import"}
+    <Button href="{resolve('/(app)/import')}?account={account.id}" class="h-10">
+      <UploadIcon /> Import statement
+    </Button>
+  {:else}
+    <Button class="h-10" onclick={() => (addTxOpen = true)}>
+      <PlusIcon /> Add payment
+    </Button>
+  {/if}
+{/snippet}
+
+<div class="grid grid-cols-[minmax(0,1fr)] gap-6">
+  <div class="grid grid-cols-[minmax(0,1fr)] gap-4">
+    <PageHeader
+      title={account.name}
+      back={{ href: resolve("/(app)/accounts"), label: "Accounts" }}
+      {subtitle}
+      actions={mainAction ? primary : undefined}
+      menuLabel="Account actions"
+      menuDisabled={archiving}
+    >
+      {#snippet menu()}
+        {#if mainAction !== "add"}
+          <DropdownMenu.Item onSelect={() => (addTxOpen = true)}>
+            <PlusIcon /> Add payment by hand
+          </DropdownMenu.Item>
+        {/if}
+        {#if mainAction !== "import"}
+          <DropdownMenu.Item>
+            {#snippet child({ props })}
+              <a
+                href="{resolve('/(app)/import')}?account={account.id}"
+                {...props}
+              >
+                <UploadIcon /> Import statement
+              </a>
+            {/snippet}
+          </DropdownMenu.Item>
+        {/if}
+        {#if account.lastImportAt !== null}
+          <DropdownMenu.Item>
+            {#snippet child({ props })}
+              <a
+                href={resolve("/(app)/accounts/[id]/imports", {
+                  id: account.id,
+                })}
+                {...props}
+              >
+                <HistoryIcon /> Import history
+              </a>
+            {/snippet}
+          </DropdownMenu.Item>
+        {/if}
+        {#if account.lastImportAt !== null && !account.archived}
+          <DropdownMenu.Item
+            onSelect={() => checkedForm?.requestSubmit()}
+            title="Nothing new to import: stop reminding me for now."
+          >
+            <CheckIcon /> Mark as up to date
+          </DropdownMenu.Item>
+        {/if}
+        {#if !balancesInline}
+          <DropdownMenu.Item onSelect={() => (balancesOpen = true)}>
+            <ScaleIcon /> Recorded balances
+          </DropdownMenu.Item>
+        {/if}
+        {#if portalUrl}
+          <DropdownMenu.Item>
+            {#snippet child({ props })}
+              <a
+                href={portalUrl}
+                target="_blank"
+                rel="external noopener noreferrer"
+                {...props}
+              >
+                <ExternalLinkIcon /> Open website
+              </a>
+            {/snippet}
+          </DropdownMenu.Item>
+        {/if}
+        <DropdownMenu.Separator />
+        <DropdownMenu.Item onSelect={() => (editOpen = true)}>
+          <PencilIcon /> Edit account
+        </DropdownMenu.Item>
+        <DropdownMenu.Item onSelect={() => archiveForm?.requestSubmit()}>
           {#if account.archived}
-            <Badge variant="outline">Archived</Badge>
+            <ArchiveRestoreIcon /> Unarchive
+          {:else}
+            <ArchiveIcon /> Archive
+          {/if}
+        </DropdownMenu.Item>
+        <DropdownMenu.Item
+          variant="destructive"
+          onSelect={() => (deleteAccountOpen = true)}
+        >
+          <Trash2Icon /> Delete account
+        </DropdownMenu.Item>
+      {/snippet}
+    </PageHeader>
+
+    <div class="grid min-w-0 gap-1">
+      <span class="sr-only">{data.value ? "Total" : "Balance"}</span>
+      <Amount
+        value={data.balance}
+        currency={account.currency}
+        class="text-4xl font-semibold tracking-tight"
+      />
+      {#if data.value}
+        <div class="text-muted-foreground flex flex-wrap gap-x-1 text-sm">
+          <span>
+            Cash <Amount value={data.value.cash} currency={account.currency} />
+          </span>
+          {#if data.hasHoldings}
+            <span aria-hidden="true">·</span>
+            <span>
+              Holdings <Amount
+                value={data.value.holdings}
+                currency={account.currency}
+              />
+            </span>
+          {/if}
+          {#if data.showPortfolios}
+            <span aria-hidden="true">·</span>
+            <span>
+              Portfolios <Amount
+                value={data.value.portfolios}
+                currency={account.currency}
+              />
+            </span>
           {/if}
         </div>
-        {#if account.iban && prefs.ibanDisplay !== "hidden"}
-          <div class="text-muted-foreground flex items-center gap-1 text-sm">
-            <span class="min-w-0 font-mono text-xs break-all">
-              {prefs.iban(account.iban)}
-            </span>
-            <Button
-              variant="ghost"
-              size="icon"
-              onclick={() => copyIban(account.iban)}
-              aria-label="Copy IBAN"
-            >
-              <CopyIcon />
-            </Button>
+        {#if data.hasHoldings && data.value.estimated}
+          <div class="text-muted-foreground text-xs">
+            Estimated: no exchange rate for some holdings.
           </div>
         {/if}
-        {#if topUpIban && prefs.ibanDisplay !== "hidden"}
-          <div class="text-muted-foreground flex items-center gap-1 text-sm">
-            <span class="min-w-0 text-xs">
-              Top up via
-              <span class="font-mono break-all">{prefs.iban(topUpIban)}</span>
-            </span>
-            <Button
-              variant="ghost"
-              size="icon"
-              onclick={() => copyIban(topUpIban, "Top-up IBAN copied")}
-              aria-label="Copy top-up IBAN"
-            >
-              <CopyIcon />
-            </Button>
-          </div>
-        {/if}
-      </div>
-
-      <DropdownMenu.Root>
-        <DropdownMenu.Trigger>
-          {#snippet child({ props })}
-            <Button
-              {...props}
-              variant="outline"
-              size="icon"
-              class="size-10 shrink-0"
-              aria-label="Account actions"
-              disabled={archiving}
-            >
-              <MoreHorizontalIcon />
-            </Button>
-          {/snippet}
-        </DropdownMenu.Trigger>
-        <DropdownMenu.Content align="end" class="w-60">
-          {#if mainAction !== "add"}
-            <DropdownMenu.Item onSelect={() => (addTxOpen = true)}>
-              <PlusIcon /> Add payment
-            </DropdownMenu.Item>
-          {/if}
-          {#if mainAction !== "import"}
-            <DropdownMenu.Item>
-              {#snippet child({ props })}
-                <a
-                  href="{resolve('/(app)/import')}?account={account.id}"
-                  {...props}
-                >
-                  <UploadIcon /> Import statement
-                </a>
-              {/snippet}
-            </DropdownMenu.Item>
-          {/if}
-          {#if account.lastImportAt !== null}
-            <DropdownMenu.Item>
-              {#snippet child({ props })}
-                <a
-                  href={resolve("/(app)/accounts/[id]/imports", {
-                    id: account.id,
-                  })}
-                  {...props}
-                >
-                  <HistoryIcon /> Import history
-                </a>
-              {/snippet}
-            </DropdownMenu.Item>
-          {/if}
-          {#if account.lastImportAt !== null && !account.archived}
-            <DropdownMenu.Item
-              onSelect={() => checkedForm?.requestSubmit()}
-              title="Nothing new to import: stop reminding me for now."
-            >
-              <CheckIcon /> Mark as up to date
-            </DropdownMenu.Item>
-          {/if}
-          {#if !balancesInline}
-            <DropdownMenu.Item onSelect={() => (balancesOpen = true)}>
-              <ScaleIcon /> Recorded balances
-            </DropdownMenu.Item>
-          {/if}
-          {#if portalUrl}
-            <DropdownMenu.Item>
-              {#snippet child({ props })}
-                <a
-                  href={portalUrl}
-                  target="_blank"
-                  rel="external noopener noreferrer"
-                  {...props}
-                >
-                  <ExternalLinkIcon /> Open website
-                </a>
-              {/snippet}
-            </DropdownMenu.Item>
-          {/if}
-          <DropdownMenu.Separator />
-          <DropdownMenu.Item onSelect={() => (editOpen = true)}>
-            <PencilIcon /> Edit account
-          </DropdownMenu.Item>
-          <DropdownMenu.Item onSelect={() => archiveForm?.requestSubmit()}>
-            {#if account.archived}
-              <ArchiveRestoreIcon /> Unarchive
-            {:else}
-              <ArchiveIcon /> Archive
-            {/if}
-          </DropdownMenu.Item>
-          <DropdownMenu.Item
-            variant="destructive"
-            onSelect={() => (deleteAccountOpen = true)}
-          >
-            <Trash2Icon /> Delete account
-          </DropdownMenu.Item>
-        </DropdownMenu.Content>
-      </DropdownMenu.Root>
-    </div>
-
-    <div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
-      <div class="grid min-w-0 gap-1">
-        <span class="sr-only">{data.value ? "Total" : "Balance"}</span>
-        <Amount
-          value={data.balance}
-          currency={account.currency}
-          class="text-4xl font-semibold tracking-tight"
-        />
-        {#if data.value}
-          <div class="text-muted-foreground flex flex-wrap gap-x-1 text-sm">
-            <span>
-              Cash <Amount
-                value={data.value.cash}
-                currency={account.currency}
-              />
-            </span>
-            {#if data.hasHoldings}
-              <span aria-hidden="true">·</span>
-              <span>
-                Holdings <Amount
-                  value={data.value.holdings}
-                  currency={account.currency}
-                />
-              </span>
-            {/if}
-            {#if data.showPortfolios}
-              <span aria-hidden="true">·</span>
-              <span>
-                Portfolios <Amount
-                  value={data.value.portfolios}
-                  currency={account.currency}
-                />
-              </span>
-            {/if}
-          </div>
-          {#if data.hasHoldings && data.value.estimated}
-            <div class="text-muted-foreground text-xs">
-              Estimated: no exchange rate for some holdings.
-            </div>
-          {/if}
-        {/if}
-        {#if account.shareBps < FULL_SHARE_BPS}
-          <div class="text-muted-foreground text-sm">
-            My share ({formatShare(account.shareBps)})
+      {/if}
+      {#if account.shareBps < FULL_SHARE_BPS}
+        <div class="text-muted-foreground text-sm">
+          My share ({formatShare(account.shareBps)})
+          <Amount
+            value={shareOf(data.balance, account.shareBps)}
+            currency={account.currency}
+            class="text-foreground"
+          />{account.sharedWith ? ` · shared with ${account.sharedWith}` : ""}
+        </div>
+      {/if}
+      {#if account.noticeMonths !== null}
+        <div class="text-muted-foreground text-sm">
+          {account.noticeMonths}
+          {account.noticeMonths === 1 ? "month's" : "months'"} notice
+          {#if account.freeWithdrawal !== null && account.freeWithdrawalPeriod !== null}
+            ·
             <Amount
-              value={shareOf(data.balance, account.shareBps)}
+              value={account.freeWithdrawal}
               currency={account.currency}
-              class="text-foreground"
-            />{account.sharedWith ? ` · shared with ${account.sharedWith}` : ""}
-          </div>
-        {/if}
-        {#if account.noticeMonths !== null}
-          <div class="text-muted-foreground text-sm">
-            {account.noticeMonths}
-            {account.noticeMonths === 1 ? "month's" : "months'"} notice
-            {#if account.freeWithdrawal !== null && account.freeWithdrawalPeriod !== null}
-              ·
-              <Amount
-                value={account.freeWithdrawal}
-                currency={account.currency}
-              />
-              per {account.freeWithdrawalPeriod} without notice
-            {/if}
-          </div>
-        {/if}
-      </div>
-      {#if mainAction === "import"}
-        <Button
-          href="{resolve('/(app)/import')}?account={account.id}"
-          class="h-10"
-        >
-          <UploadIcon /> Import statement
-        </Button>
-      {:else if mainAction === "add"}
-        <Button class="h-10" onclick={() => (addTxOpen = true)}>
-          <PlusIcon /> Add payment
-        </Button>
+            />
+            per {account.freeWithdrawalPeriod} without notice
+          {/if}
+        </div>
       {/if}
     </div>
-  </header>
+  </div>
 
   {#if data.transfers.fillSuggestion && !account.fillFromTransfers && !account.archived}
     <FillSuggestionBanner count={data.transfers.fillSuggestion.count} />

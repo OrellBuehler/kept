@@ -51,7 +51,7 @@
 
   const statusOptions = [
     { value: "all", label: "All" },
-    { value: "open", label: "Open" },
+    { value: "open", label: "Still to pay" },
     { value: "overdue", label: "Overdue" },
     { value: "paid", label: "Paid" },
     { value: "refund", label: "Waiting for refund" },
@@ -64,6 +64,16 @@
       : "pay",
   );
   const allHref = resolve("/(app)/bills?status=all");
+
+  let suggestionList = $state<HTMLUListElement>();
+  let toPayTab = $state<HTMLButtonElement | null>(null);
+
+  function focusNextAnswer() {
+    (
+      suggestionList?.querySelector<HTMLElement>('button[type="submit"]') ??
+      toPayTab
+    )?.focus();
+  }
 
   function show(next: string) {
     if (next === view) return;
@@ -127,8 +137,7 @@
       <Alert.Description class="flex flex-wrap items-center gap-3">
         <span>
           {data.autoMatchPending}
-          {data.autoMatchPending === 1 ? "payment matches" : "payments match"} a bill
-          exactly.
+          {data.autoMatchPending === 1 ? "payment fits" : "payments fit"} a bill exactly.
         </span>
         <form
           method="POST"
@@ -158,7 +167,7 @@
     <Alert.Root variant="destructive">
       <TriangleAlertIcon />
       <Alert.Description>
-        Kept could not look for matching payments. Reload the page to try again.
+        Kept could not look for payments to link. Reload the page to try again.
       </Alert.Description>
     </Alert.Root>
   {/if}
@@ -169,8 +178,8 @@
         <Empty.Media variant="icon"><ReceiptIcon /></Empty.Media>
         <Empty.Title>No bills yet</Empty.Title>
         <Empty.Description>
-          Upload a bill as a PDF or type it in. Kept shows what is due and finds
-          the payment for you.
+          Upload a bill as a PDF or add it by hand. Kept shows what is due and
+          finds the payment for you.
         </Empty.Description>
       </Empty.Header>
       <Empty.Content>
@@ -182,7 +191,7 @@
   {:else}
     <Tabs.Root value={view} onValueChange={show}>
       <Tabs.List>
-        <Tabs.Trigger value="pay" class="px-3 tabular-nums">
+        <Tabs.Trigger bind:ref={toPayTab} value="pay" class="px-3 tabular-nums">
           To pay ({toPay.length})
         </Tabs.Trigger>
         <Tabs.Trigger value="all" class="px-3 tabular-nums">
@@ -220,13 +229,14 @@
             <h2 id="suggestions-heading" class="font-medium">
               Did these payments pay your bills?
             </h2>
-            <ul class="divide-y rounded-lg border">
+            <ul bind:this={suggestionList} class="divide-y rounded-lg border">
               {#each suggestionGroups as group (group[0]?.transactionId)}
                 <SuggestionCard
                   suggestions={group}
                   confirmVariant="secondary"
                   confirmAction="?/confirmSuggestion"
                   dismissAction="?/dismissSuggestion"
+                  onAnswered={focusNextAnswer}
                 />
               {/each}
             </ul>
@@ -235,8 +245,8 @@
 
         {#if data.suggestionsTruncated && !data.matchingFailed}
           <p class="text-muted-foreground text-xs">
-            Only recent payments were checked for matches. Older ones can be
-            linked from the bill.
+            Only recent payments were checked. Older ones can be linked from the
+            bill.
           </p>
         {/if}
 

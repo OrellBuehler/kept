@@ -1,11 +1,11 @@
 <script lang="ts">
   import { page } from "$app/state";
   import { resolve } from "$app/paths";
-  import ArrowLeftIcon from "@lucide/svelte/icons/arrow-left";
   import CircleCheckIcon from "@lucide/svelte/icons/circle-check";
   import InfoIcon from "@lucide/svelte/icons/info";
   import PencilLineIcon from "@lucide/svelte/icons/pencil-line";
   import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert";
+  import PageHeader from "$lib/components/app/page-header.svelte";
   import * as Alert from "$lib/components/ui/alert";
   import * as Card from "$lib/components/ui/card";
   import { Button } from "$lib/components/ui/button";
@@ -45,16 +45,11 @@
   <title>Add bill · Kept</title>
 </svelte:head>
 
-<div class="mx-auto grid w-full max-w-2xl grid-cols-[minmax(0,1fr)] gap-6">
-  <div class="grid gap-1">
-    <a
-      href={resolve("/(app)/bills")}
-      class="text-muted-foreground hover:text-foreground -my-2 flex w-fit items-center gap-1 py-2 text-sm"
-    >
-      <ArrowLeftIcon class="size-4" /> Bills
-    </a>
-    <h1 class="text-2xl font-semibold tracking-tight md:text-3xl">Add bill</h1>
-  </div>
+<div class="grid w-full max-w-2xl grid-cols-[minmax(0,1fr)] gap-6">
+  <PageHeader
+    title="Add bill"
+    back={{ href: resolve("/(app)/bills"), label: "Bills" }}
+  />
 
   {#if !showForm}
     <DocumentUpload
@@ -68,7 +63,7 @@
       first.
     </p>
     <Button variant="ghost" class="w-fit" onclick={() => (manual = true)}>
-      <PencilLineIcon /> Type it in instead
+      <PencilLineIcon /> Add by hand
     </Button>
   {:else}
     {#if source === "qr"}

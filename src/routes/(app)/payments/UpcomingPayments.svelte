@@ -1,9 +1,8 @@
 <script lang="ts">
+  import FoldChevron from "$lib/components/app/fold-chevron.svelte";
   import { resolve } from "$app/paths";
   import { Button } from "$lib/components/ui/button";
   import Amount from "$lib/components/Amount.svelte";
-  import CalendarClockIcon from "@lucide/svelte/icons/calendar-clock";
-  import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import { usePreferences } from "$lib/preferences.svelte";
   import type { PageData } from "./$types";
 
@@ -25,16 +24,11 @@
 </script>
 
 {#if next}
-  <details class="group bg-card rounded-lg border">
+  <details class="bg-card rounded-lg border">
     <summary
-      class="hover:bg-muted/50 focus-visible:ring-ring/50 flex cursor-pointer list-none items-center gap-3 rounded-lg px-3 py-2.5 outline-none focus-visible:ring-[3px] [&::-webkit-details-marker]:hidden"
+      class="hover:bg-muted/50 focus-visible:ring-ring/50 flex cursor-pointer list-none items-center gap-2 rounded-lg px-3 py-2.5 outline-none focus-visible:ring-[3px] [&::-webkit-details-marker]:hidden"
     >
-      <span
-        class="bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-full"
-        aria-hidden="true"
-      >
-        <CalendarClockIcon class="size-4" />
-      </span>
+      <FoldChevron />
       <span class="grid min-w-0 flex-1">
         <span class="text-sm font-medium">
           {items.length} upcoming in {days} days
@@ -51,10 +45,6 @@
           />
         </span>
       </span>
-      <ChevronDownIcon
-        class="text-muted-foreground size-4 shrink-0 transition-transform group-open:rotate-180"
-        aria-hidden="true"
-      />
     </summary>
     <ul class="divide-y border-t">
       {#each shown as item, i (`${item.date}-${item.source}-${item.ref ?? i}-${item.accountId ?? ""}`)}

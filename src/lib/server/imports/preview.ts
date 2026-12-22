@@ -320,8 +320,7 @@ export type BalanceWarning =
 
 /** Plain-text form, for the persisted import history. */
 export function balanceWarningText(w: BalanceWarning): string {
-  const tail =
-    "This usually means a gap between imports or missing transactions.";
+  const tail = "This usually means a gap between imports or missing payments.";
   return w.code === "opening_mismatch"
     ? `The file's opening balance (${formatAmount(w.fileAmount, w.currency)} on ${w.date}) does not match the ledger balance at the end of the previous day (${formatAmount(w.ledgerAmount, w.currency)}). ${tail}`
     : `After this import the ledger balance on ${w.date} would be ${formatAmount(w.ledgerAmount, w.currency)}, but the file's closing balance is ${formatAmount(w.fileAmount, w.currency)}. ${tail}`;
@@ -522,7 +521,7 @@ export async function buildPreview(
     statement.transactions.some((t) => t.currency !== account.currency)
   ) {
     errors.push(
-      `Some transactions are not in the account currency (${account.currency}).`,
+      `Some payments are not in the account currency (${account.currency}).`,
     );
   }
 
@@ -575,7 +574,7 @@ export async function buildPreview(
     (r) => r.status === "new" || r.status === "replaces_mirror",
   );
   if (statement.transactions.length === 0) {
-    warnings.push("The file contains no transactions.");
+    warnings.push("The file contains no payments.");
   }
   const balanceWarnings: BalanceWarning[] = [];
   if (errors.length === 0) {

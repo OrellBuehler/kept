@@ -3,7 +3,6 @@
   import { resolve } from "$app/paths";
   import { page } from "$app/state";
   import { SvelteURLSearchParams } from "svelte/reactivity";
-  import ArrowLeftIcon from "@lucide/svelte/icons/arrow-left";
   import RefreshCwIcon from "@lucide/svelte/icons/refresh-cw";
   import Amount from "$lib/components/Amount.svelte";
   import BillForm from "$lib/components/bills/BillForm.svelte";
@@ -102,14 +101,7 @@
   <title>{bill.creditorName ?? "Bill"} · Bills · Kept</title>
 </svelte:head>
 
-<div class="mx-auto grid w-full max-w-3xl grid-cols-[minmax(0,1fr)] gap-6">
-  <a
-    href={resolve("/(app)/bills")}
-    class="text-muted-foreground hover:text-foreground -my-2 flex w-fit items-center gap-1 py-2 text-sm"
-  >
-    <ArrowLeftIcon class="size-4" /> Bills
-  </a>
-
+<div class="grid w-full max-w-3xl grid-cols-[minmax(0,1fr)] gap-6">
   <BillSummary
     {bill}
     suggestions={data.suggestions}
@@ -147,9 +139,9 @@
             ? ` to ${bill.creditorName}`
             : ""}.
         {:else if bill.status === "credit_due"}
-          Pick the money that came back to you.
+          Pick the refund.
         {:else if bill.status === "overpaid"}
-          Pick the money that came back. It counts with a minus sign.
+          Pick the refund. It counts with a minus sign.
         {:else}
           Pick a payment for this bill.
         {/if}

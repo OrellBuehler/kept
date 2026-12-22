@@ -1,7 +1,7 @@
 <script lang="ts">
+  import FoldChevron from "$lib/components/app/fold-chevron.svelte";
   import { enhance } from "$app/forms";
   import { resolve } from "$app/paths";
-  import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
   import DownloadIcon from "@lucide/svelte/icons/download";
   import UndoIcon from "@lucide/svelte/icons/undo-2";
   import XIcon from "@lucide/svelte/icons/x";
@@ -62,13 +62,6 @@
   // svelte-ignore state_referenced_locally
   let mappingOpen = $state(summary.totals.length === 0);
 </script>
-
-{#snippet chevron()}
-  <ChevronRightIcon
-    class="size-4 shrink-0 transition-transform group-data-[state=open]:rotate-90 motion-reduce:transition-none"
-    aria-hidden="true"
-  />
-{/snippet}
 
 {#snippet pillar3aNote()}
   {#if pillar3a}
@@ -144,9 +137,9 @@
               }
             >
               <Collapsible.Trigger
-                class="group focus-visible:ring-ring/50 flex w-full items-center gap-2 p-3 text-start text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
+                class="focus-visible:ring-ring/50 flex w-full items-center gap-2 p-3 text-start text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
               >
-                {@render chevron()}
+                <FoldChevron />
                 <span class="min-w-0 flex-1 font-medium">
                   {DEDUCTION_LABELS[group.type]}
                   {#if mixedCurrencies}
@@ -225,8 +218,8 @@
       <Collapsible.Root>
         <Collapsible.Trigger>
           {#snippet child({ props })}
-            <Button {...props} variant="ghost" size="sm" class="group">
-              {@render chevron()}
+            <Button {...props} variant="ghost" size="sm">
+              <FoldChevron />
               Left out ({summary.excluded.length})
             </Button>
           {/snippet}
@@ -276,9 +269,9 @@
 
 <Collapsible.Root bind:open={mappingOpen} class="bg-card rounded-lg border">
   <Collapsible.Trigger
-    class="group focus-visible:ring-ring/50 flex w-full items-center gap-2 rounded-lg p-4 text-start text-sm font-semibold outline-none focus-visible:ring-[3px]"
+    class="focus-visible:ring-ring/50 flex w-full items-center gap-2 rounded-lg p-4 text-start text-sm font-semibold outline-none focus-visible:ring-[3px]"
   >
-    {@render chevron()}
+    <FoldChevron />
     Which categories count
   </Collapsible.Trigger>
   <Collapsible.Content class="grid grid-cols-[minmax(0,1fr)] gap-3 px-4 pb-4">

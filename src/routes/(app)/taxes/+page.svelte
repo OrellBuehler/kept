@@ -22,7 +22,7 @@
   <title>Taxes · Kept</title>
 </svelte:head>
 
-<div class="mx-auto grid w-full max-w-3xl grid-cols-[minmax(0,1fr)] gap-6">
+<div class="grid w-full max-w-3xl grid-cols-[minmax(0,1fr)] gap-6">
   <PageHeader
     title="Taxes"
     description="What you paid and what is still open, year by year."
@@ -30,7 +30,7 @@
     {#snippet actions()}
       {#if data.years.length > 0}
         <Button variant="outline" onclick={() => (adding = true)}>
-          <PlusIcon /> Add year
+          <PlusIcon /> Add tax year
         </Button>
       {/if}
     {/snippet}
@@ -48,7 +48,7 @@
       </Empty.Header>
       <Empty.Content>
         <Button onclick={() => (adding = true)}>
-          <PlusIcon /> Add a tax year
+          <PlusIcon /> Add tax year
         </Button>
       </Empty.Content>
     </Empty.Root>
@@ -102,7 +102,7 @@
 <Dialog.Root bind:open={adding}>
   <Dialog.Content class="max-h-[90dvh] overflow-y-auto">
     <Dialog.Header>
-      <Dialog.Title>Add a tax year</Dialog.Title>
+      <Dialog.Title>Add tax year</Dialog.Title>
       <Dialog.Description>You can fill in the rest later.</Dialog.Description>
     </Dialog.Header>
     <TaxYearForm

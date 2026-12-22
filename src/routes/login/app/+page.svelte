@@ -56,7 +56,7 @@
         <FormAlert message={formError(form?.errors)} />
         <p class="text-muted-foreground text-sm">
           Continue only if you started this from the app yourself. The app gets
-          full access to your Kept account until you sign it out.
+          full access to your Kept data until you sign it out.
         </p>
         <form
           method="POST"

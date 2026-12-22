@@ -616,7 +616,7 @@ function buildBillInput(draft: Record<string, string>): Built {
     if (fields.has("creditorName") || fields.has("kind")) {
       return {
         ok: false,
-        reason: "No creditor name or IBAN was found in the document.",
+        reason: "No sender name or IBAN was found in the document.",
       };
     }
     const toBlank = BLANKABLE.filter((f) => fields.has(f) && form[f] !== "");

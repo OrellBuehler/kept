@@ -1,8 +1,8 @@
 <script lang="ts">
+  import FoldChevron from "$lib/components/app/fold-chevron.svelte";
   import { enhance } from "$app/forms";
   import { resolve } from "$app/paths";
   import { untrack } from "svelte";
-  import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import CircleAlertIcon from "@lucide/svelte/icons/circle-alert";
   import type { CsvMappingProfileInput } from "$lib/server/importers/mapping";
   import * as Alert from "$lib/components/ui/alert";
@@ -948,16 +948,13 @@
   <details
     bind:this={advanced}
     bind:open={advancedOpen}
-    class="group min-w-0 scroll-mt-16 rounded-lg border"
+    class="min-w-0 scroll-mt-16 rounded-lg border"
   >
     <summary
-      class="focus-visible:ring-ring/50 flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-4 py-2 text-sm font-medium outline-none focus-visible:ring-[3px] [&::-webkit-details-marker]:hidden"
+      class="focus-visible:ring-ring/50 flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium outline-none focus-visible:ring-[3px] [&::-webkit-details-marker]:hidden"
     >
+      <FoldChevron />
       Advanced
-      <ChevronDownIcon
-        class="size-4 shrink-0 group-open:rotate-180"
-        aria-hidden="true"
-      />
     </summary>
     <div class="grid grid-cols-[minmax(0,1fr)] gap-6 border-t p-4">
       <section class="grid gap-3" aria-labelledby="columns-heading">

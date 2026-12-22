@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FoldChevron from "$lib/components/app/fold-chevron.svelte";
   import { resolve } from "$app/paths";
   import * as Card from "$lib/components/ui/card";
   import * as Collapsible from "$lib/components/ui/collapsible";
@@ -6,8 +7,6 @@
   import Amount from "$lib/components/Amount.svelte";
   import { PILLAR_3A_CURRENCY } from "$lib/pillar-3a";
   import type { Pillar3aOverview } from "$lib/server/pillar3a";
-  import { cn } from "$lib/utils";
-  import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import PortfolioRow from "./PortfolioRow.svelte";
 
   let {
@@ -69,19 +68,13 @@
       {#if closed.length > 0}
         <Collapsible.Root bind:open={closedOpen}>
           <Collapsible.Trigger
-            class="text-muted-foreground hover:bg-muted/50 focus-visible:ring-ring/50 -mx-2 flex min-h-10 w-[calc(100%+1rem)] items-center justify-between gap-3 rounded-md px-2 text-start text-sm outline-none focus-visible:ring-[3px]"
+            class="text-muted-foreground hover:bg-muted/50 focus-visible:ring-ring/50 -mx-2 flex min-h-10 w-[calc(100%+1rem)] items-center gap-2 rounded-md px-2 text-start text-sm outline-none focus-visible:ring-[3px]"
           >
+            <FoldChevron />
             <span>
               {closed.length} closed
               {closed.length === 1 ? "portfolio" : "portfolios"}
             </span>
-            <ChevronDownIcon
-              class={cn(
-                "size-4 shrink-0 transition-transform motion-reduce:transition-none",
-                closedOpen && "rotate-180",
-              )}
-              aria-hidden="true"
-            />
           </Collapsible.Trigger>
           <Collapsible.Content>
             <ul class="divide-y">

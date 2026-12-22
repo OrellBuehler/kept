@@ -1,5 +1,5 @@
 <script lang="ts">
-  import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
+  import FoldChevron from "$lib/components/app/fold-chevron.svelte";
   import { Button } from "$lib/components/ui/button";
   import * as Card from "$lib/components/ui/card";
   import * as Collapsible from "$lib/components/ui/collapsible";
@@ -37,10 +37,8 @@
   <Collapsible.Root>
     <Collapsible.Trigger>
       {#snippet child({ props })}
-        <Button {...props} variant="ghost" size="sm" class="group w-fit">
-          <ChevronRightIcon
-            class="transition-transform group-data-[state=open]:rotate-90 motion-reduce:transition-none"
-          />
+        <Button {...props} variant="ghost" size="sm" class="w-fit">
+          <FoldChevron />
           Dismissed suggestions ({dismissed.length})
         </Button>
       {/snippet}

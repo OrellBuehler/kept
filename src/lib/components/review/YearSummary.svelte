@@ -2,6 +2,7 @@
   import * as Card from "$lib/components/ui/card";
   import Amount from "$lib/components/Amount.svelte";
   import InfoPopover from "$lib/components/dashboard/InfoPopover.svelte";
+  import { minor } from "$lib/money";
   import { usePreferences } from "$lib/preferences.svelte";
   import type { CurrencyReview } from "$lib/server/review";
 
@@ -72,7 +73,10 @@
       <div>
         <dt class="text-muted-foreground text-xs">Expenses</dt>
         <dd class="font-medium">
-          <Amount value={c.expenses} currency={c.currency} />
+          <Amount
+            value={minor(c.expenses === 0 ? 0 : -c.expenses)}
+            currency={c.currency}
+          />
         </dd>
       </div>
       {#if c.netWorth}

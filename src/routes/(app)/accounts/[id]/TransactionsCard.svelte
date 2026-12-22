@@ -236,7 +236,7 @@
               <UploadIcon /> Import statement
             </Button>
             <Button variant="outline" onclick={onAdd}>
-              <PlusIcon /> Add payment
+              <PlusIcon /> Add by hand
             </Button>
           {/if}
         </div>

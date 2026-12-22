@@ -19,9 +19,6 @@
       bill.amount !== null &&
       bill.status === "partially_paid",
   );
-  const refundDue = $derived(
-    bill.status === "credit_due" || bill.status === "overpaid",
-  );
 </script>
 
 <li>
@@ -95,8 +92,8 @@
             class="text-xs"
           /> left
         </span>
-      {:else if refundDue && bill.remaining !== null}
-        <span class="text-muted-foreground text-xs">to come back</span>
+      {:else if bill.status === "overpaid"}
+        <span class="text-muted-foreground text-xs">waiting for refund</span>
       {/if}
     </div>
   </a>

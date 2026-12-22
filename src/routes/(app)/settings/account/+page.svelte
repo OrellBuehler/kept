@@ -37,10 +37,10 @@
 </script>
 
 <svelte:head>
-  <title>Account · Kept</title>
+  <title>Profile · Kept</title>
 </svelte:head>
 
-<PageHeader title="Account" class="mb-6" />
+<PageHeader title="Profile" class="mb-6" />
 
 <div class="grid gap-4">
   <Card.Root>

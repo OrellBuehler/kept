@@ -1,12 +1,11 @@
 <script lang="ts">
+  import FoldChevron from "$lib/components/app/fold-chevron.svelte";
   import * as Card from "$lib/components/ui/card";
   import * as Collapsible from "$lib/components/ui/collapsible";
   import { Button } from "$lib/components/ui/button";
   import Amount from "$lib/components/Amount.svelte";
   import NetWorthChart from "$lib/components/dashboard/NetWorthChart.svelte";
   import { usePreferences } from "$lib/preferences.svelte";
-  import { cn } from "$lib/utils";
-  import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import SettingsIcon from "@lucide/svelte/icons/settings";
   import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert";
   import type { PageData } from "./$types";
@@ -67,9 +66,12 @@
               class="grid grid-cols-[minmax(0,1fr)] gap-1"
             >
               <Collapsible.Trigger
-                class="hover:bg-muted/50 focus-visible:ring-ring/50 -mx-2 flex min-h-10 items-center justify-between gap-3 rounded-md px-2 text-start outline-none focus-visible:ring-[3px]"
+                class="hover:bg-muted/50 focus-visible:ring-ring/50 -mx-2 flex min-h-10 items-center gap-2 rounded-md px-2 text-start outline-none focus-visible:ring-[3px]"
               >
-                <span class="flex min-w-0 flex-wrap items-center gap-x-2">
+                <FoldChevron />
+                <span
+                  class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2"
+                >
                   <span class="font-medium wrap-anywhere">{a.name}</span>
                   {#if a.negativeDate !== null}
                     <span
@@ -87,17 +89,8 @@
                     </span>
                   {/if}
                 </span>
-                <span
-                  class="text-muted-foreground flex shrink-0 items-center gap-1 text-xs"
-                >
+                <span class="text-muted-foreground shrink-0 text-xs">
                   Chart
-                  <ChevronDownIcon
-                    class={cn(
-                      "size-4 transition-transform motion-reduce:transition-none",
-                      open[a.accountId] && "rotate-180",
-                    )}
-                    aria-hidden="true"
-                  />
                 </span>
               </Collapsible.Trigger>
               <dl class="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-3">
@@ -168,23 +161,15 @@
     {#if quiet.length > 0}
       <Collapsible.Root bind:open={quietOpen}>
         <Collapsible.Trigger
-          class={cn(
-            "text-muted-foreground hover:bg-muted/50 focus-visible:ring-ring/50 -mx-2 flex min-h-10 w-[calc(100%+1rem)] items-center justify-between gap-3 rounded-md px-2 text-start text-sm outline-none focus-visible:ring-[3px]",
-          )}
+          class="text-muted-foreground hover:bg-muted/50 focus-visible:ring-ring/50 -mx-2 flex min-h-10 w-[calc(100%+1rem)] items-center gap-2 rounded-md px-2 text-start text-sm outline-none focus-visible:ring-[3px]"
         >
+          <FoldChevron />
           <span>
             {quiet.length}
             {changing.length > 0 ? "other " : ""}{quiet.length === 1
               ? "account has"
               : "accounts have"} nothing expected
           </span>
-          <ChevronDownIcon
-            class={cn(
-              "size-4 shrink-0 transition-transform motion-reduce:transition-none",
-              quietOpen && "rotate-180",
-            )}
-            aria-hidden="true"
-          />
         </Collapsible.Trigger>
         <Collapsible.Content>
           <ul class="divide-y">

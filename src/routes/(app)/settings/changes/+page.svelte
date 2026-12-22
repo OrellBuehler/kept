@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FoldChevron from "$lib/components/app/fold-chevron.svelte";
   import { resolve } from "$app/paths";
   import { page } from "$app/state";
   import { SvelteURLSearchParams } from "svelte/reactivity";
@@ -9,7 +10,6 @@
   import UndoIcon from "@lucide/svelte/icons/undo-2";
   import UserIcon from "@lucide/svelte/icons/user";
   import HistoryIcon from "@lucide/svelte/icons/history";
-  import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
   import ListChecksIcon from "@lucide/svelte/icons/list-checks";
   import ListFilterIcon from "@lucide/svelte/icons/list-filter";
   import {
@@ -434,6 +434,7 @@
               <summary
                 class="focus-visible:ring-ring/50 flex min-h-13 cursor-pointer list-none items-center gap-3 rounded-md py-2 outline-none focus-visible:ring-[3px] [&::-webkit-details-marker]:hidden"
               >
+                <FoldChevron />
                 <Icon
                   class={cn(
                     "size-4 shrink-0",
@@ -460,10 +461,6 @@
                 {#if entry.revertedAt !== null}
                   <span class="text-muted-foreground text-xs">Undone</span>
                 {/if}
-                <ChevronRightIcon
-                  class="text-muted-foreground size-4 shrink-0 transition-transform motion-reduce:transition-none [details[open]>summary>&]:rotate-90"
-                  aria-hidden="true"
-                />
               </summary>
 
               <div class="grid gap-3 ps-7 pb-4">

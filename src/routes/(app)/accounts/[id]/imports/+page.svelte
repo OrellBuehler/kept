@@ -1,7 +1,7 @@
 <script lang="ts">
+  import FoldChevron from "$lib/components/app/fold-chevron.svelte";
   import { resolve } from "$app/paths";
   import { toast } from "svelte-sonner";
-  import ChevronLeftIcon from "@lucide/svelte/icons/chevron-left";
   import HistoryIcon from "@lucide/svelte/icons/history";
   import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert";
   import * as Alert from "$lib/components/ui/alert";
@@ -78,19 +78,14 @@
 {/snippet}
 
 <div class="grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-5">
-  <div class="grid gap-2">
-    <a
-      href={resolve("/(app)/accounts/[id]", { id: account.id })}
-      class="text-muted-foreground hover:text-foreground inline-flex min-h-8 items-center gap-1 justify-self-start text-sm"
-    >
-      <ChevronLeftIcon class="size-4" aria-hidden="true" />
-      {account.name}
-    </a>
-    <PageHeader
-      title="Import history"
-      actions={data.imports.length > 0 ? actions : undefined}
-    />
-  </div>
+  <PageHeader
+    title="Import history"
+    back={{
+      href: resolve("/(app)/accounts/[id]", { id: account.id }),
+      label: account.name,
+    }}
+    actions={data.imports.length > 0 ? actions : undefined}
+  />
 
   {#if data.imports.length === 0}
     <Empty.Root class="border border-dashed">
@@ -140,8 +135,9 @@
             {#if imp.warnings.length > 0}
               <details class="text-xs">
                 <summary
-                  class="inline-flex min-h-8 cursor-pointer items-center gap-1 text-amber-700 dark:text-amber-400"
+                  class="inline-flex min-h-8 cursor-pointer list-none items-center gap-1 text-amber-700 dark:text-amber-400 [&::-webkit-details-marker]:hidden"
                 >
+                  <FoldChevron />
                   <TriangleAlertIcon class="size-3.5" aria-hidden="true" />
                   {plural(imp.warnings.length, "warning")}
                 </summary>

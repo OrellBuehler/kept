@@ -81,7 +81,7 @@
       {:else if transfer.method === "manual"}
         Linked by hand. It does not count as income or expense.
       {:else}
-        Matched with a payment on that account. It does not count as income or
+        Linked with a payment on that account. It does not count as income or
         expense.
       {/if}
     </p>

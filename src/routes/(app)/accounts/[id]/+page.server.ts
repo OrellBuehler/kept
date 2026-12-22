@@ -233,7 +233,7 @@ async function focusedTransaction(
 
 async function ownedTransaction(userId: string, accountId: string, id: string) {
   const tx = await orNotFoundAsync(() => getTransaction(userId, id));
-  if (tx.accountId !== accountId) error(404, "Transaction not found.");
+  if (tx.accountId !== accountId) error(404, "Payment not found.");
   return tx;
 }
 

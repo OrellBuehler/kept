@@ -153,7 +153,7 @@ describe("accounts page", () => {
       type: "fail",
       status: 400,
       data: {
-        errors: { name: ["An institution with this name already exists."] },
+        errors: { name: ["A bank or provider with this name already exists."] },
       },
     });
     expect(await run("deleteInstitution", u, { id: inst.id })).toMatchObject({
@@ -244,7 +244,7 @@ describe("accounts page", () => {
       });
       expect(r).toMatchObject({
         type: "fail",
-        data: { errors: { institutionId: ["Unknown institution."] } },
+        data: { errors: { institutionId: ["Unknown bank or provider."] } },
       });
       expect(await listAccounts(b.id)).toEqual([]);
     });

@@ -7,7 +7,6 @@
   import CircleAlertIcon from "@lucide/svelte/icons/circle-alert";
   import CircleCheckIcon from "@lucide/svelte/icons/circle-check";
   import ClockIcon from "@lucide/svelte/icons/clock";
-  import EllipsisIcon from "@lucide/svelte/icons/ellipsis";
   import HistoryIcon from "@lucide/svelte/icons/history";
   import LinkIcon from "@lucide/svelte/icons/link";
   import PencilIcon from "@lucide/svelte/icons/pencil";
@@ -16,6 +15,7 @@
   import Trash2Icon from "@lucide/svelte/icons/trash-2";
   import UndoIcon from "@lucide/svelte/icons/undo-2";
   import Amount from "$lib/components/Amount.svelte";
+  import PageHeader from "$lib/components/app/page-header.svelte";
   import SuggestionCard from "$lib/components/bills/SuggestionCard.svelte";
   import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
@@ -78,6 +78,16 @@
           : ClockIcon,
   );
 
+  let suggestionList = $state<HTMLUListElement>();
+  let statusLine = $state<HTMLParagraphElement>();
+
+  function focusNextAnswer() {
+    (
+      suggestionList?.querySelector<HTMLElement>('button[type="submit"]') ??
+      statusLine
+    )?.focus();
+  }
+
   let cancelForm = $state<HTMLFormElement>();
   let rereadForm = $state<HTMLFormElement>();
   let toggling = $state(false);
@@ -126,75 +136,64 @@
   };
 </script>
 
+{#snippet kind()}
+  <Badge variant="outline">{KIND_LABELS.credit_note}</Badge>
+{/snippet}
+
+<PageHeader
+  title={bill.creditorName ?? "Unnamed bill"}
+  back={{ href: resolve("/(app)/bills"), label: "Bills" }}
+  description={bill.kind === "credit_note" ? kind : undefined}
+  menuDisabled={toggling || rereading}
+>
+  {#snippet actions()}
+    <Button
+      variant="outline"
+      class="max-sm:size-10"
+      onclick={onEdit}
+      aria-label="Edit bill"
+    >
+      <PencilIcon /> <span class="max-sm:hidden">Edit</span>
+    </Button>
+  {/snippet}
+  {#snippet menu()}
+    {#if !unsettled}
+      <DropdownMenu.Item onSelect={onFind}>
+        <LinkIcon />
+        {findLabel}
+      </DropdownMenu.Item>
+    {/if}
+    {#if bill.documentId}
+      <DropdownMenu.Item onSelect={() => rereadForm?.requestSubmit()}>
+        <RefreshCwIcon /> Read the PDF again
+      </DropdownMenu.Item>
+    {/if}
+    <DropdownMenu.Item>
+      {#snippet child({ props })}
+        <a
+          {...props}
+          href="{resolve('/(app)/settings/changes')}?type=bill&entity={bill.id}"
+        >
+          <HistoryIcon /> History
+        </a>
+      {/snippet}
+    </DropdownMenu.Item>
+    <DropdownMenu.Separator />
+    <DropdownMenu.Item onSelect={() => cancelForm?.requestSubmit()}>
+      {#if bill.cancelled}
+        <UndoIcon /> Restore bill
+      {:else}
+        <BanIcon /> Cancel bill
+      {/if}
+    </DropdownMenu.Item>
+    <DropdownMenu.Item variant="destructive" onSelect={onDelete}>
+      <Trash2Icon /> Delete
+    </DropdownMenu.Item>
+  {/snippet}
+</PageHeader>
+
 <Card.Root>
   <Card.Content class="grid gap-4">
-    <div class="flex items-start justify-between gap-3">
-      <div class="grid min-w-0 gap-1">
-        <h1 class="text-xl font-semibold break-words">
-          {bill.creditorName ?? "Unnamed bill"}
-        </h1>
-        {#if bill.kind === "credit_note"}
-          <Badge variant="outline">{KIND_LABELS.credit_note}</Badge>
-        {/if}
-      </div>
-      <div class="flex shrink-0 items-center gap-2">
-        <Button variant="outline" onclick={onEdit} aria-label="Edit bill">
-          <PencilIcon /> <span class="max-sm:hidden">Edit</span>
-        </Button>
-        <DropdownMenu.Root>
-          <DropdownMenu.Trigger>
-            {#snippet child({ props })}
-              <Button
-                {...props}
-                variant="outline"
-                size="icon"
-                aria-label="More actions"
-                disabled={toggling || rereading}
-              >
-                <EllipsisIcon />
-              </Button>
-            {/snippet}
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Content align="end" class="w-56">
-            {#if !unsettled}
-              <DropdownMenu.Item onSelect={onFind}>
-                <LinkIcon />
-                {findLabel}
-              </DropdownMenu.Item>
-            {/if}
-            {#if bill.documentId}
-              <DropdownMenu.Item onSelect={() => rereadForm?.requestSubmit()}>
-                <RefreshCwIcon /> Read the PDF again
-              </DropdownMenu.Item>
-            {/if}
-            <DropdownMenu.Item>
-              {#snippet child({ props })}
-                <a
-                  {...props}
-                  href="{resolve(
-                    '/(app)/settings/changes',
-                  )}?type=bill&entity={bill.id}"
-                >
-                  <HistoryIcon /> History
-                </a>
-              {/snippet}
-            </DropdownMenu.Item>
-            <DropdownMenu.Separator />
-            <DropdownMenu.Item onSelect={() => cancelForm?.requestSubmit()}>
-              {#if bill.cancelled}
-                <UndoIcon /> Restore bill
-              {:else}
-                <BanIcon /> Cancel bill
-              {/if}
-            </DropdownMenu.Item>
-            <DropdownMenu.Item variant="destructive" onSelect={onDelete}>
-              <Trash2Icon /> Delete
-            </DropdownMenu.Item>
-          </DropdownMenu.Content>
-        </DropdownMenu.Root>
-      </div>
-    </div>
-
     <div class="grid gap-1.5">
       <p class="text-3xl font-semibold">
         {#if bill.amount !== null}
@@ -205,7 +204,14 @@
           </span>
         {/if}
       </p>
-      <p class={cn("flex items-start gap-2 font-medium", tone)}>
+      <p
+        bind:this={statusLine}
+        tabindex="-1"
+        class={cn(
+          "focus-visible:ring-ring/50 flex items-start gap-2 rounded-md font-medium outline-none focus-visible:ring-[3px]",
+          tone,
+        )}
+      >
         <StateIcon class="mt-1 size-4 shrink-0" aria-hidden="true" />
         <span>
           {#if bill.status === "paid"}
@@ -218,10 +224,10 @@
             Cancelled
           {:else if bill.status === "credit_due"}
             {#if bill.remaining !== null && bill.settled !== 0}
-              <Amount value={bill.remaining} currency={bill.currency} /> still to
-              come back
+              <Amount value={bill.remaining} currency={bill.currency} /> still waiting
+              for refund
             {:else}
-              Waiting for the money back
+              Waiting for refund
             {/if}
           {:else if bill.status === "overpaid"}
             <Amount
@@ -229,7 +235,7 @@
               currency={bill.currency}
             />
             {bill.kind === "invoice"
-              ? "paid too much, expect it back"
+              ? "paid too much, waiting for refund"
               : "more came back than expected"}
           {:else if bill.status === "partially_paid" && bill.remaining !== null}
             <Amount value={bill.remaining} currency={bill.currency} /> still to pay{hint
@@ -269,7 +275,7 @@
             ? "Did this payment pay it?"
             : "Did one of these payments pay it?"}
         </h2>
-        <ul class="divide-y rounded-lg border">
+        <ul bind:this={suggestionList} class="divide-y rounded-lg border">
           {#each suggestions as suggestion, i (suggestion.transactionId)}
             <SuggestionCard
               suggestions={[suggestion]}
@@ -279,6 +285,7 @@
               billRemaining={bill.remaining}
               confirmAction="?/allocate"
               dismissAction="?/dismissSuggestion"
+              onAnswered={focusNextAnswer}
             />
           {/each}
         </ul>

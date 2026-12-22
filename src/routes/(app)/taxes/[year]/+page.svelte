@@ -2,9 +2,7 @@
   import PageHeader from "$lib/components/app/page-header.svelte";
   import { enhance } from "$app/forms";
   import { resolve } from "$app/paths";
-  import ArrowLeftIcon from "@lucide/svelte/icons/arrow-left";
   import DownloadIcon from "@lucide/svelte/icons/download";
-  import EllipsisIcon from "@lucide/svelte/icons/ellipsis";
   import PencilIcon from "@lucide/svelte/icons/pencil";
   import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert";
   import Trash2Icon from "@lucide/svelte/icons/trash-2";
@@ -39,57 +37,36 @@
   <title>Tax {year.year} · Kept</title>
 </svelte:head>
 
-<div class="mx-auto grid w-full max-w-3xl grid-cols-[minmax(0,1fr)] gap-6">
-  <div class="grid gap-3">
-    <a
-      href={resolve("/(app)/taxes")}
-      class="text-muted-foreground hover:text-foreground -my-2 inline-flex w-fit items-center gap-1 py-2 text-sm"
-    >
-      <ArrowLeftIcon class="size-4" /> Taxes
-    </a>
-    <PageHeader
-      title="Tax {year.year}"
-      description={year.authority ?? undefined}
-    >
-      {#snippet actions()}
-        <Button
-          variant="outline"
-          href={reportHref}
-          data-sveltekit-reload
-          download
+<div class="grid w-full max-w-3xl grid-cols-[minmax(0,1fr)] gap-6">
+  <PageHeader
+    title="Tax {year.year}"
+    description={year.authority ?? undefined}
+    back={{ href: resolve("/(app)/taxes"), label: "Taxes" }}
+  >
+    {#snippet actions()}
+      <Button
+        variant="outline"
+        href={reportHref}
+        data-sveltekit-reload
+        download
+      >
+        <DownloadIcon /> PDF report
+      </Button>
+    {/snippet}
+    {#snippet menu()}
+      <DropdownMenu.Item onSelect={() => (editOpen = true)}>
+        <PencilIcon /> Edit year details
+      </DropdownMenu.Item>
+      {#if year.id !== null}
+        <DropdownMenu.Item
+          variant="destructive"
+          onSelect={() => (deleteOpen = true)}
         >
-          <DownloadIcon /> PDF report
-        </Button>
-        <DropdownMenu.Root>
-          <DropdownMenu.Trigger>
-            {#snippet child({ props })}
-              <Button
-                {...props}
-                variant="outline"
-                size="icon"
-                aria-label="More actions"
-              >
-                <EllipsisIcon />
-              </Button>
-            {/snippet}
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Content align="end" class="w-56">
-            <DropdownMenu.Item onSelect={() => (editOpen = true)}>
-              <PencilIcon /> Edit year details
-            </DropdownMenu.Item>
-            {#if year.id !== null}
-              <DropdownMenu.Item
-                variant="destructive"
-                onSelect={() => (deleteOpen = true)}
-              >
-                <Trash2Icon /> Delete year details
-              </DropdownMenu.Item>
-            {/if}
-          </DropdownMenu.Content>
-        </DropdownMenu.Root>
-      {/snippet}
-    </PageHeader>
-  </div>
+          <Trash2Icon /> Delete year details
+        </DropdownMenu.Item>
+      {/if}
+    {/snippet}
+  </PageHeader>
 
   {#if data.deductionMoves > 0}
     <Alert.Root>
