@@ -313,7 +313,7 @@ export const pages: PageCheck[] = [
     as: "alice",
     path: "/taxes/2023",
     status: 200,
-    includes: ["moved from tax payment to deduction year"],
+    includes: ["as a deduction instead of a tax payment"],
   },
   { as: "alice", path: "/budgets", status: 200, includes: ["Groceries"] },
   {
@@ -351,7 +351,7 @@ export const pages: PageCheck[] = [
     as: "bob",
     path: "/taxes/2023",
     status: 200,
-    includes: ["moved from tax payment to deduction year"],
+    includes: ["as a deduction instead of a tax payment"],
   },
   { as: "bob", path: "/settings/notifications", status: 200 },
   { as: "bob", path: "/admin/users", status: 403 },
