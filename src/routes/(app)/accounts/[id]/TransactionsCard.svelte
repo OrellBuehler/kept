@@ -1,6 +1,8 @@
 <script lang="ts">
+  import { afterNavigate } from "$app/navigation";
   import { resolve } from "$app/paths";
   import { page } from "$app/state";
+  import { untrack } from "svelte";
   import { SvelteURLSearchParams } from "svelte/reactivity";
   import * as Empty from "$lib/components/ui/empty";
   import { Button } from "$lib/components/ui/button";
@@ -48,9 +50,13 @@
   const hasErrors = $derived(Object.keys(filterErrors).length > 0);
 
   let form = $state<HTMLFormElement | null>(null);
-  let filtersOpen = $state(false);
-  $effect(() => {
+  let filtersOpen = $state(untrack(() => hasErrors));
+  let closeAfterLoad = false;
+  // Every load that rejects a value shows it, also when it is the same value again.
+  afterNavigate(() => {
     if (hasErrors) filtersOpen = true;
+    else if (closeAfterLoad) filtersOpen = false;
+    closeAfterLoad = false;
   });
 
   const rows = $derived(
@@ -98,9 +104,9 @@
         label: `Until ${prefs.date(filters.to)}`,
         href: without("to"),
       });
-    if (filters.min !== "")
+    if (filters.min !== "" && !filterErrors.min)
       out.push({ label: `Min ${filters.min}`, href: without("min") });
-    if (filters.max !== "")
+    if (filters.max !== "" && !filterErrors.max)
       out.push({ label: `Max ${filters.max}`, href: without("max") });
     return out;
   });
@@ -191,14 +197,14 @@
             Money out counts as negative, for example -100.
           </p>
         </div>
-        <div class="flex justify-end gap-2">
+        {#snippet footer()}
           {#if hasFilters}
             <Button variant="ghost" href={clearHref}>Clear all</Button>
           {/if}
-          <Button type="submit" onclick={() => (filtersOpen = false)}>
+          <Button type="submit" onclick={() => (closeAfterLoad = true)}>
             Apply
           </Button>
-        </div>
+        {/snippet}
       </FilterPanel>
     </form>
   {/if}
@@ -237,7 +243,7 @@
       </Empty.Content>
     </Empty.Root>
   {:else}
-    {#if hasFilters}
+    {#if chips.length > 0 || filters.q !== ""}
       <p class="text-muted-foreground text-sm tabular-nums" role="status">
         {transactions.total}
         {transactions.total === 1 ? "payment matches" : "payments match"}

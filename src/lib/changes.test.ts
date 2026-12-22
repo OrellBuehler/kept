@@ -10,6 +10,7 @@ import {
   ENTITY_LABELS,
   fieldLabel,
   formatChangeValue,
+  formatSummary,
   humanize,
   revertEffect,
   type FormatContext,
@@ -21,7 +22,13 @@ const ctx: FormatContext = {
     accounts: { a1: { name: "Everyday", currency: "CHF" } },
     bills: { b1: { name: "Example Creditor", currency: "EUR" } },
     institutions: {},
-    transactions: {},
+    transactions: {
+      t1: {
+        name: "Example Shop",
+        bookingDate: "2026-11-22",
+        currency: "CHF",
+      },
+    },
   },
   amount: (v, c) => `${c} ${(v / 100).toFixed(2)}`,
   date: (iso) => `date:${iso}`,
@@ -102,6 +109,26 @@ describe("formatChangeValue", () => {
     expect(f("referenceType", "scor_ref")).toBe("Scor ref");
   });
 
+  it("shows stored words and ids in plain language", () => {
+    expect(f("origin", "user")).toBe("By hand");
+    expect(f("origin", "auto")).toBe("Automatically");
+    expect(f("referenceType", "QRR")).toBe("QR reference");
+    expect(f("referenceType", "NON")).toBe("None");
+    expect(f("amountSign", "expense")).toBe("Money out");
+    expect(f("type", "credit_card")).toBe("Credit card");
+    expect(f("kind", "expense")).toBe("Spending");
+    expect(f("deductionType", "medical")).toBe("Medical and health costs");
+    expect(f("locale", "de-CH")).toBe("Deutsch (Schweiz)");
+    expect(f("ibanDisplay", "masked")).toBe("Start and last 4 characters");
+    expect(f("icon", "shopping-cart")).toBe("Shopping cart");
+    expect(f("documentId", "0f8b1c1e-made-up")).toBe("Attached");
+    expect(f("extraction", { source: "qr" })).toBe("Read from the document");
+  });
+
+  it("formats the booking date of a referenced payment", () => {
+    expect(f("transactionId", "t1")).toBe("Example Shop, date:2026-11-22");
+  });
+
   it("shows long lists as counts and keeps unknown shapes", () => {
     expect(f("transactionIds", { count: 120, truncated: true })).toBe(
       "120 items",
@@ -110,6 +137,29 @@ describe("formatChangeValue", () => {
     expect(f("tags", ["a", "b"])).toBe("a, b");
     expect(f("extra", { x: 1 })).toBe('{"x":1}');
     expect(f("whatever", 7)).toBe("7");
+  });
+});
+
+describe("formatSummary", () => {
+  it("formats the date of a payment without a name", () => {
+    expect(formatSummary("Payment of 2026-11-22", ctx)).toBe(
+      "Payment of date:2026-11-22",
+    );
+  });
+
+  it("says payments, not transactions", () => {
+    expect(formatSummary("Uncategorized 1 transaction", ctx)).toBe(
+      "1 payment left without a category",
+    );
+    expect(formatSummary("Uncategorized 3 transactions", ctx)).toBe(
+      "3 payments left without a category",
+    );
+  });
+
+  it("leaves names alone, also ones that contain a date", () => {
+    expect(formatSummary("Example Creditor 2026-11-22", ctx)).toBe(
+      "Example Creditor 2026-11-22",
+    );
   });
 });
 
@@ -153,6 +203,27 @@ describe("diffRows", () => {
         after: "date:2026-04-01",
       },
       { field: "brandNew", label: "Brand new", before: "x", after: "y" },
+    ]);
+  });
+
+  it("leaves out internal fields and never prints lists of ids", () => {
+    const rows = diffRows(
+      {
+        entityType: "category",
+        entityId: "c1",
+        before: {
+          name: "A",
+          seq: 1797900323170000,
+          childIds: ["0f8b1c1e-made-up"],
+          byCategory: { c1: ["t1"] },
+        },
+        after: null,
+      },
+      ctx,
+    );
+    expect(rows.map((r) => [r.label, r.before])).toEqual([
+      ["Name", "A"],
+      ["Subcategories", "1 item"],
     ]);
   });
 

@@ -172,15 +172,17 @@
       });
     }
 
-    if (d.unmatched.count > 0) {
+    // The counts cannot be paired up, and a payment waiting to be confirmed is
+    // in both, so this only shows when there is more than the matches explain.
+    if (d.unmatched.count > matches) {
       list.push({
         kind: "link",
         key: "unmatched",
         icon: QrCodeIcon,
         tone: WARNING,
-        text: `${plural(d.unmatched.count, "payment")} with a QR reference ${d.unmatched.count === 1 ? "has" : "have"} no bill`,
-        href: resolve("/(app)/bills/new"),
-        action: "Add bill",
+        text: `${plural(d.unmatched.count, "payment")} with a QR reference ${d.unmatched.count === 1 ? "isn't" : "aren't"} linked to a bill`,
+        href: resolve("/(app)/bills"),
+        action: "Check",
       });
     }
 

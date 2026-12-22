@@ -24,14 +24,18 @@
   } = $props();
 
   const currency = PILLAR_3A_CURRENCY;
-  let limitOpen = $state(false);
+  const needsIncome = $derived(
+    row.deduction === "large" && row.earnedIncome === null,
+  );
+  // svelte-ignore state_referenced_locally
+  let limitOpen = $state(needsIncome);
 
   const percent = $derived(
     row.limit > 0 ? Math.min(100, (row.ordinary / row.limit) * 100) : 0,
   );
   const late = $derived(row.gap > 0 && lateDecemberWarning(today) !== null);
   const limitHint = $derived(
-    row.deduction === "large" && row.earnedIncome === null
+    needsIncome
       ? "Enter your net earned income for the exact limit."
       : "Estimate: this year's limit is not published yet.",
   );
@@ -80,12 +84,10 @@
       />
     {/if}
     <p class="text-muted-foreground text-sm">
-      <Amount value={row.ordinary} {currency} class="text-foreground" /> paid in of
-      <Amount
-        value={row.limit}
-        {currency}
-        class="text-foreground"
-      />{#if row.buyIn > 0}, plus
+      <Amount value={row.ordinary} {currency} class="text-foreground" /> paid in
+      {#if row.deduction !== "none"}
+        of <Amount value={row.limit} {currency} class="text-foreground" />
+      {/if}{#if row.buyIn > 0}, plus
         <Amount value={row.buyIn} {currency} class="text-foreground" /> buy-in{/if}
     </p>
     {#if late}

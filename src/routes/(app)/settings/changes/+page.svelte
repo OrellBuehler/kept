@@ -19,6 +19,7 @@
     diffRows,
     ENTITY_LABELS,
     entityLabel,
+    formatSummary,
     MONEY_FIELDS,
     revertEffect,
     type FormatContext,
@@ -117,6 +118,9 @@
   let revertOpen = $state(false);
   let selectedOpen = $state(false);
   let allOpen = $state(false);
+
+  const summaryOf = (entry: Row) =>
+    entry.summary ? formatSummary(entry.summary, ctx) : "";
 
   function toggle(id: string, on: boolean) {
     selected = on ? [...selected, id] : selected.filter((v) => v !== id);
@@ -414,9 +418,9 @@
               <div class="flex w-4 shrink-0 justify-center pt-4">
                 {#if entry.blocked === null}
                   <Checkbox
-                    aria-label="Select: {actionLabel(
-                      entry.action,
-                    )} {entry.summary ?? ''}"
+                    aria-label="Select: {actionLabel(entry.action)} {summaryOf(
+                      entry,
+                    )}"
                     checked={chosen.includes(entry.id)}
                     onCheckedChange={(on) => toggle(entry.id, on === true)}
                   />
@@ -444,19 +448,17 @@
                     <span class="font-medium">{actionLabel(entry.action)}</span>
                     {#if entry.summary}
                       <span class="text-muted-foreground">
-                        · {entry.summary}
+                        · {summaryOf(entry)}
                       </span>
                     {/if}
                   </span>
                   <span class="text-muted-foreground block text-xs">
                     {actorText(entry.actor)} · <LocalTime ms={entry.at} />
+                    {#if entry.revertOfEntryId}· made by undo{/if}
                   </span>
                 </span>
                 {#if entry.revertedAt !== null}
-                  <Badge variant="outline">Undone</Badge>
-                {/if}
-                {#if entry.revertOfEntryId}
-                  <Badge variant="outline">Undo</Badge>
+                  <span class="text-muted-foreground text-xs">Undone</span>
                 {/if}
                 <ChevronRightIcon
                   class="text-muted-foreground size-4 shrink-0 transition-transform motion-reduce:transition-none [details[open]>summary>&]:rotate-90"
@@ -611,7 +613,7 @@
   bind:open={revertOpen}
   title="Undo this change?"
   description={revertTarget
-    ? `${actionLabel(revertTarget.action)}${revertTarget.summary ? `: ${revertTarget.summary}` : ""}. ${revertEffect(revertTarget.action, entityLabel(revertTarget.entityType))} Kept refuses if the data was changed since in a way this would lose.`
+    ? `${actionLabel(revertTarget.action)}${revertTarget.summary ? `: ${summaryOf(revertTarget)}` : ""}. ${revertEffect(revertTarget.action, entityLabel(revertTarget.entityType))} Kept refuses if the data was changed since in a way this would lose.`
     : ""}
   action={actionUrl("revert")}
   fields={{ entryId: revertTarget?.id ?? "" }}

@@ -21,14 +21,11 @@
 
   let {
     report,
-    heading,
     onAdd,
     onEdit,
     onDelete,
   }: {
     report: Report;
-    /** What the big number means for the month shown. */
-    heading: string;
     onAdd: (currency: string, categoryId?: string) => void;
     onEdit: (row: Row, currency: string) => void;
     onDelete: (row: Row) => void;
@@ -62,7 +59,7 @@
   <Card.Header class="grid-cols-1">
     {#if hasBudgets}
       <Card.Description>
-        {left < 0 ? "Spent more than budgeted" : heading}
+        {left < 0 ? "Spent more than your budgets" : "Left in your budgets"}
       </Card.Description>
       <p
         class={cn(
@@ -96,6 +93,7 @@
           currency={report.currency}
           class="text-muted-foreground"
         />
+        budgeted
       </p>
       {#if overRows.length > 0}
         <p

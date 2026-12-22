@@ -11,12 +11,7 @@
   import ConfirmActionDialog from "$lib/components/ConfirmActionDialog.svelte";
   import PageHeader from "$lib/components/app/page-header.svelte";
   import LocalTime from "$lib/components/import/LocalTime.svelte";
-  import {
-    FORMAT_LABELS,
-    describeImpact,
-    formatPeriod,
-    plural,
-  } from "$lib/import-ui";
+  import { FORMAT_LABELS, formatPeriod, plural } from "$lib/import-ui";
   import { usePreferences } from "$lib/preferences.svelte";
   import type { PageProps } from "./$types";
 
@@ -42,9 +37,31 @@
     }
   });
 
-  const lostEdits = $derived(
-    target ? describeImpact(data.impacts[target.id]!) : [],
-  );
+  const lostEdits = $derived.by(() => {
+    if (!target) return [];
+    const impact = data.impacts[target.id]!;
+    const lines: [number, string, string][] = [
+      [impact.categorized, "category you set", "categories you set"],
+      [impact.notes, "note", "notes"],
+      [impact.taxYears, "tax year assignment", "tax year assignments"],
+      [
+        impact.deductionYears,
+        "deduction year assignment",
+        "deduction year assignments",
+      ],
+      [impact.billAllocations, "link to a bill", "links to bills"],
+      [impact.pillar3a, "pillar 3a entry", "pillar 3a entries"],
+      [impact.transferLinks, "transfer link", "transfer links"],
+      [
+        impact.mirrors,
+        "payment filled in from a transfer",
+        "payments filled in from transfers",
+      ],
+    ];
+    return lines
+      .filter(([n]) => n > 0)
+      .map(([n, one, many]) => plural(n, one, many));
+  });
 
   function askUndo(imp: (typeof data.imports)[number]) {
     target = imp;

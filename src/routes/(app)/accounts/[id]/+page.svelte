@@ -5,6 +5,7 @@
   import { resolve } from "$app/paths";
   import { page } from "$app/state";
   import { toast } from "svelte-sonner";
+  import { untrack } from "svelte";
   import * as Dialog from "$lib/components/ui/dialog";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
   import { Badge } from "$lib/components/ui/badge";
@@ -88,11 +89,22 @@
   // The external API links to ?tx=<id>: open that transaction once per link.
   const focusId = $derived(data.focused?.id ?? null);
   let handledFocus: string | null = null;
+  let returnOnClose = false;
   $effect(() => {
     if (focusId && focusId !== handledFocus) {
       handledFocus = focusId;
       selectedId = focusId;
       sheetOpen = true;
+      returnOnClose = untrack(
+        () => !!(page.state as { fromPayments?: boolean }).fromPayments,
+      );
+    }
+  });
+  // Opened from the Payments list: closing goes back to it, as the back button does.
+  $effect(() => {
+    if (!sheetOpen && !deleteTxOpen && returnOnClose) {
+      returnOnClose = false;
+      history.back();
     }
   });
 

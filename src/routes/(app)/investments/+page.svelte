@@ -239,7 +239,7 @@
                 {/if}
               </p>
               <p class="text-muted-foreground">
-                Invested
+                Cost
                 <Amount
                   value={t.cost}
                   currency={t.currency}
@@ -249,7 +249,7 @@
               {#if t.estimated}
                 <p class="text-muted-foreground text-xs">
                   Estimate: an exchange rate is missing, so some holdings count
-                  at what you paid.
+                  at cost.
                 </p>
               {/if}
             </Card.Content>

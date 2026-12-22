@@ -38,6 +38,26 @@
   let pending = $state(false);
   let errors = $state<NonNullable<FormErrors>>({});
 
+  const failedDocuments = $derived(
+    documents.filter((d) => d.status === "failed").length,
+  );
+  const failedUploads = $derived(
+    uploads.filter((u) => u.status === "failed").length,
+  );
+  // Opened by a failure, otherwise left as the user had it.
+  // svelte-ignore state_referenced_locally
+  let documentsOpen = $state(failedDocuments > 0);
+  // svelte-ignore state_referenced_locally
+  let uploadsOpen = $state(failedUploads > 0);
+  $effect(() => {
+    if (failedDocuments > 0) documentsOpen = true;
+  });
+  $effect(() => {
+    if (failedUploads > 0) uploadsOpen = true;
+  });
+  const foldTitle = (label: string, total: number, failed: number) =>
+    `${label} (${total}${failed > 0 ? `, ${failed} failed` : ""})`;
+
   const counts = $derived(
     syncResult
       ? (
@@ -88,6 +108,10 @@
         </span>
       {:else if !connection.enabled}
         Paused. Turn it on under Connection.
+      {:else if lastSync?.message}
+        <span class="text-destructive">
+          The last attempt failed. Details under Connection.
+        </span>
       {:else if lastSync?.at}
         Last sync <LocalTime ms={lastSync.at} />
       {:else}
@@ -96,9 +120,6 @@
     </Card.Description>
   </Card.Header>
   <Card.Content class="grid grid-cols-[minmax(0,1fr)] gap-4">
-    {#if lastSync?.message}
-      <FormAlert message={lastSync.message} />
-    {/if}
     <form
       method="POST"
       action="?/syncNow"
@@ -145,7 +166,10 @@
     {/if}
 
     {#if documents.length > 0}
-      <Disclosure title="Recent documents ({documents.length})">
+      <Disclosure
+        title={foldTitle("Recent documents", documents.length, failedDocuments)}
+        bind:open={documentsOpen}
+      >
         <Table.Root>
           <Table.Header>
             <Table.Row>
@@ -206,7 +230,10 @@
     {/if}
 
     {#if uploads.length > 0}
-      <Disclosure title="Report uploads ({uploads.length})">
+      <Disclosure
+        title={foldTitle("Report uploads", uploads.length, failedUploads)}
+        bind:open={uploadsOpen}
+      >
         <ul class="divide-y rounded-md border">
           {#each uploads as upload (upload.id)}
             <li

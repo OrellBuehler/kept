@@ -47,17 +47,10 @@
     "amountSign",
     "priority",
   ];
-  // Open when the rule already uses one of these, or one of them has an error.
-  let moreOpen = $derived(
-    MORE.some((field) => errors[field]?.length) ||
-      (rule !== null &&
-        !!(
-          rule.descriptionContains ||
-          rule.counterpartyIban ||
-          rule.amountSign ||
-          rule.priority !== 100
-        )),
-  );
+  let moreOpen = $state(false);
+  $effect(() => {
+    if (MORE.some((field) => errors[field]?.length)) moreOpen = true;
+  });
 
   $effect(() => {
     if (!open) return;
@@ -65,6 +58,14 @@
       errors = {};
       categoryId = rule?.categoryId ?? categories[0]?.id ?? "";
       amountSign = rule?.amountSign ?? "";
+      // Open when the rule already uses one of these.
+      moreOpen = !!(
+        rule &&
+        (rule.descriptionContains ||
+          rule.counterpartyIban ||
+          rule.amountSign ||
+          rule.priority !== 100)
+      );
     });
   });
 

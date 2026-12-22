@@ -80,7 +80,7 @@
         {#each RANGES as r (r.value)}
           <a
             href="{resolve('/(app)')}?range={r.value}"
-            data-sveltekit-noscroll
+            data-sveltekit-reset="false"
             aria-current={d.range === r.value ? "page" : undefined}
             class={cn(
               "focus-visible:ring-ring/50 inline-flex h-8 min-w-9 items-center justify-center rounded-md px-2 text-xs font-medium transition-colors outline-none focus-visible:ring-[3px] sm:min-w-10",

@@ -48,9 +48,18 @@
     data.errors.filter((e) => e !== "mapping_required"),
   );
   const nothingNew = $derived(data.canConfirm && data.counts.new === 0);
-  // A spreadsheet that fails to read can almost always be fixed in the column setup.
+  // A file that cannot be opened at all is not something the column setup can mend.
+  const unreadable = $derived(
+    otherErrors.some((e) =>
+      /^(Unterminated quoted|XLSX |File is (empty|a legacy|not an XLSX))/.test(
+        e,
+      ),
+    ),
+  );
+  // A spreadsheet whose rows cannot be read can usually be fixed in the column setup.
   const fixColumns = $derived(
-    data.needsMapping || (isTabular && !data.canConfirm),
+    data.needsMapping ||
+      (isTabular && !data.canConfirm && data.counts.total === 0 && !unreadable),
   );
   // Nothing left to do here but leave.
   const deadEnd = $derived(!data.canConfirm && !fixColumns);
@@ -245,7 +254,7 @@
     </Alert.Root>
   {/if}
 
-  {#if data.canConfirm && data.counts.total > 0}
+  {#if data.counts.total > 0}
     <section
       class="grid grid-cols-[minmax(0,1fr)] gap-3"
       aria-label="Payments in the file"
@@ -324,7 +333,7 @@
     </section>
   {/if}
 
-  {#if isTabular && data.canConfirm}
+  {#if isTabular && (data.canConfirm || data.counts.total > 0)}
     <p class="text-muted-foreground text-sm">
       Dates or amounts wrong, or money in and out the wrong way round?
       <a

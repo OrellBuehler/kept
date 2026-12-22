@@ -73,6 +73,37 @@ describe("taxes routes", () => {
     expect(years.map((y) => y.year)).toEqual([2025]);
   });
 
+  it("says whether a listed year has statement lines, even ones that net to zero", async () => {
+    const u = await createTestUser();
+    await runList(u, yearForm());
+    const listed = async () =>
+      (
+        (await outcome(() =>
+          list.load(createTestEvent({ user: u }) as never),
+        )) as {
+          value: {
+            years: {
+              hasStatement: boolean;
+              balance: { creditedByOffice: number };
+            }[];
+          };
+        }
+      ).value.years[0]!;
+    expect((await listed()).hasStatement).toBe(false);
+
+    for (const amount of ["100.00", "-100.00"]) {
+      await runDetail("addCredit", u, "2025", {
+        bookingDate: "2025-03-11",
+        amount,
+        reference: "",
+        description: "",
+      });
+    }
+    const after = await listed();
+    expect(after.balance.creditedByOffice).toBe(0);
+    expect(after.hasStatement).toBe(true);
+  });
+
   it("shows the reconciliation, adds and deletes statement lines", async () => {
     const u = await createTestUser();
     const account = await seedAccount(u.id);

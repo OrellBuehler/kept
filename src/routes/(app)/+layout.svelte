@@ -130,6 +130,8 @@
 
   // svelte-ignore state_referenced_locally
   const navGroups = new NavGroups(data.navOpen);
+  // svelte-ignore state_referenced_locally
+  let sidebarOpen = $state(data.sidebarOpen);
 
   function isActive(routeId: string) {
     const href = routeId.replace("/(app)", "") || "/";
@@ -151,7 +153,13 @@
   ] as const;
 </script>
 
-<Sidebar.Provider>
+<Sidebar.Provider bind:open={sidebarOpen}>
+  <a
+    href="#content"
+    class="bg-background focus:ring-ring sr-only z-50 rounded-md text-sm font-medium shadow-md focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:px-4 focus:py-3 focus:ring-2 focus:outline-none"
+  >
+    Skip to content
+  </a>
   <Sidebar.Root collapsible="icon">
     <Sidebar.Header>
       <a
@@ -268,7 +276,11 @@
         {#if prefs.blur}<EyeOffIcon />{:else}<EyeIcon />{/if}
       </Button>
     </header>
-    <div class="mx-auto w-full max-w-5xl min-w-0 flex-1 p-4 md:p-8">
+    <div
+      id="content"
+      tabindex="-1"
+      class="mx-auto w-full max-w-5xl min-w-0 flex-1 scroll-mt-12 p-4 outline-none md:p-8"
+    >
       {#key page.url.pathname}
         <div
           class="animate-in fade-in slide-in-from-bottom-1 duration-300 ease-out motion-reduce:animate-none"

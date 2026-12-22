@@ -24,7 +24,10 @@
 
   let rotateOpen = $state(false);
   // A new secret is shown once, so it must not stay folded away.
-  let open = $derived(secret !== null);
+  let open = $state(false);
+  $effect(() => {
+    if (secret !== null) open = true;
+  });
   const headerName = $derived(Object.keys(recipe.action.headers)[0]);
   const paramsJson = $derived(JSON.stringify(recipe.action.params, null, 2));
 </script>

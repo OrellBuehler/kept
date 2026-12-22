@@ -47,7 +47,10 @@
   let parentId = $state("");
   let color = $state("");
   let icon = $state("");
-  let lookOpen = $derived(!!(errors.color?.length || errors.icon?.length));
+  let lookOpen = $state(false);
+  $effect(() => {
+    if (errors.color?.length || errors.icon?.length) lookOpen = true;
+  });
 
   $effect(() => {
     if (!open) return;
@@ -57,6 +60,7 @@
       parentId = category?.parentId ?? "";
       color = category?.color ?? "";
       icon = category?.icon ?? "";
+      lookOpen = false;
     });
   });
 

@@ -57,6 +57,8 @@
       (t) => t.type === "pillar_3a" && t.currency === PILLAR_3A_CURRENCY,
     ),
   );
+  let toggled = $state<Record<string, boolean>>({});
+
   // svelte-ignore state_referenced_locally
   let mappingOpen = $state(summary.totals.length === 0);
 </script>
@@ -133,8 +135,14 @@
     {:else}
       <ul class="divide-y rounded-lg border">
         {#each summary.totals as group (group.type + group.currency)}
+          {@const key = group.type + group.currency}
           <li>
-            <Collapsible.Root>
+            <Collapsible.Root
+              bind:open={
+                () => toggled[key] ?? group.lines.some((l) => l.explicitYear),
+                (open) => (toggled[key] = open)
+              }
+            >
               <Collapsible.Trigger
                 class="group focus-visible:ring-ring/50 flex w-full items-center gap-2 p-3 text-start text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
               >

@@ -176,8 +176,13 @@
           {:else}
             Never used
           {/if}
-          {#if status === "active" && credential.expiresAt !== null}
-            · expires {prefs.date(
+          {#if credential.expiresAt !== null}
+            · {status === "active"
+              ? "expires"
+              : status === "expired"
+                ? "expired"
+                : "end date"}
+            {prefs.date(
               new Date(credential.expiresAt).toISOString().slice(0, 10),
             )}
           {/if}

@@ -65,7 +65,7 @@
               <TaxOutcome
                 balance={y.balance}
                 currency={y.currency}
-                hasStatement={y.balance.creditedByOffice !== 0}
+                hasStatement={y.hasStatement}
                 class="font-medium"
               />
               <span class="text-muted-foreground text-xs">
@@ -76,7 +76,7 @@
                 />
                 {#if y.authority}· {y.authority}{/if}
               </span>
-              {#if y.discrepancies > 0 && y.balance.creditedByOffice !== 0}
+              {#if y.discrepancies > 0 && y.hasStatement}
                 <span class="text-destructive flex items-center gap-1 text-xs">
                   <TriangleAlertIcon class="size-3.5" aria-hidden="true" />
                   {y.discrepancies}

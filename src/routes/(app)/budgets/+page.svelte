@@ -32,13 +32,6 @@
   const expenseCategories = $derived(
     data.categories.filter((c) => c.kind === "expense"),
   );
-  const heading = $derived(
-    data.month < data.currentMonth
-      ? `Left over in ${monthLabel}`
-      : data.month === data.currentMonth
-        ? "Left to spend this month"
-        : `Left to spend in ${monthLabel}`,
-  );
   const empty = $derived(
     expenseCategories.length === 0 || data.report.currencies.length === 0,
   );
@@ -135,7 +128,7 @@
           href="{resolve('/(app)/budgets')}{basisQuery(
             option.value as ShareBasis,
           )}"
-          data-sveltekit-noscroll
+          data-sveltekit-reset="false"
           aria-current={data.basis === option.value ? "page" : undefined}
           class={cn(
             "focus-visible:ring-ring/50 rounded-md px-3 py-2 text-xs font-medium transition-colors outline-none focus-visible:ring-[3px] sm:py-1.5",
@@ -191,13 +184,7 @@
 {:else}
   <div class="grid grid-cols-[minmax(0,1fr)] gap-4">
     {#each data.report.currencies as report (report.currency)}
-      <BudgetCard
-        {report}
-        {heading}
-        onAdd={add}
-        onEdit={edit}
-        onDelete={askDelete}
-      />
+      <BudgetCard {report} onAdd={add} onEdit={edit} onDelete={askDelete} />
     {/each}
   </div>
 {/if}

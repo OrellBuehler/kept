@@ -16,13 +16,35 @@
   import { fieldErrors, formError, hasError } from "$lib/form-errors";
   import { formatAmount, minor } from "$lib/money";
   import { formatDate } from "$lib/format";
-  import { LOCALES, PAGE_SIZES, type IbanDisplay } from "$lib/preferences";
+  import {
+    DEFAULT_PREFERENCES,
+    LOCALES,
+    PAGE_SIZES,
+    type IbanDisplay,
+  } from "$lib/preferences";
   import type { PageProps } from "./$types";
 
   let { data, form }: PageProps = $props();
 
   let pending = $state(false);
-  let moreOpen = $derived(hasError(form?.errors, "pageSize"));
+  // svelte-ignore state_referenced_locally
+  let moreOpen = $state(hasError(form?.errors, "pageSize"));
+  $effect(() => {
+    if (hasError(form?.errors, "pageSize")) moreOpen = true;
+  });
+
+  const moreHint = $derived.by(() => {
+    const changed = [];
+    if (data.preferences.pageSize !== DEFAULT_PREFERENCES.pageSize) {
+      changed.push(`${data.preferences.pageSize} payments per page`);
+    }
+    if (data.preferences.investmentCashLiquid) {
+      changed.push("investment cash counts as available");
+    }
+    return changed.length
+      ? `Changed: ${changed.join(", ")}`
+      : "Payments per page, what counts as available money";
+  });
 
   // Local draft of the form; re-seeded when the saved preferences change.
   let blurAmounts = $derived(data.preferences.blurAmounts);
@@ -132,7 +154,7 @@
 
         <Disclosure
           title="More options"
-          hint="Payments per page, what counts as available money"
+          hint={moreHint}
           bind:open={moreOpen}
           class="border-t pt-2"
         >

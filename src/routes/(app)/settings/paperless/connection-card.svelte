@@ -47,14 +47,26 @@
   // Uncontrolled inputs: only the switch needs state, for the warning below it.
   // svelte-ignore state_referenced_locally
   let insecure = $state(data.connection?.allowInsecureTls ?? false);
-  let advancedOpen = $derived(!!saveErrors.allowInsecureTls);
-  // Folded once connected, unless there is something to read or fix.
-  let open = $derived(
+  let advancedOpen = $state(false);
+  $effect(() => {
+    if (saveErrors.allowInsecureTls) advancedOpen = true;
+  });
+
+  const problem = $derived(data.lastSync?.message ?? null);
+  // Folded once connected. Something to read or fix opens it; after that it
+  // stays as the user leaves it.
+  const needsAttention = $derived(
     !!connection?.tokenUnreadable ||
+      problem !== null ||
       secret !== null ||
       testResult !== null ||
       testError !== null,
   );
+  // svelte-ignore state_referenced_locally
+  let open = $state(needsAttention);
+  $effect(() => {
+    if (needsAttention) open = true;
+  });
 </script>
 
 {#snippet body()}
@@ -67,6 +79,10 @@
       <FormAlert
         message="The saved API token can no longer be read, probably because KEPT_SECRET_KEY changed. Nothing is synced until you enter the token again and save, or disconnect."
       />
+    {/if}
+
+    {#if problem && !connection?.tokenUnreadable && !testError && !formError(testErrors)}
+      <FormAlert message={problem} />
     {/if}
 
     {#if connection && !testResult}
@@ -285,7 +301,7 @@
         title="Connection"
         hint={connection.tokenUnreadable
           ? "Needs re-entry"
-          : `${connection.enabled ? "Connected" : "Paused"} · address, token, disconnect`}
+          : `${problem ? "Last attempt failed" : connection.enabled ? "Connected" : "Paused"} · address, token, disconnect`}
         bind:open
       >
         {@render body()}

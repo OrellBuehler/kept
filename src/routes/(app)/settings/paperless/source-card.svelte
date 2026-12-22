@@ -33,8 +33,10 @@
 
   const KIND_LABEL = { tag: "Tag", saved_view: "Saved view" } as const;
 
-  // Folded once a source is chosen.
-  let editing = $derived(!connection.billSource);
+  // Folded once a source is chosen. Derived through a boolean so that unrelated
+  // changes to the connection do not close a form the user opened.
+  const unset = $derived(!connection.billSource);
+  let editing = $derived(unset);
 </script>
 
 <Card.Root>

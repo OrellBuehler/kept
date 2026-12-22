@@ -47,6 +47,7 @@
   let deleting = $state<Planned | null>(null);
   let settingsOpen = $state(false);
   let settingsAccountId = $state<string | null>(null);
+  let choosingPayer = $state(false);
 
   const settingsAccount = $derived(
     accountOptions.find((a) => a.id === settingsAccountId) ?? null,
@@ -60,8 +61,9 @@
     plannedOpen = true;
   }
 
-  function openSettings(accountId: string) {
+  function openSettings(accountId: string, asPayer = false) {
     settingsAccountId = accountId;
+    choosingPayer = asPayer;
     settingsOpen = true;
   }
 
@@ -89,7 +91,7 @@
         {#each data.horizons as h (h)}
           <a
             href="{resolve('/(app)/forecast')}?days={h}"
-            data-sveltekit-noscroll
+            data-sveltekit-reset="false"
             aria-current={data.days === h ? "page" : undefined}
             class={cn(
               "focus-visible:ring-ring/50 rounded-md px-3 py-2 text-xs font-medium transition-colors outline-none focus-visible:ring-[3px] sm:py-1.5",
@@ -125,7 +127,11 @@
   </Empty.Root>
 {:else}
   <div class="grid grid-cols-[minmax(0,1fr)] gap-4">
-    <ForecastAnswer forecast={f} days={data.days} />
+    <ForecastAnswer
+      forecast={f}
+      days={data.days}
+      onChoosePayer={(id) => openSettings(id, true)}
+    />
     <AccountList forecast={f} onSettings={openSettings} />
     <ComingUp
       items={f.items}
@@ -152,7 +158,7 @@
   bind:open={settingsOpen}
   account={settingsAccount}
   threshold={settingsFor?.threshold ?? null}
-  defaultPayment={settingsFor?.defaultPayment ?? false}
+  defaultPayment={choosingPayer || (settingsFor?.defaultPayment ?? false)}
 />
 
 <ConfirmActionDialog

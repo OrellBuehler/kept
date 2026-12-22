@@ -5,7 +5,7 @@
   import { Button } from "$lib/components/ui/button";
   import Amount from "$lib/components/Amount.svelte";
   import CategoryBadge from "$lib/components/CategoryBadge.svelte";
-  import { minor, type ShareBasis } from "$lib/money";
+  import { minor, type Minor, type ShareBasis } from "$lib/money";
   import { usePreferences } from "$lib/preferences.svelte";
   import type { Dashboard } from "$lib/server/dashboard";
 
@@ -44,11 +44,11 @@
   });
 </script>
 
-{#snippet comparison(current: number, previous: number, currency: string)}
-  <span class="text-muted-foreground text-xs">
-    <Amount value={minor(Math.abs(current - previous))} {currency} />
-    {current > previous ? "more" : "less"} than {previousName}
-  </span>
+{#snippet before(value: Minor, currency: string, lead = "")}
+  <dd class="text-muted-foreground basis-full text-end text-xs">
+    {lead}{previousName} had
+    <Amount {value} {currency} class="text-inherit" />
+  </dd>
 {/snippet}
 
 <Card.Root class={cn("gap-3", className)}>
@@ -70,22 +70,25 @@
   <Card.Content class="space-y-5">
     {#each summary.totals as row, i (row.currency)}
       {@const prev = summary.previousTotals[i]}
+      {@const compare =
+        prev && (prev.income !== 0 || prev.expenses !== 0) ? prev : null}
       <dl class="space-y-2 text-sm">
-        <div class="flex items-baseline justify-between gap-3">
+        <div class="flex flex-wrap items-baseline justify-between gap-x-3">
           <dt class="text-muted-foreground">
             Net{summary.totals.length > 1 ? ` ${row.currency}` : ""}
           </dt>
           <dd class="text-2xl font-semibold tracking-tight">
             <Amount value={row.net} currency={row.currency} flow />
           </dd>
+          {#if compare}
+            {@render before(compare.net, row.currency, "So far. ")}
+          {/if}
         </div>
         <div class="flex flex-wrap items-baseline justify-between gap-x-3">
           <dt class="text-muted-foreground">Income</dt>
           <dd><Amount value={row.income} currency={row.currency} /></dd>
-          {#if prev && prev.income !== row.income}
-            <dd class="basis-full text-end">
-              {@render comparison(row.income, prev.income, row.currency)}
-            </dd>
+          {#if compare && compare.income !== row.income}
+            {@render before(compare.income, row.currency)}
           {/if}
         </div>
         <div class="flex flex-wrap items-baseline justify-between gap-x-3">
@@ -96,10 +99,11 @@
               currency={row.currency}
             />
           </dd>
-          {#if prev && prev.expenses !== row.expenses}
-            <dd class="basis-full text-end">
-              {@render comparison(row.expenses, prev.expenses, row.currency)}
-            </dd>
+          {#if compare && compare.expenses !== row.expenses}
+            {@render before(
+              minor(compare.expenses === 0 ? 0 : -compare.expenses),
+              row.currency,
+            )}
           {/if}
         </div>
       </dl>

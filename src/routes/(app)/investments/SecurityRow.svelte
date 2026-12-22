@@ -50,7 +50,7 @@
   <div class="flex items-center gap-2">
     <a
       href="{resolve('/(app)/investments')}?prices={security.id}"
-      data-sveltekit-noscroll
+      data-sveltekit-reset="false"
       class="focus-visible:ring-ring/50 hover:bg-muted/50 -ms-2 flex min-h-10 min-w-0 flex-1 flex-col justify-center rounded-md px-2 outline-none focus-visible:ring-[3px]"
     >
       <span class="font-medium break-words">{security.name}</span>
@@ -115,7 +115,7 @@
             <a
               {...props}
               href="{resolve('/(app)/investments')}?prices={security.id}"
-              data-sveltekit-noscroll
+              data-sveltekit-reset="false"
             >
               <ChartLineIcon /> Price history
             </a>

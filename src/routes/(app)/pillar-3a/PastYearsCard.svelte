@@ -36,7 +36,14 @@
               <span
                 class="flex min-w-0 flex-1 items-center justify-end gap-1.5"
               >
-                {#if row.overLimit > 0}
+                {#if row.deduction === "none"}
+                  <span class="text-muted-foreground text-end">
+                    No deduction{#if row.ordinary > 0}, <Amount
+                        value={row.ordinary}
+                        {currency}
+                      /> paid in{/if}
+                  </span>
+                {:else if row.overLimit > 0}
                   <TriangleAlertIcon
                     class="text-destructive size-4 shrink-0"
                     aria-hidden="true"
@@ -75,8 +82,10 @@
                     <dt class="text-muted-foreground">Paid in</dt>
                     <dd>
                       <Amount value={row.ordinary} {currency} />
-                      of
-                      <Amount value={row.limit} {currency} />
+                      {#if row.deduction !== "none"}
+                        of
+                        <Amount value={row.limit} {currency} />
+                      {/if}
                     </dd>
                   </div>
                   {#if row.buyIn > 0}
@@ -85,7 +94,7 @@
                       <dd><Amount value={row.buyIn} {currency} /></dd>
                     </div>
                   {/if}
-                  {#if row.overLimit > 0}
+                  {#if row.overLimit > 0 && row.deduction !== "none"}
                     <div class="text-destructive flex justify-between gap-3">
                       <dt>Too much, not deductible</dt>
                       <dd><Amount value={row.overLimit} {currency} /></dd>

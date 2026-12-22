@@ -8,14 +8,38 @@
     count,
     open = $bindable(false),
     children,
+    footer,
   }: {
     count: number;
     open?: boolean;
     children: Snippet;
+    footer: Snippet;
   } = $props();
 
   let root = $state<HTMLDetailsElement | null>(null);
   let summary = $state<HTMLElement | null>(null);
+  let panel = $state<HTMLDivElement | null>(null);
+  let maxHeight = $state<string | undefined>(undefined);
+
+  // On a wide screen the panel hangs below the button, so it must end where the window
+  // does; a phone shows it pinned to the bottom edge instead.
+  function fit() {
+    if (!open || !panel || !summary) return;
+    if (getComputedStyle(panel).position === "fixed") {
+      maxHeight = undefined;
+      return;
+    }
+    let space = window.innerHeight - panel.getBoundingClientRect().top - 12;
+    if (space < 360) {
+      summary.scrollIntoView({ block: "start" });
+      space = window.innerHeight - panel.getBoundingClientRect().top - 12;
+    }
+    maxHeight = `${Math.max(space, 240)}px`;
+  }
+
+  $effect(() => {
+    if (open) fit();
+  });
 
   function onKeydown(e: KeyboardEvent) {
     if (!open || e.key !== "Escape") return;
@@ -30,7 +54,11 @@
   }
 </script>
 
-<svelte:window onkeydown={onKeydown} onpointerdown={onPointerdown} />
+<svelte:window
+  onkeydown={onKeydown}
+  onpointerdown={onPointerdown}
+  onresize={fit}
+/>
 
 <!-- A native disclosure, so the fields stay reachable without JavaScript. The parent is `relative`. -->
 <details bind:this={root} bind:open>
@@ -38,7 +66,7 @@
     bind:this={summary}
     class={cn(
       buttonVariants({ variant: "outline" }),
-      "h-10 cursor-pointer list-none [&::-webkit-details-marker]:hidden",
+      "h-10 cursor-pointer scroll-mt-16 list-none [&::-webkit-details-marker]:hidden",
     )}
   >
     <SlidersIcon aria-hidden="true" />
@@ -53,8 +81,15 @@
     {/if}
   </summary>
   <div
-    class="bg-popover text-popover-foreground absolute inset-x-0 top-full z-30 mt-2 grid max-h-[70dvh] gap-4 overflow-y-auto rounded-lg border p-4 shadow-lg sm:start-auto sm:w-[28rem]"
+    bind:this={panel}
+    class="bg-popover text-popover-foreground fixed inset-x-2 bottom-2 z-30 flex max-h-[85dvh] flex-col overflow-hidden rounded-lg border shadow-lg sm:absolute sm:inset-x-auto sm:end-0 sm:top-full sm:bottom-auto sm:mt-2 sm:max-h-[70dvh] sm:w-[28rem]"
+    style:max-height={maxHeight}
   >
-    {@render children()}
+    <div class="grid min-h-0 gap-4 overflow-y-auto p-4">
+      {@render children()}
+    </div>
+    <div class="flex justify-end gap-2 border-t px-4 py-3">
+      {@render footer()}
+    </div>
   </div>
 </details>

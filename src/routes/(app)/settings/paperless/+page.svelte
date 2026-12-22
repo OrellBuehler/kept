@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { toast } from "svelte-sonner";
   import * as Card from "$lib/components/ui/card/index.js";
   import Disclosure from "$lib/components/app/disclosure.svelte";
@@ -35,6 +36,7 @@
     if (!form) return;
     if (form.action === "save" || form.action === "rotateSecret") {
       if ("webhookSecret" in form && form.webhookSecret) {
+        if (form.action === "save") connectionFirst = true;
         secret = {
           value: form.webhookSecret,
           from: form.action,
@@ -55,29 +57,39 @@
       testError = null;
     } else if (form.action === "syncNow" && "result" in form) {
       syncResult = form.result as typeof syncResult;
+      testResult = null;
+      testError = null;
     } else if (form.action === "uploadReport" && "upload" in form) {
       if (form.alreadyUploaded) toast.info("Already sent");
       else if (form.upload?.status === "success")
         toast.success("Sent to Paperless");
       else if (form.upload?.status === "pending") toast.info("Upload queued");
       else
-        toast.error("Paperless did not accept the report. See the list below.");
+        toast.error(
+          "Paperless did not accept the report. See Report uploads under Sync.",
+        );
     } else if (form.action === "disconnect") {
       secret = null;
       testResult = null;
       testError = null;
       syncResult = null;
+      connectionFirst = false;
     }
   });
 
   const recipe = $derived(secret?.recipe ?? data.recipe);
 
-  // Something just happened or needs fixing: show the connection first.
-  const connectionFirst = $derived(
-    secret?.from === "save" ||
-      testResult !== null ||
-      testError !== null ||
-      !!data.connection?.tokenUnreadable,
+  // Decided on arrival and on first connect only, so that a card never moves
+  // away from under the pointer after a test or a sync.
+  let connectionFirst = $state(
+    untrack(
+      () => !!data.lastSync?.message || !!data.connection?.tokenUnreadable,
+    ),
+  );
+  const syncShown = $derived(
+    !!data.connection?.billSource ||
+      data.uploads.length > 0 ||
+      !!data.lastSync?.at,
   );
 
   const setupSteps = [
@@ -103,10 +115,10 @@
 
 <div class="grid grid-cols-[minmax(0,1fr)] gap-4">
   {#if data.connection}
-    {#if data.connection.billSource || data.uploads.length > 0}
+    {#if syncShown}
       <SyncCard
         connection={data.connection}
-        lastSync={testError ? null : data.lastSync}
+        lastSync={data.lastSync}
         documents={data.recentDocuments}
         uploads={data.uploads}
         {syncResult}

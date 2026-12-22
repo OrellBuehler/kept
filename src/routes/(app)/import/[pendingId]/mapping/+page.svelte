@@ -18,6 +18,24 @@
   import FormField from "$lib/components/FormField.svelte";
   import PageHeader from "$lib/components/app/page-header.svelte";
   import ColumnSelect from "$lib/components/import/ColumnSelect.svelte";
+  import {
+    answerGap,
+    dateFormatFor,
+    findColumnGaps,
+    gapConsequence,
+    gapMessage,
+    looksLikeData,
+    MODE_COLUMNS,
+    numberMarksFor,
+    SINGLE_FIELDS,
+    toPositions,
+    usesField,
+    type AmountMode,
+    type Choices,
+    type ColumnField,
+    type ColumnGap,
+    type SingleField,
+  } from "$lib/components/import/column-setup";
 
   import { submitHandler } from "$lib/form-submit";
   import { DATE_FORMATS, DELIMITERS, ENCODINGS } from "$lib/import-constants";
@@ -31,35 +49,6 @@
   const prefs = usePreferences();
 
   let { data, form }: PageProps = $props();
-
-  type Mode = NonNullable<CsvMappingProfileInput["amountMode"]>;
-  type Managed =
-    | "bookingDate"
-    | "valueDate"
-    | "amount"
-    | "credit"
-    | "debit"
-    | "indicator"
-    | "currency"
-    | "counterpartyName"
-    | "counterpartyIban"
-    | "reference"
-    | "externalId"
-    | "balance";
-  const MANAGED: Managed[] = [
-    "bookingDate",
-    "valueDate",
-    "amount",
-    "credit",
-    "debit",
-    "indicator",
-    "currency",
-    "counterpartyName",
-    "counterpartyIban",
-    "reference",
-    "externalId",
-    "balance",
-  ];
 
   const DELIMITER_LABELS: Record<(typeof DELIMITERS)[number], string> = {
     auto: "Detect automatically",
@@ -82,7 +71,7 @@
     [".", "Period ( . )"],
     [" ", "Space"],
   ] as const;
-  const MODES: [Mode, string][] = [
+  const MODES: [AmountMode, string][] = [
     ["single", "One column"],
     ["single_with_indicator", "One column, and another says in or out"],
     ["split", "Two columns: money in and money out"],
@@ -112,8 +101,8 @@
       debitValues: (draft.indicatorDebitValues ?? DEFAULT_DEBIT).join(", "),
       defaultCurrency: draft.defaultCurrency ?? "",
       columns: Object.fromEntries(
-        MANAGED.map((k) => [k, text(columns[k])]),
-      ) as Record<Managed, string>,
+        SINGLE_FIELDS.map((k) => [k, text(columns[k])]),
+      ) as Record<SingleField, string>,
       description: asList(columns.description),
     };
   }
@@ -141,14 +130,9 @@
     profileName = copyable.name;
     saveErrors = {};
     copyFrom = "";
+    copied = true;
+    forgetAnswers();
   }
-
-  const modeColumns: Record<Mode, Managed[]> = {
-    single: ["amount"],
-    single_with_indicator: ["amount", "indicator"],
-    split: ["credit", "debit"],
-  };
-  const amountKeys: Managed[] = ["amount", "credit", "debit", "indicator"];
 
   const splitValues = (s: string) =>
     s
@@ -158,11 +142,17 @@
 
   function toDraft(): CsvMappingProfileInput {
     const columns: Record<string, unknown> = { ...baseColumns };
-    for (const k of MANAGED) {
-      const active =
-        !amountKeys.includes(k) || modeColumns[ui.amountMode].includes(k);
-      if (active && ui.columns[k] !== "") columns[k] = ui.columns[k];
-      else delete columns[k];
+    for (const k of SINGLE_FIELDS) {
+      if (usesField(k, ui.amountMode) && ui.columns[k] !== "") {
+        columns[k] = ui.columns[k];
+      } else {
+        delete columns[k];
+      }
+    }
+    // The two only work as a pair.
+    if (!columns.originalAmount || !columns.originalCurrency) {
+      delete columns.originalAmount;
+      delete columns.originalCurrency;
     }
     if (ui.description.length > 0) columns.description = [...ui.description];
     else delete columns.description;
@@ -285,7 +275,7 @@
   const colKey = (c: { index: number; name: string }) =>
     byIndex ? String(c.index) : c.name;
   const isXlsx = $derived(data.format === "xlsx");
-  const modeCols = $derived(modeColumns[ui.amountMode]);
+  const modeCols = $derived(MODE_COLUMNS[ui.amountMode]);
   const headerInvalid = $derived(
     ui.headerRow === null ||
       ui.headerRow < 0 ||
@@ -295,12 +285,6 @@
     ui.skipFooterRows === null ||
       ui.skipFooterRows < 0 ||
       !Number.isInteger(ui.skipFooterRows),
-  );
-  const valid = $derived(
-    result.profile !== null &&
-      !previewError &&
-      !headerInvalid &&
-      !footerInvalid,
   );
   const badRows = $derived(result.preview.filter((r) => r.error));
   const readRows = $derived(
@@ -327,6 +311,64 @@
     if (direction && next !== direction) ui.invertSign = !ui.invertSign;
   }
 
+  const gapsIn = (context: typeof data) =>
+    findColumnGaps(
+      (context.draft.columns ?? {}) as Record<string, unknown>,
+      context.detected,
+      {
+        byIndex: context.draft.headerRow === 0,
+        amountMode: context.draft.amountMode ?? "single",
+      },
+    );
+  // Columns the setup names and the file does not have. Nothing is dropped on its own:
+  // each one stays until the user picks another or says it is not in the file.
+  const gaps = $derived(gapsIn(result));
+  let answered = $state<Record<string, { gap: ColumnGap; choice: string }>>({});
+  let copied = $state(false);
+  const NOT_IN_FILE = "__none__";
+  const UNANSWERED = "__open__";
+  const FIELD_ORDER: ColumnField[] = [...SINGLE_FIELDS, "description"];
+
+  const gapRows = $derived.by(() => {
+    const open = new Map(gaps.map((g) => [g.id, g]));
+    const ids = [...new Set([...Object.keys(answered), ...open.keys()])];
+    return ids
+      .map((id) => {
+        const done = answered[id];
+        const now = open.get(id);
+        return done && (!now || now.column === done.gap.column)
+          ? { gap: done.gap, choice: done.choice as string | null }
+          : { gap: now!, choice: null };
+      })
+      .sort(
+        (a, b) =>
+          FIELD_ORDER.indexOf(a.gap.field) - FIELD_ORDER.indexOf(b.gap.field),
+      );
+  });
+  const hasGap = (...fields: ColumnField[]) =>
+    gapRows.some((r) => fields.includes(r.gap.field));
+
+  const choicesNow = (): Choices => ({
+    columns: $state.snapshot(ui.columns),
+    description: $state.snapshot(ui.description),
+  });
+  function assign(next: Choices) {
+    ui.columns = next.columns;
+    ui.description = next.description;
+  }
+
+  function answerColumn(
+    row: { gap: ColumnGap; choice: string | null },
+    value: string,
+  ) {
+    const choice = value === NOT_IN_FILE ? "" : value;
+    assign(
+      answerGap(choicesNow(), row.gap, choice, row.choice ?? row.gap.column),
+    );
+    answered[row.gap.id] = { gap: row.gap, choice };
+    if (choice !== "") adaptFormats(row.gap.field, choice);
+  }
+
   // Fixed at load, so a question does not disappear as soon as it is answered.
   const missing = untrack(() => {
     const names = data.detected.map((c) =>
@@ -343,47 +385,72 @@
           : !found(c.amount),
       indicator:
         ui.amountMode === "single_with_indicator" && !found(c.indicator),
-      who: !found(c.counterpartyName) && !ui.description.some(found),
+      who:
+        !data.saved &&
+        !found(c.counterpartyName) &&
+        !ui.description.some(found),
     };
   });
-  const asks = Object.values(missing).some(Boolean);
-  // A statement has at least a date, an amount and a text. Fewer names than that means
-  // the column names are probably on another line.
-  const lostHeader = untrack(() => {
-    const header = data.sampleRows[(ui.headerRow ?? 1) - 1] ?? [];
+  const askDate = $derived(missing.date && !hasGap("bookingDate"));
+  const askAmount = $derived(
+    missing.amount && !hasGap("amount", "credit", "debit"),
+  );
+  const askIndicator = $derived(
+    !askAmount && missing.indicator && !hasGap("indicator"),
+  );
+  const askWho = $derived(
+    missing.who && !hasGap("counterpartyName", "description"),
+  );
+  const asks = $derived(askDate || askAmount || askIndicator || askWho);
+
+  // A saved setup that fits this file needs no second look at its header line.
+  const trusted = untrack(() => data.saved && gapsIn(data).length === 0);
+  const lineCells = (context: typeof data, line: number) =>
+    context.sampleRows[line - 1] ?? [];
+  // A statement has at least a date, an amount and a text. Fewer names than that, or
+  // values where names belong, mean the column names are on another line or nowhere.
+  const askHeader = untrack(() => {
+    const line = ui.headerRow ?? 1;
+    if (line === 0 || data.sampleRows.length === 0) return false;
+    const cells = lineCells(data, line).filter((cell) => cell.trim() !== "");
     return (
-      (missing.date || missing.amount) &&
-      header.filter((cell) => cell.trim() !== "").length < 3
+      (missing.date && missing.amount) ||
+      ((missing.date || missing.amount) && cells.length < 3) ||
+      (!trusted && looksLikeData(cells))
     );
   });
+  let headerChosen = $state(false);
+  const headerDoubt = $derived(
+    !trusted &&
+      !headerChosen &&
+      (ui.headerRow ?? 0) > 0 &&
+      looksLikeData(lineCells(result, ui.headerRow!)),
+  );
 
-  // A saved setup can name columns this file no longer has.
-  function dropUnknownColumns() {
-    if (ui.headerRow === 0) return;
-    const names = result.detected.map((c) => c.name.trim().toLowerCase());
-    const found = (v: string) => names.includes(v.trim().toLowerCase());
-    for (const k of MANAGED) {
-      if (ui.columns[k] !== "" && !found(ui.columns[k])) ui.columns[k] = "";
+  let formatNote = $state<string | null>(null);
+
+  function forgetAnswers() {
+    answered = {};
+    named = null;
+    headerChosen = true;
+    formatNote = null;
+  }
+
+  // The names chosen before "no column names", to bring back with a header line.
+  let named: Choices | null = null;
+  function setHeaderRow(line: number | null) {
+    if (line === 0 && ui.headerRow !== 0) {
+      named = choicesNow();
+      assign(toPositions(named, result.detected));
+    } else if (line !== null && line > 0 && named) {
+      assign(named);
+      named = null;
     }
-    ui.description = ui.description.filter(found);
-  }
-  untrack(() => {
-    if (!lostHeader) dropUnknownColumns();
-  });
-
-  let pickedLine = false;
-  function pickHeaderLine(line: number) {
-    pickedLine = line !== ui.headerRow;
     ui.headerRow = line;
+    headerChosen = true;
+    answered = {};
+    formatNote = null;
   }
-  $effect(() => {
-    void result.detected;
-    untrack(() => {
-      if (!pickedLine || loading) return;
-      pickedLine = false;
-      dropUnknownColumns();
-    });
-  });
 
   const headerChoices = $derived(
     result.sampleRows
@@ -394,11 +461,37 @@
       }))
       .filter((r) => r.text !== ""),
   );
-  const headerNamed = $derived(
-    (result.sampleRows[(ui.headerRow ?? 1) - 1] ?? []).filter(
-      (cell) => cell.trim() !== "",
-    ).length >= 3,
-  );
+
+  // Only ever called for a column the user has just picked, and says what it changed.
+  function adaptFormats(field: ColumnField, column: string) {
+    const samples =
+      result.detected.find((c) => colKey(c) === column)?.samples ?? [];
+    if (samples.length === 0) return;
+    if (field === "bookingDate") {
+      const next = dateFormatFor(samples[0]!, ui.dateFormat);
+      if (next === ui.dateFormat) return;
+      ui.dateFormat = next;
+      formatNote = `Date format changed to ${next} to match that column.`;
+    } else if (field === "amount" || field === "credit" || field === "debit") {
+      const next = numberMarksFor(samples, {
+        decimal: ui.decimalSeparator,
+        thousands: ui.thousandsSeparator,
+      });
+      if (
+        next.decimal === ui.decimalSeparator &&
+        next.thousands === ui.thousandsSeparator
+      ) {
+        return;
+      }
+      ui.decimalSeparator = next.decimal;
+      ui.thousandsSeparator = next.thousands;
+      const mark = next.decimal === "," ? "comma" : "period";
+      formatNote = `Number format changed to match that column (decimal ${mark}).`;
+    }
+  }
+
+  // Nothing could be read at all, so there are no columns to ask about.
+  const unreadable = $derived(result.sampleRows.length === 0);
   // A half-filled form is not an error yet: the questions above say what is left.
   const incomplete = $derived(
     ui.columns.bookingDate === "" ||
@@ -406,47 +499,28 @@
         ? ui.columns.credit === "" && ui.columns.debit === ""
         : ui.columns.amount === ""),
   );
-
-  const DATE_SHAPES: Record<(typeof DATE_FORMATS)[number], RegExp> = {
-    "YYYY-MM-DD": /^\d{4}-\d{2}-\d{2}/,
-    "DD.MM.YYYY": /^\d{1,2}\.\d{1,2}\.\d{4}/,
-    "DD/MM/YYYY": /^\d{1,2}\/\d{1,2}\/\d{4}/,
-    "MM/DD/YYYY": /^\d{1,2}\/\d{1,2}\/\d{4}/,
-    "DD.MM.YY": /^\d{1,2}\.\d{1,2}\.\d{2}$/,
-    YYYYMMDD: /^\d{8}$/,
-  };
-  const samplesOf = (value: string) =>
-    result.detected.find(
-      (c) => (ui.headerRow === 0 ? String(c.index) : c.name) === value,
-    )?.samples ?? [];
-
-  // When the date or amount had to be chosen by hand, take the format from that column.
-  $effect(() => {
-    if (!missing.date) return;
-    const sample = samplesOf(ui.columns.bookingDate)[0];
-    if (!sample) return;
-    untrack(() => {
-      if (DATE_SHAPES[ui.dateFormat].test(sample)) return;
-      const match = DATE_FORMATS.find((f) => DATE_SHAPES[f].test(sample));
-      if (match) ui.dateFormat = match;
-    });
-  });
-  $effect(() => {
-    if (!missing.amount) return;
-    const { amount, credit, debit } = ui.columns;
-    const samples = samplesOf(
-      ui.amountMode === "split" ? credit || debit : amount,
-    );
-    if (samples.length === 0) return;
-    untrack(() => {
-      if (samples.some((v) => /,\d{1,2}$/.test(v))) {
-        ui.decimalSeparator = ",";
-      } else if (samples.some((v) => /\.\d{1,2}$/.test(v))) {
-        ui.decimalSeparator = ".";
-      }
-      if (samples.some((v) => v.includes("'"))) ui.thousandsSeparator = "'";
-    });
-  });
+  const shownErrors = $derived(
+    gaps.length > 0
+      ? []
+      : result.errors.filter(
+          (m) =>
+            !(
+              incomplete &&
+              /^(columns\.|Choose (a column|the columns) )/.test(m)
+            ),
+        ),
+  );
+  const needsAnswers = $derived(
+    asks || askHeader || headerDoubt || gapRows.length > 0,
+  );
+  const open = $derived(gaps.length > 0 || headerDoubt);
+  const valid = $derived(
+    result.profile !== null &&
+      !previewError &&
+      !headerInvalid &&
+      !footerInvalid &&
+      !open,
+  );
 
   const columnName = (v: string) =>
     v === "" ? "not set" : byIndex ? `column ${Number(v) + 1}` : `“${v}”`;
@@ -472,7 +546,7 @@
     untrack(
       () =>
         data.preview.some((r) => r.error) ||
-        (data.errors.length > 0 && !asks) ||
+        (data.errors.length > 0 && !needsAnswers) ||
         !!saveErrors.name?.length,
     ),
   );
@@ -496,9 +570,14 @@
 
 {#snippet description()}
   <span class="block break-all">
-    {data.fileName} · {data.account.name} · {plural(data.dataRowCount, "row")}
+    {data.fileName} · {data.account.name}
+    {#if !unreadable}
+      · {plural(result.dataRowCount, "row")}
+    {/if}
   </span>
-  <span class="block">Kept remembers this for the next file.</span>
+  {#if !unreadable}
+    <span class="block">Kept remembers this for the next file.</span>
+  {/if}
 {/snippet}
 
 {#snippet amountFields(prefix: string)}
@@ -517,6 +596,7 @@
       {detected}
       {byIndex}
       required
+      onpick={(v) => adaptFormats("amount", v)}
     />
   {/if}
   {#if modeCols.includes("indicator")}
@@ -550,6 +630,7 @@
       bind:value={ui.columns.credit}
       {detected}
       {byIndex}
+      onpick={(v) => adaptFormats("credit", v)}
     />
     <ColumnSelect
       id="{prefix}-debit"
@@ -557,6 +638,7 @@
       bind:value={ui.columns.debit}
       {detected}
       {byIndex}
+      onpick={(v) => adaptFormats("debit", v)}
     />
   {/if}
 {/snippet}
@@ -569,6 +651,7 @@
     {detected}
     {byIndex}
     required
+    onpick={(v) => adaptFormats("bookingDate", v)}
   />
 {/snippet}
 
@@ -580,6 +663,25 @@
     {detected}
     {byIndex}
   />
+{/snippet}
+
+{#snippet headerButton(line: number, label: string)}
+  <button
+    type="button"
+    class={cn(
+      "flex min-h-10 cursor-pointer items-center gap-3 rounded-md border px-3 text-start text-xs",
+      line === ui.headerRow && !headerDoubt
+        ? "border-primary bg-primary/5 font-medium"
+        : "hover:bg-muted/50",
+    )}
+    aria-pressed={line === ui.headerRow && !headerDoubt}
+    onclick={() => setHeaderRow(line)}
+  >
+    {#if line > 0}
+      <span class="text-muted-foreground tabular-nums">{line}</span>
+    {/if}
+    <span class="truncate">{label}</span>
+  </button>
 {/snippet}
 
 {#snippet copySetup()}
@@ -613,65 +715,110 @@
       <Alert.Description>{previewError}</Alert.Description>
     </Alert.Root>
   {/if}
-  {#if data.saved && data.errors.length > 0}
-    <p class="text-sm">
-      This file looks different from the last one. Check the columns again.
-    </p>
-  {/if}
-  {#if result.errors.length > 0 && !incomplete}
+  {#if unreadable}
     <Alert.Root variant="destructive" class="border-destructive/40">
       <CircleAlertIcon />
+      <Alert.Title>This file cannot be read</Alert.Title>
       <Alert.Description>
-        <ul>
-          {#each result.errors as message (message)}
-            <li class="break-words">{message}</li>
-          {/each}
-        </ul>
+        {#each result.errors as message (message)}
+          <p class="break-words">{message}</p>
+        {:else}
+          <p>The file is empty.</p>
+        {/each}
       </Alert.Description>
     </Alert.Root>
+  {:else}
+    {#if data.saved && data.errors.length > 0 && gapRows.length === 0}
+      <p class="text-sm">
+        This file looks different from the last one. Check the columns again.
+      </p>
+    {/if}
+    {#if shownErrors.length > 0}
+      <Alert.Root variant="destructive" class="border-destructive/40">
+        <CircleAlertIcon />
+        <Alert.Description>
+          <ul>
+            {#each shownErrors as message (message)}
+              <li class="break-words">{message}</li>
+            {/each}
+          </ul>
+        </Alert.Description>
+      </Alert.Root>
+    {/if}
   {/if}
 
-  {#if asks}
+  {#if !unreadable && needsAnswers}
     <section
-      class="grid gap-4 rounded-lg border p-4"
+      class="grid grid-cols-[minmax(0,1fr)] gap-4 rounded-lg border p-4"
       aria-labelledby="ask-heading"
     >
       <h2 id="ask-heading" class="font-medium">
-        Kept could not find everything. Which column is it?
+        {#if gapRows.length > 0 && (data.saved || copied)}
+          This file does not match your setup
+        {:else if !headerDoubt && (asks || gapRows.length > 0)}
+          Kept could not find everything. Which column is it?
+        {:else}
+          Check the column names
+        {/if}
       </h2>
-      {#if lostHeader && result.sampleRows.length > 1}
+      {#if askHeader || headerDoubt}
         <fieldset class="grid grid-cols-[minmax(0,1fr)] gap-1">
           <legend class="mb-2 text-sm">
-            First, choose the line with the column names.
+            {#if headerDoubt}
+              Line {ui.headerRow} looks like a payment, not column names. Choose the
+              line with the names, or say there are none.
+            {:else}
+              Which line has the column names?
+            {/if}
           </legend>
           {#each headerChoices as choice (choice.line)}
-            <button
-              type="button"
-              class={cn(
-                "flex min-h-10 cursor-pointer items-center gap-3 rounded-md border px-3 text-start text-xs",
-                choice.line === ui.headerRow
-                  ? "border-primary bg-primary/5 font-medium"
-                  : "hover:bg-muted/50",
-              )}
-              aria-pressed={choice.line === ui.headerRow}
-              onclick={() => pickHeaderLine(choice.line)}
-            >
-              <span class="text-muted-foreground tabular-nums">
-                {choice.line}
-              </span>
-              <span class="truncate">
-                {choice.text}
-              </span>
-            </button>
+            {@render headerButton(choice.line, choice.text)}
           {/each}
+          {@render headerButton(0, "The file has no column names")}
         </fieldset>
       {/if}
-      {#if !lostHeader || headerNamed}
+      {#each gapRows as row, i (row.gap.id)}
+        {@const consequence = gapConsequence(
+          row.gap.field,
+          ui.defaultCurrency || data.account.currency,
+        )}
+        <div class="grid gap-1.5">
+          <Label for="gap-{i}" class="block leading-snug break-words">
+            {gapMessage(row.gap, { used: data.saved || copied, byIndex })}
+          </Label>
+          <NativeSelect
+            id="gap-{i}"
+            value={row.choice === null
+              ? UNANSWERED
+              : row.choice === ""
+                ? NOT_IN_FILE
+                : row.choice}
+            aria-invalid={row.choice === null}
+            onchange={(e) => answerColumn(row, e.currentTarget.value)}
+          >
+            <option value={UNANSWERED} disabled>
+              Choose what to use instead
+            </option>
+            {#if row.gap.optional}
+              <option value={NOT_IN_FILE}>Not in this file</option>
+            {/if}
+            {#each detected as column (column.index)}
+              <option value={colKey(column)}>
+                {byIndex ? `Column ${column.index + 1}` : column.name}
+              </option>
+            {/each}
+          </NativeSelect>
+          {#if consequence}
+            <p class="text-muted-foreground text-xs">{consequence}</p>
+          {/if}
+        </div>
+      {/each}
+      {#if asks && !headerDoubt}
         <div class="grid items-start gap-4 sm:grid-cols-2">
-          {#if missing.date}{@render dateField("ask")}{/if}
-          {#if missing.amount}
+          {#if askDate}{@render dateField("ask")}{/if}
+          {#if askAmount}
             {@render amountFields("ask")}
-          {:else if missing.indicator}
+          {:else if askIndicator}
             <ColumnSelect
               id="ask-indicator"
               label="In or out"
@@ -681,116 +828,121 @@
               required
             />
           {/if}
-          {#if missing.who}{@render nameField("ask")}{/if}
+          {#if askWho}{@render nameField("ask")}{/if}
         </div>
       {/if}
-      {#if data.otherProfiles.length > 0}{@render copySetup()}{/if}
+      {#if !data.saved && data.otherProfiles.length > 0}{@render copySetup()}{/if}
     </section>
   {/if}
 
-  <section
-    class="grid grid-cols-[minmax(0,1fr)] gap-4 rounded-lg border p-4"
-    aria-labelledby="example-heading"
-    aria-live="polite"
-    aria-busy={loading}
-  >
-    <h2 id="example-heading" class="flex items-center gap-2 font-medium">
-      This is how Kept reads your file
-      {#if loading}
-        <Spinner class="size-4" aria-label="Reading the file again" />
+  {#if !unreadable}
+    <section
+      class="grid grid-cols-[minmax(0,1fr)] gap-4 rounded-lg border p-4"
+      aria-labelledby="example-heading"
+      aria-live="polite"
+      aria-busy={loading}
+    >
+      <h2 id="example-heading" class="flex items-center gap-2 font-medium">
+        This is how Kept reads your file
+        {#if loading}
+          <Spinner class="size-4" aria-label="Reading the file again" />
+        {/if}
+      </h2>
+      {#if formatNote}
+        <p class="text-sm" role="status">{formatNote}</p>
       {/if}
-    </h2>
-    {#if example}
-      <div class="bg-muted/50 grid gap-0.5 rounded-md p-3">
-        <span class="text-muted-foreground text-sm break-words">
-          {prefs.date(example.bookingDate)} · {paymentTitle(example)}
-        </span>
-        <span class="text-2xl font-semibold">
-          <Amount
-            value={shown(example.amount)}
-            currency={example.currency}
-            flow
-          />
-        </span>
-      </div>
-      {#if direction}
-        <fieldset class="grid gap-2">
-          <legend class="mb-2 text-sm font-medium">
-            Did you pay this or receive it?
-          </legend>
-          <RadioGroup.Root
-            bind:value={() => direction, setDirection}
-            class="grid gap-2 sm:grid-cols-2"
-          >
-            {#each [{ value: "out", label: "I paid it (money out)" }, { value: "in", label: "I received it (money in)" }] as option (option.value)}
-              <Label
-                for="m-sign-{option.value}"
-                class="has-[[data-state=checked]]:border-primary flex min-h-11 cursor-pointer items-center gap-3 rounded-md border px-3 py-2 font-normal"
-              >
-                <RadioGroup.Item
-                  value={option.value}
-                  id="m-sign-{option.value}"
-                />
-                {option.label}
-              </Label>
-            {/each}
-          </RadioGroup.Root>
-          <p class="text-muted-foreground text-xs">
-            Card statements often list purchases without a minus, so check a
-            payment you remember.
-          </p>
-        </fieldset>
-      {/if}
-      {#if others.length > 0}
-        <ul class="divide-y border-t text-sm">
-          {#each others as tx, i (i)}
-            <li class="flex items-baseline justify-between gap-3 py-2">
-              <span class="min-w-0 truncate">
-                <span class="text-muted-foreground">
-                  {prefs.date(tx.bookingDate)} ·
+      {#if example && !headerDoubt}
+        <div class="bg-muted/50 grid gap-0.5 rounded-md p-3">
+          <span class="text-muted-foreground text-sm break-words">
+            {prefs.date(example.bookingDate)} · {paymentTitle(example)}
+          </span>
+          <span class="text-2xl font-semibold">
+            <Amount
+              value={shown(example.amount)}
+              currency={example.currency}
+              flow
+            />
+          </span>
+        </div>
+        {#if direction}
+          <fieldset class="grid gap-2">
+            <legend class="mb-2 text-sm font-medium">
+              Did you pay this or receive it?
+            </legend>
+            <RadioGroup.Root
+              bind:value={() => direction, setDirection}
+              class="grid gap-2 sm:grid-cols-2"
+            >
+              {#each [{ value: "out", label: "I paid it (money out)" }, { value: "in", label: "I received it (money in)" }] as option (option.value)}
+                <Label
+                  for="m-sign-{option.value}"
+                  class="has-[[data-state=checked]]:border-primary flex min-h-11 cursor-pointer items-center gap-3 rounded-md border px-3 py-2 font-normal"
+                >
+                  <RadioGroup.Item
+                    value={option.value}
+                    id="m-sign-{option.value}"
+                  />
+                  {option.label}
+                </Label>
+              {/each}
+            </RadioGroup.Root>
+            <p class="text-muted-foreground text-xs">
+              Card statements often list purchases without a minus, so check a
+              payment you remember.
+            </p>
+          </fieldset>
+        {/if}
+        {#if others.length > 0}
+          <ul class="divide-y border-t text-sm">
+            {#each others as tx, i (i)}
+              <li class="flex items-baseline justify-between gap-3 py-2">
+                <span class="min-w-0 truncate">
+                  <span class="text-muted-foreground">
+                    {prefs.date(tx.bookingDate)} ·
+                  </span>
+                  {paymentTitle(tx)}
                 </span>
-                {paymentTitle(tx)}
-              </span>
-              <Amount value={shown(tx.amount)} currency={tx.currency} flow />
-            </li>
-          {/each}
-        </ul>
+                <Amount value={shown(tx.amount)} currency={tx.currency} flow />
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      {:else}
+        <p class="text-muted-foreground text-sm">
+          {result.profile && !headerDoubt
+            ? "No rows could be read from this file."
+            : needsAnswers
+              ? "Answer the questions above to see the first payment."
+              : "Choose the columns under Advanced to see the first payment."}
+        </p>
       {/if}
-    {:else}
-      <p class="text-muted-foreground text-sm">
-        {result.profile
-          ? "No rows could be read from this file."
-          : asks
-            ? "Choose the columns above to see the first payment."
-            : "Choose the columns under Advanced to see the first payment."}
-      </p>
-    {/if}
-    {#if badRows.length > 0}
-      <p class="text-destructive text-sm break-words">
-        {badRows.length} of the first {result.preview.length} rows could not be read.
-        Row {badRows[0]!.rowNumber}: {badRows[0]!.error}
+      {#if badRows.length > 0}
+        <p class="text-destructive text-sm break-words">
+          {badRows.length} of the first {result.preview.length} rows could not be
+          read. Row {badRows[0]!.rowNumber}: {badRows[0]!.error}
+          <button
+            type="button"
+            class="text-foreground cursor-pointer font-medium underline underline-offset-4"
+            onclick={openAdvanced}
+          >
+            Fix in Advanced
+          </button>
+        </p>
+      {/if}
+    </section>
+
+    {#if !needsAnswers}
+      <p class="text-muted-foreground text-sm break-words">
+        Using {summary}.
         <button
           type="button"
           class="text-foreground cursor-pointer font-medium underline underline-offset-4"
           onclick={openAdvanced}
         >
-          Fix in Advanced
+          Change
         </button>
       </p>
     {/if}
-  </section>
-
-  {#if !asks}
-    <p class="text-muted-foreground text-sm break-words">
-      Using {summary}.
-      <button
-        type="button"
-        class="text-foreground cursor-pointer font-medium underline underline-offset-4"
-        onclick={openAdvanced}
-      >
-        Change
-      </button>
-    </p>
   {/if}
 
   <details
@@ -811,9 +963,9 @@
       <section class="grid gap-3" aria-labelledby="columns-heading">
         <h2 id="columns-heading" class="text-sm font-medium">Columns</h2>
         <div class="grid items-start gap-4 sm:grid-cols-2">
-          {#if !missing.date}{@render dateField("m")}{/if}
-          {#if !missing.amount}{@render amountFields("m")}{/if}
-          {#if !missing.who}{@render nameField("m")}{/if}
+          {#if !askDate}{@render dateField("m")}{/if}
+          {#if !askAmount}{@render amountFields("m")}{/if}
+          {#if !askWho}{@render nameField("m")}{/if}
           <ColumnSelect
             id="m-value"
             label="Value date"
@@ -979,7 +1131,7 @@
               min="0"
               step="1"
               inputmode="numeric"
-              bind:value={ui.headerRow}
+              bind:value={() => ui.headerRow, setHeaderRow}
             />
           </FormField>
           <FormField
@@ -1016,7 +1168,9 @@
         />
       </FormField>
 
-      {#if !asks && data.otherProfiles.length > 0}{@render copySetup()}{/if}
+      {#if (unreadable || data.saved || !needsAnswers) && data.otherProfiles.length > 0}
+        {@render copySetup()}
+      {/if}
 
       {#if result.preview.length > 0}
         <section class="grid min-w-0 gap-2" aria-labelledby="rows-heading">
@@ -1147,18 +1301,35 @@
     {#each [...(saveErrors.form ?? []), ...(saveErrors.profile ?? []), ...(saveErrors.name ?? [])] as message (message)}
       <p class="text-destructive text-sm" role="alert">{message}</p>
     {/each}
+    {#if !unreadable && (open || incomplete)}
+      <p class="text-muted-foreground text-xs">
+        {open
+          ? "Answer the questions above to continue."
+          : "Choose the date and amount columns to continue."}
+      </p>
+    {/if}
     <div class="flex items-center justify-between gap-3">
-      <Button
-        variant="outline"
-        class="h-10"
-        href={resolve("/(app)/import")}
-        disabled={saving}
-      >
-        Back
-      </Button>
-      <Button type="submit" class="h-10" disabled={saving || loading || !valid}>
-        {#if saving}<Spinner />Saving…{:else}Looks right, continue{/if}
-      </Button>
+      {#if unreadable}
+        <Button class="ms-auto h-10" href={resolve("/(app)/import")}>
+          Choose another file
+        </Button>
+      {:else}
+        <Button
+          variant="outline"
+          class="h-10"
+          href={resolve("/(app)/import")}
+          disabled={saving}
+        >
+          Back
+        </Button>
+        <Button
+          type="submit"
+          class="h-10"
+          disabled={saving || loading || !valid}
+        >
+          {#if saving}<Spinner />Saving…{:else}Looks right, continue{/if}
+        </Button>
+      {/if}
     </div>
   </form>
 </div>

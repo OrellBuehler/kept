@@ -60,6 +60,20 @@
       !data.channels.some((c) => c.enabled && !c.needsReentry),
   );
 
+  const nothingSentReason = $derived.by(() => {
+    const names = (list: typeof data.channels) =>
+      list.map((c) => CHANNEL_LABELS[c.kind]).join(" and ");
+    const paused = data.channels.filter((c) => !c.enabled && !c.needsReentry);
+    if (paused.length > 0) {
+      return `${names(paused)} ${paused.length === 1 ? "is" : "are"} paused. Choose Edit under "Send to" and turn on "Send messages here".`;
+    }
+    const broken = data.channels.filter((c) => c.needsReentry);
+    if (broken.length > 0) {
+      return `${names(broken)} must be set up again. Choose Edit under "Send to".`;
+    }
+    return 'Set up at least one place under "Send to" below.';
+  });
+
   const channel = $derived(view(dialogKind));
   const locked = $derived(lockedReason(dialogKind));
   const errors = $derived(channelErrors[dialogKind] ?? {});
@@ -98,9 +112,7 @@
     <Alert.Root class="border-amber-500/50">
       <TriangleAlertIcon />
       <Alert.Title>Nothing is sent yet</Alert.Title>
-      <Alert.Description>
-        Set up at least one place under "Send to" below.
-      </Alert.Description>
+      <Alert.Description>{nothingSentReason}</Alert.Description>
     </Alert.Root>
   {/if}
 

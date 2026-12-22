@@ -1,6 +1,7 @@
 <script lang="ts">
   import { enhance } from "$app/forms";
   import { resolve } from "$app/paths";
+  import { page } from "$app/state";
   import { tick, untrack } from "svelte";
   import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import FileIcon from "@lucide/svelte/icons/file-text";
@@ -28,12 +29,18 @@
 
   let { data, form }: PageProps = $props();
 
+  // Coming from an account that cannot take a file, so no other one is picked for it.
+  const strayAccount = $derived(
+    page.url.searchParams.has("account") && data.selectedAccountId === null,
+  );
   let accountId = $state(
     untrack(
       () =>
         data.selectedAccountId ??
         (form?.values?.accountId as string | undefined) ??
-        (data.accounts.length === 1 ? data.accounts[0]!.id : ""),
+        (data.accounts.length === 1 && !strayAccount
+          ? data.accounts[0]!.id
+          : ""),
     ),
   );
   let file = $state<File | null>(null);
@@ -177,6 +184,9 @@
         label="Into account"
         for="import-account"
         errors={errors.accountId}
+        hint={strayAccount && accountId === ""
+          ? "The account you came from is archived or no longer there. Choose one."
+          : undefined}
       >
         <div class="flex items-center gap-2">
           {#if selectedAccount?.institution}

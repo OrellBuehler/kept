@@ -305,27 +305,25 @@
     </section>
   {/each}
 
-  {#if data.accounts.length > 0}
-    <div class="flex flex-wrap gap-x-2 gap-y-1">
-      {#if archivedCount > 0}
-        <Button
-          variant="ghost"
-          class="text-muted-foreground -ms-3 h-10"
-          aria-pressed={showArchived}
-          onclick={() => (showArchived = !showArchived)}
-        >
-          {showArchived ? "Hide" : "Show"} archived ({archivedCount})
-        </Button>
-      {/if}
+  <div class="flex flex-wrap gap-x-2 gap-y-1">
+    {#if archivedCount > 0}
       <Button
         variant="ghost"
-        class={["text-muted-foreground h-10", archivedCount === 0 && "-ms-3"]}
-        onclick={openAddInstitution}
+        class="text-muted-foreground -ms-3 h-10"
+        aria-pressed={showArchived}
+        onclick={() => (showArchived = !showArchived)}
       >
-        Add institution
+        {showArchived ? "Hide" : "Show"} archived ({archivedCount})
       </Button>
-    </div>
-  {/if}
+    {/if}
+    <Button
+      variant="ghost"
+      class={["text-muted-foreground h-10", archivedCount === 0 && "-ms-3"]}
+      onclick={openAddInstitution}
+    >
+      Add institution
+    </Button>
+  </div>
 </div>
 
 <AccountFormDialog

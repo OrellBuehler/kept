@@ -178,6 +178,7 @@
               Showing the latest {history.prices.length} of {history.total} prices.
               <a
                 class="underline"
+                data-sveltekit-reset="false"
                 href="{resolve('/(app)/investments')}?prices={history.security
                   .id}&all=1"
               >

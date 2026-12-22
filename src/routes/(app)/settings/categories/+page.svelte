@@ -33,6 +33,8 @@
 
   let tab = $state("categories");
   let search = $state("");
+  // Once used, the box stays: the filter still applies when rules get fewer.
+  let searched = $state(false);
   let categoryOpen = $state(false);
   let editingCategory = $state<Category | null>(null);
   let deleteCategoryOpen = $state(false);
@@ -265,10 +267,11 @@
               Apply to uncategorized payments
             </Button>
           </form>
-          {#if data.rules.length > 8}
+          {#if data.rules.length > 8 || searched}
             <Input
               type="search"
               bind:value={search}
+              oninput={() => (searched = true)}
               placeholder="Find a rule"
               aria-label="Find a rule"
             />

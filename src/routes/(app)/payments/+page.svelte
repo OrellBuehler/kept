@@ -1,7 +1,8 @@
 <script lang="ts">
+  import { afterNavigate } from "$app/navigation";
   import { resolve } from "$app/paths";
   import { page } from "$app/state";
-  import { tick } from "svelte";
+  import { tick, untrack } from "svelte";
   import { SvelteURLSearchParams } from "svelte/reactivity";
   import PageHeader from "$lib/components/app/page-header.svelte";
   import * as Empty from "$lib/components/ui/empty";
@@ -75,9 +76,13 @@
   const nothingYet = $derived(transactions.total === 0 && !hasFilters);
 
   let form = $state<HTMLFormElement | null>(null);
-  let filtersOpen = $state(false);
-  $effect(() => {
+  let filtersOpen = $state(untrack(() => hasErrors));
+  let closeAfterLoad = false;
+  // Every load that rejects a value shows it, also when it is the same value again.
+  afterNavigate(() => {
     if (hasErrors) filtersOpen = true;
+    else if (closeAfterLoad) filtersOpen = false;
+    closeAfterLoad = false;
   });
 
   // Sort and category travel in hidden inputs, the choice is mirrored into them.
@@ -203,9 +208,9 @@
         label: `Until ${prefs.date(filters.to)}`,
         href: without("to"),
       });
-    if (filters.min !== "")
+    if (filters.min !== "" && !errors.min)
       out.push({ label: `Min ${filters.min}`, href: without("min") });
-    if (filters.max !== "")
+    if (filters.max !== "" && !errors.max)
       out.push({ label: `Max ${filters.max}`, href: without("max") });
     return out;
   });
@@ -418,14 +423,14 @@
           </NativeSelect.Root>
         </FormField>
 
-        <div class="flex justify-end gap-2">
+        {#snippet footer()}
           {#if hasFilters}
             <Button variant="ghost" href={clearHref}>Clear all</Button>
           {/if}
-          <Button type="submit" onclick={() => (filtersOpen = false)}>
+          <Button type="submit" onclick={() => (closeAfterLoad = true)}>
             Apply
           </Button>
-        </div>
+        {/snippet}
       </FilterPanel>
     </form>
   {/if}
@@ -500,7 +505,11 @@
       </Popover.Root>
     </div>
 
-    <PaymentList {rows} groupByDay={data.sort.key === "date"} />
+    <PaymentList
+      {rows}
+      groupByDay={data.sort.key === "date"}
+      linkState={{ fromPayments: true }}
+    />
 
     <Pager
       page={transactions.page}

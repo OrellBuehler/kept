@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { goto } from "$app/navigation";
   import StickyNoteIcon from "@lucide/svelte/icons/sticky-note";
   import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert";
   import Amount from "$lib/components/Amount.svelte";
@@ -11,13 +12,29 @@
     groupByDay = true,
     headingLevel = 2,
     onSelect,
+    linkState,
   }: {
     rows: PaymentRow[];
     /** Rows come sorted by date; otherwise every row carries its own date. */
     groupByDay?: boolean;
     headingLevel?: 2 | 3;
     onSelect?: (id: string) => void;
+    /** Arrives as `page.state` on the page a row links to. */
+    linkState?: Record<string, unknown>;
   } = $props();
+
+  function follow(event: MouseEvent, href: string) {
+    const newTab =
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey;
+    if (!linkState || event.defaultPrevented || newTab) return;
+    event.preventDefault();
+    // eslint-disable-next-line svelte/no-navigation-without-resolve
+    void goto(href, { state: linkState, persistState: true });
+  }
 
   const prefs = usePreferences();
 
@@ -110,10 +127,15 @@
         {#each group.rows as row (row.id)}
           <li>
             {#if row.href}
-              <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-              <a href={row.href} class={cn(rowClass, actionClass)}>
+              <!-- eslint-disable svelte/no-navigation-without-resolve -->
+              <a
+                href={row.href}
+                class={cn(rowClass, actionClass)}
+                onclick={(e) => follow(e, row.href!)}
+              >
                 {@render content(row)}
               </a>
+              <!-- eslint-enable svelte/no-navigation-without-resolve -->
             {:else if onSelect}
               <button
                 type="button"

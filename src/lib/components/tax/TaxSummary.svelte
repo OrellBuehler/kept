@@ -22,7 +22,7 @@
       reconciliation.counts.missing_office +
       reconciliation.counts.missing_mine,
   );
-  /** Without the tax office's lines, only your own payments can say what is open. */
+  /** Without the tax office's lines, only your own payments are known. */
   const open = $derived(
     hasStatement ? balance.remaining : balance.remainingByMe,
   );
@@ -37,6 +37,15 @@
             You paid <Amount value={balance.paidByMe} {currency} /> for {year}
           {:else}
             No tax payments for {year} yet
+          {/if}
+        {:else if !hasStatement}
+          {#if open > 0}
+            <Amount value={open} {currency} /> left after your payments
+          {:else if open < 0}
+            Your payments are <Amount value={minor(-open)} {currency} /> over the
+            final amount
+          {:else}
+            Your payments cover the final amount
           {/if}
         {:else if open > 0}
           <Amount value={open} {currency} /> is still to pay for {year}
@@ -67,11 +76,13 @@
           <CircleCheckIcon class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           The tax office counted all your payments.
         </p>
-      {:else if !hasStatement && hasPayments}
+      {:else if !hasStatement && (hasPayments || open !== null)}
         <p class="text-muted-foreground text-sm">
-          Not yet checked against the tax office's statement.
+          Not confirmed by the tax office yet. Add its statement to check.
         </p>
-      {:else if !hasPayments}
+      {/if}
+
+      {#if !hasPayments}
         <p class="text-muted-foreground text-sm">
           Set the tax year on your tax payments, or on their bills, to see them
           here.
@@ -132,7 +143,7 @@
       <div class="grid gap-2">
         <p class="text-muted-foreground text-sm">
           The final tax amount is on the final tax bill (assessment). With it,
-          Kept shows what is still to pay.
+          Kept shows how much is left.
         </p>
         <Button
           variant="outline"
