@@ -60,7 +60,18 @@ data class AccountDraft(
     val tradesMoveCash: Boolean = false,
 ) {
     val is3a: Boolean get() = type == "pillar_3a"
+    val isLoan: Boolean get() = type in LOAN_ACCOUNT_TYPES
     val hasNotice: Boolean get() = type in NOTICE_ACCOUNT_TYPES
+
+    /** Another type. An opening balance still as it was filled in follows it: a debt carries no sign. */
+    fun withType(
+        next: String,
+        account: AccountsAccount?,
+    ): AccountDraft {
+        val untouched = account != null && openingBalance == openingInput(account.openingBalance, account.currency, type)
+        if (!untouched) return copy(type = next)
+        return copy(type = next, openingBalance = openingInput(account.openingBalance, account.currency, next))
+    }
 
     /** Pillar 3a accounts and accounts with portfolios cannot be filled from transfers. */
     fun showFill(hasPortfolios: Boolean): Boolean = !is3a && !hasPortfolios
@@ -129,7 +140,7 @@ data class AccountDraft(
                     contractNumber = account.contractNumber.orEmpty(),
                     depositIban = account.depositIban.orEmpty(),
                     websiteUrl = account.websiteUrl.orEmpty(),
-                    openingBalance = if (account.openingBalance != 0L) Amounts.toInput(account.openingBalance, account.currency) else "",
+                    openingBalance = openingInput(account.openingBalance, account.currency, account.type),
                     openingDate = account.openingDate.orEmpty(),
                     share = shareToInput(account.shareBps),
                     sharedWith = account.sharedWith.orEmpty(),
@@ -155,6 +166,18 @@ data class AccountDraft(
     }
 }
 
+/** What the opening balance field starts with; empty for none. */
+fun openingInput(
+    balance: Long,
+    currency: String,
+    type: String,
+): String =
+    if (balance == 0L) {
+        ""
+    } else {
+        Amounts.toInput(if (type in LOAN_ACCOUNT_TYPES) abs(balance) else balance, currency)
+    }
+
 /** A manual transaction as the form edits it. The amount is typed without sign; [outgoing] says which way it goes. */
 data class TxDraft(
     val bookingDate: String = "",
@@ -166,6 +189,8 @@ data class TxDraft(
     val description: String = "",
     val reference: String = "",
     val note: String = "",
+    /** Only for a new transaction; empty leaves the choice to the rules. */
+    val categoryId: String = "",
 ) {
     /** What the form's hidden `amount` field carries: the typed amount with a minus sign when it goes out. */
     fun signedAmount(): String = if (amount.isBlank()) "" else (if (outgoing) "-" else "") + amount.trim()
@@ -197,6 +222,7 @@ data class TxDraft(
                 set("reference", reference)
             }
             set("note", note)
+            if (transactionId == null && categoryId.isNotEmpty()) set("categoryId", categoryId)
         }
 
     fun toForm(

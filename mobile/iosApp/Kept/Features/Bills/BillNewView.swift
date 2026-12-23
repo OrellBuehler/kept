@@ -1,18 +1,21 @@
 import SwiftUI
 
 /// Add a bill: optionally upload a document first (the server reads the QR-bill from it), then check the form and save.
-/// With `documentId` it starts from a document the server already has.
+/// With `documentId` it starts from a document the server already has, with `shared` it uploads a file shared into
+/// the app first.
 struct BillNewView: View {
     @State private var store: PageStore<BillNewPage>
+    private let shared: UUID?
 
-    init(documentId: String? = nil) {
+    init(documentId: String? = nil, shared: UUID? = nil) {
         let query = documentId.map { ["document": $0] } ?? [:]
         _store = State(initialValue: PageStore<BillNewPage>(path: "bills/new", query: query))
+        self.shared = shared
     }
 
     var body: some View {
         PageView("Add bill", store: store) { page in
-            BillNewContent(store: store, page: page)
+            BillNewContent(store: store, page: page, shared: shared)
                 .id("\(page.documentId ?? "none"):\(page.slips?.first { $0.selected }?.number ?? 0)")
         }
     }
@@ -21,6 +24,7 @@ struct BillNewView: View {
 private struct BillNewContent: View {
     let store: PageStore<BillNewPage>
     let page: BillNewPage
+    let shared: UUID?
 
     @State private var values: BillFormValues
     @State private var manual = false
@@ -31,10 +35,12 @@ private struct BillNewContent: View {
     @State private var uploadError: String?
     @State private var currencyApplied = false
     @Environment(\.session) private var session
+    @Environment(AppModel.self) private var model
 
-    init(store: PageStore<BillNewPage>, page: BillNewPage) {
+    init(store: PageStore<BillNewPage>, page: BillNewPage, shared: UUID?) {
         self.store = store
         self.page = page
+        self.shared = shared
         _values = State(initialValue: BillFormValues.from(draft: page.draft, currency: "CHF"))
     }
 
@@ -57,7 +63,19 @@ private struct BillNewContent: View {
             onPicked: { document in Task { await upload(document) } },
             onFailed: { message in uploadError = message }
         )
-        .onAppear { applyDefaultCurrency() }
+        .onAppear {
+            applyDefaultCurrency()
+            sendShared()
+        }
+    }
+
+    /// A file shared into the app goes the same way as one picked here.
+    private func sendShared() {
+        guard let shared, let bill = model.takeSharedBill(shared) else { return }
+        Task {
+            let done = await upload(bill.document)
+            if !done { model.keepSharedBill(bill) }
+        }
     }
 
     private func applyDefaultCurrency() {
@@ -187,8 +205,10 @@ private struct BillNewContent: View {
     /// Sends the document to the `upload` action and reloads the page with the document the server stored.
     /// The action answers with a redirect to `/bills/new?document=<id>`; it is read here instead of followed,
     /// because following it would open a new page without the query.
-    private func upload(_ document: BillPickedDocument) async {
-        if uploading { return }
+    /// False when nothing was sent because the session is gone.
+    @discardableResult
+    private func upload(_ document: BillPickedDocument) async -> Bool {
+        if uploading { return false }
         uploading = true
         uploadError = nil
         defer { uploading = false }
@@ -198,19 +218,21 @@ private struct BillNewContent: View {
             let result = try await SDKClient.shared.action("bills/new", "upload", form: form)
             guard result.ok else {
                 uploadError = result.fieldErrors["file"] ?? result.message ?? "The file could not be uploaded."
-                return
+                return true
             }
             guard let documentId = BillText.documentId(inRedirect: result.redirect) else {
                 uploadError = "The server did not say where the document went. Try again."
-                return
+                return true
             }
             store.query["document"] = documentId
             await store.load()
         } catch let error as KeptError {
             uploadError = error.message
+            return error.kind != .unauthorized
         } catch {
             uploadError = "The file could not be uploaded."
         }
+        return true
     }
 }
 

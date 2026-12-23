@@ -5,6 +5,7 @@
     <string name="categories_section">Categories</string>
     <string name="categories_section_text">Label transactions as expenses or income, optionally one level of subcategories. Set a category on any transaction in an account.</string>
     <string name="categories_add">Add category</string>
+    <string name="categories_add_common">Add common categories</string>
     <string name="categories_empty_title">No categories yet</string>
     <string name="categories_empty_text">Create your own, for example \"Groceries\" or \"Salary\".</string>
     <string name="categories_income">Income</string>
@@ -97,6 +98,8 @@
     <string name="notification_settings_budget_percent">Percent of the budget</string>
     <string name="notification_settings_stale">Account not imported for a while</string>
     <string name="notification_settings_stale_days">Days without an import</string>
+    <string name="notification_settings_low_balance">An account runs low within 30 days</string>
+    <string name="notification_settings_pillar3a">Pillar 3a still has room in December</string>
     <string name="notification_settings_save_triggers">Save triggers</string>
     <string name="notification_settings_triggers_saved">Triggers saved.</string>
     <string name="notification_settings_saved">Saved.</string>

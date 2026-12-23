@@ -67,6 +67,8 @@ data class NotificationSettingsTriggers(
     val budgetPercent: Int = 100,
     val staleImportEnabled: Boolean = false,
     val staleImportDays: Int = 14,
+    val lowBalanceEnabled: Boolean = false,
+    val pillar3aEnabled: Boolean = false,
 )
 
 /** A channel of the user: [kind] is "ntfy", "webhook" or "email". Secrets are never sent: [hasSecret] only says there is one. */

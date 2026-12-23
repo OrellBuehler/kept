@@ -141,6 +141,13 @@ struct DownloadedFile: Sendable {
     let fileName: String?
 }
 
+/// A download written to disk as it arrived; `fileName` is the name the server sent.
+struct SavedFile: Sendable {
+    let url: URL
+    let contentType: String
+    let fileName: String?
+}
+
 /// What this device reminds about. Kept on the device.
 struct ReminderPreferences: Sendable, Equatable {
     var enabled = false
@@ -152,10 +159,14 @@ struct ReminderPreferences: Sendable, Equatable {
     var staleImport = false
     var staleImportDays = 14
     var hour = 9
+    var lowBalance = false
+    var pillar3a = false
 }
 
 struct ReminderNotification: Sendable {
     let id: String
+    /// "bill-overdue", "bill-due", "budget", "stale-import", "low-balance" or "pillar3a".
+    let kind: String
     let title: String
     let body: String
     let billId: String?

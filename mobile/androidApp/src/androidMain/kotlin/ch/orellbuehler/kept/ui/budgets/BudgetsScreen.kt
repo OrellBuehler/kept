@@ -1,6 +1,7 @@
 package ch.orellbuehler.kept.ui.budgets
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -71,6 +72,7 @@ import ch.orellbuehler.kept.ui.components.SectionCard
 import ch.orellbuehler.kept.ui.components.parseColor
 import ch.orellbuehler.kept.ui.nav.Navigator
 import ch.orellbuehler.kept.ui.nav.Routes
+import ch.orellbuehler.kept.ui.payments.monthCategoryRoute
 import ch.orellbuehler.kept.ui.theme.kept
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -174,7 +176,13 @@ fun BudgetsScreen(nav: Navigator) {
                     )
                 else ->
                     page.report.currencies.forEach { report ->
-                        CurrencyCard(report, onEdit = { openForm(it, report.currency) }, onDelete = { deleting = it })
+                        CurrencyCard(
+                            report,
+                            page.month,
+                            nav::open,
+                            onEdit = { openForm(it, report.currency) },
+                            onDelete = { deleting = it },
+                        )
                     }
             }
         }
@@ -253,6 +261,8 @@ private fun BasisBar(
 @Composable
 private fun CurrencyCard(
     report: BudgetCurrencyReport,
+    month: String,
+    onOpen: (String) -> Unit,
     onEdit: (BudgetRow) -> Unit,
     onDelete: (BudgetRow) -> Unit,
 ) {
@@ -273,7 +283,9 @@ private fun CurrencyCard(
     ) {
         report.rows.forEachIndexed { index, row ->
             if (index > 0) RowDivider()
-            BudgetRowItem(row, report.currency, onEdit, onDelete)
+            // A row leads to the payments its figure counted.
+            val route = monthCategoryRoute(row.categoryId, report.currency, month)
+            BudgetRowItem(row, report.currency, route?.let { { onOpen(it) } }, onEdit, onDelete)
         }
         if (report.unbudgeted.isNotEmpty()) {
             if (report.rows.isNotEmpty()) RowDivider()
@@ -286,6 +298,7 @@ private fun CurrencyCard(
                 ListRow(
                     title = row.parentName?.let { "$it / ${row.categoryName}" } ?: row.categoryName,
                     leading = { ColorDot(row.color) },
+                    onClick = unbudgetedRoute(row, report.currency, month)?.let { { onOpen(it) } },
                 ) { AmountText(row.spent, report.currency) }
             }
         }
@@ -301,13 +314,20 @@ private fun ColorDot(color: String?) {
 private fun BudgetRowItem(
     row: BudgetRow,
     currency: String,
+    onOpen: (() -> Unit)?,
     onEdit: (BudgetRow) -> Unit,
     onDelete: (BudgetRow) -> Unit,
 ) {
     val formats = LocalFormats.current
     var menu by remember { mutableStateOf(false) }
     val tone = if (row.over) MaterialTheme.kept.negative else MaterialTheme.colorScheme.primary
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.Top) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .then(if (onOpen != null) Modifier.clickable(onClick = onOpen) else Modifier)
+            .padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
         Column(Modifier.weight(1f).padding(top = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ColorDot(row.color)

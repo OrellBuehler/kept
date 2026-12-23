@@ -10,7 +10,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material.icons.outlined.VpnKey
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -23,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -43,7 +48,7 @@ import ch.orellbuehler.kept.ui.components.SwitchRow
 import ch.orellbuehler.kept.ui.components.parseColor
 
 @StringRes
-fun accountTypeLabel(type: String): Int =
+fun accountTypeLabel(type: String): Int? =
     when (type) {
         "current" -> R.string.accounts_type_current
         "savings" -> R.string.accounts_type_savings
@@ -52,7 +57,35 @@ fun accountTypeLabel(type: String): Int =
         "pension" -> R.string.accounts_type_pension
         "pillar_3a" -> R.string.accounts_type_pillar_3a
         "cash" -> R.string.accounts_type_cash
-        else -> R.string.accounts_type_other
+        "property" -> R.string.accounts_type_property
+        "mortgage" -> R.string.accounts_type_mortgage
+        "loan" -> R.string.accounts_type_loan
+        "other" -> R.string.accounts_type_other
+        else -> null
+    }
+
+/** The name of an account type; a type this app does not know yet shows as the server sends it. */
+@Composable
+fun accountTypeName(type: String): String = accountTypeLabel(type)?.let { stringResource(it) } ?: type
+
+fun accountTypeIcon(type: String): ImageVector =
+    when (type) {
+        "property" -> Icons.Outlined.Home
+        "mortgage" -> Icons.Outlined.VpnKey
+        "loan" -> Icons.Outlined.Payments
+        else -> Icons.Outlined.AccountBalance
+    }
+
+@StringRes
+private fun openingHint(
+    draft: AccountDraft,
+    account: AccountsAccount?,
+): Int =
+    when {
+        draft.isLoan && account != null && account.openingBalance > 0 -> R.string.accounts_field_owed_positive_hint
+        draft.isLoan -> R.string.accounts_field_owed_hint
+        draft.type == "property" -> R.string.accounts_field_property_hint
+        else -> R.string.accounts_field_opening_balance_hint
     }
 
 /**
@@ -109,9 +142,9 @@ fun AccountFormSheet(
         )
         ChoiceField(
             label = stringResource(R.string.accounts_field_type),
-            options = ACCOUNT_TYPES.map { Choice(it, stringResource(accountTypeLabel(it))) },
+            options = (ACCOUNT_TYPES + listOfNotNull(account?.type)).distinct().map { Choice(it, accountTypeName(it)) },
             selected = draft.type,
-            onSelect = { draft = draft.copy(type = it) },
+            onSelect = { draft = draft.withType(it, account) },
             error = errors["type"],
         )
         FormTextField(
@@ -165,11 +198,11 @@ fun AccountFormSheet(
             )
         }
         AmountField(
-            label = stringResource(R.string.accounts_field_opening_balance),
+            label = stringResource(if (draft.isLoan) R.string.accounts_field_owed else R.string.accounts_field_opening_balance),
             value = draft.openingBalance,
             onValueChange = { draft = draft.copy(openingBalance = it) },
             error = errors["openingBalance"],
-            hint = stringResource(R.string.accounts_field_opening_balance_hint),
+            hint = stringResource(openingHint(draft, account)),
             currency = draft.currency.ifBlank { null },
         )
         DateField(

@@ -69,6 +69,8 @@ class SettingsPagesContractTest {
         assertEquals(90, page.settings.budgetPercent)
         assertFalse(page.settings.staleImportEnabled)
         assertEquals(21, page.settings.staleImportDays)
+        assertFalse(page.settings.lowBalanceEnabled)
+        assertFalse(page.settings.pillar3aEnabled)
         assertEquals("smtp", page.emailBlocked)
         assertEquals(listOf("ntfy", "webhook"), page.kinds)
     }

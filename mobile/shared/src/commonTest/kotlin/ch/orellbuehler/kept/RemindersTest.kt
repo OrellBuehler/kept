@@ -362,6 +362,41 @@ class RemindersTest {
     }
 
     @Test
+    fun asksForLowBalanceAndPillar3aOnlyWhenTheyAreOn() =
+        runTest {
+            val asked = mutableListOf<String>()
+            val prefs = MemoryStore().apply { set("server.url", "https://kept.example.org") }
+            // Settings stored before the two switches existed.
+            prefs.set("reminders.settings", """{"enabled":true,"billDueDays":3,"hour":9}""")
+            val sdk =
+                KeptSdk(
+                    MemoryStore().apply { set("session.token", "tok") },
+                    prefs,
+                    engine =
+                        MockEngine { request ->
+                            asked += request.url.encodedQuery
+                            respond(
+                                if (request.url.encodedPath.endsWith("/session")) {
+                                    """{"user":{"id":"u1","username":"alice"}}"""
+                                } else {
+                                    "{}"
+                                },
+                                HttpStatusCode.OK,
+                                headersOf(HttpHeaders.ContentType, "application/json"),
+                            )
+                        },
+                )
+            assertEquals(ReminderSettings(enabled = true), sdk.reminders.settings)
+            sdk.reminders.plan(now, "UTC")
+            assertEquals("billDueDays=3&billOverdue=true", asked.first { "bill" in it })
+
+            asked.clear()
+            sdk.reminders.settings = sdk.reminders.settings.copy(lowBalance = true, pillar3a = true)
+            sdk.reminders.plan(now, "UTC")
+            assertEquals("billDueDays=3&billOverdue=true&lowBalance=true&pillar3a=true", asked.first { "bill" in it })
+        }
+
+    @Test
     fun settingsAndShownKeysAreStored() {
         val prefs = MemoryStore()
         val sdk =

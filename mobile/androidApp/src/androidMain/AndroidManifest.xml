@@ -22,8 +22,9 @@
         tools:targetApi="33">
 
         <!-- The launcher activity has to be exported. Besides a bill id (an opaque string) it
-             takes the return from a sign-in in the browser: its code is worth nothing without the
-             secret that never left the app. -->
+             takes the return from a sign-in in the browser (its code is worth nothing without the
+             secret that never left the app) and a PDF or image another app shares: only content
+             URIs of other apps, and nothing is saved before the user confirms the bill. -->
         <!-- nosemgrep: java.android.security.exported_activity.exported_activity -->
         <activity
             android:name=".MainActivity"
@@ -41,6 +42,23 @@
                 <data
                     android:host="signin"
                     android:scheme="ch.orellbuehler.kept" />
+            </intent-filter>
+            <!-- "Share" a PDF or a picture into Kept. Several are taken so that the app can say it
+                 reads one at a time. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/pdf" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+            <!-- "Open with" from a files or mail app. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="application/pdf" />
+                <data android:mimeType="image/*" />
             </intent-filter>
         </activity>
 

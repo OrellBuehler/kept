@@ -66,7 +66,7 @@ struct BudgetsView: View {
                 emptyBudgets(page)
             } else {
                 ForEach(page.report.currencies) { report in
-                    currencySection(report)
+                    currencySection(report, month: page.month)
                 }
             }
         }
@@ -152,10 +152,10 @@ struct BudgetsView: View {
     }
 
     @ViewBuilder
-    private func currencySection(_ report: BudgetsPage.CurrencyReport) -> some View {
+    private func currencySection(_ report: BudgetsPage.CurrencyReport, month: String) -> some View {
         Section {
             ForEach(report.rows) { row in
-                budgetRow(row, currency: report.currency)
+                budgetRow(row, currency: report.currency, month: month)
             }
             if report.rows.isEmpty {
                 Text("No budgets in this currency.").foregroundStyle(.secondary)
@@ -168,7 +168,7 @@ struct BudgetsView: View {
         if !report.unbudgeted.isEmpty {
             Section("Spent without a budget (\(report.currency))") {
                 ForEach(report.unbudgeted) { item in
-                    unbudgetedRow(item, currency: report.currency)
+                    unbudgetedRow(item, currency: report.currency, month: month)
                 }
             }
         }
@@ -180,7 +180,7 @@ struct BudgetsView: View {
         return "\(spent) spent of \(budget) budgeted"
     }
 
-    private func budgetRow(_ row: BudgetsPage.Row, currency: String) -> some View {
+    private func budgetRow(_ row: BudgetsPage.Row, currency: String, month: String) -> some View {
         let color = Color(hex: row.color) ?? Color.accentColor
         let name = BudgetsLogic.rowName(category: row.categoryName, parent: row.parentName)
         let fraction = BudgetsLogic.fraction(spent: row.spent, budget: row.budget)
@@ -190,9 +190,8 @@ struct BudgetsView: View {
             : formats.money(row.remaining, currency) + " left"
         let barColor: Color = row.over ? KeptColor.negative : Color.accentColor
         let textColor: Color = row.over ? KeptColor.negative : Color.secondary
-        return Button {
-            editor = BudgetsEditor(row: row, currency: currency)
-        } label: {
+        let query = BudgetsLogic.paymentsQuery(row, currency: currency, month: month)
+        return NavigationLink(value: query.map { Route.paymentsFiltered($0) }) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     Circle().fill(color).frame(width: 10, height: 10)
@@ -205,13 +204,26 @@ struct BudgetsView: View {
                         .foregroundStyle(row.over ? KeptColor.negative : Color.primary)
                 }
                 ProgressBar(fraction: fraction, color: barColor)
-                Text(remainingText)
-                    .font(.caption)
-                    .foregroundStyle(textColor)
+                HStack {
+                    Text(remainingText)
+                        .font(.caption)
+                        .foregroundStyle(textColor)
+                    Spacer(minLength: 8)
+                    Menu {
+                        budgetActions(row, currency: currency)
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .frame(width: 32, height: 24)
+                            .contentShape(Rectangle())
+                    }
+                    // Borderless: otherwise a tap on it counts as a tap on the row.
+                    .menuStyle(.button)
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("Actions for \(name)")
+                }
             }
             .padding(.vertical, 2)
         }
-        .tint(.primary)
         .swipeActions {
             Button(role: .destructive) {
                 deleting = row
@@ -220,27 +232,35 @@ struct BudgetsView: View {
             }
         }
         .contextMenu {
-            Button {
-                editor = BudgetsEditor(row: row, currency: currency)
-            } label: {
-                Label("Edit", systemImage: "pencil")
-            }
-            Button(role: .destructive) {
-                deleting = row
-            } label: {
-                Label("Delete", systemImage: "trash")
-            }
+            budgetActions(row, currency: currency)
         }
     }
 
-    private func unbudgetedRow(_ item: BudgetsPage.Unbudgeted, currency: String) -> some View {
+    @ViewBuilder
+    private func budgetActions(_ row: BudgetsPage.Row, currency: String) -> some View {
+        Button {
+            editor = BudgetsEditor(row: row, currency: currency)
+        } label: {
+            Label("Edit", systemImage: "pencil")
+        }
+        Button(role: .destructive) {
+            deleting = row
+        } label: {
+            Label("Delete", systemImage: "trash")
+        }
+    }
+
+    private func unbudgetedRow(_ item: BudgetsPage.Unbudgeted, currency: String, month: String) -> some View {
         let color = Color(hex: item.color) ?? Color.secondary
         let name = BudgetsLogic.rowName(category: item.categoryName, parent: item.parentName)
-        return HStack {
-            Circle().fill(color).frame(width: 10, height: 10)
-            Text(name).lineLimit(1)
-            Spacer(minLength: 8)
-            AmountText(item.spent, currency)
+        let query = BudgetsLogic.paymentsQuery(item, currency: currency, month: month)
+        return NavigationLink(value: query.map { Route.paymentsFiltered($0) }) {
+            HStack {
+                Circle().fill(color).frame(width: 10, height: 10)
+                Text(name).lineLimit(1)
+                Spacer(minLength: 8)
+                AmountText(item.spent, currency)
+            }
         }
     }
 

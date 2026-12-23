@@ -125,6 +125,8 @@ private struct RemindersSection: View {
                         ForEach([7, 14, 30, 60], id: \.self) { Text("\($0)").tag($0) }
                     }
                 }
+                Toggle("An account runs low within 30 days", isOn: binding(\.lowBalance))
+                Toggle("Pillar 3a still has room in December", isOn: binding(\.pillar3a))
             }
         } header: {
             Text("Reminders")

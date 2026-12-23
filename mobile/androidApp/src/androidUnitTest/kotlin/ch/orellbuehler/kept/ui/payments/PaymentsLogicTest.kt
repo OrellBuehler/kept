@@ -1,7 +1,9 @@
 package ch.orellbuehler.kept.ui.payments
 
+import ch.orellbuehler.kept.R
 import ch.orellbuehler.kept.model.PaymentsCategory
 import ch.orellbuehler.kept.model.PaymentsTx
+import ch.orellbuehler.kept.ui.nav.Routes
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -9,6 +11,14 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class PaymentsLogicTest {
+    @Test
+    fun anUpcomingRecurringPaymentIsNamedAndLeadsToTheRecurringOnes() {
+        assertEquals(R.string.payments_source_recurring, upcomingSourceLabel("recurring"))
+        assertEquals(Routes.RECURRING, upcomingRoute("recurring", "series-1"))
+        assertEquals(Routes.bill("b1"), upcomingRoute("bill", "b1"))
+        assertNull(upcomingRoute("planned", "p1"))
+    }
+
     @Test
     fun theDefaultQueryAsksForNewestFirstAndNothingElse() {
         val query = PaymentsQuery()
@@ -118,5 +128,79 @@ class PaymentsLogicTest {
         assertEquals(listOf("a"), emptyList<String>().toggled("a"))
         assertEquals(listOf("a", "b"), listOf("a").toggled("b"))
         assertEquals(listOf("b"), listOf("a", "b").toggled("a"))
+    }
+
+    @Test
+    fun sendsOneFieldPerPickedPayment() {
+        assertEquals(
+            listOf("transactionId" to "a", "transactionId" to "b", "categoryId" to "c1"),
+            categorizeFields(listOf("a", "b"), "c1"),
+        )
+        assertEquals(listOf("transactionId" to "a", "categoryId" to ""), categorizeFields(listOf("a"), null))
+    }
+
+    @Test
+    fun readsHowManyPaymentsGotTheCategory() {
+        assertEquals(2, categorizedCount("""{"success":true,"action":"categorize","categorized":2}"""))
+        assertNull(categorizedCount("not json"))
+    }
+
+    /** What the list asks for after a row was tapped, without the default sort. */
+    private fun linked(route: String?) = linkedQuery(route!!.removePrefix("payments/filtered/")).toParams() - "sort" - "order"
+
+    @Test
+    fun aSpendingOrBudgetRowLeadsToItsCategoryInOneCurrencyWithoutOwnTransfers() {
+        assertEquals(
+            mapOf("category" to "c1", "currency" to "CHF", "transfers" to "false", "from" to "2026-02-01", "to" to "2026-02-28"),
+            linked(monthCategoryRoute("c1", "CHF", "2026-02")),
+        )
+        assertNull(monthCategoryRoute("c1", "CHF", ""))
+    }
+
+    @Test
+    fun theDashboardsUncategorizedLineLeadsToTheMoneyOutOfTheMonth() {
+        assertEquals(
+            mapOf("uncategorized" to "true", "direction" to "out", "from" to "2026-02-01", "to" to "2026-02-28"),
+            linked(monthUncategorizedRoute("2026-02")),
+        )
+        assertNull(monthUncategorizedRoute(""))
+    }
+
+    @Test
+    fun pagingSortingSearchingAndExportingKeepTheLinksFilters() {
+        val link = PaymentsQuery(category = "c1", currency = "CHF", direct = true, transfers = false)
+        val kept = mapOf("category" to "c1", "currency" to "CHF", "direct" to "true", "transfers" to "false")
+        listOf(link.copy(page = 2), link.sortedBy(PaymentsSort.AMOUNT), link.copy(q = "shop")).forEach {
+            assertEquals(kept, it.toParams().filterKeys { key -> key in kept })
+        }
+        assertEquals(4, link.filterCount)
+        assertEquals(PaymentsQuery(), link.cleared())
+    }
+
+    @Test
+    fun anotherCategoryDropsWithoutSubcategoriesButKeepsTheOtherFilters() {
+        val link = PaymentsQuery(category = "c1", currency = "CHF", direct = true, transfers = false)
+        assertEquals(link, link.withCategoryChoice("c1"))
+        listOf("c2", "", UNCATEGORIZED).forEach {
+            val other = link.withCategoryChoice(it)
+            assertFalse(other.direct)
+            assertEquals("CHF", other.currency)
+            assertFalse(other.transfers)
+        }
+        assertNull(PaymentsQuery(direct = true).toParams()["direct"])
+    }
+
+    @Test
+    fun theTotalsSayWhatHappensToOwnTransfers() {
+        assertEquals(R.string.payments_totals_note, totalsNote(PaymentsQuery()))
+        assertEquals(R.string.payments_totals_note_no_transfers, totalsNote(PaymentsQuery(transfers = false)))
+        assertEquals(R.string.payments_totals_note_uncategorized, totalsNote(PaymentsQuery(uncategorized = true)))
+    }
+
+    @Test
+    fun aMonthRunsFromItsFirstToItsLastDay() {
+        assertEquals("2028-02-01" to "2028-02-29", monthRange("2028-02"))
+        assertEquals("2026-12-01" to "2026-12-31", monthRange("2026-12"))
+        assertNull(monthRange(""))
     }
 }

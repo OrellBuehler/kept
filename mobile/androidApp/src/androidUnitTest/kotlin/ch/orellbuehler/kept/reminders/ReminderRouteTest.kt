@@ -1,0 +1,17 @@
+package ch.orellbuehler.kept.reminders
+
+import ch.orellbuehler.kept.ui.nav.Routes
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+class ReminderRouteTest {
+    @Test
+    fun aTapOnABalanceOrPillarNoticeOpensItsScreen() {
+        assertEquals(Routes.FORECAST, reminderRoute("low-balance"))
+        assertEquals(Routes.PILLAR_3A, reminderRoute("pillar3a"))
+        assertNull(reminderRoute("bill-due"))
+        assertNull(reminderRoute("settings/security"))
+        assertNull(reminderRoute(null))
+    }
+}

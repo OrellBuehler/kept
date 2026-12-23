@@ -21,6 +21,7 @@
     <string name="payments_collapse">Hide upcoming payments</string>
     <string name="payments_source_bill">Bill</string>
     <string name="payments_source_planned">Planned</string>
+    <string name="payments_source_recurring">Recurring</string>
     <string name="payments_no_account">No account</string>
     <plurals name="payments_total_count">
         <item quantity="one">%1$s · %2$d payment</item>
@@ -29,6 +30,10 @@
     <string name="payments_money_in">Money in</string>
     <string name="payments_money_out">Money out</string>
     <string name="payments_totals_note">Transfers between your accounts count on both sides.</string>
+    <string name="payments_totals_note_no_transfers">Transfers between your accounts are left out.</string>
+    <string name="payments_totals_note_uncategorized">Transfers between your accounts need no category and are left out.</string>
+    <string name="payments_chip_direct">Without subcategories</string>
+    <string name="payments_chip_no_transfers">Without own transfers</string>
     <string name="payments_no_description">No description</string>
     <string name="payments_empty_title">No payments yet</string>
     <string name="payments_empty_text">Import a statement or add transactions to an account and they show up here.</string>
@@ -63,4 +68,18 @@
     <string name="payments_page_of">Page %1$d of %2$d</string>
     <string name="payments_not_found">This payment is not in the account\'s list.</string>
     <string name="payments_open_account">Open account</string>
+    <string name="payments_export_csv">Export CSV</string>
+    <string name="payments_selected">%1$d selected</string>
+    <string name="payments_select">Select</string>
+    <string name="payments_select_all">Select all</string>
+    <string name="payments_category">Category</string>
+    <string name="payments_no_category">No category</string>
+    <plurals name="payments_categorized">
+        <item quantity="one">%1$d payment categorized</item>
+        <item quantity="other">%1$d payments categorized</item>
+    </plurals>
+    <plurals name="payments_category_cleared">
+        <item quantity="one">%1$d payment left without a category</item>
+        <item quantity="other">%1$d payments left without a category</item>
+    </plurals>
 </resources>

@@ -51,6 +51,7 @@ import ch.orellbuehler.kept.ui.imports.ImportScreen
 import ch.orellbuehler.kept.ui.investments.InvestmentsScreen
 import ch.orellbuehler.kept.ui.more.MoreScreen
 import ch.orellbuehler.kept.ui.payments.PaymentsScreen
+import ch.orellbuehler.kept.ui.payments.linkedQuery
 import ch.orellbuehler.kept.ui.pillar3a.Pillar3aScreen
 import ch.orellbuehler.kept.ui.recurring.RecurringScreen
 import ch.orellbuehler.kept.ui.reports.ReportsScreen
@@ -96,6 +97,12 @@ fun MainScreen(app: AppViewModel) {
             nav.open(Routes.bill(it))
             app.billOpened()
         }
+    }
+
+    // The new-bill screen takes it from there.
+    val shared by app.shared.collectAsStateWithLifecycle()
+    LaunchedEffect(shared) {
+        if (shared != null) nav.open(Routes.BILL_NEW)
     }
 
     val pendingPath by app.pendingPath.collectAsStateWithLifecycle()
@@ -156,12 +163,15 @@ private fun NavGraphBuilder.destinations(
     composable(Routes.ACCOUNT) { AccountScreen(arg(it, "id"), nav) }
     composable(Routes.ACCOUNT_IMPORTS) { AccountImportsScreen(arg(it, "id"), nav) }
     composable(Routes.BILLS) { BillsScreen(nav) }
-    composable(Routes.BILL_NEW) { BillNewScreen(nav) }
+    composable(Routes.BILL_NEW) { BillNewScreen(nav, app = app) }
     composable(Routes.BILL_NEW_FROM_DOCUMENT) { BillNewScreen(nav, arg(it, "document")) }
     composable(Routes.BILL) { BillScreen(arg(it, "id"), nav) }
     composable(Routes.BUDGETS) { BudgetsScreen(nav) }
     composable(Routes.MORE) { MoreScreen(nav) }
     composable(Routes.PAYMENTS) { PaymentsScreen(nav) }
+    composable(Routes.PAYMENTS_FILTERED) {
+        PaymentsScreen(nav, linkedQuery(arg(it, "filter")))
+    }
     composable(Routes.FORECAST) { ForecastScreen(nav) }
     composable(Routes.RECURRING) { RecurringScreen(nav) }
     composable(Routes.REVIEW) { ReviewScreen(nav) }

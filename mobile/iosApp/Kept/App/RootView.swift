@@ -4,16 +4,20 @@ struct RootView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        switch model.status {
-        case nil:
-            Color.clear
-        case .noServer:
-            ServerView()
-        case let .signedOut(serverURL, expired):
-            LoginView(serverURL: serverURL, expired: expired)
-        case .signedIn:
-            MainView()
+        @Bindable var model = model
+        Group {
+            switch model.status {
+            case nil:
+                Color.clear
+            case .noServer:
+                ServerView()
+            case let .signedOut(serverURL, expired):
+                LoginView(serverURL: serverURL, expired: expired)
+            case .signedIn:
+                MainView()
+            }
         }
+        .messageAlert($model.shareProblem)
     }
 }
 
@@ -61,7 +65,9 @@ struct MainView: View {
         case let .bill(id): BillView(id: id)
         case .billNew: BillNewView()
         case let .billFromDocument(id): BillNewView(documentId: id)
+        case let .billShared(id): BillNewView(shared: id).id(id)
         case .payments: PaymentsView()
+        case let .paymentsFiltered(query): PaymentsView(query: query)
         case .forecast: ForecastView()
         case .recurring: RecurringView()
         case .review: ReviewView()

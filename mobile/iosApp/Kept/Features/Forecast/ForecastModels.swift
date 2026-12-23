@@ -8,6 +8,8 @@ struct ForecastPage: Decodable, Sendable {
     let forecast: Forecast
     let planned: [Planned]
     let settings: [Setting]
+    /// Detected recurring payments the forecast does not count yet; nil from older servers.
+    let suggestedRecurring: Int?
 
     struct Forecast: Decodable, Sendable {
         let from: String
@@ -51,7 +53,7 @@ struct ForecastPage: Decodable, Sendable {
         let amount: Int64
         let currency: String
         let accountId: String?
-        /// "bill", "planned", ... (what produced the item).
+        /// "bill", "planned" or "recurring" (what produced the item).
         let source: String
         let label: String
         let ref: String?
@@ -98,6 +100,13 @@ enum ForecastLogic {
         case "recurring": return "Recurring"
         default: return source
         }
+    }
+
+    /// What to say about detected recurring payments that are not counted; nil when there are none.
+    nonisolated static func suggestedText(_ count: Int) -> String? {
+        if count <= 0 { return nil }
+        if count == 1 { return "1 detected recurring payment is not counted." }
+        return "\(count) detected recurring payments are not counted."
     }
 
     /// The items still counted first, the past ones below; each group keeps the server's order.

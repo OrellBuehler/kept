@@ -3,7 +3,11 @@ package ch.orellbuehler.kept
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.HttpTimeoutConfig
+import io.ktor.client.plugins.timeout
+import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.header
+import io.ktor.client.request.prepareRequest
 import io.ktor.client.request.request
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
@@ -13,6 +17,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.URLBuilder
+import io.ktor.http.Url
 import io.ktor.http.appendPathSegments
 import io.ktor.http.contentType
 import kotlinx.coroutines.CancellationException
@@ -54,18 +59,10 @@ internal class Transport(
         token: String? = null,
         jsonBody: String? = null,
     ): HttpResponse {
-        val url =
-            URLBuilder(baseUrl)
-                .apply {
-                    appendPathSegments(API_PREFIX.split("/") + path.split("/").filter { it.isNotEmpty() })
-                    query.forEach { (key, value) -> parameters.append(key, value) }
-                }.build()
+        val url = url(baseUrl, path, query)
         try {
             return client.request(url) {
-                this.method = method
-                header(HttpHeaders.Accept, "application/json")
-                header(HttpHeaders.UserAgent, userAgent)
-                if (token != null) header(HttpHeaders.Authorization, "Bearer $token")
+                describe(method, token)
                 if (jsonBody != null) {
                     contentType(ContentType.Application.Json)
                     setBody(jsonBody)
@@ -76,6 +73,57 @@ internal class Transport(
         } catch (e: Exception) {
             throw KeptException(KeptErrorKind.NETWORK, "The server could not be reached.")
         }
+    }
+
+    /** A GET whose body is not held in memory: [read] gets the response while it arrives. Throws as [send] does. */
+    suspend fun <T> stream(
+        baseUrl: String,
+        path: String,
+        query: Map<String, String>,
+        token: String,
+        read: suspend (HttpResponse) -> T,
+    ): T {
+        val url = url(baseUrl, path, query)
+        var answered = false
+        try {
+            return client
+                .prepareRequest(url) {
+                    describe(HttpMethod.Get, token)
+                    // A large file takes longer than any fixed limit; the socket timeout still ends a stalled transfer.
+                    timeout { requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS }
+                }.execute { response ->
+                    answered = true
+                    read(response)
+                }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: KeptException) {
+            throw e
+        } catch (e: Exception) {
+            val message = if (answered) "The connection was interrupted." else "The server could not be reached."
+            throw KeptException(KeptErrorKind.NETWORK, message)
+        }
+    }
+
+    private fun url(
+        baseUrl: String,
+        path: String,
+        query: Map<String, String>,
+    ): Url =
+        URLBuilder(baseUrl)
+            .apply {
+                appendPathSegments(API_PREFIX.split("/") + path.split("/").filter { it.isNotEmpty() })
+                query.forEach { (key, value) -> parameters.append(key, value) }
+            }.build()
+
+    private fun HttpRequestBuilder.describe(
+        method: HttpMethod,
+        token: String?,
+    ) {
+        this.method = method
+        header(HttpHeaders.Accept, "application/json")
+        header(HttpHeaders.UserAgent, userAgent)
+        if (token != null) header(HttpHeaders.Authorization, "Bearer $token")
     }
 
     suspend fun text(response: HttpResponse): String =

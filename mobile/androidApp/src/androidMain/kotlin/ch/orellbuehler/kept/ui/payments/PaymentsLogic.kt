@@ -1,7 +1,15 @@
 package ch.orellbuehler.kept.ui.payments
 
+import androidx.annotation.StringRes
+import ch.orellbuehler.kept.R
+import ch.orellbuehler.kept.model.ApiJson
+import ch.orellbuehler.kept.model.PaymentsCategorized
 import ch.orellbuehler.kept.model.PaymentsCategory
 import ch.orellbuehler.kept.model.PaymentsTx
+import ch.orellbuehler.kept.ui.nav.Routes
+import kotlinx.serialization.SerializationException
+import java.time.YearMonth
+import java.time.format.DateTimeParseException
 
 /** The sorts the server offers, with the direction each starts in (names A to Z, dates and amounts newest and largest first). */
 enum class PaymentsSort(
@@ -30,6 +38,12 @@ data class PaymentsQuery(
     val max: String = "",
     /** "all", "in" or "out". */
     val direction: String = "all",
+    /** A currency code, or empty for any. */
+    val currency: String = "",
+    /** The category without its subcategories; only with [category]. */
+    val direct: Boolean = false,
+    /** False leaves out transfers between own accounts. */
+    val transfers: Boolean = true,
     val sort: PaymentsSort = PaymentsSort.DATE,
     val descending: Boolean = true,
     val page: Int = 1,
@@ -46,6 +60,9 @@ data class PaymentsQuery(
                 min.isNotBlank(),
                 max.isNotBlank(),
                 direction != "all",
+                currency.isNotBlank(),
+                direct,
+                !transfers,
             ).count { it }
 
     val hasFilters: Boolean get() = filterCount > 0
@@ -62,6 +79,7 @@ data class PaymentsQuery(
             if (accountIds.isNotEmpty()) put("account", accountIds.joinToString(","))
             if (category.isNotBlank()) {
                 put("category", category.trim())
+                if (direct) put("direct", "true")
             } else if (uncategorized) {
                 put("uncategorized", "true")
             }
@@ -71,6 +89,8 @@ data class PaymentsQuery(
             if (min.isNotBlank()) put("min", min.trim())
             if (max.isNotBlank()) put("max", max.trim())
             if (direction != "all") put("direction", direction)
+            if (currency.isNotBlank()) put("currency", currency)
+            if (!transfers) put("transfers", "false")
             put("sort", sort.param)
             put("order", if (descending) "desc" else "asc")
             if (page > 1) put("page", page.toString())
@@ -80,8 +100,22 @@ data class PaymentsQuery(
 /** The value the category dropdown shows for the query: an id, [UNCATEGORIZED], or empty for any. */
 fun categoryChoice(query: PaymentsQuery): String = if (query.uncategorized && query.category.isBlank()) UNCATEGORIZED else query.category
 
+/** "Without subcategories" goes with the category it was asked for, so another choice drops it. */
 fun PaymentsQuery.withCategoryChoice(value: String): PaymentsQuery =
-    if (value == UNCATEGORIZED) copy(category = "", uncategorized = true) else copy(category = value, uncategorized = false)
+    if (value == UNCATEGORIZED) {
+        copy(category = "", uncategorized = true, direct = false)
+    } else {
+        copy(category = value, uncategorized = false, direct = direct && value == category)
+    }
+
+/** What the totals say about transfers between own accounts, which depends on the filters. */
+@StringRes
+fun totalsNote(query: PaymentsQuery): Int =
+    when {
+        query.uncategorized -> R.string.payments_totals_note_uncategorized
+        query.transfers -> R.string.payments_totals_note
+        else -> R.string.payments_totals_note_no_transfers
+    }
 
 /** Counterparty, else description: what a row is called. Null when there is neither. */
 fun paymentTitle(tx: PaymentsTx): String? = tx.counterpartyName?.takeIf { it.isNotBlank() } ?: tx.description?.takeIf { it.isNotBlank() }
@@ -111,3 +145,103 @@ fun categoryLabel(
 
 /** Adds the account to the selection or removes it. */
 fun List<String>.toggled(id: String): List<String> = if (id in this) this - id else this + id
+
+/** Where a tap on an upcoming payment leads: its bill, or the recurring payments. */
+fun upcomingRoute(
+    source: String,
+    ref: String?,
+): String? =
+    when (source) {
+        "bill" -> ref?.let { Routes.bill(it) }
+        "recurring" -> Routes.RECURRING
+        else -> null
+    }
+
+@StringRes
+fun upcomingSourceLabel(source: String): Int =
+    when (source) {
+        "bill" -> R.string.payments_source_bill
+        "recurring" -> R.string.payments_source_recurring
+        else -> R.string.payments_source_planned
+    }
+
+/** The fields of `categorize`: `transactionId` once per payment; an empty `categoryId` clears their category. */
+fun categorizeFields(
+    ids: List<String>,
+    categoryId: String?,
+): List<Pair<String, String>> = ids.map { "transactionId" to it } + ("categoryId" to categoryId.orEmpty())
+
+/** How many payments `categorize` changed; null when the answer cannot be read. */
+fun categorizedCount(json: String): Int? =
+    try {
+        ApiJson.decodeFromString<PaymentsCategorized>(json).categorized
+    } catch (e: SerializationException) {
+        // The categories are saved either way; there is just no count to show.
+        null
+    }
+
+/** The route to the list behind a figure of another screen, with the query of the web's link. */
+fun paymentsRoute(
+    /** Null for the payments without a category. */
+    category: String?,
+    /** Null where the figure spans currencies. */
+    currency: String?,
+    from: String,
+    to: String,
+    direction: String? = null,
+    /** Only the category itself, for a figure without its subcategories. */
+    direct: Boolean = false,
+): String {
+    val params =
+        buildList {
+            if (category == null) {
+                // This list leaves transfers out already.
+                add("uncategorized=true")
+            } else {
+                add("category=$category")
+                add("transfers=false")
+            }
+            if (direct) add("direct=true")
+            if (currency != null) add("currency=$currency")
+            if (direction != null) add("direction=$direction")
+            add("from=$from")
+            add("to=$to")
+        }
+    return Routes.paymentsFiltered(params.joinToString("&"))
+}
+
+/** The query a [paymentsRoute] carries, as the list asks for it. */
+fun linkedQuery(filter: String): PaymentsQuery {
+    val params = filter.split('&').associate { it.substringBefore('=') to it.substringAfter('=') }
+    return PaymentsQuery(
+        category = params["category"].orEmpty(),
+        uncategorized = params["uncategorized"] == "true",
+        from = params["from"].orEmpty(),
+        to = params["to"].orEmpty(),
+        direction = params["direction"] ?: "all",
+        currency = params["currency"].orEmpty(),
+        direct = params["direct"] == "true",
+        transfers = params["transfers"] != "false",
+    )
+}
+
+/** A category's figure for a month, on the dashboard and in Budgets; null when [month] is none. */
+fun monthCategoryRoute(
+    category: String?,
+    currency: String,
+    month: String,
+    direct: Boolean = false,
+): String? = monthRange(month)?.let { (from, to) -> paymentsRoute(category, currency, from, to, direct = direct) }
+
+/** The dashboard's payments without a category, which count money out in any currency. */
+fun monthUncategorizedRoute(month: String): String? =
+    monthRange(month)?.let { (from, to) -> paymentsRoute(null, null, from, to, direction = "out") }
+
+/** The first and last day of a "YYYY-MM" month; null when it is not one. */
+fun monthRange(month: String): Pair<String, String>? =
+    try {
+        YearMonth.parse(month).let { it.atDay(1).toString() to it.atEndOfMonth().toString() }
+    } catch (e: DateTimeParseException) {
+        // The row then just leads nowhere.
+        null
+    }

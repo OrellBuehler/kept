@@ -65,6 +65,7 @@ internal fun PaymentSheet(
 
     fun close() {
         vm.clearCandidates()
+        vm.clearCategoryRule()
         onDismiss(changed || busy)
     }
 

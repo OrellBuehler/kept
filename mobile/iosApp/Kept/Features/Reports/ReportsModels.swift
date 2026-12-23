@@ -66,6 +66,12 @@ enum ReportsLogic {
         return (0..<8).map { year - $0 }
     }
 
+    /// The years a year-end folder can be made for, newest first.
+    nonisolated static func folderYears(today: String) -> [Int] {
+        let year = Int(today.prefix(4)) ?? 2026
+        return (0 ..< 10).map { year - $0 }
+    }
+
     /// A file name safe to write into the temporary directory.
     nonisolated static func safeFileName(_ name: String?, kind: String) -> String {
         let fallback = "kept-" + kind + ".pdf"

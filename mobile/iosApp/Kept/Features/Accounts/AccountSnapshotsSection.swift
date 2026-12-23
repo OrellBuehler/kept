@@ -77,6 +77,13 @@ struct AccountSnapshotSheet: View {
     @State private var amount = ""
     @State private var note = ""
 
+    private var isLoan: Bool { AccountsLogic.isLoan(account.type) }
+
+    private var hint: String {
+        if isLoan { return "What you owed at the end of the chosen day." }
+        return "The balance at the end of the chosen day. Use a minus sign for a negative balance."
+    }
+
     var body: some View {
         FormSheet("Add balance snapshot", busy: store.busy, error: store.formErrors["form"], submitLabel: "Add") {
             await save()
@@ -84,12 +91,12 @@ struct AccountSnapshotSheet: View {
             Section {
                 DateField("Date", value: $date)
                 FieldError(store.formErrors["date"])
-                AmountField("Balance", text: $amount, currency: account.currency)
+                AmountField(isLoan ? "Amount owed" : "Balance", text: $amount, currency: account.currency)
                 FieldError(store.formErrors["amount"])
                 TextField("Note (optional)", text: $note)
                 FieldError(store.formErrors["note"])
             } footer: {
-                Text("The balance at the end of the chosen day. Use a minus sign for a negative balance.")
+                Text(hint)
             }
         }
     }

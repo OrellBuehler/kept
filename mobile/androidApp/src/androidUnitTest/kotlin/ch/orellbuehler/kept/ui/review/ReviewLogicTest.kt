@@ -1,10 +1,13 @@
 package ch.orellbuehler.kept.ui.review
 
+import ch.orellbuehler.kept.model.ReviewChange
+import ch.orellbuehler.kept.model.ReviewFlowNode
 import ch.orellbuehler.kept.model.ReviewMonth
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ReviewLogicTest {
@@ -45,5 +48,39 @@ class ReviewLogicTest {
         assertEquals(1f, share(200, 100))
         assertEquals(0f, share(5, 0))
         assertEquals(0f, share(-5, 100))
+    }
+
+    @Test
+    fun aCategoryOfTheMoneyFlowLeadsToItsPayments() {
+        fun route(
+            id: String,
+            kind: String,
+            moneyIn: Boolean,
+        ) = nodeRoute(ReviewFlowNode(id = id, kind = kind), moneyIn, "CHF", "2026-01-01", "2026-11-22")
+
+        val period = "&from=2026-01-01&to=2026-11-22"
+        val category = "&transfers=false&currency=CHF$period"
+        assertEquals("payments/filtered/category=c1$category", route("expense:c1", "expense", false))
+        assertEquals("payments/filtered/category=c2$category", route("income:c2", "income", true))
+        val none = "payments/filtered/uncategorized=true&currency=CHF&direction="
+        assertEquals("${none}out$period", route("expense:uncategorized", "uncategorized", false))
+        assertEquals("${none}in$period", route("income:uncategorized", "uncategorized", true))
+        assertNull(route("saved", "saved", false))
+        assertNull(route("expense:other", "other", false))
+    }
+
+    @Test
+    fun aBigChangeLeadsToTheReviewedPartOfTheYear() {
+        fun route(change: ReviewChange) = changeRoute(change, "CHF", "2026-01-01", "2026-11-22")
+
+        val period = "&from=2026-01-01&to=2026-11-22"
+        assertEquals(
+            "payments/filtered/category=c1&transfers=false&currency=CHF$period",
+            route(ReviewChange(categoryId = "c1", amount = 1)),
+        )
+        val none = "payments/filtered/uncategorized=true&currency=CHF&direction="
+        assertEquals("${none}in$period", route(ReviewChange(side = "income", amount = 1)))
+        assertEquals("${none}out$period", route(ReviewChange(amount = 1)))
+        assertNull(route(ReviewChange(categoryId = "c1", amount = 0, previous = 1)))
     }
 }

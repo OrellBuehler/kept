@@ -1,12 +1,14 @@
 package ch.orellbuehler.kept.ui
 
 import android.util.Log
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ch.orellbuehler.kept.KeptException
 import ch.orellbuehler.kept.KeptSdk
 import ch.orellbuehler.kept.SessionInfo
 import ch.orellbuehler.kept.SessionState
+import ch.orellbuehler.kept.ui.bills.SharedDocument
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,6 +17,7 @@ import kotlinx.coroutines.launch
 /** App-wide state: who is signed in ([KeptSdk.state]), their session details, and where a notification wants to go. */
 class AppViewModel(
     private val sdk: KeptSdk,
+    private val saved: SavedStateHandle,
 ) : ViewModel() {
     val state: StateFlow<SessionState> = sdk.state
 
@@ -60,6 +63,23 @@ class AppViewModel(
         mutablePendingBill.value = id
     }
 
+    /**
+     * What another app shared, until the new-bill screen takes it. Kept in the saved state: signing in first may take
+     * long enough for the system to end the app.
+     */
+    val shared: StateFlow<String?> = saved.getStateFlow(KEY_SHARED, null)
+
+    fun share(document: SharedDocument) {
+        saved[KEY_SHARED] = document.encode()
+    }
+
+    /** Hands the shared document over, once. */
+    fun takeShared(): SharedDocument? {
+        val value = shared.value ?: return null
+        saved[KEY_SHARED] = null
+        return SharedDocument.decode(value)
+    }
+
     fun browserReturned(address: String) {
         mutableBrowserReturn.value = address
     }
@@ -74,8 +94,12 @@ class AppViewModel(
 
     private val mutablePendingPath = MutableStateFlow<String?>(null)
 
-    /** A web path to open as soon as the main screen is up (store screenshots, debug builds). */
+    /** A web path to open as soon as the main screen is up (a reminder; store screenshots in debug builds). */
     val pendingPath: StateFlow<String?> = mutablePendingPath.asStateFlow()
+
+    fun openPath(path: String) {
+        mutablePendingPath.value = path
+    }
 
     fun pathOpened() {
         mutablePendingPath.value = null
@@ -106,5 +130,9 @@ class AppViewModel(
 
     fun logout() {
         viewModelScope.launch { sdk.logout() }
+    }
+
+    private companion object {
+        const val KEY_SHARED = "shared"
     }
 }

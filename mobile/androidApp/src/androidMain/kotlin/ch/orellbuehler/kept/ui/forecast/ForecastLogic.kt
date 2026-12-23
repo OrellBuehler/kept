@@ -1,11 +1,23 @@
 package ch.orellbuehler.kept.ui.forecast
 
+import androidx.annotation.StringRes
 import ch.orellbuehler.kept.FormBody
+import ch.orellbuehler.kept.R
 import ch.orellbuehler.kept.model.ForecastAccount
 import ch.orellbuehler.kept.model.ForecastPlanned
 import ch.orellbuehler.kept.model.ForecastPoint
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
+
+/** What an upcoming amount comes from; null for a source this app does not know. */
+@StringRes
+fun sourceLabelRes(source: String): Int? =
+    when (source) {
+        "bill" -> R.string.forecast_source_bill
+        "planned" -> R.string.forecast_source_planned
+        "recurring" -> R.string.forecast_source_recurring
+        else -> null
+    }
 
 /**
  * The balances of [points] for every calendar day from the first to the last point, the balance

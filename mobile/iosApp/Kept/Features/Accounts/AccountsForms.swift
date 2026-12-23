@@ -169,8 +169,8 @@ struct AccountFormSheet<Page: Decodable & Sendable>: View {
         _depositIban = State(initialValue: account?.depositIban ?? "")
         _websiteUrl = State(initialValue: account?.websiteUrl ?? "")
         var opening = ""
-        if let account, account.openingBalance != 0 {
-            opening = Formats.amountInput(account.openingBalance, account.currency)
+        if let account {
+            opening = AccountsLogic.openingInput(account.openingBalance, currency: account.currency, type: account.type)
         }
         _openingBalance = State(initialValue: opening)
         _openingDate = State(initialValue: account?.openingDate ?? "")
@@ -190,6 +190,7 @@ struct AccountFormSheet<Page: Decodable & Sendable>: View {
     }
 
     private var is3a: Bool { type == "pillar_3a" }
+    private var isLoan: Bool { AccountsLogic.isLoan(type) }
     private var hasNotice: Bool { AccountsLogic.hasNotice(type) }
     private var showFill: Bool { !is3a && !hasPortfolios }
     private var showTradesCash: Bool { type == "investment" || hasTrades }
@@ -197,6 +198,16 @@ struct AccountFormSheet<Page: Decodable & Sendable>: View {
     private var turningOff: Bool {
         guard let account else { return false }
         return account.fillFromTransfers && !fillOn && mirrorCount != 0
+    }
+    private var openingHint: String {
+        if isLoan {
+            if let account, account.openingBalance > 0 {
+                return "This amount counts as money you have. Type it with a minus sign to count it as owed."
+            }
+            return "Optional. What you owed on that date."
+        }
+        if type == "property" { return "Optional. What the property was worth on that date." }
+        return "Negative for debt, e.g. -120.50. The balance applies from the opening date."
     }
 
     var body: some View {
@@ -216,6 +227,14 @@ struct AccountFormSheet<Page: Decodable & Sendable>: View {
             websiteSection
             if hasNotice { noticeSection }
             if showFill || showTradesCash { statementsSection }
+        }
+        .onChange(of: type) { old, new in
+            // A debt's balance has no sign in the field: rewrite it unless the user has changed it.
+            guard let account else { return }
+            let before = AccountsLogic.openingInput(account.openingBalance, currency: account.currency, type: old)
+            if openingBalance == before {
+                openingBalance = AccountsLogic.openingInput(account.openingBalance, currency: account.currency, type: new)
+            }
         }
         .confirmationDialog("Stop filling this account?", isPresented: $confirmOff, titleVisibility: .visible) {
             Button("Delete mirrors and save", role: .destructive) {
@@ -244,7 +263,7 @@ struct AccountFormSheet<Page: Decodable & Sendable>: View {
             }
             FieldError(store.formErrors["institutionId"])
             Picker("Type", selection: $type) {
-                ForEach(AccountsLogic.accountTypes, id: \.value) { entry in
+                ForEach(AccountsLogic.typeOptions(current: account?.type ?? "current"), id: \.value) { entry in
                     Text(entry.label).tag(entry.value)
                 }
             }
@@ -291,12 +310,12 @@ struct AccountFormSheet<Page: Decodable & Sendable>: View {
                     .autocorrectionDisabled()
                 FieldError(store.formErrors["depositIban"])
             }
-            AmountField("Opening balance", text: $openingBalance, currency: currency.uppercased())
+            AmountField(isLoan ? "Amount owed" : "Opening balance", text: $openingBalance, currency: currency.uppercased())
             FieldError(store.formErrors["openingBalance"])
             DateField("Opening date", value: $openingDate, optional: true)
             FieldError(store.formErrors["openingDate"])
         } footer: {
-            Text("Negative for debt, e.g. -120.50. The balance applies from the opening date.")
+            Text(openingHint)
         }
     }
 

@@ -5,9 +5,13 @@ import io.ktor.client.statement.HttpResponse
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
+import kotlinx.io.files.Path
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -309,9 +313,38 @@ class KeptSdk(
         val response = authorized(HttpMethod.Get, "endpoints/$path", query)
         return Download(
             bytes = transport.bytes(response),
-            contentType = response.headers[HttpHeaders.ContentType]?.substringBefore(';')?.trim() ?: "application/octet-stream",
+            contentType = contentType(response),
             fileName = fileName(response.headers[HttpHeaders.ContentDisposition]),
         )
+    }
+
+    /**
+     * [download] for a file too large to hold in memory: writes it to a new file in [directory] while it arrives.
+     * A transfer that fails or is cancelled leaves no file behind.
+     */
+    @Throws(KeptException::class, CancellationException::class)
+    suspend fun downloadToFile(
+        path: String,
+        query: Map<String, String> = emptyMap(),
+        directory: String,
+    ): DownloadedFile {
+        val (server, token) = credentials()
+        var written: Path? = null
+        try {
+            return withContext(Dispatchers.IO) {
+                transport.stream(server, "endpoints/$path", query, token) { response ->
+                    checkStatus(response, server, token)
+                    val name = safeBaseName(fileName(response.headers[HttpHeaders.ContentDisposition]))
+                    val target = newFile(directory, name ?: FALLBACK_FILE_NAME)
+                    written = target
+                    writeBody(response, target)
+                    DownloadedFile(target.toString(), contentType(response), name)
+                }
+            }
+        } catch (e: Throwable) {
+            written?.let(::discard)
+            throw e
+        }
     }
 
     /** One of the JSON endpoints behind `/endpoints/`; `jsonBody` makes it a POST. Returns the body as text. */
@@ -344,10 +377,26 @@ class KeptSdk(
         jsonBody: String? = null,
         failOnStatus: Boolean = true,
     ): HttpResponse {
+        val (server, token) = credentials()
+        val response = transport.send(method, server, path, query, token, jsonBody)
+        checkStatus(response, server, token, failOnStatus)
+        return response
+    }
+
+    private fun credentials(): Pair<String, String> {
         val server = serverUrl
         val token = secure.get(KEY_TOKEN)
         if (server == null || token == null) throw KeptException(KeptErrorKind.UNAUTHORIZED, "Sign in to continue.", 401)
-        val response = transport.send(method, server, path, query, token, jsonBody)
+        return server to token
+    }
+
+    /** Signs the device out on a 401 and, unless [failOnStatus] is off, throws for any other refusal. */
+    private suspend fun checkStatus(
+        response: HttpResponse,
+        server: String,
+        token: String,
+        failOnStatus: Boolean = true,
+    ) {
         if (response.status.value == 401) {
             val body = transport.text(response)
             // Only the token this request was made with is dropped: a new sign-in may have happened meanwhile.
@@ -358,8 +407,10 @@ class KeptSdk(
             throw errorFor(401, body, null)
         }
         if (failOnStatus && response.status.value !in 200..299) throw failure(response, transport.text(response))
-        return response
     }
+
+    private fun contentType(response: HttpResponse): String =
+        response.headers[HttpHeaders.ContentType]?.substringBefore(';')?.trim() ?: "application/octet-stream"
 
     private suspend fun unauthenticated(
         path: String,

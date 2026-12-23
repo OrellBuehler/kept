@@ -52,6 +52,15 @@ targets:
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
         NSCameraUsageDescription: Kept uses the camera to scan a bill you want to add.
+        # "Share" and "Open with": a PDF or picture starts a new bill (Features/Bills/SharedBill.swift).
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: PDF or image
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - com.adobe.pdf
+              - public.image
+        LSSupportsOpeningDocumentsInPlace: true
         # Reminders: a periodic background refresh asks the server what is due.
         UIBackgroundModes:
           - fetch

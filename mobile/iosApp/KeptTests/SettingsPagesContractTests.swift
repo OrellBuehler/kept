@@ -87,6 +87,8 @@ final class SettingsPagesContractTests: XCTestCase {
         XCTAssertTrue(names.contains("billDueEnabled"))
         XCTAssertFalse(names.contains("billOverdueEnabled"))
         XCTAssertEqual(triggers.fields.first { $0.name == "billDueDays" }?.value, "5")
+        XCTAssertFalse(names.contains("lowBalanceEnabled"))
+        XCTAssertFalse(names.contains("pillar3aEnabled"))
 
         let channel = NotificationSettingsLogic.channelForm(
             kind: "ntfy",
@@ -100,6 +102,39 @@ final class SettingsPagesContractTests: XCTestCase {
         XCTAssertEqual(channel.fields.first { $0.name == "token" }?.value, "")
         XCTAssertNil(channel.fields.first { $0.name == "removeSecret" })
         XCTAssertNil(channel.fields.first { $0.name == "url" })
+    }
+
+    func testLowBalanceAndPillar3aTriggers() throws {
+        let page = try ContractTests.decode(NotificationSettingsPage.self, "settings.notifications")
+        XCTAssertEqual(page.settings.lowBalanceEnabled, false)
+        XCTAssertEqual(page.settings.pillar3aEnabled, false)
+        let form = NotificationSettingsLogic.triggerForm(
+            billDueEnabled: false,
+            billDueDays: "3",
+            billOverdueEnabled: false,
+            budgetEnabled: false,
+            budgetPercent: "100",
+            staleImportEnabled: false,
+            staleImportDays: "14",
+            lowBalanceEnabled: false,
+            pillar3aEnabled: true
+        )
+        XCTAssertEqual(form.fields.first { $0.name == "lowBalanceEnabled" }?.value, "off")
+        XCTAssertEqual(form.fields.first { $0.name == "pillar3aEnabled" }?.value, "on")
+    }
+
+    @MainActor
+    func testReminderPages() {
+        XCTAssertEqual(ReminderScheduler.webPath(kind: "low-balance"), "/forecast")
+        XCTAssertEqual(ReminderScheduler.webPath(kind: "pillar3a"), "/pillar-3a")
+        XCTAssertNil(ReminderScheduler.webPath(kind: "bill-overdue"))
+        XCTAssertNil(ReminderScheduler.webPath(kind: "budget"))
+        let router = Router()
+        router.openFromReminder(webPath: "/pillar-3a")
+        XCTAssertEqual(router.tab, .more)
+        XCTAssertEqual(router.paths[.more], [.pillar3a])
+        XCTAssertFalse(ReminderPreferences().lowBalance)
+        XCTAssertFalse(ReminderPreferences().pillar3a)
     }
 
     func testNotificationsTestAnswer() throws {

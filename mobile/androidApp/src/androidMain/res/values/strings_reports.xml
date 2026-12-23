@@ -36,4 +36,11 @@
     <string name="reports_tax_deductions_text">The deductible items of one tax year.</string>
     <string name="reports_year">Tax year</string>
     <string name="reports_year_invalid">Enter a year between 1900 and 2200.</string>
+    <string name="reports_year_end_title">Year-end folder</string>
+    <string name="reports_year_end_text">Everything for one year\'s tax return.</string>
+    <string name="reports_year_end_year">Year</string>
+    <string name="reports_download_zip">Download ZIP</string>
+    <string name="reports_exporting">Preparing the export…</string>
+    <string name="reports_export_title">Save or share</string>
+    <string name="reports_no_export_target">No app on this device can take the file.</string>
 </resources>

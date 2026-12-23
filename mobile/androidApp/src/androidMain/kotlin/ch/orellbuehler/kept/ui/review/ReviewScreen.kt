@@ -2,6 +2,7 @@ package ch.orellbuehler.kept.ui.review
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -116,7 +117,7 @@ fun ReviewScreen(nav: Navigator) {
                     onAction = { nav.open(Routes.IMPORT) },
                 )
             }
-            review.currencies.forEach { CurrencySection(it, page.year) }
+            review.currencies.forEach { CurrencySection(it, page.year, review.from, review.to, nav::open) }
         }
     }
 }
@@ -146,6 +147,9 @@ private fun YearBar(
 private fun CurrencySection(
     c: ReviewCurrency,
     year: Int,
+    from: String,
+    to: String,
+    onOpen: (String) -> Unit,
 ) {
     val formats = LocalFormats.current
     SectionCard(title = c.currency) {
@@ -177,9 +181,9 @@ private fun CurrencySection(
             }
         }
     }
-    FlowCard(c)
+    FlowCard(c, from, to, onOpen)
     SectionCard(title = stringResource(R.string.review_months_title)) { MonthChart(c) }
-    ChangesCard(c, year)
+    ChangesCard(c, year, from, to, onOpen)
     CounterpartiesCard(c)
     TransactionsCard(stringResource(R.string.review_largest_expenses), c.largestExpenses, c.currency)
     TransactionsCard(stringResource(R.string.review_largest_income), c.largestIncome, c.currency)
@@ -198,13 +202,22 @@ private fun Figure(
 }
 
 @Composable
-private fun FlowCard(c: ReviewCurrency) {
+private fun FlowCard(
+    c: ReviewCurrency,
+    from: String,
+    to: String,
+    onOpen: (String) -> Unit,
+) {
     val incomeTotal = c.sankey.left.sumOf { it.value }
     if (incomeTotal <= 0 && c.sankey.right.isEmpty()) return
     SectionCard(title = stringResource(R.string.review_flow_title), subtitle = stringResource(R.string.review_flow_text)) {
-        FlowGroup(stringResource(R.string.review_flow_income), c.sankey.left, incomeTotal, c.currency)
+        FlowGroup(stringResource(R.string.review_flow_income), c.sankey.left, incomeTotal, c.currency, onOpen) {
+            nodeRoute(it, moneyIn = true, c.currency, from, to)
+        }
         Box(Modifier.height(8.dp))
-        FlowGroup(stringResource(R.string.review_flow_spent), c.sankey.right, incomeTotal, c.currency)
+        FlowGroup(stringResource(R.string.review_flow_spent), c.sankey.right, incomeTotal, c.currency, onOpen) {
+            nodeRoute(it, moneyIn = false, c.currency, from, to)
+        }
     }
 }
 
@@ -214,6 +227,8 @@ private fun FlowGroup(
     nodes: List<ReviewFlowNode>,
     total: Long,
     currency: String,
+    onOpen: (String) -> Unit,
+    route: (ReviewFlowNode) -> String?,
 ) {
     if (nodes.isEmpty()) return
     val charts = MaterialTheme.kept.charts
@@ -224,17 +239,25 @@ private fun FlowGroup(
                 "saved" -> MaterialTheme.kept.positive
                 else -> parseColor(node.color, charts[index % charts.size])
             }
-        Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(10.dp).clip(CircleShape).background(color))
-            Text(
-                node.label,
-                modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
-                maxLines = 1,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            AmountText(node.value, currency, style = MaterialTheme.typography.bodyMedium)
+        val target = route(node)
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .then(if (target != null) Modifier.clickable { onOpen(target) } else Modifier)
+                .padding(top = 10.dp),
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(10.dp).clip(CircleShape).background(color))
+                Text(
+                    node.label,
+                    modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                    maxLines = 1,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                AmountText(node.value, currency, style = MaterialTheme.typography.bodyMedium)
+            }
+            ProgressBar(share(node.value, total), Modifier.padding(top = 4.dp), color = color)
         }
-        ProgressBar(share(node.value, total), Modifier.padding(top = 4.dp), color = color)
     }
 }
 
@@ -295,6 +318,9 @@ private fun Legend(
 private fun ChangesCard(
     c: ReviewCurrency,
     year: Int,
+    from: String,
+    to: String,
+    onOpen: (String) -> Unit,
 ) {
     val formats = LocalFormats.current
     SectionCard(
@@ -313,7 +339,11 @@ private fun ChangesCard(
         }
         c.changes.forEachIndexed { index, change ->
             if (index > 0) RowDivider()
-            ListRow(title = change.name, subtitle = changeLine(change, formats.percent(change.changePct ?: 0.0, 0))) {
+            ListRow(
+                title = change.name,
+                subtitle = changeLine(change, formats.percent(change.changePct ?: 0.0, 0)),
+                onClick = changeRoute(change, c.currency, from, to)?.let { { onOpen(it) } },
+            ) {
                 AmountText(change.change, c.currency)
             }
         }

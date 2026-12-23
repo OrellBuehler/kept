@@ -28,10 +28,22 @@ import ch.orellbuehler.kept.MainActivity
 import ch.orellbuehler.kept.R
 import ch.orellbuehler.kept.ScheduledReminder
 import ch.orellbuehler.kept.ui.common.Formats
+import ch.orellbuehler.kept.ui.nav.Routes
 import kotlinx.coroutines.flow.first
 import java.util.Locale
 import java.util.TimeZone
 import java.util.concurrent.TimeUnit
+
+/**
+ * The screen a tap on a notice of [kind] opens, besides the bill a bill notice names. The activity is exported,
+ * so it takes a kind from its intent and never a path.
+ */
+fun reminderRoute(kind: String?): String? =
+    when (kind) {
+        "low-balance" -> Routes.FORECAST
+        "pillar3a" -> Routes.PILLAR_3A
+        else -> null
+    }
 
 /**
  * Reminders without a push service: a periodic job asks the server what is due, shows what is
@@ -40,6 +52,7 @@ import java.util.concurrent.TimeUnit
  */
 object ReminderScheduler {
     const val EXTRA_BILL_ID = "kept.billId"
+    const val EXTRA_KIND = "kept.kind"
     private const val CHANNEL = "reminders"
     private const val PERIODIC = "kept-reminders"
     private const val NOW = "kept-reminders-now"
@@ -150,12 +163,14 @@ object ReminderScheduler {
         title: String,
         body: String,
         billId: String?,
+        kind: String? = null,
     ): Boolean {
         if (!canNotify(context)) return false
         val intent =
             Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
                 if (billId != null) putExtra(EXTRA_BILL_ID, billId)
+                if (kind != null) putExtra(EXTRA_KIND, kind)
             }
         val pending =
             PendingIntent.getActivity(context, id.hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
@@ -204,7 +219,7 @@ class ReminderSyncWorker(
             } catch (e: KeptException) {
                 return if (e.kind == KeptErrorKind.NETWORK || e.kind == KeptErrorKind.SERVER) Result.retry() else Result.success()
             }
-        plan.now.forEach { ReminderScheduler.post(applicationContext, it.key, it.title, it.body, it.billId) }
+        plan.now.forEach { ReminderScheduler.post(applicationContext, it.key, it.title, it.body, it.billId, it.kind) }
         sdk.reminders.markShown(plan.now.map { it.key })
         ReminderScheduler.schedule(applicationContext, plan.scheduled, plan.due, now)
         return Result.success()

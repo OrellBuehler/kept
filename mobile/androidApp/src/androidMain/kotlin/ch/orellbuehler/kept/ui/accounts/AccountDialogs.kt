@@ -64,7 +64,7 @@ internal fun AccountDialogs(
                 onDismiss = onClose,
             )
         AccountDialog.AddTransaction ->
-            TransactionFormSheet(null, account.currency, busy, errors, onClose) { vm.addTransaction(it) }
+            TransactionFormSheet(null, account.currency, busy, errors, onClose, page.categories) { vm.addTransaction(it) }
         is AccountDialog.EditTransaction ->
             TransactionFormSheet(dialog.tx, account.currency, busy, errors, onClose) { vm.updateTransaction(dialog.tx, it) }
         is AccountDialog.DeleteTransaction -> {
@@ -91,7 +91,8 @@ internal fun AccountDialogs(
                 },
                 currency = account.currency,
             )
-        AccountDialog.AddSnapshot -> SnapshotFormSheet(account.currency, busy, errors, onClose) { vm.addSnapshot(it) }
+        AccountDialog.AddSnapshot ->
+            SnapshotFormSheet(account.currency, busy, errors, onClose, account.type in LOAN_ACCOUNT_TYPES) { vm.addSnapshot(it) }
         is AccountDialog.DeleteSnapshot ->
             ConfirmDialog(
                 title = stringResource(R.string.accounts_delete_snapshot_title),

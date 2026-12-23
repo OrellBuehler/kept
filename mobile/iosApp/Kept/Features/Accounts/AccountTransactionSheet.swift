@@ -12,6 +12,9 @@ struct AccountTransactionSheet: View {
     @State private var editing = false
     @State private var confirmDelete = false
     @State private var showIban = false
+    /// Offered once, right after a category was chosen.
+    @State private var offer: AccountCategoryAnswer.Offer?
+    @State private var ruleNote: String?
 
     static func deleteMessage(mirror: Bool) -> String {
         if mirror {
@@ -192,6 +195,23 @@ struct AccountTransactionSheet: View {
             AccountCategoryPicker(categories: page.categories, selection: transaction.categoryId) { category in
                 Task { await setCategory(transaction, category) }
             }
+            offerRow(page, transaction)
+        }
+    }
+
+    @ViewBuilder
+    private func offerRow(_ page: AccountPage, _ transaction: AccountPage.Tx) -> some View {
+        if let offer, let category = page.category(withId: offer.categoryId) {
+            let name = AccountsLogic.categoryLabel(category, page.categories)
+            let title: String = "Always use \(name) for \(offer.payee)"
+            Button {
+                Task { await alwaysCategorize(transaction, offer) }
+            } label: {
+                Label(title, systemImage: "wand.and.stars")
+            }
+            .disabled(store.busy)
+        } else if let ruleNote {
+            Text(ruleNote).font(.footnote).foregroundStyle(.secondary)
         }
     }
 
@@ -208,10 +228,24 @@ struct AccountTransactionSheet: View {
     // MARK: Actions
 
     private func setCategory(_ transaction: AccountPage.Tx, _ category: String?) async {
+        offer = nil
+        ruleNote = nil
         var form = FormFields()
         form.set("transactionId", transaction.id)
         form.set("categoryId", category ?? "")
-        await store.submit("setCategory", form: form, showRefusal: true)
+        guard let result = await store.submit("setCategory", form: form, showRefusal: true) else { return }
+        // An older server answers without an offer.
+        offer = (try? result.decode(AccountCategoryAnswer.self))?.offer
+    }
+
+    private func alwaysCategorize(_ transaction: AccountPage.Tx, _ accepted: AccountCategoryAnswer.Offer) async {
+        var form = FormFields()
+        form.set("transactionId", transaction.id)
+        form.set("categoryId", accepted.categoryId)
+        guard let result = await store.submit("alwaysCategorize", form: form, showRefusal: true) else { return }
+        offer = nil
+        let answer = try? result.decode(AccountRuleAnswer.self)
+        ruleNote = AccountsLogic.ruleAddedText(answer?.categorized ?? 0)
     }
 
     private func delete(_ transaction: AccountPage.Tx) async {
@@ -292,6 +326,8 @@ struct AccountTransactionFormSheet: View {
     @State private var description: String
     @State private var reference: String
     @State private var note: String
+    /// Only for a new one; "" leaves it to the rules.
+    @State private var categoryId = ""
 
     init(store: PageStore<AccountPage>, account: AccountPage.Account, transaction: AccountPage.Tx?) {
         self.store = store
@@ -325,6 +361,7 @@ struct AccountTransactionFormSheet: View {
             await save()
         } content: {
             if !noteOnly { fields }
+            if transaction == nil { categoryField }
             Section("Note") {
                 TextField("Note (optional)", text: $note, axis: .vertical).lineLimit(1 ... 5)
                 FieldError(store.formErrors["note"])
@@ -364,6 +401,22 @@ struct AccountTransactionFormSheet: View {
         }
     }
 
+    @ViewBuilder
+    private var categoryField: some View {
+        let categories = store.state.value?.categories ?? []
+        if !categories.isEmpty {
+            Section {
+                Picker("Category (optional)", selection: $categoryId) {
+                    Text("Automatic").tag("")
+                    ForEach(AccountsLogic.sortedCategories(categories)) { category in
+                        Text(AccountsLogic.categoryLabel(category, categories)).tag(category.id)
+                    }
+                }
+                FieldError(store.formErrors["categoryId"])
+            }
+        }
+    }
+
     /// The amount as the server parses it: the sign of the direction in front of what was typed.
     private func signedAmount() -> String {
         var text = amount.trimmingCharacters(in: .whitespaces)
@@ -391,6 +444,7 @@ struct AccountTransactionFormSheet: View {
             form.set("reference", reference)
         }
         form.set("note", note)
+        if transaction == nil, !categoryId.isEmpty { form.set("categoryId", categoryId) }
         let action = transaction == nil ? "addTransaction" : "updateTransaction"
         let result = await store.submit(action, form: form)
         return result != nil

@@ -58,8 +58,13 @@ data class TriggerFormValues(
     val budgetPercent: String = "100",
     val staleImportEnabled: Boolean = false,
     val staleImportDays: String = "14",
+    val lowBalanceEnabled: Boolean = false,
+    val pillar3aEnabled: Boolean = false,
 ) {
-    /** The fields of `saveSettings`; a switch that is off is left out, like an unticked checkbox. */
+    /**
+     * The fields of `saveSettings`; a switch that is off is left out, like an unticked checkbox. The last two keep their
+     * stored value when left out, so they are always sent.
+     */
     fun fields(): List<Pair<String, String>> =
         buildList {
             if (billDueEnabled) add("billDueEnabled" to "on")
@@ -69,6 +74,8 @@ data class TriggerFormValues(
             add("budgetPercent" to budgetPercent.trim())
             if (staleImportEnabled) add("staleImportEnabled" to "on")
             add("staleImportDays" to staleImportDays.trim())
+            add("lowBalanceEnabled" to if (lowBalanceEnabled) "on" else "off")
+            add("pillar3aEnabled" to if (pillar3aEnabled) "on" else "off")
         }
 
     companion object {
@@ -81,6 +88,8 @@ data class TriggerFormValues(
                 budgetPercent = settings.budgetPercent.toString(),
                 staleImportEnabled = settings.staleImportEnabled,
                 staleImportDays = settings.staleImportDays.toString(),
+                lowBalanceEnabled = settings.lowBalanceEnabled,
+                pillar3aEnabled = settings.pillar3aEnabled,
             )
     }
 }

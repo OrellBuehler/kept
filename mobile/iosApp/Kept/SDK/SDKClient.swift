@@ -177,6 +177,15 @@ final class SDKClient: @unchecked Sendable {
         }
     }
 
+    /// `download` for a file too large to hold in memory: written into `directory` while it arrives.
+    func downloadToFile(_ path: String, query: [String: String] = [:], directory: URL) async throws -> SavedFile {
+        let folder = directory.path
+        return try await call {
+            let file = try await self.sdk.downloadToFile(path: path, query: query, directory: folder)
+            return SavedFile(url: URL(fileURLWithPath: file.path), contentType: file.contentType, fileName: file.fileName)
+        }
+    }
+
     /// One of the JSON endpoints behind `/endpoints/`; a body makes it a POST.
     func endpoint<T: Decodable & Sendable>(
         _ path: String,
@@ -203,7 +212,9 @@ final class SDKClient: @unchecked Sendable {
                 budgetPercent: Int(settings.budgetPercent),
                 staleImport: settings.staleImport,
                 staleImportDays: Int(settings.staleImportDays),
-                hour: Int(settings.hour)
+                hour: Int(settings.hour),
+                lowBalance: settings.lowBalance,
+                pillar3a: settings.pillar3a
             )
         }
         set {
@@ -216,7 +227,9 @@ final class SDKClient: @unchecked Sendable {
                 budgetPercent: Int32(newValue.budgetPercent),
                 staleImport: newValue.staleImport,
                 staleImportDays: Int32(newValue.staleImportDays),
-                hour: Int32(newValue.hour)
+                hour: Int32(newValue.hour),
+                lowBalance: newValue.lowBalance,
+                pillar3a: newValue.pillar3a
             )
         }
     }
@@ -229,7 +242,14 @@ final class SDKClient: @unchecked Sendable {
                 timeZoneId: TimeZone.current.identifier
             )
             let now = plan.now.map { notice in
-                ReminderNotification(id: notice.key, title: notice.title, body: notice.body, billId: notice.billId, fireAt: nil)
+                ReminderNotification(
+                    id: notice.key,
+                    kind: notice.kind,
+                    title: notice.title,
+                    body: notice.body,
+                    billId: notice.billId,
+                    fireAt: nil
+                )
             }
             let scheduled = plan.scheduled.map { reminder in
                 ScheduledBillReminder(

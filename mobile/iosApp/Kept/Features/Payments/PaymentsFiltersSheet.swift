@@ -150,7 +150,8 @@ struct PaymentsFiltersSheet: View {
             "min": minAmount,
             "max": maxAmount,
         ]
-        for (key, value) in PaymentsLogic.categoryQuery(category) { result[key] = value }
+        let previous = PaymentsLogic.categorySelection(page.filters)
+        for (key, value) in PaymentsLogic.categoryQuery(category, previous: previous) { result[key] = value }
         return result
     }
 

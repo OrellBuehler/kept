@@ -31,12 +31,26 @@ class SettingsPagesLogicTest {
                 "budgetEnabled" to "on",
                 "budgetPercent" to "90",
                 "staleImportDays" to "21",
+                "lowBalanceEnabled" to "off",
+                "pillar3aEnabled" to "off",
             ),
             form.fields(),
         )
         assertEquals(
-            listOf("billDueDays" to "1", "budgetPercent" to "2", "staleImportDays" to "3"),
-            TriggerFormValues(billDueDays = " 1", budgetPercent = "2 ", staleImportDays = "3").fields(),
+            listOf(
+                "billDueDays" to "1",
+                "budgetPercent" to "2",
+                "staleImportDays" to "3",
+                "lowBalanceEnabled" to "on",
+                "pillar3aEnabled" to "on",
+            ),
+            TriggerFormValues(
+                billDueDays = " 1",
+                budgetPercent = "2 ",
+                staleImportDays = "3",
+                lowBalanceEnabled = true,
+                pillar3aEnabled = true,
+            ).fields(),
         )
     }
 

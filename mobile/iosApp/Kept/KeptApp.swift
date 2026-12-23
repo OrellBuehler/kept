@@ -17,6 +17,10 @@ struct KeptApp: App {
                 .onReceive(NotificationCenter.default.publisher(for: ReminderScheduler.openBill)) { note in
                     if let id = note.object as? String { model.router.openBill(id) }
                 }
+                .onReceive(NotificationCenter.default.publisher(for: ReminderScheduler.openPage)) { note in
+                    if let path = note.object as? String { model.router.openFromReminder(webPath: path) }
+                }
+                .onOpenURL { url in model.open(url) }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {

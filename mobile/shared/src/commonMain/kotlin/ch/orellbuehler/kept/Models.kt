@@ -143,3 +143,10 @@ class Download(
     val contentType: String,
     val fileName: String?,
 )
+
+/** A download written to disk by [KeptSdk.downloadToFile]; [fileName] is the name the server sent, made safe to use as one. */
+class DownloadedFile(
+    val path: String,
+    val contentType: String,
+    val fileName: String?,
+)

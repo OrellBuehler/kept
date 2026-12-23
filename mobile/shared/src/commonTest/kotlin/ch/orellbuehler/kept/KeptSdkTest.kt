@@ -9,7 +9,22 @@ import io.ktor.client.request.HttpResponseData
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import io.ktor.utils.io.ByteChannel
+import io.ktor.utils.io.cancel
+import io.ktor.utils.io.writeFully
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import kotlinx.io.buffered
+import kotlinx.io.files.Path
+import kotlinx.io.files.SystemFileSystem
+import kotlinx.io.files.SystemTemporaryDirectory
+import kotlinx.io.readByteArray
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -424,6 +439,147 @@ class KeptSdkTest {
             assertEquals("Rechnung März.pdf", file.fileName)
             assertEquals("%PDF", file.bytes.decodeToString())
             assertEquals("report.pdf", fileName("attachment; filename=\"report.pdf\""))
+        }
+
+    private fun temporaryDirectory() = Path(SystemTemporaryDirectory, "kept-test-${Random.nextLong().toULong()}").toString()
+
+    private fun filesIn(directory: String): List<Path> =
+        if (SystemFileSystem.exists(Path(directory))) SystemFileSystem.list(Path(directory)).toList() else emptyList()
+
+    private fun delete(directory: String) {
+        filesIn(directory).forEach { SystemFileSystem.delete(it) }
+        SystemFileSystem.delete(Path(directory), mustExist = false)
+    }
+
+    private fun contentOf(path: String): ByteArray = SystemFileSystem.source(Path(path)).buffered().use { it.readByteArray() }
+
+    private fun attachment(name: String) =
+        headersOf(
+            HttpHeaders.ContentType to listOf("application/zip"),
+            HttpHeaders.ContentDisposition to listOf("attachment; filename=\"$name\""),
+        )
+
+    @Test
+    fun downloadsToANewFile() =
+        runTest {
+            val content = ByteArray(300_000) { (it % 251).toByte() }
+            val sdk = signedIn { respond(content, HttpStatusCode.OK, attachment("kept-year-end-2025.zip")) }
+            val directory = temporaryDirectory()
+            try {
+                val first = sdk.downloadToFile("reports/year-end", mapOf("year" to "2025"), directory)
+                assertEquals("https://kept.example.org/api/app/v1/endpoints/reports/year-end?year=2025", requests.last().url.toString())
+                assertEquals("Bearer tok", requests.last().headers[HttpHeaders.Authorization])
+                assertEquals("application/zip", first.contentType)
+                assertEquals("kept-year-end-2025.zip", first.fileName)
+                assertEquals(Path(directory, "kept-year-end-2025.zip").toString(), first.path)
+                assertTrue(content.contentEquals(contentOf(first.path)))
+
+                val second = sdk.downloadToFile("reports/year-end", directory = directory)
+                assertEquals(Path(directory, "kept-year-end-2025-2.zip").toString(), second.path)
+                assertEquals(2, filesIn(directory).size)
+            } finally {
+                delete(directory)
+            }
+        }
+
+    @Test
+    fun aFileNameNeverLeavesTheDirectory() =
+        runTest {
+            val sdk = signedIn { respond("a,b", HttpStatusCode.OK, attachment("../../outside.csv")) }
+            val directory = temporaryDirectory()
+            try {
+                val file = sdk.downloadToFile("payments/export", directory = directory)
+                assertEquals("outside.csv", file.fileName)
+                assertEquals(Path(directory, "outside.csv").toString(), file.path)
+            } finally {
+                delete(directory)
+            }
+        }
+
+    @Test
+    fun onlyABaseNameIsKept() {
+        assertEquals("passwd", safeBaseName("../../etc/passwd"))
+        assertEquals("b.zip", safeBaseName("a\\..\\b.zip"))
+        assertEquals("a.b.csv", safeBaseName("..a....b.csv.."))
+        assertEquals("x_y.csv", safeBaseName("x:y\u0000.csv"))
+        assertEquals("hidden", safeBaseName(".hidden"))
+        assertNull(safeBaseName(".."))
+        assertNull(safeBaseName("/"))
+        assertNull(safeBaseName("  "))
+        assertNull(safeBaseName(null))
+        assertEquals("a".repeat(96) + ".zip", safeBaseName("a".repeat(300) + ".zip"))
+        assertEquals("x", safeBaseName(fileName("attachment; filename*=UTF-8''..%2F..%2Fx")))
+    }
+
+    @Test
+    fun aDownloadThatBreaksOffLeavesNothing() =
+        runTest {
+            val body = ByteChannel()
+            val sdk = signedIn { respond(body, HttpStatusCode.OK, attachment("a.zip")) }
+            val directory = temporaryDirectory()
+            try {
+                body.writeFully(ByteArray(1000))
+                body.flush()
+                body.cancel(kotlinx.io.IOException("dropped"))
+                val error = assertFailsWith<KeptException> { sdk.downloadToFile("reports/year-end", directory = directory) }
+                assertEquals(KeptErrorKind.NETWORK, error.kind)
+                assertEquals(emptyList(), filesIn(directory))
+            } finally {
+                delete(directory)
+            }
+        }
+
+    @Test
+    fun aDownloadShorterThanAnnouncedLeavesNothing() =
+        runTest {
+            val sdk = signedIn { respond("abc", HttpStatusCode.OK, headersOf(HttpHeaders.ContentLength, "10")) }
+            val directory = temporaryDirectory()
+            try {
+                val error = assertFailsWith<KeptException> { sdk.downloadToFile("reports/year-end", directory = directory) }
+                assertEquals(KeptErrorKind.NETWORK, error.kind)
+                assertEquals(emptyList(), filesIn(directory))
+            } finally {
+                delete(directory)
+            }
+        }
+
+    @Test
+    fun aCancelledDownloadLeavesNothing() =
+        runTest {
+            val body = ByteChannel()
+            val sdk = signedIn { respond(body, HttpStatusCode.OK, attachment("a.zip")) }
+            val directory = temporaryDirectory()
+            try {
+                withContext(Dispatchers.Default) {
+                    withTimeout(10_000) {
+                        val download = launch { sdk.downloadToFile("reports/year-end", directory = directory) }
+                        body.writeFully(ByteArray(1000))
+                        body.flush()
+                        while (filesIn(directory).isEmpty()) delay(10)
+                        download.cancelAndJoin()
+                    }
+                }
+                assertEquals(emptyList(), filesIn(directory))
+            } finally {
+                delete(directory)
+            }
+        }
+
+    @Test
+    fun aRefusedDownloadWritesNothing() =
+        runTest {
+            var status = 404
+            val sdk = signedIn { json("""{"message":"Not found."}""", status) }
+            val directory = temporaryDirectory()
+            val missing = assertFailsWith<KeptException> { sdk.downloadToFile("reports/year-end", directory = directory) }
+            assertEquals(KeptErrorKind.NOT_FOUND, missing.kind)
+            assertEquals("Not found.", missing.message)
+
+            status = 401
+            val ended = assertFailsWith<KeptException> { sdk.downloadToFile("reports/year-end", directory = directory) }
+            assertEquals(KeptErrorKind.UNAUTHORIZED, ended.kind)
+            assertEquals(SessionState.SignedOut("https://kept.example.org", expired = true), sdk.state.value)
+            assertFalse(SystemFileSystem.exists(Path(directory)))
         }
 
     @Test

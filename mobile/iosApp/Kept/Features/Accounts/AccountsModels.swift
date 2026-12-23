@@ -300,6 +300,21 @@ struct AccountPage: Decodable, Sendable {
     }
 }
 
+/// What `setCategory` answers: `offer` is a rule for the payee, to accept with `alwaysCategorize`.
+struct AccountCategoryAnswer: Decodable, Sendable {
+    let offer: Offer?
+
+    struct Offer: Decodable, Sendable, Equatable {
+        let categoryId: String
+        let payee: String
+    }
+}
+
+/// What `alwaysCategorize` answers: how many further payments the new rule filed.
+struct AccountRuleAnswer: Decodable, Sendable {
+    let categorized: Int
+}
+
 /// The `data` of the action `transferCandidates`.
 struct AccountTransferCandidates: Decodable, Sendable {
     let candidates: [Candidate]

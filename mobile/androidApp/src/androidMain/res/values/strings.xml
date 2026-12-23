@@ -96,6 +96,8 @@
     <string name="reminders_budget_percent">When used to (percent)</string>
     <string name="reminders_stale_import">Accounts without a recent import</string>
     <string name="reminders_stale_days">After days without an import</string>
+    <string name="reminders_low_balance">An account runs low within 30 days</string>
+    <string name="reminders_pillar3a">Pillar 3a still has room in December</string>
     <string name="reminders_hour">Time of day</string>
     <string name="reminders_channel">Reminders</string>
     <string name="reminders_channel_text">Bills, budgets and imports that need attention</string>

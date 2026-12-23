@@ -45,6 +45,18 @@ final class ReportsContractTests: XCTestCase {
         XCTAssertFalse(ReportsLogic.canDownloadStatement(accountId: "a", from: "", to: "2026-10-31"))
     }
 
+    func testYearEndFolder() throws {
+        let years = ReportsLogic.folderYears(today: "2026-03-05")
+        XCTAssertEqual(years.first, 2026)
+        XCTAssertEqual(years.count, 10)
+        XCTAssertEqual(Exports.directory.lastPathComponent, "exports")
+        try FileManager.default.createDirectory(at: Exports.directory, withIntermediateDirectories: true)
+        let old = Exports.directory.appendingPathComponent("old.csv")
+        try Data("a".utf8).write(to: old)
+        Exports.clear()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: old.path))
+    }
+
     func testYearsAndFileName() {
         XCTAssertEqual(ReportsLogic.taxYears(today: "2026-11-21").first, 2026)
         XCTAssertEqual(ReportsLogic.taxYears(today: "2026-11-21").count, 8)

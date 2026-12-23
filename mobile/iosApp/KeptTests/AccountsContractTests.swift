@@ -466,6 +466,52 @@ final class AccountsContractTests: XCTestCase {
         )
     }
 
+    func testCategoryOffer() throws {
+        let offered = try JSONDecoder().decode(
+            AccountCategoryAnswer.self,
+            from: Data(#"{"success":true,"id":"t1","offer":{"categoryId":"c1","payee":"Example Shop"}}"#.utf8)
+        )
+        XCTAssertEqual(offered.offer, AccountCategoryAnswer.Offer(categoryId: "c1", payee: "Example Shop"))
+        for json in [#"{"success":true,"offer":null}"#, #"{"success":true}"#] {
+            let none = try JSONDecoder().decode(AccountCategoryAnswer.self, from: Data(json.utf8))
+            XCTAssertNil(none.offer)
+        }
+        let added = try JSONDecoder().decode(AccountRuleAnswer.self, from: Data(#"{"categorized":2}"#.utf8))
+        XCTAssertEqual(AccountsLogic.ruleAddedText(added.categorized), "Rule added. 2 more payments categorized.")
+        XCTAssertEqual(AccountsLogic.ruleAddedText(1), "Rule added. 1 more payment categorized.")
+        XCTAssertEqual(AccountsLogic.ruleAddedText(0), "Rule added.")
+    }
+
+    func testPropertyAndLoans() {
+        XCTAssertEqual(AccountsLogic.typeLabel("property"), "Property")
+        XCTAssertEqual(AccountsLogic.typeLabel("mortgage"), "Mortgage")
+        XCTAssertEqual(AccountsLogic.typeLabel("loan"), "Loan")
+        XCTAssertEqual(AccountsLogic.typeLabel("something_new"), "something_new")
+        XCTAssertEqual(AccountsLogic.typeIcon("property"), "house")
+        XCTAssertEqual(AccountsLogic.typeIcon("something_new"), "building.columns")
+        XCTAssertEqual(AccountsLogic.typeOptions(current: "loan").count, AccountsLogic.accountTypes.count)
+        XCTAssertEqual(AccountsLogic.typeOptions(current: "something_new").last?.value, "something_new")
+        XCTAssertTrue(AccountsLogic.isLoan("mortgage"))
+        XCTAssertTrue(AccountsLogic.isLoan("loan"))
+        XCTAssertFalse(AccountsLogic.isLoan("property"))
+        XCTAssertFalse(AccountsLogic.isSpending("property"))
+        XCTAssertFalse(AccountsLogic.isSpending("loan"))
+        XCTAssertTrue(AccountsLogic.isSpending("current"))
+        XCTAssertEqual(AccountsLogic.openingInput(-50_000, currency: "CHF", type: "loan"), "500.00")
+        XCTAssertEqual(AccountsLogic.openingInput(-50_000, currency: "CHF", type: "current"), "-500.00")
+        XCTAssertEqual(AccountsLogic.openingInput(0, currency: "CHF", type: "loan"), "")
+        let formats = Formats()
+        XCTAssertEqual(
+            AccountsLogic.bookingNote(type: "current", lastBookingDate: nil, balance: 0, formats: formats),
+            "No transactions yet"
+        )
+        XCTAssertEqual(
+            AccountsLogic.bookingNote(type: "property", lastBookingDate: nil, balance: 0, formats: formats),
+            "No balance yet"
+        )
+        XCTAssertNil(AccountsLogic.bookingNote(type: "mortgage", lastBookingDate: nil, balance: -1, formats: formats))
+    }
+
     func testCategoryLabel() throws {
         let json = """
         [

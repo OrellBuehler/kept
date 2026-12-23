@@ -27,6 +27,8 @@ data class ReminderSettings(
     val staleImportDays: Int = 14,
     /** Local hour of the day at which scheduled reminders fire. */
     val hour: Int = 9,
+    val lowBalance: Boolean = false,
+    val pillar3a: Boolean = false,
 )
 
 @Serializable
@@ -58,7 +60,7 @@ internal data class ReminderSnapshot(
 /** A notification to show now. */
 data class ReminderNotice(
     val key: String,
-    /** "bill-overdue", "bill-due", "budget" or "stale-import". */
+    /** "bill-overdue", "bill-due", "budget", "stale-import", "low-balance" or "pillar3a". */
     val kind: String,
     val title: String,
     val body: String,
@@ -122,6 +124,8 @@ class Reminders internal constructor(
         if (current.billOverdue) query["billOverdue"] = "true"
         if (current.budget) query["budgetPercent"] = current.budgetPercent.toString()
         if (current.staleImport) query["staleImportDays"] = current.staleImportDays.toString()
+        if (current.lowBalance) query["lowBalance"] = "true"
+        if (current.pillar3a) query["pillar3a"] = "true"
         val snapshot =
             try {
                 KeptJson.decodeFromString<ReminderSnapshot>(sdk.get("reminders", query))

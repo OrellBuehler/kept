@@ -158,6 +158,9 @@ internal fun ActiveFilters(
         query.category.isNotBlank() -> chips += categoryLabel(query.category, page.categories) to query.withCategoryChoice("")
         query.uncategorized -> chips += stringResource(R.string.payments_category_uncategorized) to query.withCategoryChoice("")
     }
+    if (query.direct) chips += stringResource(R.string.payments_chip_direct) to query.copy(direct = false)
+    if (query.currency.isNotBlank()) chips += query.currency to query.copy(currency = "")
+    if (!query.transfers) chips += stringResource(R.string.payments_chip_no_transfers) to query.copy(transfers = true)
     when (query.direction) {
         "in" -> chips += stringResource(R.string.payments_direction_in) to query.copy(direction = "all")
         "out" -> chips += stringResource(R.string.payments_direction_out) to query.copy(direction = "all")
@@ -255,7 +258,7 @@ internal fun FiltersSheet(
                     Choice(UNCATEGORIZED, stringResource(R.string.payments_category_uncategorized)),
                 ) + categoryOptions(page.categories).map { Choice(it.id, it.label) },
             selected = categoryChoice(draft),
-            onSelect = { draft = draft.withCategoryChoice(it) },
+            onSelect = { draft = draft.withCategoryChoice(it).copy(direct = initial.direct && it == initial.category) },
             error = errors["category"]?.firstOrNull(),
         )
         DateField(

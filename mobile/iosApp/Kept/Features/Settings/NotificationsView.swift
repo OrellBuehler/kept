@@ -212,6 +212,8 @@ struct NotificationSettingsTriggersSection: View {
     @State private var budgetPercent: String
     @State private var staleImportEnabled: Bool
     @State private var staleImportDays: String
+    @State private var lowBalanceEnabled: Bool
+    @State private var pillar3aEnabled: Bool
 
     init(page: NotificationSettingsPage, store: PageStore<NotificationSettingsPage>) {
         self.page = page
@@ -224,6 +226,8 @@ struct NotificationSettingsTriggersSection: View {
         _budgetPercent = State(initialValue: String(settings.budgetPercent))
         _staleImportEnabled = State(initialValue: settings.staleImportEnabled)
         _staleImportDays = State(initialValue: String(settings.staleImportDays))
+        _lowBalanceEnabled = State(initialValue: settings.lowBalanceEnabled ?? false)
+        _pillar3aEnabled = State(initialValue: settings.pillar3aEnabled ?? false)
     }
 
     var body: some View {
@@ -241,6 +245,7 @@ struct NotificationSettingsTriggersSection: View {
             if staleImportEnabled {
                 numberRow("Days without an import", text: $staleImportDays, field: "staleImportDays")
             }
+            newerToggles
             FieldError(store.formErrors["form"])
             Button {
                 Task { await save() }
@@ -256,6 +261,16 @@ struct NotificationSettingsTriggersSection: View {
             Text("Triggers")
         } footer: {
             Text("Kept checks hourly and sends one message with everything new. Each event is only reported once. Messages go to your channels below and may contain amounts and names.")
+        }
+    }
+
+    @ViewBuilder
+    private var newerToggles: some View {
+        if page.settings.lowBalanceEnabled != nil {
+            Toggle("An account runs low within 30 days", isOn: $lowBalanceEnabled)
+        }
+        if page.settings.pillar3aEnabled != nil {
+            Toggle("Pillar 3a still has room in December", isOn: $pillar3aEnabled)
         }
     }
 
@@ -277,7 +292,9 @@ struct NotificationSettingsTriggersSection: View {
             budgetEnabled: budgetEnabled,
             budgetPercent: budgetPercent,
             staleImportEnabled: staleImportEnabled,
-            staleImportDays: staleImportDays
+            staleImportDays: staleImportDays,
+            lowBalanceEnabled: page.settings.lowBalanceEnabled == nil ? nil : lowBalanceEnabled,
+            pillar3aEnabled: page.settings.pillar3aEnabled == nil ? nil : pillar3aEnabled
         )
         let result = await store.submit("saveSettings", form: form)
         if result != nil {

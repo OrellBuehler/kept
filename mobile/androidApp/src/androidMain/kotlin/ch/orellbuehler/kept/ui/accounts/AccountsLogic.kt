@@ -1,9 +1,13 @@
 package ch.orellbuehler.kept.ui.accounts
 
 import ch.orellbuehler.kept.model.AccountDetailCategory
+import ch.orellbuehler.kept.model.AccountDetailCategoryAnswer
+import ch.orellbuehler.kept.model.AccountDetailRuleAnswer
 import ch.orellbuehler.kept.model.AccountImportImpact
 import ch.orellbuehler.kept.model.AccountsAccount
 import ch.orellbuehler.kept.model.AccountsInstitution
+import ch.orellbuehler.kept.model.ApiJson
+import kotlinx.serialization.SerializationException
 import java.math.BigInteger
 
 const val FULL_SHARE_BPS = 10_000
@@ -16,7 +20,14 @@ private const val DAY_MS = 86_400_000L
 /** The most characters of a website link the server takes. */
 const val MAX_WEBSITE_LENGTH = 300
 
-val ACCOUNT_TYPES = listOf("current", "savings", "credit_card", "investment", "pension", "pillar_3a", "cash", "other")
+val ACCOUNT_TYPES =
+    listOf("current", "savings", "credit_card", "investment", "pension", "pillar_3a", "cash", "property", "mortgage", "loan", "other")
+
+/** Debts paid off over years: typed as what is owed, without a sign. */
+val LOAN_ACCOUNT_TYPES = setOf("mortgage", "loan")
+
+/** Whether the account holds money to spend; property and long-term debts only count in net worth. */
+fun isSpendingAccount(type: String): Boolean = type != "property" && type !in LOAN_ACCOUNT_TYPES
 
 /** Account types a withdrawal notice can apply to. */
 val NOTICE_ACCOUNT_TYPES = setOf("current", "savings", "cash", "other")
@@ -97,6 +108,51 @@ fun categoryLabel(
     val parent = category.parentId?.let { id -> all.firstOrNull { it.id == id } }
     return if (parent != null) "${parent.name} / ${category.name}" else category.name
 }
+
+/** The payee rule of the category just set on a transaction: offered by the server, then added. */
+sealed interface CategoryRule {
+    val transactionId: String
+
+    data class Offered(
+        override val transactionId: String,
+        val categoryId: String,
+        val payee: String,
+        /** Why the server did not add the rule, after the offer was accepted. */
+        val refusal: String? = null,
+    ) : CategoryRule
+
+    data class Added(
+        override val transactionId: String,
+        /** Further payments the new rule filed. */
+        val categorized: Int,
+    ) : CategoryRule
+}
+
+/** The offer in the answer of `setCategory`; null when there is none. */
+fun categoryOffer(
+    transactionId: String,
+    json: String,
+): CategoryRule.Offered? =
+    try {
+        ApiJson.decodeFromString<AccountDetailCategoryAnswer>(json).offer?.let {
+            CategoryRule.Offered(transactionId, it.categoryId, it.payee)
+        }
+    } catch (e: SerializationException) {
+        // The category is set either way; without a readable answer there is no offer.
+        null
+    }
+
+/** The answer of `alwaysCategorize`. */
+fun categoryRuleAdded(
+    transactionId: String,
+    json: String,
+): CategoryRule.Added =
+    try {
+        CategoryRule.Added(transactionId, ApiJson.decodeFromString<AccountDetailRuleAnswer>(json).categorized)
+    } catch (e: SerializationException) {
+        // The rule is saved either way; only the count is unknown.
+        CategoryRule.Added(transactionId, 0)
+    }
 
 class InstitutionGroup(
     /** Null for the accounts without an institution. */
