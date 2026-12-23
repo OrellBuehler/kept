@@ -12,6 +12,7 @@
   import UploadIcon from "@lucide/svelte/icons/upload";
   import PiggyBankIcon from "@lucide/svelte/icons/piggy-bank";
   import VaultIcon from "@lucide/svelte/icons/vault";
+  import ArmchairIcon from "@lucide/svelte/icons/armchair";
   import RepeatIcon from "@lucide/svelte/icons/repeat";
   import ReceiptIcon from "@lucide/svelte/icons/receipt";
   import TrendingUpIcon from "@lucide/svelte/icons/trending-up";
@@ -103,6 +104,7 @@
           icon: ChartLineIcon,
         },
         { href: "/(app)/pillar-3a", label: "Pillar 3a", icon: VaultIcon },
+        { href: "/(app)/pension", label: "Pension", icon: ArmchairIcon },
       ],
     },
     {

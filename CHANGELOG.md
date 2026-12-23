@@ -4,6 +4,10 @@
 
 ### Added
 
+- **Pension**: a page that estimates what you will have a month in retirement from AHV, your pension
+  fund and pillar 3a, next to what you spend today. Enter a few numbers from your pension certificate,
+  then try an earlier age, a lump sum or a buy-in. How it is worked out: [docs/pension.md](docs/pension.md).
+- **Change log**: a balance added or deleted by hand can be undone.
 - **Forecast**: confirmed recurring payments count, with both ends of a transfer to your own
   savings. A bill or planned payment for the same thing is counted once.
 - **Notifications**: an account runs low within 30 days, and in December what still fits into

@@ -65,6 +65,7 @@ import {
 import { investmentHandlers } from "./handlers-investments";
 import { ledgerHandlers } from "./handlers-ledger";
 import { notificationHandlers } from "./handlers-notifications";
+import { pensionHandlers } from "./handlers-pension";
 import { pillar3aHandlers } from "./handlers-pillar3a";
 import { opOf, RevertError, type ChangeEntry, type Snapshot } from "./types";
 
@@ -1168,5 +1169,6 @@ export const HANDLERS: Readonly<Record<string, RevertHandler>> = {
   ...investmentHandlers,
   ...pillar3aHandlers,
   ...notificationHandlers,
+  ...pensionHandlers,
   ...ledgerHandlers,
 };

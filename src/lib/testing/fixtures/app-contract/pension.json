@@ -1,0 +1,149 @@
+{
+  "data": {
+    "today": "2026-12-23",
+    "profile": {
+      "birthMonth": "1981-05",
+      "ahvSource": "estimate",
+      "ahvMonthly": null,
+      "ahvIncome": 8800000,
+      "ahvMissingYears": 0,
+      "monthlySpending": null
+    },
+    "accounts": [
+      {
+        "id": "2bdbbc10-e1d7-4263-9e8b-60e223c1806e",
+        "name": "Example Pension Fund",
+        "archived": false
+      },
+      {
+        "id": "30591074-7b39-4b74-85d7-1f049a5579df",
+        "name": "Example Vested Benefits",
+        "archived": false
+      }
+    ],
+    "certificates": [
+      {
+        "id": "1852513a-a0c2-4021-8b18-5893f593ff87",
+        "accountId": "2bdbbc10-e1d7-4263-9e8b-60e223c1806e",
+        "accountName": "Example Pension Fund",
+        "asOf": "2026-11-08",
+        "savings": 4625000,
+        "projected": 21000000,
+        "interestBps": 125,
+        "yearlyPension": 1050000,
+        "early": [
+          {
+            "age": 63,
+            "capital": 19500000,
+            "yearlyPension": 920000
+          }
+        ],
+        "maxBuyIn": 3000000,
+        "homeWithdrawal": 1500000,
+        "problem": null
+      }
+    ],
+    "current": [
+      "1852513a-a0c2-4021-8b18-5893f593ff87"
+    ],
+    "uncounted": [
+      {
+        "accountId": "30591074-7b39-4b74-85d7-1f049a5579df",
+        "name": "Example Vested Benefits",
+        "reason": "no_certificate"
+      }
+    ],
+    "spending": {
+      "monthly": 133274,
+      "own": false
+    },
+    "pillar3a": {
+      "value": 846000,
+      "yearly": 575800
+    },
+    "ahv": {
+      "monthly": 250000,
+      "unconfirmed": false
+    },
+    "ages": [
+      63,
+      64,
+      65
+    ],
+    "input": {
+      "birthMonth": "1981-05",
+      "today": "2026-12-23",
+      "retirementAge": 65,
+      "funds": [
+        {
+          "accountId": "2bdbbc10-e1d7-4263-9e8b-60e223c1806e",
+          "asOf": "2026-11-08",
+          "savings": 4625000,
+          "projected": 21000000,
+          "interestBps": 125,
+          "yearlyPension": 1050000,
+          "early": [
+            {
+              "age": 63,
+              "capital": 19500000,
+              "yearlyPension": 920000
+            }
+          ],
+          "homeWithdrawal": 1500000,
+          "buyIn": 0
+        }
+      ],
+      "lumpSumBps": 0,
+      "ahvMonthly": 250000,
+      "pillar3a": {
+        "value": 846000,
+        "yearly": 575800
+      }
+    },
+    "scenario": {
+      "age": 63,
+      "lumpBps": 2500,
+      "buyIn": 500000,
+      "maxBuyIn": 3000000,
+      "buyInAccountId": "2bdbbc10-e1d7-4263-9e8b-60e223c1806e"
+    },
+    "projection": {
+      "from": "2044-06",
+      "phases": [
+        {
+          "fromAge": 63,
+          "from": "2044-06",
+          "ahv": 0,
+          "pensionFund": 59331,
+          "lumpSum": 15525,
+          "pillar3a": 33563,
+          "total": 108419,
+          "low": 100630,
+          "high": 117321
+        },
+        {
+          "fromAge": 65,
+          "from": "2046-06",
+          "ahv": 270833,
+          "pensionFund": 59331,
+          "lumpSum": 15525,
+          "pillar3a": 33563,
+          "total": 379252,
+          "low": 371463,
+          "high": 388154
+        }
+      ],
+      "capital": 20120786,
+      "lumpSum": 5030196,
+      "pillar3aCapital": 10874517,
+      "conversionBps": 472,
+      "buyInBlocksLumpSum": false,
+      "warnings": [
+        "home_withdrawal_first",
+        "lump_sum_consent",
+        "ahv_until_65"
+      ]
+    },
+    "missing": []
+  }
+}

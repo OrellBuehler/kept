@@ -5,6 +5,7 @@
  * Values only: minor units, `YYYY-MM-DD` strings, epoch milliseconds, ids.
  * Anything missing is `null`, never `undefined`.
  */
+import type { EarlyRetirement } from "$lib/pension";
 import type { BillView } from "$lib/server/bills/bills";
 import type { Snapshot } from "./types";
 
@@ -247,3 +248,42 @@ export const TRANSFER_FIELDS = [
 ] as const;
 
 export const CSV_PROFILE_FIELDS = ["accountId", "name", "profile"] as const;
+
+export const BALANCE_FIELDS = ["accountId", "date", "amount", "note"] as const;
+
+export const PENSION_CERTIFICATE_FIELDS = [
+  "accountId",
+  "asOf",
+  "savings",
+  "projected",
+  "interestBps",
+  "yearlyPension",
+  "maxBuyIn",
+  "homeWithdrawal",
+] as const;
+
+/** A certificate row with its early values, which live in a table of their own. */
+export function certificateSnapshot(
+  row: Record<(typeof PENSION_CERTIFICATE_FIELDS)[number], unknown>,
+  early: readonly EarlyRetirement[],
+): Snapshot {
+  return {
+    ...pick(row, PENSION_CERTIFICATE_FIELDS),
+    early: [...early]
+      .sort((a, b) => a.age - b.age)
+      .map((e) => ({
+        age: e.age,
+        capital: e.capital,
+        yearlyPension: e.yearlyPension,
+      })),
+  };
+}
+
+export const PENSION_PROFILE_FIELDS = [
+  "birthMonth",
+  "ahvSource",
+  "ahvMonthly",
+  "ahvIncome",
+  "ahvMissingYears",
+  "monthlySpending",
+] as const;

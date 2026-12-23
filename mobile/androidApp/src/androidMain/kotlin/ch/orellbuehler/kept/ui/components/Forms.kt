@@ -186,12 +186,14 @@ fun AmountField(
     error: String? = null,
     hint: String? = null,
     currency: String? = null,
+    placeholder: String? = null,
 ) {
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
         modifier = modifier.fillMaxWidth(),
         label = { Text(label, maxLines = 1) },
+        placeholder = placeholder?.let { { Text(it) } },
         isError = error != null,
         supportingText = (error ?: hint)?.let { { Text(it) } },
         suffix = currency?.let { { Text(it) } },
@@ -210,6 +212,7 @@ fun DateField(
     modifier: Modifier = Modifier,
     error: String? = null,
     optional: Boolean = false,
+    hint: String? = null,
 ) {
     var open by remember { mutableStateOf(false) }
     val formats = LocalFormats.current
@@ -224,7 +227,7 @@ fun DateField(
         readOnly = true,
         label = { Text(label, maxLines = 1) },
         isError = error != null,
-        supportingText = error?.let { { Text(it) } },
+        supportingText = (error ?: hint)?.let { { Text(it) } },
         singleLine = true,
         interactionSource = interaction,
         trailingIcon = {
@@ -283,6 +286,7 @@ fun ChoiceField(
     modifier: Modifier = Modifier,
     error: String? = null,
     enabled: Boolean = true,
+    hint: String? = null,
 ) {
     var expanded by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { if (enabled) expanded = it }, modifier = modifier) {
@@ -293,7 +297,7 @@ fun ChoiceField(
             enabled = enabled,
             label = { Text(label, maxLines = 1) },
             isError = error != null,
-            supportingText = error?.let { { Text(it) } },
+            supportingText = (error ?: hint)?.let { { Text(it) } },
             singleLine = true,
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
             modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),

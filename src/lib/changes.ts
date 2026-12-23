@@ -94,6 +94,10 @@ export const ACTION_LABELS: Record<string, string> = {
   "pillar3a_contribution.update": "Edited a 3a contribution",
   "pillar3a_contribution.delete": "Deleted a 3a contribution",
   "pillar3a_year.update": "Changed a 3a year setting",
+  "pension_certificate.create": "Added a pension certificate",
+  "pension_certificate.update": "Edited a pension certificate",
+  "pension_certificate.delete": "Deleted a pension certificate",
+  "pension_profile.update": "Changed the pension details",
   "notification_setting.update": "Changed notification settings",
   "notification_channel.create": "Set up a notification channel",
   "notification_channel.update": "Changed a notification channel",
@@ -151,6 +155,11 @@ export const ENTITY_LABELS: Record<string, { one: string; many: string }> = {
     many: "3a contributions",
   },
   pillar3a_year: { one: "3a year setting", many: "3a year settings" },
+  pension_certificate: {
+    one: "Pension certificate",
+    many: "Pension certificates",
+  },
+  pension_profile: { one: "Pension details", many: "Pension details" },
   notification_setting: {
     one: "Notification setting",
     many: "Notification settings",
@@ -326,6 +335,20 @@ export const FIELD_LABELS: Record<string, string> = {
   gapYears: "Gap years",
   deduction: "Deduction",
   earnedIncome: "Earned income",
+  asOf: "As of",
+  savings: "Savings",
+  projected: "Projected at 65",
+  interestBps: "Projection interest",
+  yearlyPension: "Yearly pension at 65",
+  maxBuyIn: "Maximum buy-in",
+  homeWithdrawal: "Withdrawn for a home",
+  early: "Retiring earlier",
+  birthMonth: "Birth month",
+  ahvSource: "AHV pension",
+  ahvMonthly: "AHV a month",
+  ahvIncome: "Average yearly income",
+  ahvMissingYears: "Missing contribution years",
+  monthlySpending: "Monthly spending",
   outTransactionId: "Money out",
   inTransactionId: "Money in",
   fromAccountId: "From account",
@@ -367,6 +390,14 @@ export const MONEY_FIELDS: ReadonlySet<string> = new Set([
   "fees",
   "gain",
   "earnedIncome",
+  "savings",
+  "projected",
+  "yearlyPension",
+  "maxBuyIn",
+  "homeWithdrawal",
+  "ahvMonthly",
+  "ahvIncome",
+  "monthlySpending",
 ]);
 
 /** Fields holding numbers scaled by 1e8 (see quantity.ts). */
@@ -411,6 +442,7 @@ const VALUE_LABELS: Record<string, Record<string, string>> = {
   side: TRADE_SIDE_LABELS,
   closeReason: PORTFOLIO_CLOSE_REASON_LABELS,
   deduction: PILLAR_3A_DEDUCTION_LABELS,
+  ahvSource: { amount: "Typed in", estimate: "Estimated", none: "None" },
   method: {
     paired: "Automatically",
     mirrored: "Copied payment",
@@ -516,10 +548,13 @@ function reference(
   }
 }
 
-const PILLAR_3A_ENTITIES: ReadonlySet<string> = new Set([
+/** Entities whose amounts are always francs. */
+const CHF_ENTITIES: ReadonlySet<string> = new Set([
   "portfolio_value",
   "pillar3a_contribution",
   "pillar3a_year",
+  "pension_certificate",
+  "pension_profile",
 ]);
 
 /**
@@ -558,7 +593,7 @@ export function currencyOf(
   if (entity.type === "transaction") {
     return refs.transactions[entity.id]?.currency ?? null;
   }
-  if (PILLAR_3A_ENTITIES.has(entity.type)) return PILLAR_3A_CURRENCY;
+  if (CHF_ENTITIES.has(entity.type)) return PILLAR_3A_CURRENCY;
   return null;
 }
 
@@ -593,7 +628,9 @@ export function formatChangeValue(
         ? ctx.amount(value as Minor, currency)
         : `${value} (minor units)`;
     }
-    if (field === "shareBps" || field === "gainBps") return formatShare(value);
+    if (["shareBps", "gainBps", "interestBps"].includes(field)) {
+      return formatShare(value);
+    }
     if (FIXED_FIELDS.has(field) && Number.isSafeInteger(value)) {
       return ctx.quantity(value as Fixed8);
     }
@@ -616,6 +653,22 @@ export function formatChangeValue(
   }
   if (Array.isArray(value)) {
     if (value.length === 0) return EMPTY;
+    // The early values of a pension certificate: age, savings and pension.
+    if (field === "early") {
+      const money = (v: unknown) =>
+        formatChangeValue("amount", v, ctx, currency);
+      return clip(
+        (value as { age: number; capital: number; yearlyPension: unknown }[])
+          .map((e) => {
+            const pension =
+              e.yearlyPension === null
+                ? ""
+                : `, ${money(e.yearlyPension)} a year`;
+            return `At ${e.age}: ${money(e.capital)}${pension}`;
+          })
+          .join("; "),
+      );
+    }
     if (
       !field.endsWith("Ids") &&
       value.every((v) => typeof v !== "object" || v === null)
@@ -708,6 +761,12 @@ export function revertEffect(action: string, entityLabelText: string): string {
   const what = entityLabelText.toLowerCase();
   if (action === "category_rule.apply" || action === "transaction.categorize") {
     return "The payments this filed will go back to how they were.";
+  }
+  if (action === "pension_certificate.create") {
+    return "The certificate will be deleted again. A balance it recorded stays on the account.";
+  }
+  if (action === "pension_certificate.update") {
+    return "The certificate gets its earlier values back. If the balance on the account was changed with it, undo that entry too.";
   }
   if (action === "pillar3a_contribution.annotate") {
     return "The details set on this payment will be removed. The payment stays.";

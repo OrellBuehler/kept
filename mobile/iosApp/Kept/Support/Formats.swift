@@ -25,8 +25,9 @@ struct Formats: Sendable, Equatable {
         return 2
     }
 
-    /// "CHF 1’234.50" for 123450 minor units, "CHF •••" when amounts are hidden.
-    func money(_ minor: Int64, _ currency: String, showPlus: Bool = false) -> String {
+    /// "CHF 1’234.50" for 123450 minor units, "CHF •••" when amounts are hidden. `whole` is for rounded figures:
+    /// no digits after the decimal point.
+    func money(_ minor: Int64, _ currency: String, showPlus: Bool = false, whole: Bool = false) -> String {
         if hideAmounts { return "\(currency.uppercased()) •••" }
         let exponent = Self.exponent(currency)
         let value = Decimal(minor) / pow(10, exponent)
@@ -34,8 +35,8 @@ struct Formats: Sendable, Equatable {
         formatter.locale = locale
         formatter.numberStyle = .currency
         formatter.currencyCode = currency.uppercased()
-        formatter.minimumFractionDigits = exponent
-        formatter.maximumFractionDigits = exponent
+        formatter.minimumFractionDigits = whole ? 0 : exponent
+        formatter.maximumFractionDigits = whole ? 0 : exponent
         let text = formatter.string(from: value as NSDecimalNumber) ?? "\(currency) \(value)"
         return (showPlus && minor > 0 ? "+" : "") + text
     }

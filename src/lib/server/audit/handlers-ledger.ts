@@ -1,7 +1,14 @@
-/** How transfers linked or unlinked by hand, and CSV column mappings, are undone. */
+/** How transfers linked or unlinked by hand, balances typed by hand and CSV column mappings are undone. */
 import { and, eq } from "drizzle-orm";
 import type { TransferStatus } from "$lib/ledger-types";
-import { csvProfiles, first, transfers } from "$lib/server/db";
+import type { Minor } from "$lib/money";
+import {
+  accounts,
+  balanceSnapshots,
+  csvProfiles,
+  first,
+  transfers,
+} from "$lib/server/db";
 import { ledgerLock } from "$lib/server/ledger/lock";
 import {
   assertUnchanged,
@@ -11,7 +18,12 @@ import {
   type Current,
   type RevertHandler,
 } from "./handler";
-import { CSV_PROFILE_FIELDS, pick, TRANSFER_FIELDS } from "./snapshots";
+import {
+  BALANCE_FIELDS,
+  CSV_PROFILE_FIELDS,
+  pick,
+  TRANSFER_FIELDS,
+} from "./snapshots";
 
 const transferHandler: RevertHandler = {
   lock: (userId) => ledgerLock(userId),
@@ -51,6 +63,71 @@ const transferHandler: RevertHandler = {
     );
     await setStatus(before.status as TransferStatus);
     return { ...result, action: "transfer.create", after: before };
+  },
+};
+
+const balanceHandler: RevertHandler = {
+  lock: (userId) => ledgerLock(userId),
+  blocker: () => null,
+  async revert({ tx, userId, entry }) {
+    const own = and(
+      eq(balanceSnapshots.userId, userId),
+      eq(balanceSnapshots.id, entry.entityId),
+    );
+    const row = await first(
+      tx.select().from(balanceSnapshots).where(own).limit(1),
+    );
+    const result = { entityId: entry.entityId, summary: entry.summary };
+    if (entry.action === "snapshot.create") {
+      const after = snapshotOf(entry.after, "state");
+      if (!row) throw conflict("The balance no longer exists.");
+      assertUnchanged(pick(row, BALANCE_FIELDS), after, "The balance");
+      await tx.delete(balanceSnapshots).where(own);
+      return { ...result, action: "snapshot.delete", before: after };
+    }
+    const before = snapshotOf(entry.before, "state");
+    if (row) throw conflict("The balance exists again already.");
+    const saved = {
+      accountId: before.accountId as string,
+      date: before.date as string,
+      amount: before.amount as Minor,
+      note: before.note as string | null,
+    };
+    const account = await first(
+      tx
+        .select({ currency: accounts.currency })
+        .from(accounts)
+        .where(
+          and(eq(accounts.userId, userId), eq(accounts.id, saved.accountId)),
+        )
+        .limit(1),
+    );
+    if (!account) {
+      throw conflict("The account of this balance no longer exists.");
+    }
+    // Older entries did not keep the currency.
+    if (before.currency && before.currency !== account.currency) {
+      throw conflict("The account has another currency now.");
+    }
+    const taken = await first(
+      tx
+        .select({ id: balanceSnapshots.id })
+        .from(balanceSnapshots)
+        .where(
+          and(
+            eq(balanceSnapshots.userId, userId),
+            eq(balanceSnapshots.accountId, saved.accountId),
+            eq(balanceSnapshots.date, saved.date),
+            eq(balanceSnapshots.source, "manual"),
+          ),
+        )
+        .limit(1),
+    );
+    if (taken) throw conflict("A balance is already recorded for this date.");
+    await tx
+      .insert(balanceSnapshots)
+      .values({ ...saved, id: entry.entityId, userId, source: "manual" });
+    return { ...result, action: "snapshot.create", after: saved };
   },
 };
 
@@ -106,5 +183,6 @@ const csvProfileHandler = entityHandler<
 
 export const ledgerHandlers: Record<string, RevertHandler> = {
   transfer: transferHandler,
+  snapshot: balanceHandler,
   csv_profile: csvProfileHandler,
 };

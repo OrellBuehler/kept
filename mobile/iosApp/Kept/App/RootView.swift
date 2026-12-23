@@ -74,6 +74,7 @@ struct MainView: View {
         case .reports: ReportsView()
         case .investments: InvestmentsView()
         case .pillar3a: Pillar3aView()
+        case .pension: PensionView()
         case .taxes: TaxesView()
         case let .taxYear(year): TaxYearView(year: year)
         case .importFiles: ImportView()

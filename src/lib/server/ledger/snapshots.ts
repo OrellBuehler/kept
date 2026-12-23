@@ -15,7 +15,7 @@ import {
   type DB,
 } from "$lib/server/db";
 import { recordChange } from "$lib/server/audit/record";
-import { pick } from "$lib/server/audit/snapshots";
+import { BALANCE_FIELDS, pick } from "$lib/server/audit/snapshots";
 import { ledgerLock } from "./lock";
 import { LedgerError, notFound } from "./errors";
 import type { SnapshotInput } from "./schemas";
@@ -41,8 +41,6 @@ const columns = {
   note: balanceSnapshots.note,
 };
 
-const AUDIT_FIELDS = ["accountId", "date", "amount", "note"] as const;
-
 /**
  * What a balance typed by hand is stored as: for a mortgage or loan it is what
  * is owed, with or without a sign. Imported statements keep the file's sign.
@@ -60,7 +58,7 @@ async function assertAccount(
 ) {
   const found = await first(
     conn
-      .select({ type: accounts.type })
+      .select({ type: accounts.type, currency: accounts.currency })
       .from(accounts)
       .where(and(eq(accounts.userId, userId), eq(accounts.id, accountId)))
       .limit(1),
@@ -138,7 +136,7 @@ export async function createSnapshot(
           userId,
           action: "snapshot.create",
           entityId: created.id,
-          after: pick(created, AUDIT_FIELDS),
+          after: pick(created, BALANCE_FIELDS),
         });
         return created;
       },
@@ -177,11 +175,13 @@ export async function deleteSnapshot(
       )
       .returning({ id: balanceSnapshots.id });
     if (deleted.length > 0) {
+      const { currency } = await assertAccount(userId, current.accountId, tx);
       await recordChange({
         userId,
         action: "snapshot.delete",
         entityId: id,
-        before: pick(current, AUDIT_FIELDS),
+        // The currency, so that an undo never restores the amount into another one.
+        before: { ...pick(current, BALANCE_FIELDS), currency },
       });
     }
   });

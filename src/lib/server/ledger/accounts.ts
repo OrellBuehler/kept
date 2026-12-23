@@ -5,6 +5,7 @@ import { ledgerLock } from "$lib/server/ledger/lock";
 import { and, asc, count, eq, inArray, max, ne, sql } from "drizzle-orm";
 import type { AccountType, WithdrawalPeriod } from "$lib/ledger-types";
 import { shareOf, type Minor } from "$lib/money";
+import { PENSION_CURRENCY } from "$lib/pension";
 import {
   accounts,
   balanceSnapshots,
@@ -13,6 +14,7 @@ import {
   imports,
   institutions,
   isUniqueViolation,
+  pensionCertificates,
   portfolios,
   trades,
   transactions,
@@ -542,6 +544,28 @@ async function updateAccountInTx(
       "The type cannot change while the account has portfolios.",
       "type",
     );
+  }
+  if (input.type !== "pension" || input.currency !== PENSION_CURRENCY) {
+    const certificate = await first(
+      tx
+        .select({ id: pensionCertificates.id })
+        .from(pensionCertificates)
+        .where(
+          and(
+            eq(pensionCertificates.userId, userId),
+            eq(pensionCertificates.accountId, id),
+          ),
+        )
+        .limit(1),
+    );
+    if (certificate) {
+      const field = input.type !== "pension" ? "type" : "currency";
+      throw new LedgerError(
+        "conflict",
+        `The ${field} cannot change while the account has pension certificates.`,
+        field,
+      );
+    }
   }
   if (input.depositIban !== current.depositIban) {
     for (const p of portfolioRows) {

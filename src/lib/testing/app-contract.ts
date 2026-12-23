@@ -48,6 +48,7 @@ import {
   setYearSetting,
   updateDetectedContribution,
 } from "$lib/server/pillar3a";
+import { saveCertificate, saveProfile } from "$lib/server/pension";
 import { updatePreferences } from "$lib/server/preferences";
 import {
   listRecurring,
@@ -87,6 +88,7 @@ import {
   seedImportedTransaction,
   seedInstitution,
 } from "./ledger";
+import { certificateInput, profileInput, seedPensionAccount } from "./pension";
 import { makeQrr, seedPillar3aAccount, seedPortfolio } from "./pillar3a";
 import { addPasskey, enableTotp } from "./auth";
 
@@ -659,6 +661,33 @@ export async function seedContractData(userId: string): Promise<ContractIds> {
     amount: amount("46250.00"),
     note: "Annual certificate",
   });
+  await saveCertificate(
+    userId,
+    certificateInput(pension.id, {
+      asOf: addDays(today, -45),
+      savings: amount("46250.00"),
+      projected: amount("210000.00"),
+      yearlyPension: amount("10500.00"),
+      maxBuyIn: amount("30000.00"),
+      homeWithdrawal: amount("15000.00"),
+      early: [
+        {
+          age: 63,
+          capital: amount("195000.00"),
+          yearlyPension: amount("9200.00"),
+        },
+      ],
+    }),
+  );
+  await saveProfile(
+    userId,
+    profileInput({
+      birthMonth: `${thisYear - 45}-05`,
+      ahvSource: "estimate",
+      ahvMonthly: null,
+      ahvIncome: amount("88000.00"),
+    }),
+  );
   await createSnapshot(userId, euro.id, {
     date: addDays(today, -30),
     amount: amount("1000.00"),
@@ -1315,4 +1344,8 @@ export async function seedOtherUserData(userId: string): Promise<void> {
     serverUrl: "https://ntfy.example.org",
     topic: `${OTHER_USER_MARKER}-topic`,
   });
+  const pension = await seedPensionAccount(userId, {
+    name: `${OTHER_USER_MARKER} Pension Fund`,
+  });
+  await saveCertificate(userId, certificateInput(pension.id));
 }

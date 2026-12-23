@@ -51,13 +51,16 @@ export function formatAmount(
   value: Minor,
   currency: string,
   locale = "en",
+  /** For rounded figures: no digits after the decimal point. */
+  whole = false,
 ): string {
   const exp = currencyExponent(currency);
+  const digits = whole ? 0 : exp;
   return new Intl.NumberFormat(locale, {
     style: "currency",
     currency,
-    minimumFractionDigits: exp,
-    maximumFractionDigits: exp,
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
   }).format(value / 10 ** exp);
 }
 

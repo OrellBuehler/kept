@@ -39,6 +39,8 @@ final class PageStore<T: Decodable & Sendable> {
 
     @ObservationIgnored private let client = SDKClient.shared
     @ObservationIgnored private var loaded = false
+    /// Counts the loads, so that a late answer of an older one is dropped.
+    @ObservationIgnored private var latest = 0
 
     init(path: String, query: [String: String] = [:]) {
         self.path = path
@@ -53,9 +55,13 @@ final class PageStore<T: Decodable & Sendable> {
     /// Loads again; data already on screen stays visible meanwhile.
     func load() async {
         loaded = true
+        latest += 1
+        let request = latest
         do {
-            state = .ready(try await client.page(path, query: query, as: T.self))
+            let value = try await client.page(path, query: query, as: T.self)
+            if request == latest || state.value == nil { state = .ready(value) }
         } catch let error as KeptError {
+            if request != latest, state.value != nil { return }
             if error.kind == .redirect {
                 redirect = error.redirect
             } else if state.value != nil {

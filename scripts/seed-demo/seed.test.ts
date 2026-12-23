@@ -7,6 +7,7 @@ import {
   CLOSED_PORTFOLIO,
   DEDUCTION_MAPPINGS,
   INSTITUTIONS,
+  PENSION,
   TAX_YEARS,
 } from "./dataset";
 import { buildPrices, buildTrades } from "./investing";
@@ -20,6 +21,7 @@ import {
   seedForecast,
   seedInstitutions,
   seedInvesting,
+  seedPension,
   seedPillar3a,
   seedRecurring,
   seedSnapshot,
@@ -983,6 +985,49 @@ describe("taxes", () => {
       throw new ApiError("GET failed (500)", 500);
     };
     await expect(seedTaxes(fake.context(), [])).rejects.toThrow(/500/);
+  });
+});
+
+describe("pension", () => {
+  it("adds the certificate with its account and the details once", async () => {
+    const fake = new Fake();
+    fake.pages.set("pension", {
+      profile: { ahvSource: null },
+      accounts: [],
+      certificates: [],
+    });
+    await seedPension(fake.context());
+    expect(fake.of("saveCertificate")[0]!.fields).toMatchObject({
+      accountName: PENSION.accountName,
+      asOf: "2025-12-31",
+      savings: "152300.00",
+    });
+    expect(fake.of("saveProfile")).toHaveLength(1);
+
+    const again = new Fake();
+    again.pages.set("pension", {
+      profile: { ahvSource: "estimate" },
+      accounts: [{ id: "a-1", name: PENSION.accountName }],
+      certificates: [{ accountId: "a-1" }],
+    });
+    await seedPension(again.context());
+    expect(again.calls).toEqual([]);
+  });
+
+  it("puts the certificate on the account that is there already", async () => {
+    const fake = new Fake();
+    fake.pages.set("pension", {
+      profile: { ahvSource: "none" },
+      accounts: [{ id: "a-1", name: PENSION.accountName }],
+      certificates: [],
+    });
+    await seedPension(fake.context());
+    expect(fake.of("saveCertificate")[0]!.fields).toMatchObject({
+      accountId: "a-1",
+    });
+    expect(fake.of("saveCertificate")[0]!.fields).not.toHaveProperty(
+      "accountName",
+    );
   });
 });
 

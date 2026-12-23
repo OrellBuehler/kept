@@ -14,6 +14,7 @@ struct MoreView: View {
             Section {
                 link("Investments", "chart.xyaxis.line", .investments)
                 link("Pillar 3a", "lock.shield", .pillar3a)
+                link("Pension", "chair.lounge", .pension)
                 link("Taxes", "scalemass", .taxes)
             }
             Section {

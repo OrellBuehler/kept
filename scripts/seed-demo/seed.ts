@@ -9,6 +9,7 @@ import {
   DEDUCTION_MAPPINGS,
   FORECAST_SETTINGS,
   INSTITUTIONS,
+  PENSION,
   PORTFOLIO,
   RULES,
   TAX_YEARS,
@@ -886,6 +887,38 @@ export async function seedRecurring(ctx: Context) {
   );
 }
 
+// --- pension -----------------------------------------------------------------------
+
+const pensionPage = z.object({
+  profile: z.object({ ahvSource: z.string().nullable() }),
+  accounts: rows(z.object({ id, name: z.string() })),
+  certificates: rows(z.object({ accountId: id })),
+});
+
+/** A pension certificate with its account, and the answers the estimate needs. */
+export async function seedPension(ctx: Context) {
+  const page = await ctx.api.page("pension", pensionPage);
+  const account = page.accounts.find((a) => a.name === PENSION.accountName);
+  const present = page.certificates.some((c) => c.accountId === account?.id);
+  if (!present) {
+    const target: Fields = account
+      ? { accountId: account.id }
+      : { accountName: PENSION.accountName };
+    await ctx.api.action("pension", "saveCertificate", {
+      ...target,
+      ...PENSION.certificate,
+      asOf: `${Number(ctx.today.slice(0, 4)) - 1}-12-31`,
+    });
+  }
+  step(ctx, "pension certificates", present ? 1 : 0, present ? 0 : 1);
+
+  const answered = page.profile.ahvSource !== null;
+  if (!answered) {
+    await ctx.api.action("pension", "saveProfile", PENSION.profile);
+  }
+  step(ctx, "pension details", answered ? 1 : 0, answered ? 0 : 1);
+}
+
 // --- account states, balances, deductions --------------------------------------------
 
 /** Archives the accounts that are closed, once their statements are in. */
@@ -980,6 +1013,7 @@ export async function seed(ctx: Context) {
   await next(() => seedArchive(ctx, accounts));
   await next(() => seedSnapshot(ctx, accounts.get("savings")!, ledger));
   await next(() => seedPillar3a(ctx, accounts.get("pillar3a")!));
+  await next(() => seedPension(ctx));
   await next(() => matchBills(ctx, ledger.bills));
   await next(() => seedTaxes(ctx, ledger.bills));
   await next(() => seedDeductions(ctx, categories));
