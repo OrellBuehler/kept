@@ -13,9 +13,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountBalance
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -24,12 +27,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
 import ch.orellbuehler.kept.FormBody
+import ch.orellbuehler.kept.KeptException
 import ch.orellbuehler.kept.KeptSdk
 import ch.orellbuehler.kept.R
 import ch.orellbuehler.kept.model.Dashboard
@@ -39,8 +45,12 @@ import ch.orellbuehler.kept.model.DashboardPage
 import ch.orellbuehler.kept.model.MonthSummary
 import ch.orellbuehler.kept.model.Spending
 import ch.orellbuehler.kept.model.load
+import ch.orellbuehler.kept.reminders.ReminderScheduler
 import ch.orellbuehler.kept.ui.accounts.lastFreshLabel
 import ch.orellbuehler.kept.ui.common.LocalFormats
+import ch.orellbuehler.kept.ui.common.LocalRefreshSession
+import ch.orellbuehler.kept.ui.common.LocalSession
+import ch.orellbuehler.kept.ui.common.LocalShowBlurAmounts
 import ch.orellbuehler.kept.ui.common.PageViewModel
 import ch.orellbuehler.kept.ui.common.keptViewModel
 import ch.orellbuehler.kept.ui.components.AmountText
@@ -60,6 +70,7 @@ import ch.orellbuehler.kept.ui.theme.kept
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
 private val ranges =
     listOf(
@@ -86,6 +97,30 @@ class DashboardViewModel(
         accountId: String,
         upToDateMessage: String,
     ) = submit("dashboard", "markChecked", FormBody().set("accountId", accountId), showRefusal = true) { message(upToDateMessage) }
+
+    private var savingBlur = false
+
+    /** Hides or shows amounts at once with [show], like the web's header button; a failed save puts them back. */
+    fun setBlurAmounts(
+        blur: Boolean,
+        show: (Boolean) -> Unit,
+        onSaved: () -> Unit,
+    ) {
+        if (savingBlur) return
+        savingBlur = true
+        show(blur)
+        viewModelScope.launch {
+            try {
+                sdk.setBlurAmounts(blur)
+                onSaved()
+            } catch (e: KeptException) {
+                show(!blur)
+                message(e.message.orEmpty())
+            } finally {
+                savingBlur = false
+            }
+        }
+    }
 }
 
 /** The overview: net worth, this month, what is due, where the money went, and every account. */
@@ -95,11 +130,37 @@ fun DashboardScreen(nav: Navigator) {
     val state by vm.state.collectAsStateWithLifecycle()
     val range by vm.selectedRange.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
+    val session = LocalSession.current
+    val showBlur = LocalShowBlurAmounts.current
+    val refreshSession = LocalRefreshSession.current
+    val context = LocalContext.current
     PageScaffold(
         title = stringResource(R.string.nav_overview),
         state = state,
         onRefresh = vm::refresh,
         events = vm.events,
+        actions = {
+            if (session != null) {
+                val hidden = session.preferences.blurAmounts
+                IconButton(
+                    onClick = {
+                        vm.setBlurAmounts(!hidden, showBlur) {
+                            refreshSession()
+                            // Scheduled notifications carry the amounts they were written with.
+                            ReminderScheduler.syncNow(context)
+                        }
+                    },
+                ) {
+                    Icon(
+                        if (hidden) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                        contentDescription =
+                            stringResource(
+                                if (hidden) R.string.dashboard_show_amounts else R.string.dashboard_hide_amounts,
+                            ),
+                    )
+                }
+            }
+        },
     ) { page, padding ->
         val dashboard = page.dashboard
         ScrollColumn(padding) {

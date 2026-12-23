@@ -16,6 +16,9 @@ object Routes {
     const val ACCOUNT_IMPORTS = "accounts/{id}/imports"
     const val BILLS = "bills"
     const val BILL_NEW = "bills/new"
+
+    /** A new bill from a document the server already has; the app's own path, the web passes it as a query. */
+    const val BILL_NEW_FROM_DOCUMENT = "bills/new/{document}"
     const val BILL = "bills/{id}"
     const val BUDGETS = "budgets"
     const val MORE = "more"
@@ -45,6 +48,8 @@ object Routes {
     fun accountImports(id: String) = "accounts/$id/imports"
 
     fun bill(id: String) = "bills/$id"
+
+    fun billNewFromDocument(documentId: String) = "bills/new/$documentId"
 
     fun taxYear(year: Int) = "taxes/$year"
 

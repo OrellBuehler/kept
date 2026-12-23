@@ -36,7 +36,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ch.orellbuehler.kept.ui.common.LocalFormats
-import ch.orellbuehler.kept.ui.common.LocalSession
 import ch.orellbuehler.kept.ui.theme.TABULAR_NUMBERS
 import ch.orellbuehler.kept.ui.theme.cardSurface
 import ch.orellbuehler.kept.ui.theme.kept
@@ -68,7 +67,6 @@ fun AmountText(
     fontWeight: FontWeight? = null,
 ) {
     val formats = LocalFormats.current
-    val hidden = LocalSession.current?.preferences?.blurAmounts == true
     val color =
         when {
             tone == AmountTone.SIGNED && minor > 0 -> MaterialTheme.kept.positive
@@ -76,12 +74,7 @@ fun AmountText(
             else -> Color.Unspecified
         }
     Text(
-        text =
-            when {
-                hidden -> "$currency •••"
-                showPlus -> formats.signedMoney(minor, currency)
-                else -> formats.money(minor, currency)
-            },
+        text = if (showPlus) formats.signedMoney(minor, currency) else formats.money(minor, currency),
         modifier = modifier,
         color = color,
         style = style.copy(fontFeatureSettings = TABULAR_NUMBERS),

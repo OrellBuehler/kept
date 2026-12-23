@@ -90,10 +90,13 @@ fun SuggestionBlock(
     val tx = suggestion.transaction
     val bill = suggestion.bill
     val refund = suggestion.amount < 0
+    val notes = suggestionNotes(suggestion)
     Column(modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Pill(stringResource(if (suggestion.rule == "reference") R.string.bills_rule_reference else R.string.bills_rule_iban_amount))
-            if (suggestion.ambiguous) Pill(stringResource(R.string.bills_several_matches), color = MaterialTheme.kept.warning)
+            if (SuggestionNote.SEVERAL_MATCHES in notes) {
+                Pill(stringResource(R.string.bills_several_matches), color = MaterialTheme.kept.warning)
+            }
             if (refund) Pill(stringResource(R.string.bills_refund), color = MaterialTheme.colorScheme.tertiary)
         }
         if (showBill) {
@@ -120,6 +123,16 @@ fun SuggestionBlock(
                     HintText(stringResource(R.string.bills_applies, formats.money(suggestion.amount, bill.currency)))
                 }
             }
+        }
+        notes.forEach { note ->
+            val text =
+                when (note) {
+                    SuggestionNote.IBAN_MISMATCH -> R.string.bills_note_iban_mismatch
+                    SuggestionNote.OTHER_PAYMENTS -> R.string.bills_note_other_payments
+                    SuggestionNote.OTHER_BILLS -> R.string.bills_note_other_bills
+                    SuggestionNote.SEVERAL_MATCHES -> return@forEach
+                }
+            HintText(stringResource(text), color = MaterialTheme.kept.warning)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = onConfirm, enabled = !busy) {

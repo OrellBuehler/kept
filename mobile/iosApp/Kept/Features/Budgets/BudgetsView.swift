@@ -175,23 +175,19 @@ struct BudgetsView: View {
     }
 
     private func summary(_ report: BudgetsPage.CurrencyReport) -> String {
-        let spent = money(report.totalSpent, report.currency)
-        let budget = money(report.totalBudget, report.currency)
+        let spent = formats.money(report.totalSpent, report.currency)
+        let budget = formats.money(report.totalBudget, report.currency)
         return "\(spent) spent of \(budget) budgeted"
-    }
-
-    private func money(_ minor: Int64, _ currency: String) -> String {
-        formats.hideAmounts ? "\(currency) •••" : formats.money(minor, currency)
     }
 
     private func budgetRow(_ row: BudgetsPage.Row, currency: String) -> some View {
         let color = Color(hex: row.color) ?? Color.accentColor
         let name = BudgetsLogic.rowName(category: row.categoryName, parent: row.parentName)
         let fraction = BudgetsLogic.fraction(spent: row.spent, budget: row.budget)
-        let spentText = money(row.spent, currency) + " of " + money(row.budget, currency)
+        let spentText = formats.money(row.spent, currency) + " of " + formats.money(row.budget, currency)
         let remainingText = row.over
-            ? "Over by " + money(-row.remaining, currency)
-            : money(row.remaining, currency) + " left"
+            ? "Over by " + formats.money(-row.remaining, currency)
+            : formats.money(row.remaining, currency) + " left"
         let barColor: Color = row.over ? KeptColor.negative : Color.accentColor
         let textColor: Color = row.over ? KeptColor.negative : Color.secondary
         return Button {

@@ -157,6 +157,7 @@ private fun NavGraphBuilder.destinations(
     composable(Routes.ACCOUNT_IMPORTS) { AccountImportsScreen(arg(it, "id"), nav) }
     composable(Routes.BILLS) { BillsScreen(nav) }
     composable(Routes.BILL_NEW) { BillNewScreen(nav) }
+    composable(Routes.BILL_NEW_FROM_DOCUMENT) { BillNewScreen(nav, arg(it, "document")) }
     composable(Routes.BILL) { BillScreen(arg(it, "id"), nav) }
     composable(Routes.BUDGETS) { BudgetsScreen(nav) }
     composable(Routes.MORE) { MoreScreen(nav) }

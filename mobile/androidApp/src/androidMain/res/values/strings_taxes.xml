@@ -19,6 +19,17 @@
     <string name="taxes_outcome_refund">Refund %1$s</string>
     <string name="taxes_outcome_settled">Settled</string>
     <string name="taxes_outcome_unknown">No assessment</string>
+    <string name="taxes_outcome_left_by_payments">%1$s left after your payments</string>
+    <string name="taxes_outcome_over_by_payments">Your payments are %1$s over the final amount</string>
+    <string name="taxes_outcome_covered">Your payments cover the final amount</string>
+    <string name="taxes_unconfirmed">Not confirmed by the tax office yet. Add its statement to check.</string>
+    <string name="taxes_your_payments">Your payments</string>
+    <string name="taxes_no_payments">No payments for %1$d yet.</string>
+    <string name="taxes_statement">Tax office\'s statement</string>
+    <string name="taxes_statement_text">The tax office\'s account statement lists the payments it received. Add its lines here to check that none is missing.</string>
+    <string name="taxes_edit_line">Edit this statement line</string>
+    <string name="taxes_edit_line_title">Edit statement line</string>
+    <string name="taxes_line_save">Save</string>
     <string name="taxes_status_reconciled">Reconciled</string>
     <string name="taxes_status_no_lines">No lines</string>
     <plurals name="taxes_differences">

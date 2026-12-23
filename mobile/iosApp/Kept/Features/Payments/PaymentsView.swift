@@ -20,6 +20,7 @@ struct PaymentsBody: View {
     @State private var showFilters = false
     @State private var showAllUpcoming = false
     @State private var search = ""
+    @State private var opened: PaymentsPage.Tx?
 
     private let upcomingPreview = 5
 
@@ -38,6 +39,9 @@ struct PaymentsBody: View {
         .toolbar { toolbar }
         .sheet(isPresented: $showFilters) {
             PaymentsFiltersSheet(page: page, onApply: { changes in applyQuery(changes) })
+        }
+        .sheet(item: $opened, onDismiss: { Task { await store.load() } }) { transaction in
+            PaymentSheet(accountId: transaction.accountId, transactionId: transaction.id)
         }
     }
 
@@ -186,9 +190,12 @@ struct PaymentsBody: View {
                 emptyState
             } else {
                 ForEach(page.transactions.items) { transaction in
-                    NavigationLink(value: Route.account(transaction.accountId)) {
+                    Button {
+                        opened = transaction
+                    } label: {
                         PaymentsRow(transaction: transaction)
                     }
+                    .tint(.primary)
                 }
                 if page.transactions.pageCount > 1 { pager }
             }

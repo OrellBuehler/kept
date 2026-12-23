@@ -1,13 +1,38 @@
 package ch.orellbuehler.kept.ui.bills
 
+import ch.orellbuehler.kept.model.ApiJson
 import ch.orellbuehler.kept.model.BillDraft
+import ch.orellbuehler.kept.model.BillExtraction
 import ch.orellbuehler.kept.model.BillItem
+import ch.orellbuehler.kept.model.BillSuggestion
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class BillLogicTest {
+    private fun suggestion(fields: String) =
+        ApiJson.decodeFromString<BillSuggestion>(
+            """{"billId":"b","transactionId":"t","bill":{"id":"b"},"transaction":{"id":"t"},$fields}""",
+        )
+
+    @Test
+    fun saysWhyASuggestionNeedsALook() {
+        val otherAccount = suggestion(""""ambiguous":true,"ibanMismatch":true,"otherBills":0,"otherPayments":0""")
+        assertEquals(listOf(SuggestionNote.IBAN_MISMATCH), suggestionNotes(otherAccount))
+        val several = suggestion(""""ambiguous":true,"ibanMismatch":false,"otherBills":1,"otherPayments":2""")
+        assertEquals(listOf(SuggestionNote.OTHER_PAYMENTS, SuggestionNote.OTHER_BILLS), suggestionNotes(several))
+        // The competing pair was dismissed: nothing left to warn about.
+        val dismissed = suggestion(""""ambiguous":true,"ibanMismatch":false,"otherBills":0,"otherPayments":0""")
+        assertEquals(emptyList(), suggestionNotes(dismissed))
+    }
+
+    @Test
+    fun anOlderServerOnlySaysThatThereAreSeveralMatches() {
+        assertEquals(listOf(SuggestionNote.SEVERAL_MATCHES), suggestionNotes(suggestion(""""ambiguous":true""")))
+        assertEquals(emptyList(), suggestionNotes(suggestion(""""ambiguous":false""")))
+    }
+
     // Formatting only chunks characters, so the tests use plain letters and digits rather than IBAN-shaped values.
     private val iban = "ABCDEFGHIJKLMNOPQRSTU"
     private val ibanGrouped = "ABCD EFGH IJKL MNOP QRST U"
@@ -71,6 +96,26 @@ class BillLogicTest {
         assertEquals(10000, amountToPay(bill()))
         assertNull(amountToPay(bill(status = "paid", remaining = 0)))
         assertNull(amountToPay(bill(amount = null, remaining = null)))
+    }
+
+    @Test
+    fun pdfWarningsStayWhileMoneyIsOwed() {
+        val extraction = BillExtraction("qr", listOf("Check the amount"))
+        listOf("open", "partially_paid", "credit_due").forEach { status ->
+            assertEquals(extraction.warnings, billWarnings(BillItem("b", status = status, extraction = extraction)))
+        }
+        listOf("paid", "overpaid", "cancelled").forEach { status ->
+            assertTrue(billWarnings(BillItem("b", status = status, extraction = extraction)).isEmpty())
+        }
+    }
+
+    @Test
+    fun theSlipPickerReplacesTheSlipWarning() {
+        val slips = "The PDF has 3 payment slips. Check that this bill is for the right one."
+        assertEquals(listOf("Other"), warningsBesidesSlips(listOf(slips, "Other"), 3))
+        assertEquals(listOf(slips), warningsBesidesSlips(listOf(slips), 0))
+        assertEquals(mapOf("document" to "d", "slip" to "2"), newBillQuery("d", 2))
+        assertTrue(newBillQuery(null, null).isEmpty())
     }
 
     @Test

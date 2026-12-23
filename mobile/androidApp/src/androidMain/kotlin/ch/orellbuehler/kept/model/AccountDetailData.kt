@@ -27,7 +27,11 @@ data class AccountDetailPage(
     val filters: AccountDetailFilters = AccountDetailFilters(),
     val filterErrors: Map<String, List<String>> = emptyMap(),
     val transactionLinks: Map<String, List<AccountDetailLink>> = emptyMap(),
-)
+    /** The transaction `?tx=` asked for, wherever it sits in the list. */
+    val focused: AccountDetailTx? = null,
+) {
+    fun transaction(id: String): AccountDetailTx? = transactions.items.firstOrNull { it.id == id } ?: focused?.takeIf { it.id == id }
+}
 
 @Serializable
 data class AccountDetailValue(

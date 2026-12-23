@@ -1,6 +1,8 @@
 package ch.orellbuehler.kept.ui.taxes
 
 import ch.orellbuehler.kept.Amounts
+import ch.orellbuehler.kept.R
+import ch.orellbuehler.kept.model.TaxBalance
 import ch.orellbuehler.kept.model.TaxCredit
 import ch.orellbuehler.kept.model.TaxDeductionMapping
 import ch.orellbuehler.kept.model.TaxReconciliation
@@ -58,7 +60,28 @@ data class CreditFormValues(
             "reference" to reference.trim(),
             "description" to description.trim(),
         )
+
+    companion object {
+        fun of(
+            line: TaxCredit,
+            currency: String,
+        ) = CreditFormValues(
+            bookingDate = line.date,
+            amount = Amounts.toInput(line.amount, currency),
+            reference = line.reference.orEmpty(),
+            description = line.description.orEmpty(),
+        )
+    }
 }
+
+/** What the outcome of a year is called; without a statement it is only about your own payments. */
+fun outcomeText(balance: TaxBalance): Int =
+    when (balance.outcome) {
+        "due" -> if (balance.byPayments) R.string.taxes_outcome_left_by_payments else R.string.taxes_outcome_due
+        "refund" -> if (balance.byPayments) R.string.taxes_outcome_over_by_payments else R.string.taxes_outcome_refund
+        "settled" -> if (balance.byPayments) R.string.taxes_outcome_covered else R.string.taxes_outcome_settled
+        else -> R.string.taxes_outcome_unknown
+    }
 
 /** Rows that need attention: amount differs, or a line is missing on either side. */
 fun differenceCount(counts: Map<String, Int>): Int =

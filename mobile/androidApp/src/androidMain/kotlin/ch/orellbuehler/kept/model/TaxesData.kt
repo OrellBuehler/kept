@@ -33,7 +33,12 @@ data class TaxBalance(
     val outcome: String = "unknown",
     val amountDue: Long = 0,
     val refundExpected: Long = 0,
-)
+    /** "statement" or "payments". Null from older servers. */
+    val basis: String? = null,
+) {
+    /** No statement of the tax office is entered: only your own payments are known. */
+    val byPayments: Boolean get() = basis == "payments"
+}
 
 /** `GET pages/taxes/<year>`. */
 @Serializable

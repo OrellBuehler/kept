@@ -161,7 +161,9 @@ private struct AccountImportRow: View {
         if !entry.warnings.isEmpty {
             DisclosureGroup {
                 ForEach(Array(entry.warnings.enumerated()), id: \.offset) { _, warning in
-                    Text(warning).font(.caption).foregroundStyle(.secondary)
+                    Text(formats.hideAmounts ? SDKClient.shared.maskAmounts(warning) : warning)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
             } label: {
                 Label(AccountsLogic.plural(entry.warnings.count, "warning"), systemImage: "exclamationmark.triangle")

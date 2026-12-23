@@ -6,6 +6,17 @@ object Amounts {
         setOf("BIF", "CLP", "DJF", "GNF", "ISK", "JPY", "KMF", "KRW", "PYG", "RWF", "UGX", "UYI", "VND", "VUV", "XAF", "XOF", "XPF")
     private val threeDecimals = setOf("BHD", "IQD", "JOD", "KWD", "LYD", "OMR", "TND")
 
+    // A number with a currency in front or with decimals, as the server writes amounts. Dates and counts have neither.
+    private val amountInText =
+        Regex("[-−]?([A-Z]{3}[\u00A0\u202F]|[\$€£¥₩₹₪₫₱])?[-−]?\\d+(?:[,'’]\\d{3})*(\\.\\d{2,3}(?!\\d|\\.\\d|\\s?%))?")
+
+    /** Takes the amounts out of a sentence the server wrote, for when amounts are hidden. */
+    fun mask(text: String): String =
+        amountInText.replace(text) { match ->
+            val currency = match.groups[1]?.value.orEmpty()
+            if (currency.isEmpty() && match.groups[2] == null) match.value else "$currency•••"
+        }
+
     /** Number of minor-unit digits of an ISO 4217 currency (CHF 2, JPY 0, KWD 3). */
     fun exponent(currency: String): Int =
         when (currency.uppercase()) {

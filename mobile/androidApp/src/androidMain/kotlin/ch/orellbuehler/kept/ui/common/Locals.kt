@@ -18,6 +18,9 @@ val LocalFormats = staticCompositionLocalOf { Formats("en-GB") }
 /** Fetches the session again: call it after something it carries changed (the preferences). */
 val LocalRefreshSession = staticCompositionLocalOf<() -> Unit> { {} }
 
+/** Changes "blur amounts" on screen only; saving it is the caller's job. */
+val LocalShowBlurAmounts = staticCompositionLocalOf<(Boolean) -> Unit> { {} }
+
 /** A view model that needs the SDK: `val vm = keptViewModel { BillsViewModel(it) }`. Pass [key] when the screen has an id. */
 @Composable
 inline fun <reified VM : ViewModel> keptViewModel(

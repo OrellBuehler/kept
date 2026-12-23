@@ -15,4 +15,13 @@ class FormatsTest {
         assertEquals("+0.01%", formats.signedPercent(1))
         assertEquals("+1,000.00%", formats.signedPercent(100_000))
     }
+
+    @Test
+    fun showsNoAmountAndNoSignWhenAmountsAreHidden() {
+        val hidden = Formats("en-GB", hideAmounts = true)
+        assertEquals("CHF •••", hidden.money(123450, "CHF"))
+        assertEquals("EUR •••", hidden.signedMoney(500, "eur"))
+        assertEquals("CHF •••", hidden.money(-1, "CHF"))
+        assertEquals("+4.25%", hidden.signedPercent(425))
+    }
 }

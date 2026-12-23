@@ -9,6 +9,9 @@ struct TaxYearView: View {
     @State private var tab = "reconciliation"
     @State private var preview: URL?
     @State private var addingCredit = false
+    @State private var editingCredit: TaxYearPage.Credit?
+    /// Kept from one added line to the next: a statement is copied in order.
+    @State private var lastLineDate: String?
     @State private var editingDetails = false
     @State private var deletingCredit: TaxYearPage.Credit?
     @State private var confirmDeleteYear = false
@@ -45,6 +48,9 @@ struct TaxYearView: View {
         .quickLookPreview($preview)
         .sheet(isPresented: $addingCredit) {
             creditSheet
+        }
+        .sheet(item: $editingCredit) { line in
+            editSheet(line)
         }
         .sheet(isPresented: $editingDetails) {
             detailsSheet
@@ -106,6 +112,7 @@ struct TaxYearView: View {
                     page: page,
                     onAddCredit: { addingCredit = true },
                     onEditDetails: { editingDetails = true },
+                    onEditCredit: { credit in editingCredit = credit },
                     onDeleteCredit: { credit in deletingCredit = credit },
                     onDeleteYear: { confirmDeleteYear = true }
                 )
@@ -139,7 +146,16 @@ struct TaxYearView: View {
     @ViewBuilder
     private var creditSheet: some View {
         if let details = store.state.value?.reconciliation.year {
-            TaxCreditSheet(store: store, currency: details.currency)
+            TaxCreditSheet(store: store, currency: details.currency, date: lastLineDate) { added in
+                lastLineDate = added
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func editSheet(_ line: TaxYearPage.Credit) -> some View {
+        if let details = store.state.value?.reconciliation.year {
+            TaxCreditSheet(store: store, currency: details.currency, line: line)
         }
     }
 

@@ -31,5 +31,7 @@ class ForecastContractTest {
         assertTrue(page.planned.any { it.amount < 0 })
         assertTrue(page.settings.isNotEmpty())
         assertNull(page.settings.first { it.threshold == null }.threshold)
+        assertTrue(page.planned.none { it.over })
+        assertTrue(decodePage<ForecastPlanned>("""{"id":"p","over":true}""").over)
     }
 }

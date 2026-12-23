@@ -345,6 +345,9 @@ struct BillSuggestionRow: View {
             pills
             if showBill { billSide }
             transactionSide
+            ForEach(BillText.suggestionNotes(suggestion), id: \.self) { note in
+                Text(note).font(.caption).foregroundStyle(KeptColor.warning)
+            }
             HStack(spacing: 12) {
                 // Not a Label: inside a list row its icon gets the row's icon column
                 // (a wide gap before the title) and the row's tint, which is the
@@ -374,7 +377,7 @@ struct BillSuggestionRow: View {
     private var pills: some View {
         HStack(spacing: 6) {
             Pill(suggestion.rule == "reference" ? "Reference" : "IBAN + amount")
-            if suggestion.ambiguous { Pill("Several matches", color: KeptColor.warning) }
+            if BillText.unexplainedAmbiguity(suggestion) { Pill("Several matches", color: KeptColor.warning) }
             if suggestion.amount < 0 { Pill("Refund", color: KeptColor.charts[3]) }
         }
     }

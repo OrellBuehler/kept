@@ -77,6 +77,9 @@ struct ForecastPage: Decodable, Sendable {
         let amount: Int64
         let currency: String
         let label: String
+        /// The date has passed and the forecast no longer counts it; nil from older servers.
+        let over: Bool?
+        var isPast: Bool { over == true }
     }
 
     struct Setting: Decodable, Sendable {
@@ -95,6 +98,11 @@ enum ForecastLogic {
         case "recurring": return "Recurring"
         default: return source
         }
+    }
+
+    /// The items still counted first, the past ones below; each group keeps the server's order.
+    nonisolated static func plannedInOrder(_ planned: [ForecastPage.Planned]) -> [ForecastPage.Planned] {
+        planned.filter { !$0.isPast } + planned.filter { $0.isPast }
     }
 
     /// "income" for a positive amount, otherwise "expense".

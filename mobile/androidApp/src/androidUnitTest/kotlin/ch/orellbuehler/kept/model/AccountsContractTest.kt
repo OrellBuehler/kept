@@ -54,6 +54,18 @@ class AccountsContractTest {
         val page = Contract.page<AccountDetailPage>("accounts.id.checking")
         assertEquals("current", page.account.type)
         assertEquals(page.account.balance, page.balance)
+        // `?tx=` carries one payment that need not be on the page: the payments screen opens it from there.
+        val focused = assertNotNull(page.focused)
+        assertEquals(focused.id, page.transaction(focused.id)?.id)
+        assertEquals(
+            page.transactions.items.first(),
+            page.transaction(
+                page.transactions.items
+                    .first()
+                    .id,
+            ),
+        )
+        assertNull(page.transaction("missing"))
         assertNull(page.value)
         assertEquals(25, page.transactions.items.size)
         assertEquals(54, page.transactions.total)

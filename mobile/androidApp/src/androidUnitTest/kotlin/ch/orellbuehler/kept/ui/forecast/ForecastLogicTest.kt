@@ -1,6 +1,7 @@
 package ch.orellbuehler.kept.ui.forecast
 
 import ch.orellbuehler.kept.model.ForecastAccount
+import ch.orellbuehler.kept.model.ForecastPlanned
 import ch.orellbuehler.kept.model.ForecastPoint
 import ch.orellbuehler.kept.model.ForecastWarning
 import kotlin.test.Test
@@ -24,6 +25,12 @@ class ForecastLogicTest {
         val points = listOf(ForecastPoint("2026-11-22", 2), ForecastPoint("broken", 99), ForecastPoint("2026-11-21", 1))
         assertEquals(listOf(1L, 2L), dailyBalances(points))
         assertEquals(emptyList(), dailyBalances(emptyList()))
+    }
+
+    @Test
+    fun pastPlannedItemsComeLast() {
+        val planned = listOf(ForecastPlanned("a", over = true), ForecastPlanned("b"), ForecastPlanned("c"))
+        assertEquals(listOf("b", "c", "a"), plannedInOrder(planned).map { it.id })
     }
 
     @Test

@@ -3,6 +3,7 @@ package ch.orellbuehler.kept.ui.bills
 import ch.orellbuehler.kept.Amounts
 import ch.orellbuehler.kept.model.BillDraft
 import ch.orellbuehler.kept.model.BillItem
+import ch.orellbuehler.kept.model.BillSuggestion
 
 /** The values the bill list can be filtered by, in the order the web offers them. */
 val billStatusFilters = listOf("all", "open", "overdue", "paid", "refund", "cancelled")
@@ -75,12 +76,43 @@ fun isRefundDue(bill: BillItem): Boolean = bill.status == "credit_due" || bill.s
 /** What to pay: what is left of the bill, or its amount while nothing is matched; null for an open amount. */
 fun amountToPay(bill: BillItem): Long? = (bill.remaining ?: bill.amount)?.takeIf { it > 0 }
 
+/** What the PDF reader noticed stays on a bill while money is still owed either way. */
+fun billWarnings(bill: BillItem): List<String> =
+    if (bill.status in setOf("open", "partially_paid", "credit_due")) bill.extraction?.warnings.orEmpty() else emptyList()
+
+/** The warnings of a new bill without the one the slip picker says already. */
+fun warningsBesidesSlips(
+    warnings: List<String>,
+    slips: Int,
+): List<String> = if (slips < 2) warnings else warnings.filterNot { it.startsWith("The PDF has $slips payment slips.") }
+
 /** A paid or cancelled bill hides the manual matching until the user asks for it. */
 fun candidatesCollapsed(
     bill: BillItem,
     shownFor: String?,
     query: String,
 ): Boolean = (bill.status == "paid" || bill.status == "cancelled") && shownFor != bill.id && query.isEmpty()
+
+/** Why a suggested payment needs a look. */
+enum class SuggestionNote {
+    IBAN_MISMATCH,
+    OTHER_PAYMENTS,
+    OTHER_BILLS,
+
+    /** Ambiguous, on a server too old to say why. */
+    SEVERAL_MATCHES,
+}
+
+fun suggestionNotes(suggestion: BillSuggestion): List<SuggestionNote> {
+    if (suggestion.ibanMismatch == null && suggestion.otherPayments == null && suggestion.otherBills == null) {
+        return if (suggestion.ambiguous) listOf(SuggestionNote.SEVERAL_MATCHES) else emptyList()
+    }
+    return buildList {
+        if (suggestion.ibanMismatch == true) add(SuggestionNote.IBAN_MISMATCH)
+        if ((suggestion.otherPayments ?: 0) > 0) add(SuggestionNote.OTHER_PAYMENTS)
+        if ((suggestion.otherBills ?: 0) > 0) add(SuggestionNote.OTHER_BILLS)
+    }
+}
 
 /** "CH44 3199 …": an IBAN in groups of four. */
 fun formatIban(input: String): String = compact(input).chunked(4).joinToString(" ")
@@ -104,6 +136,16 @@ fun formatReference(input: String): String {
 
 /** Without spaces, upper case: how banking apps take an IBAN or a reference. */
 fun compact(input: String): String = input.filterNot { it.isWhitespace() }.uppercase()
+
+/** What `bills/new` is loaded with: the document, and which of its payment slips to fill in. */
+fun newBillQuery(
+    documentId: String?,
+    slip: Int?,
+): Map<String, String> =
+    buildMap {
+        documentId?.let { put("document", it) }
+        slip?.let { put("slip", it.toString()) }
+    }
 
 /** The document id of a redirect such as "/bills/new?document=abc"; null for any other path. */
 fun documentIdOfRedirect(webPath: String): String? {

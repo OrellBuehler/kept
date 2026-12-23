@@ -12,11 +12,13 @@ final class AppModel {
 
     @ObservationIgnored private let client = SDKClient.shared
     @ObservationIgnored private var watcher: Task<Void, Never>?
+    @ObservationIgnored private var savingBlur = false
 
     var formats: Formats {
         Formats(
             localeTag: session?.preferences.locale ?? "en-GB",
-            hideAmounts: session?.preferences.blurAmounts ?? false
+            // Until the session answered, what the server said last: amounts must not flash up.
+            hideAmounts: session?.preferences.blurAmounts ?? client.hideAmounts
         )
     }
 
@@ -92,6 +94,25 @@ final class AppModel {
         } catch {
             // Offline or signed out meanwhile: the screens say so themselves.
         }
+    }
+
+    /// Hides or shows amounts at once, like the web's header button; a failed save puts them back.
+    /// Returns what to tell the user when it could not be saved.
+    func setBlurAmounts(_ blur: Bool) async -> String? {
+        guard !savingBlur else { return nil }
+        savingBlur = true
+        defer { savingBlur = false }
+        session?.preferences.blurAmounts = blur
+        do {
+            try await client.setBlurAmounts(blur)
+        } catch {
+            session?.preferences.blurAmounts = !blur
+            return (error as? KeptError)?.message
+        }
+        await refreshSession()
+        // Scheduled notifications carry the amounts they were written with.
+        Task { await ReminderScheduler.sync() }
+        return nil
     }
 
     func logout() async {

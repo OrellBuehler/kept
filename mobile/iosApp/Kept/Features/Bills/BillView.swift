@@ -52,6 +52,7 @@ private struct BillDetailContent: View {
             summarySection
             paySection
             detailsSection
+            pdfSection
             documentSection
             paymentsSection
             suggestionsSection
@@ -76,7 +77,7 @@ private struct BillDetailContent: View {
         .confirmationDialog("Delete this bill?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) { Task { await deleteBill() } }
         } message: {
-            Text("The bill and its matched payments are removed. The transactions themselves stay in your accounts. An uploaded PDF is deleted with it.")
+            Text("The bill and its matched payments are removed. The transactions themselves stay in your accounts. An uploaded PDF is deleted with it unless another bill uses it.")
         }
         .confirmationDialog("Remove this payment from the bill?", isPresented: removeDialog, titleVisibility: .visible) {
             if let allocation = removing {
@@ -334,6 +335,24 @@ private struct BillDetailContent: View {
             }
         } else {
             Label(link.label, systemImage: "link").foregroundStyle(.secondary)
+        }
+    }
+
+    // MARK: From the PDF
+
+    @ViewBuilder
+    private var pdfSection: some View {
+        let warnings = BillText.pdfWarnings(status: bill.status, bill.extraction?.warnings)
+        let moreSlips = (page.slipsWithoutBill ?? 0) > 0 && bill.status != "cancelled" ? bill.documentId : nil
+        if !warnings.isEmpty || moreSlips != nil {
+            Section("From the PDF") {
+                ForEach(Array(warnings.enumerated()), id: \.offset) { _, warning in
+                    Text(warning).font(.footnote).foregroundStyle(.secondary)
+                }
+                if let moreSlips {
+                    Button("Add a bill for another slip") { router.push(.billFromDocument(moreSlips)) }
+                }
+            }
         }
     }
 

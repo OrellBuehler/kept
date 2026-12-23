@@ -14,6 +14,7 @@ final class TaxesContractTests: XCTestCase {
         XCTAssertEqual(page.years.first?.currency, "CHF")
         XCTAssertEqual(page.years.first?.balance.outcome, "due")
         XCTAssertEqual(page.years.first?.discrepancies, 5)
+        XCTAssertEqual(page.years.first?.balance.basis, "statement")
         XCTAssertEqual(page.years.first?.reconciled, false)
         XCTAssertEqual(page.defaultYear, 2025)
         XCTAssertEqual(page.defaultCurrency, "CHF")
@@ -33,6 +34,7 @@ final class TaxesContractTests: XCTestCase {
         XCTAssertFalse(reconciliation.reconciled)
         XCTAssertEqual(reconciliation.balance.outcome, "due")
         XCTAssertEqual(reconciliation.balance.remainingByMe, -160_000)
+        XCTAssertEqual(reconciliation.balance.basis, "statement")
 
         XCTAssertTrue(reconciliation.rows.contains { $0.kind == "missing_mine" && $0.mine == nil && $0.office != nil })
         XCTAssertTrue(reconciliation.rows.contains { $0.kind == "missing_office" && $0.office == nil && $0.mine != nil })
@@ -92,6 +94,18 @@ final class TaxesContractTests: XCTestCase {
         XCTAssertEqual(TaxText.outcomeLabel(unknown), "No assessment")
         XCTAssertNil(TaxText.outcomeAmount(unknown))
         XCTAssertNil(unknown.assessedTotal)
+        XCTAssertFalse(unknown.byPayments)
+    }
+
+    func testOutcomeByPaymentsOnly() throws {
+        let json = """
+        {"paidByMe":100,"creditedByOffice":0,"difference":100,"assessedTotal":100,"remaining":100,
+        "remainingByMe":0,"basis":"payments","outcome":"settled","amountDue":0,"refundExpected":0}
+        """
+        let settled = try JSONDecoder().decode(TaxBalance.self, from: Data(json.utf8))
+        XCTAssertTrue(settled.byPayments)
+        XCTAssertEqual(TaxText.outcomeLabel(settled), "Your payments cover the final amount")
+        XCTAssertEqual(TaxText.paymentsOutcome(settled) { "\($0)" }, "Your payments cover the final amount")
     }
 
     func testForms() {
@@ -110,6 +124,10 @@ final class TaxesContractTests: XCTestCase {
         XCTAssertEqual(value(credit, "bookingDate"), "2025-03-12")
         XCTAssertEqual(value(credit, "amount"), "-50.00")
         XCTAssertEqual(value(credit, "description"), "Refund")
+
+        let edited = TaxText.creditForm(creditId: "l1", date: "2025-03-12", amount: "1.00", reference: "", description: "")
+        XCTAssertEqual(value(edited, "creditId"), "l1")
+        XCTAssertNil(value(credit, "creditId"))
 
         let mapping = TaxText.setDeductionForm(categoryId: "c1", type: "")
         XCTAssertEqual(value(mapping, "categoryId"), "c1")

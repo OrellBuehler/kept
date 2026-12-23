@@ -37,6 +37,21 @@ class BillsContractTest {
         assertNull(page.draft)
         assertNull(page.documentId)
         assertNull(page.extraction)
+        assertTrue(page.slips.isEmpty())
+    }
+
+    @Test
+    fun decodesThePaymentSlipsOfADocument() {
+        val json =
+            """{"slips":[{"number":1,"page":1,"amount":500,"currency":"CHF","creditorName":"Example Energy Ltd",
+            "reference":null,"message":null,"selected":false,"billId":"b1"},
+            {"number":2,"page":2,"amount":null,"currency":"CHF","creditorName":"Example Energy Ltd",
+            "reference":"210000000003139471430009017","message":"Instalment 2","selected":true,"billId":null}]}"""
+        val (first, second) = decodePage<BillNewPage>(json).slips
+        assertEquals("b1", first.billId)
+        assertEquals(2, second.number)
+        assertNull(second.amount)
+        assertTrue(second.selected)
     }
 
     @Test
@@ -73,6 +88,9 @@ class BillsContractTest {
         assertTrue(page.candidates.pageCount > 1)
         assertEquals("", page.candidateQuery)
         assertTrue(page.accounts.isNotEmpty())
+        assertEquals(0, page.slipsWithoutBill)
+        val more = decodePage<BillDetailPage>("""{"bill":{"id":"b"},"slipsWithoutBill":2}""")
+        assertEquals(2, more.slipsWithoutBill)
     }
 
     @Test

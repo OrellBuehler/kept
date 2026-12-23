@@ -4,6 +4,7 @@ import SwiftUI
 /// The overview: net worth, this month, what is due, where the money went, and every account.
 struct DashboardView: View {
     @State private var store = PageStore<DashboardPage>(path: "dashboard", query: ["range": "12m"])
+    @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
     @Environment(\.formats) private var formats
 
@@ -22,6 +23,21 @@ struct DashboardView: View {
                 accounts(page.dashboard.accounts)
             }
         }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) { blurButton }
+        }
+    }
+
+    private var blurButton: some View {
+        let hidden = formats.hideAmounts
+        return Button {
+            Task {
+                if let message = await model.setBlurAmounts(!hidden) { store.message = message }
+            }
+        } label: {
+            Image(systemName: hidden ? "eye.slash" : "eye")
+        }
+        .accessibilityLabel(hidden ? "Show amounts" : "Hide amounts")
     }
 
     private var range: Binding<String> {

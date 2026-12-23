@@ -6,6 +6,7 @@ struct TaxReconciliationSections: View {
     let page: TaxYearPage
     let onAddCredit: () -> Void
     let onEditDetails: () -> Void
+    let onEditCredit: (TaxYearPage.Credit) -> Void
     let onDeleteCredit: (TaxYearPage.Credit) -> Void
     let onDeleteYear: () -> Void
 
@@ -18,8 +19,13 @@ struct TaxReconciliationSections: View {
         Group {
             balanceSection
             noticeSection
-            rowsSection
-            addSection
+            if reconciliation.balance.byPayments {
+                paymentsSection
+                statementSection
+            } else {
+                rowsSection
+                addSection
+            }
             detailsSection
         }
     }
@@ -30,8 +36,23 @@ struct TaxReconciliationSections: View {
     private var balanceSection: some View {
         let balance = reconciliation.balance
         Section {
+            if balance.byPayments {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(TaxText.paymentsOutcome(balance) { formats.money($0, currency) })
+                        .font(.headline)
+                    Text("Not confirmed by the tax office yet. Add its statement to check.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
             LabeledContent("Paid by you") { AmountText(balance.paidByMe, currency) }
-            LabeledContent("Counted by the tax office") { AmountText(balance.creditedByOffice, currency) }
+            LabeledContent("Counted by the tax office") {
+                if balance.byPayments {
+                    Text("Not entered").foregroundStyle(.secondary)
+                } else {
+                    AmountText(balance.creditedByOffice, currency)
+                }
+            }
             LabeledContent("Assessed total") {
                 if let assessed = balance.assessedTotal {
                     AmountText(assessed, currency)
@@ -39,12 +60,14 @@ struct TaxReconciliationSections: View {
                     Text("Not entered").foregroundStyle(.secondary)
                 }
             }
-            LabeledContent(openTitle(balance)) {
-                outcomeValue(balance)
-            }
-            if let byMe = balance.remainingByMe, byMe != balance.remaining {
-                LabeledContent("By your payments") { AmountText(byMe, currency) }
-                    .font(.footnote)
+            if !balance.byPayments {
+                LabeledContent(openTitle(balance)) {
+                    outcomeValue(balance)
+                }
+                if let byMe = balance.remainingByMe, byMe != balance.remaining {
+                    LabeledContent("By your payments") { AmountText(byMe, currency) }
+                        .font(.footnote)
+                }
             }
         }
     }
@@ -104,7 +127,7 @@ struct TaxReconciliationSections: View {
                 }
             }
         } footer: {
-            Text("Your payments are paired with the tax office's statement lines by reference, amount and date (within a week). Swipe a line to delete a statement line or to remove the tax year from a payment.")
+            Text("Your payments are paired with the tax office's statement lines by reference, amount and date (within a week). Swipe a line to edit or delete a statement line, or to remove the tax year from a payment.")
         }
     }
 
@@ -124,6 +147,12 @@ struct TaxReconciliationSections: View {
                 } label: {
                     Label("Delete line", systemImage: "trash")
                 }
+                Button {
+                    onEditCredit(office)
+                } label: {
+                    Label("Edit line", systemImage: "pencil")
+                }
+                .tint(.accentColor)
             }
             if let mine = row.mine, mine.via == "tagged" {
                 Button {
@@ -133,6 +162,47 @@ struct TaxReconciliationSections: View {
                 }
                 .tint(.orange)
             }
+        }
+    }
+
+    // MARK: Without a statement
+
+    private var paymentsSection: some View {
+        let payments = reconciliation.rows.compactMap(\.mine)
+        return Section {
+            if payments.isEmpty {
+                Text("No payments for \(String(reconciliation.year.year)) yet.")
+                    .foregroundStyle(.secondary)
+            }
+            ForEach(payments, id: \.id) { payment in
+                TaxPaymentLine(payment: payment, currency: currency)
+                    .swipeActions {
+                        if payment.via == "tagged" {
+                            Button {
+                                Task { await untag(payment) }
+                            } label: {
+                                Label("Untag", systemImage: "xmark")
+                            }
+                            .tint(.orange)
+                        }
+                    }
+            }
+        } header: {
+            Text("Your payments")
+        }
+    }
+
+    private var statementSection: some View {
+        Section {
+            Button {
+                onAddCredit()
+            } label: {
+                Label("Add a statement line", systemImage: "plus")
+            }
+        } header: {
+            Text("Tax office's statement")
+        } footer: {
+            Text("The tax office's account statement lists the payments it received. Add its lines here to check that none is missing.")
         }
     }
 
@@ -186,6 +256,40 @@ struct TaxReconciliationSections: View {
     }
 }
 
+private struct TaxReference: View {
+    let reference: String?
+
+    var body: some View {
+        if let reference, !reference.isEmpty {
+            Text(reference).font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(1)
+        }
+    }
+}
+
+private struct TaxPaymentLine: View {
+    let payment: TaxYearPage.Payment
+    let currency: String
+
+    @Environment(\.formats) private var formats
+
+    var body: some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(formats.date(payment.date)).font(.subheadline)
+                if let label = payment.label, !label.isEmpty {
+                    Text(label).font(.subheadline).lineLimit(2)
+                }
+                TaxReference(reference: payment.reference)
+                Text(payment.via == "bill" ? "Via a tagged bill" : "Tagged transaction")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 8)
+            AmountText(payment.amount, currency).fontWeight(.medium)
+        }
+    }
+}
+
 /// One line of the reconciliation: your payment, the tax office's line, and what differs.
 private struct TaxReconciliationRow: View {
     let row: TaxYearPage.Row
@@ -220,20 +324,7 @@ private struct TaxReconciliationRow: View {
         VStack(alignment: .leading, spacing: 2) {
             Text("Your payment").font(.caption).foregroundStyle(.secondary)
             if let mine = row.mine {
-                HStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(formats.date(mine.date)).font(.subheadline)
-                        if let label = mine.label, !label.isEmpty {
-                            Text(label).font(.subheadline).lineLimit(2)
-                        }
-                        referenceText(mine.reference)
-                        Text(mine.via == "bill" ? "Via a tagged bill" : "Tagged transaction")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer(minLength: 8)
-                    AmountText(mine.amount, currency).fontWeight(.medium)
-                }
+                TaxPaymentLine(payment: mine, currency: currency)
             } else {
                 missingText
             }
@@ -251,7 +342,7 @@ private struct TaxReconciliationRow: View {
                         if let description = office.description, !description.isEmpty {
                             Text(description).font(.subheadline).lineLimit(2)
                         }
-                        referenceText(office.reference)
+                        TaxReference(reference: office.reference)
                     }
                     Spacer(minLength: 8)
                     AmountText(office.amount, currency).fontWeight(.medium)
@@ -264,13 +355,6 @@ private struct TaxReconciliationRow: View {
 
     private var missingText: some View {
         Text("Missing").font(.subheadline.weight(.medium)).foregroundStyle(KeptColor.negative)
-    }
-
-    @ViewBuilder
-    private func referenceText(_ reference: String?) -> some View {
-        if let reference, !reference.isEmpty {
-            Text(reference).font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(1)
-        }
     }
 
     private func suggestionText(_ suggestion: TaxYearPage.Suggestion) -> String {

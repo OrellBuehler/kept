@@ -51,6 +51,11 @@ class AppViewModel(
         }
     }
 
+    /** Hides or shows amounts right away, before the preference is saved and fetched again. */
+    fun showBlurAmounts(blur: Boolean) {
+        mutableSession.value = mutableSession.value?.let { it.copy(preferences = it.preferences.copy(blurAmounts = blur)) }
+    }
+
     fun openBill(id: String) {
         mutablePendingBill.value = id
     }

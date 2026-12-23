@@ -76,6 +76,10 @@ data class BillSuggestion(
     val confidence: String = "",
     val amount: Long = 0,
     val ambiguous: Boolean = false,
+    /** Why it is ambiguous. Null from servers before 0.7, which do not say. */
+    val otherBills: Int? = null,
+    val otherPayments: Int? = null,
+    val ibanMismatch: Boolean? = null,
     val auto: Boolean = false,
     val bill: BillSuggestedBill,
     val transaction: BillTransaction,
@@ -146,6 +150,22 @@ data class BillDraft(
     val invoiceNumber: String? = null,
 )
 
+/** One payment slip of a PDF that has several; [number] is the `slip` query parameter of the new bill page. */
+@Serializable
+data class BillSlipOption(
+    val number: Int,
+    val page: Int = 0,
+    val amount: Long? = null,
+    val currency: String = "",
+    val creditorName: String = "",
+    val reference: String? = null,
+    val message: String? = null,
+    /** The slip the draft is filled in from. */
+    val selected: Boolean = false,
+    /** The bill already made from this slip. */
+    val billId: String? = null,
+)
+
 /** `GET pages/bills/new`, with `?document=<id>` once a document was uploaded. */
 @Serializable
 data class BillNewPage(
@@ -153,6 +173,8 @@ data class BillNewPage(
     val draft: BillDraft? = null,
     val documentId: String? = null,
     val extraction: BillExtraction? = null,
+    /** Empty unless the PDF has more than one slip. */
+    val slips: List<BillSlipOption> = emptyList(),
 )
 
 @Serializable
@@ -217,6 +239,8 @@ data class BillDetailPage(
     val candidateQuery: String = "",
     val accounts: List<BillAccountRef> = emptyList(),
     val document: BillDocument? = null,
+    /** How many payment slips of the bill's PDF no bill was made from yet. */
+    val slipsWithoutBill: Int = 0,
 )
 
 /** The `data` of the `reextract` action: what the PDF yielded this time. */

@@ -79,17 +79,28 @@ private struct TaxesYearRow: View {
                     Text(authority).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer()
-                status
+                if !year.balance.byPayments { status }
             }
-            HStack(alignment: .top) {
+            if year.balance.byPayments {
                 figure("Paid by you") {
                     AmountText(year.balance.paidByMe, year.currency)
                 }
-                figure("Counted") {
-                    AmountText(year.balance.creditedByOffice, year.currency)
-                }
-                figure("Open") {
-                    TaxOutcomeText(balance: year.balance, currency: year.currency)
+                TaxOutcomeText(balance: year.balance, currency: year.currency)
+                    .font(.subheadline)
+                Text("Not confirmed by the tax office yet. Add its statement to check.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else {
+                HStack(alignment: .top) {
+                    figure("Paid by you") {
+                        AmountText(year.balance.paidByMe, year.currency)
+                    }
+                    figure("Counted") {
+                        AmountText(year.balance.creditedByOffice, year.currency)
+                    }
+                    figure("Open") {
+                        TaxOutcomeText(balance: year.balance, currency: year.currency)
+                    }
                 }
             }
         }
@@ -116,13 +127,17 @@ private struct TaxesYearRow: View {
     }
 }
 
-/// "Due CHF 210.00", "Refund CHF 50.00", "Settled" or "No assessment".
+/// "Due CHF 210.00", "Refund CHF 50.00", "Settled" or "No assessment"; without a statement a sentence about your payments.
 struct TaxOutcomeText: View {
     let balance: TaxBalance
     let currency: String
 
+    @Environment(\.formats) private var formats
+
     var body: some View {
-        if let amount = TaxText.outcomeAmount(balance) {
+        if balance.byPayments {
+            Text(TaxText.paymentsOutcome(balance) { formats.money($0, currency) })
+        } else if let amount = TaxText.outcomeAmount(balance) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(TaxText.outcomeLabel(balance))
                     .font(.caption)

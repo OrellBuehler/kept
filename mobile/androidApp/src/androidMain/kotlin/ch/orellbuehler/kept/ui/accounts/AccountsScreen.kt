@@ -507,9 +507,8 @@ internal fun AccountBadges(account: AccountsAccount) {
     if (notice != null) {
         val free = account.freeWithdrawal
         val period = account.freeWithdrawalPeriod
-        val blurred = LocalSession.current?.preferences?.blurAmounts == true
         val text =
-            if (free != null && period != null && !blurred) {
+            if (free != null && period != null && !formats.hideAmounts) {
                 stringResource(
                     R.string.accounts_notice_free,
                     pluralStringResource(R.plurals.accounts_notice, notice, notice),

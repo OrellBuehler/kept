@@ -238,9 +238,15 @@ private fun SeriesRow(
                 color = MaterialTheme.kept.negative,
             )
         }
+        val seen = formats.date(series.lastDate)
+        val details =
+            when {
+                !series.accountClosed -> stringResource(R.string.recurring_details, seen, formats.date(series.nextExpected))
+                series.status == "confirmed" -> stringResource(R.string.recurring_details_archived_not_counted, seen)
+                else -> stringResource(R.string.recurring_details_archived, seen)
+            }
         Text(
-            stringResource(R.string.recurring_details, formats.date(series.lastDate), formats.date(series.nextExpected)) + " · " +
-                pluralStringResource(R.plurals.recurring_payments, series.occurrences, series.occurrences),
+            details + " · " + pluralStringResource(R.plurals.recurring_payments, series.occurrences, series.occurrences),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

@@ -27,6 +27,7 @@ data class RecurringSeries(
     val occurrences: Int = 0,
     val nextExpected: String = "",
     val overdue: Boolean = false,
+    val accountClosed: Boolean = false,
     val priceChange: RecurringPriceChange? = null,
 )
 

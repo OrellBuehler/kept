@@ -157,18 +157,19 @@ struct RecurringRow: View {
 
     private var detail: String {
         let last = formats.date(series.lastDate)
-        let next = formats.date(series.nextExpected)
-        return "Last seen \(last) · next expected \(next) · \(series.occurrences) payments"
+        let next = series.accountClosed == true
+            ? RecurringLogic.archivedText(series.status)
+            : "next expected " + formats.date(series.nextExpected)
+        return "Last seen \(last) · \(next) · \(series.occurrences) payments"
     }
 
     private var yearText: String {
-        let cost = formats.hideAmounts ? "\(series.currency) •••" : formats.money(series.annualCost, series.currency)
-        return cost + " per year"
+        formats.money(series.annualCost, series.currency) + " per year"
     }
 
     private func priceText(_ change: RecurringPage.PriceChange) -> String {
-        let previous = formats.hideAmounts ? "•••" : formats.money(change.previous, series.currency)
-        let latest = formats.hideAmounts ? "•••" : formats.money(change.latest, series.currency)
+        let previous = formats.money(change.previous, series.currency)
+        let latest = formats.money(change.latest, series.currency)
         return "Price changed " + previous + " → " + latest
     }
 }

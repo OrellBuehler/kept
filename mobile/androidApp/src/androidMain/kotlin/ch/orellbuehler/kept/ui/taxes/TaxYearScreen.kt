@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Undo
 import androidx.compose.material3.Button
@@ -45,6 +46,7 @@ import ch.orellbuehler.kept.model.TaxCredit
 import ch.orellbuehler.kept.model.TaxDeductionLine
 import ch.orellbuehler.kept.model.TaxDeductionMapping
 import ch.orellbuehler.kept.model.TaxPayment
+import ch.orellbuehler.kept.model.TaxReconciliation
 import ch.orellbuehler.kept.model.TaxRow
 import ch.orellbuehler.kept.model.TaxYearPage
 import ch.orellbuehler.kept.model.load
@@ -84,6 +86,11 @@ class TaxYearViewModel(
     fun deleteYear() = submit(path, "deleteYear", showRefusal = true, reload = false)
 
     fun addCredit(values: CreditFormValues) = submit(path, "addCredit", form(values.fields()))
+
+    fun updateCredit(
+        id: String,
+        values: CreditFormValues,
+    ) = submit(path, "updateCredit", form(listOf("creditId" to id) + values.fields()))
 
     fun deleteCredit(id: String) = submit(path, "deleteCredit", FormBody().set("creditId", id), showRefusal = true)
 
@@ -125,6 +132,8 @@ fun TaxYearScreen(
     var formKey by rememberSaveable { mutableIntStateOf(0) }
     var deleteYearOpen by rememberSaveable { mutableStateOf(false) }
     var deletingCredit by remember { mutableStateOf<TaxCredit?>(null) }
+    var editingLine by rememberSaveable { mutableStateOf<String?>(null) }
+    var lastLineDate by rememberSaveable { mutableStateOf<String?>(null) }
     var menu by remember { mutableStateOf(false) }
 
     fun openDetails() {
@@ -133,9 +142,10 @@ fun TaxYearScreen(
         detailsOpen = true
     }
 
-    fun openCredit() {
+    fun openCredit(lineId: String? = null) {
         vm.clearFormErrors()
         formKey++
+        editingLine = lineId
         creditOpen = true
     }
 
@@ -189,7 +199,8 @@ fun TaxYearScreen(
                         onTag = vm::tag,
                         onUntag = vm::untag,
                         onDeleteCredit = { deletingCredit = it },
-                        onAddCredit = ::openCredit,
+                        onEditCredit = { openCredit(it.id) },
+                        onAddCredit = { openCredit() },
                         onEditDetails = ::openDetails,
                         onDeleteYear = { deleteYearOpen = true },
                         nav = nav,
@@ -214,13 +225,29 @@ fun TaxYearScreen(
             onSubmit = vm::saveDetails,
         )
     }
-    if (page != null && creditOpen) {
+    val editedLine = page?.reconciliation?.rows?.firstNotNullOfOrNull { row -> row.office?.takeIf { it.id == editingLine } }
+    if (page != null && creditOpen && (editingLine == null || editedLine != null)) {
+        val today =
+            LocalSession.current?.today?.takeIf { it.isNotBlank() } ?: java.time.LocalDate
+                .now()
+                .toString()
         CreditSheet(
             key = formKey,
+            initial =
+                editedLine?.let { CreditFormValues.of(it, page.reconciliation.year.currency) }
+                    ?: CreditFormValues(bookingDate = lastLineDate ?: today),
+            editing = editedLine != null,
             busy = busy,
             errors = errors,
             onDismiss = { creditOpen = false },
-            onSubmit = vm::addCredit,
+            onSubmit = { values ->
+                if (editedLine != null) {
+                    vm.updateCredit(editedLine.id, values)
+                } else {
+                    lastLineDate = values.bookingDate
+                    vm.addCredit(values)
+                }
+            },
         )
     }
     if (deleteYearOpen) {
@@ -274,6 +301,7 @@ private fun ReconciliationTab(
     data: TaxYearPage,
     onTag: (String) -> Unit,
     onUntag: (String) -> Unit,
+    onEditCredit: (TaxCredit) -> Unit,
     onDeleteCredit: (TaxCredit) -> Unit,
     onAddCredit: () -> Unit,
     onEditDetails: () -> Unit,
@@ -290,6 +318,64 @@ private fun ReconciliationTab(
             style = MaterialTheme.typography.bodyMedium,
         )
     }
+    if (rec.balance.byPayments) {
+        YourPayments(rec, onUntag, nav)
+        SectionCard(title = stringResource(R.string.taxes_statement), subtitle = stringResource(R.string.taxes_statement_text)) {
+            Button(onClick = onAddCredit) { Text(stringResource(R.string.taxes_add_line)) }
+        }
+    } else {
+        StatementComparison(rec, onTag, onUntag, onEditCredit, onDeleteCredit, nav)
+        SectionCard(title = stringResource(R.string.taxes_add_line), subtitle = stringResource(R.string.taxes_add_line_hint)) {
+            Button(onClick = onAddCredit) { Text(stringResource(R.string.taxes_line_submit)) }
+        }
+    }
+    val year = rec.year
+    SectionCard(title = stringResource(R.string.taxes_details), subtitle = stringResource(R.string.taxes_details_hint)) {
+        KeyValueRow(stringResource(R.string.taxes_form_authority), year.authority ?: stringResource(R.string.none))
+        KeyValueRow(
+            stringResource(R.string.taxes_assessed_total),
+            year.assessedTotal?.let { LocalFormats.current.money(it, currency) } ?: stringResource(R.string.taxes_not_entered),
+        )
+        year.notes?.takeIf { it.isNotBlank() }?.let { KeyValueRow(stringResource(R.string.taxes_notes), it) }
+        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onEditDetails) { Text(stringResource(R.string.taxes_edit_details)) }
+            if (year.id != null) {
+                TextButton(onClick = onDeleteYear) {
+                    Text(stringResource(R.string.taxes_delete_year), color = MaterialTheme.colorScheme.error)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun YourPayments(
+    rec: TaxReconciliation,
+    onUntag: (String) -> Unit,
+    nav: Navigator,
+) {
+    val payments = rec.rows.mapNotNull { it.mine }
+    SectionCard(title = stringResource(R.string.taxes_your_payments), contentPadding = false) {
+        if (payments.isEmpty()) {
+            Hint(stringResource(R.string.taxes_no_payments, rec.year.year), Modifier.padding(16.dp))
+        }
+        payments.forEachIndexed { index, payment ->
+            if (index > 0) RowDivider()
+            Box(Modifier.padding(16.dp)) { PaymentBlock(payment, rec.year.currency, onUntag, nav) }
+        }
+    }
+}
+
+@Composable
+private fun StatementComparison(
+    rec: TaxReconciliation,
+    onTag: (String) -> Unit,
+    onUntag: (String) -> Unit,
+    onEditCredit: (TaxCredit) -> Unit,
+    onDeleteCredit: (TaxCredit) -> Unit,
+    nav: Navigator,
+) {
+    val currency = rec.year.currency
     val differences = differenceCount(rec.counts)
     SectionCard(
         title = stringResource(R.string.taxes_reconciliation),
@@ -317,29 +403,10 @@ private fun ReconciliationTab(
                     suggestions = row.office?.let { suggestionsFor(rec, it) }.orEmpty(),
                     onTag = onTag,
                     onUntag = onUntag,
+                    onEditCredit = onEditCredit,
                     onDeleteCredit = onDeleteCredit,
                     nav = nav,
                 )
-            }
-        }
-    }
-    SectionCard(title = stringResource(R.string.taxes_add_line), subtitle = stringResource(R.string.taxes_add_line_hint)) {
-        Button(onClick = onAddCredit) { Text(stringResource(R.string.taxes_line_submit)) }
-    }
-    val year = rec.year
-    SectionCard(title = stringResource(R.string.taxes_details), subtitle = stringResource(R.string.taxes_details_hint)) {
-        KeyValueRow(stringResource(R.string.taxes_form_authority), year.authority ?: stringResource(R.string.none))
-        KeyValueRow(
-            stringResource(R.string.taxes_assessed_total),
-            year.assessedTotal?.let { LocalFormats.current.money(it, currency) } ?: stringResource(R.string.taxes_not_entered),
-        )
-        year.notes?.takeIf { it.isNotBlank() }?.let { KeyValueRow(stringResource(R.string.taxes_notes), it) }
-        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onEditDetails) { Text(stringResource(R.string.taxes_edit_details)) }
-            if (year.id != null) {
-                TextButton(onClick = onDeleteYear) {
-                    Text(stringResource(R.string.taxes_delete_year), color = MaterialTheme.colorScheme.error)
-                }
             }
         }
     }
@@ -352,6 +419,10 @@ private fun BalanceCards(data: TaxYearPage) {
     val currency = rec.year.currency
     val formats = LocalFormats.current
     SectionCard {
+        if (balance.byPayments) {
+            OutcomeText(balance, currency)
+            Hint(stringResource(R.string.taxes_unconfirmed), Modifier.padding(bottom = 12.dp))
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
                 Hint(stringResource(R.string.taxes_paid_by_you))
@@ -359,7 +430,11 @@ private fun BalanceCards(data: TaxYearPage) {
             }
             Column(Modifier.weight(1f)) {
                 Hint(stringResource(R.string.taxes_counted_by_office))
-                AmountText(balance.creditedByOffice, currency, style = MaterialTheme.typography.titleMedium)
+                if (balance.byPayments) {
+                    Text(stringResource(R.string.taxes_not_entered), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    AmountText(balance.creditedByOffice, currency, style = MaterialTheme.typography.titleMedium)
+                }
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -371,11 +446,13 @@ private fun BalanceCards(data: TaxYearPage) {
                     AmountText(balance.assessedTotal, currency, style = MaterialTheme.typography.titleMedium)
                 }
             }
-            Column(Modifier.weight(1f)) {
-                Hint(stringResource(if (balance.outcome == "refund") R.string.taxes_refund_to_expect else R.string.taxes_still_open))
-                OutcomeText(balance, currency, Modifier)
-                if (balance.remainingByMe != null && balance.remainingByMe != balance.remaining) {
-                    Hint(stringResource(R.string.taxes_by_your_payments, formats.money(balance.remainingByMe, currency)))
+            if (!balance.byPayments) {
+                Column(Modifier.weight(1f)) {
+                    Hint(stringResource(if (balance.outcome == "refund") R.string.taxes_refund_to_expect else R.string.taxes_still_open))
+                    OutcomeText(balance, currency, Modifier)
+                    if (balance.remainingByMe != null && balance.remainingByMe != balance.remaining) {
+                        Hint(stringResource(R.string.taxes_by_your_payments, formats.money(balance.remainingByMe, currency)))
+                    }
                 }
             }
         }
@@ -400,6 +477,7 @@ private fun ReconciliationRow(
     suggestions: List<ch.orellbuehler.kept.model.TaxSuggestion>,
     onTag: (String) -> Unit,
     onUntag: (String) -> Unit,
+    onEditCredit: (TaxCredit) -> Unit,
     onDeleteCredit: (TaxCredit) -> Unit,
     nav: Navigator,
 ) {
@@ -442,8 +520,13 @@ private fun ReconciliationRow(
                 amount = office.amount,
                 currency = currency,
                 action = {
-                    IconButton(onClick = { onDeleteCredit(office) }) {
-                        Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.taxes_delete_line))
+                    Row {
+                        IconButton(onClick = { onEditCredit(office) }) {
+                            Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.taxes_edit_line))
+                        }
+                        IconButton(onClick = { onDeleteCredit(office) }) {
+                            Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.taxes_delete_line))
+                        }
                     }
                 },
             )
@@ -554,26 +637,24 @@ private fun LineBlock(
 @Composable
 private fun CreditSheet(
     key: Int,
+    initial: CreditFormValues,
+    editing: Boolean,
     busy: Boolean,
     errors: Map<String, String>,
     onDismiss: () -> Unit,
     onSubmit: (CreditFormValues) -> Unit,
 ) {
-    val today =
-        LocalSession.current?.today?.takeIf { it.isNotBlank() } ?: java.time.LocalDate
-            .now()
-            .toString()
-    var date by rememberSaveable(key) { mutableStateOf(today) }
-    var amount by rememberSaveable(key) { mutableStateOf("") }
-    var reference by rememberSaveable(key) { mutableStateOf("") }
-    var description by rememberSaveable(key) { mutableStateOf("") }
+    var date by rememberSaveable(key) { mutableStateOf(initial.bookingDate) }
+    var amount by rememberSaveable(key) { mutableStateOf(initial.amount) }
+    var reference by rememberSaveable(key) { mutableStateOf(initial.reference) }
+    var description by rememberSaveable(key) { mutableStateOf(initial.description) }
     FormSheet(
-        title = stringResource(R.string.taxes_add_line),
+        title = stringResource(if (editing) R.string.taxes_edit_line_title else R.string.taxes_add_line),
         onDismiss = onDismiss,
         onSubmit = { onSubmit(CreditFormValues(date, amount, reference, description)) },
         busy = busy,
         error = errors["form"],
-        submitLabel = stringResource(R.string.taxes_line_submit),
+        submitLabel = stringResource(if (editing) R.string.taxes_line_save else R.string.taxes_line_submit),
     ) {
         Hint(stringResource(R.string.taxes_add_line_hint))
         DateField(stringResource(R.string.taxes_line_date), date, { date = it }, error = errors["bookingDate"])

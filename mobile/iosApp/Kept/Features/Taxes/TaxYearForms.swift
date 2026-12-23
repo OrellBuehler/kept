@@ -84,27 +84,41 @@ struct TaxDetailsSheet<Page: Decodable & Sendable>: View {
     }
 }
 
-/// A line of the tax office's statement.
+/// A line of the tax office's statement: a new one, or `line` to change.
 struct TaxCreditSheet: View {
     let store: PageStore<TaxYearPage>
     let currency: String
+    let line: TaxYearPage.Credit?
+    let onAdded: (String) -> Void
 
-    @State private var date = Formats.isoDate(Date())
-    @State private var amount = ""
-    @State private var reference = ""
-    @State private var descriptionText = ""
+    @State private var date: String
+    @State private var amount: String
+    @State private var reference: String
+    @State private var descriptionText: String
 
-    init(store: PageStore<TaxYearPage>, currency: String) {
+    init(
+        store: PageStore<TaxYearPage>,
+        currency: String,
+        line: TaxYearPage.Credit? = nil,
+        date: String? = nil,
+        onAdded: @escaping (String) -> Void = { _ in }
+    ) {
         self.store = store
         self.currency = currency
+        self.line = line
+        self.onAdded = onAdded
+        _date = State(initialValue: line?.date ?? date ?? Formats.isoDate(Date()))
+        _amount = State(initialValue: line.map { Formats.amountInput($0.amount, currency) } ?? "")
+        _reference = State(initialValue: line?.reference ?? "")
+        _descriptionText = State(initialValue: line?.description ?? "")
     }
 
     var body: some View {
         FormSheet(
-            "Add a statement line",
+            line == nil ? "Add a statement line" : "Edit statement line",
             busy: store.busy,
             error: store.formErrors["form"],
-            submitLabel: "Add",
+            submitLabel: line == nil ? "Add" : "Save",
             submitDisabled: amount.trimmingCharacters(in: .whitespaces).isEmpty
         ) {
             return await save()
@@ -127,12 +141,15 @@ struct TaxCreditSheet: View {
 
     private func save() async -> Bool {
         let form = TaxText.creditForm(
+            creditId: line?.id,
             date: date,
             amount: amount,
             reference: reference,
             description: descriptionText
         )
-        let result = await store.submit("addCredit", form: form)
-        return result != nil
+        let result = await store.submit(line == nil ? "addCredit" : "updateCredit", form: form)
+        guard result != nil else { return false }
+        if line == nil { onAdded(date) }
+        return true
     }
 }

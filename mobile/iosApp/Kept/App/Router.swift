@@ -13,6 +13,7 @@ enum Route: Hashable {
     case accountImports(String)
     case bill(String)
     case billNew
+    case billFromDocument(String)
     case payments
     case forecast
     case recurring
@@ -143,7 +144,7 @@ final class Router {
             }
             switch route {
             case .account, .accountImports: tab = .accounts
-            case .bill, .billNew: tab = .bills
+            case .bill, .billNew, .billFromDocument: tab = .bills
             default: tab = .more
             }
             paths[tab] = [route]

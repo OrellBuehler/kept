@@ -182,15 +182,6 @@ fun ImportPendingScreen(
 }
 
 @Composable
-private fun moneyText(
-    minor: Long,
-    currency: String,
-): String {
-    val hidden = LocalSession.current?.preferences?.blurAmounts == true
-    return if (hidden) "$currency •••" else LocalFormats.current.money(minor, currency)
-}
-
-@Composable
 private fun SummaryCard(page: ImportPendingPage) {
     val formats = LocalFormats.current
     val ibanMode = LocalSession.current?.preferences?.ibanDisplay ?: "full"
@@ -315,8 +306,9 @@ private fun balanceWarningText(
     warning: ImportBalanceWarning,
     date: String,
 ): String {
-    val file = moneyText(warning.fileAmount, warning.currency)
-    val ledger = moneyText(warning.ledgerAmount, warning.currency)
+    val formats = LocalFormats.current
+    val file = formats.money(warning.fileAmount, warning.currency)
+    val ledger = formats.money(warning.ledgerAmount, warning.currency)
     return if (warning.code == "opening_mismatch") {
         stringResource(R.string.imports_balance_opening, file, date, ledger)
     } else {

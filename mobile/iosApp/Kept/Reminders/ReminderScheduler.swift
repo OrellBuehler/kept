@@ -36,7 +36,10 @@ enum ReminderScheduler {
             return
         }
         scheduleBackgroundRefresh()
-        guard await authorized(request: false) else { return }
+        guard await authorized(request: false) else {
+            client.forgetPendingReminders()
+            return
+        }
         let plan: ReminderSchedule
         do {
             plan = try await client.planReminders()
@@ -45,13 +48,14 @@ enum ReminderScheduler {
             return
         }
         let center = UNUserNotificationCenter.current()
+        // Before posting: a notice without a trigger can still be listed as pending right after it is added.
+        let pending = await center.pendingNotificationRequests().map(\.identifier)
+        center.removePendingNotificationRequests(withIdentifiers: pending.filter { $0.hasPrefix(scheduledPrefix) })
         for notice in plan.now {
             await add(id: notice.id, title: notice.title, body: notice.body, billId: notice.billId, at: nil, to: center)
         }
         client.markRemindersShown(plan.now.map(\.id))
 
-        let pending = await center.pendingNotificationRequests().map(\.identifier)
-        center.removePendingNotificationRequests(withIdentifiers: pending.filter { $0.hasPrefix(scheduledPrefix) })
         let formats = Formats(localeTag: Locale.current.identifier)
         for reminder in plan.scheduled {
             let who = reminder.creditorName ?? reminder.invoiceNumber ?? "A bill"
@@ -96,6 +100,7 @@ enum ReminderScheduler {
 
     /// Removes what is scheduled and stops the background refresh.
     static func cancelAll() {
+        SDKClient.shared.forgetPendingReminders()
         UNUserNotificationCenter.current().getPendingNotificationRequests { requests in
             let ids = requests.map(\.identifier).filter { $0.hasPrefix(scheduledPrefix) }
             UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ids)
