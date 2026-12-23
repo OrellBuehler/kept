@@ -222,6 +222,30 @@ function assertNotBeforeOpening(
   }
 }
 
+/** Shorter fragments such as "ch" or "000" would match almost every IBAN or reference. */
+const MIN_IDENTIFIER_SEARCH = 4;
+
+/**
+ * Free-text search over a payment. References and IBANs are stored compact but
+ * often typed in groups, so they are matched with the spaces removed too. The
+ * token surfaces have their own search, which never covers these two: no token
+ * is shown them.
+ */
+function textCondition(q: string): SQL | undefined {
+  const compact = q.replace(/\s+/g, "");
+  const identifiers =
+    compact.length >= MIN_IDENTIFIER_SEARCH ? [...new Set([q, compact])] : [];
+  return or(
+    likeContains(transactions.description, q),
+    likeContains(transactions.counterpartyName, q),
+    likeContains(transactions.note, q),
+    ...identifiers.flatMap((term) => [
+      likeContains(transactions.reference, term),
+      likeContains(transactions.counterpartyIban, term),
+    ]),
+  );
+}
+
 /** The conditions the date, amount and text filters share (the per-account and the all-accounts list). */
 export function filterConditions(f: TransactionFilters): (SQL | undefined)[] {
   return [
@@ -233,17 +257,11 @@ export function filterConditions(f: TransactionFilters): (SQL | undefined)[] {
     f.maxAmount !== undefined
       ? lte(transactions.amount, f.maxAmount)
       : undefined,
-    f.q
-      ? or(
-          likeContains(transactions.description, f.q),
-          likeContains(transactions.counterpartyName, f.q),
-          likeContains(transactions.note, f.q),
-        )
-      : undefined,
+    f.q ? textCondition(f.q) : undefined,
   ];
 }
 
-/** Newest first. Text search is case-insensitive (ASCII only on SQLite, Unicode on PostgreSQL) over description, counterparty and note. */
+/** Newest first. Text search is case-insensitive (ASCII only on SQLite, Unicode on PostgreSQL), see `textCondition`. */
 export async function listTransactions(
   userId: string,
   accountId: string,
