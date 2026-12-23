@@ -136,17 +136,11 @@ const UNCATEGORIZED = "Uncategorized";
 
 async function loadOwn(userId: string) {
   const own = await getDB()
-    .select({
-      id: accounts.id,
-      archived: accounts.archived,
-      currency: accounts.currency,
-    })
+    .select({ id: accounts.id, currency: accounts.currency })
     .from(accounts)
     .where(eq(accounts.userId, userId));
-  const active = new Map(
-    own.filter((a) => !a.archived).map((a) => [a.id, a.currency]),
-  );
-  return { active, exclusion: await loadTransferExclusion(userId) };
+  const currencyOf = new Map(own.map((a) => [a.id, a.currency]));
+  return { currencyOf, exclusion: await loadTransferExclusion(userId) };
 }
 
 async function loadRows(
@@ -177,12 +171,11 @@ async function loadRows(
     );
 }
 
-/** Years with at least one transaction on a non-archived account, newest first. */
+/** Years with at least one transaction, newest first. */
 export async function reviewYears(userId: string): Promise<number[]> {
-  const { active } = await loadOwn(userId);
   const years = new Set<number>();
   for (const r of await loadRows(userId, "0000-01-01", "9999-12-31")) {
-    if (active.has(r.accountId)) years.add(Number(r.bookingDate.slice(0, 4)));
+    years.add(Number(r.bookingDate.slice(0, 4)));
   }
   return [...years].sort((a, b) => b - a);
 }
@@ -197,11 +190,12 @@ export function defaultReviewYear(today: string, years: number[]): number {
  * Income, expenses and where the money went for a calendar year, per
  * currency (account currency, no FX), compared with the year before.
  *
- * Only non-archived accounts count. Transfers between the user's own
- * accounts are left out: rows in a linked transfer (paired or mirrored) and,
- * for rows that are not linked, the heuristic in `loadTransferExclusion`
- * (counterparty IBAN of another own account, or a pillar 3a deposit
- * reference); those without a counterparty IBAN or reference cannot be
+ * Archived accounts count: what they booked in the year happened in it (net
+ * worth counts them up to the day they were archived). Transfers between the
+ * user's own accounts are left out: rows in a linked transfer (paired or
+ * mirrored) and, for rows that are not linked, the heuristic in
+ * `loadTransferExclusion` (counterparty IBAN of another own account, or a
+ * pillar 3a deposit reference); those without a counterparty IBAN or reference cannot be
  * recognised. A transaction counts as income when it is
  * positive and as an expense when it is negative, except that its category
  * decides the side: a refund on an expense category reduces that expense.
@@ -215,7 +209,7 @@ export async function yearReview(
   const from = `${year}-01-01`;
   const yearEnd = `${year}-12-31`;
   const to = today < yearEnd ? today : yearEnd;
-  const { active, exclusion } = await loadOwn(userId);
+  const { currencyOf, exclusion } = await loadOwn(userId);
   const cats = new Map<string, Cat>(
     (
       await getDB()
@@ -233,7 +227,7 @@ export async function yearReview(
 
   let excludedTransfers = 0;
   const classify = (row: Row, countExcluded: boolean): Classified | null => {
-    const currency = active.get(row.accountId);
+    const currency = currencyOf.get(row.accountId);
     if (currency === undefined) return null;
     if (exclusion.isTransfer(row)) {
       if (countExcluded) excludedTransfers += 1;

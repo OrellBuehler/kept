@@ -255,4 +255,24 @@ describe("dashboard with shared accounts", () => {
     await archiveAccount(user.id, a.id);
     expect((await dashboard(user.id, TODAY)).hasShared).toBe(false);
   });
+
+  it("shows both bases when an archived shared account has payments this or last month", async () => {
+    const user = await createTestUser();
+    const a = await seedAccount(user.id, { shareBps: 5000 });
+    await seedImportedTransaction(user.id, a.id, {
+      bookingDate: "2026-09-10",
+      amount: m(-600),
+    });
+    const { archiveAccount } = await import("$lib/server/ledger");
+    await archiveAccount(user.id, a.id);
+    const d = await dashboard(user.id, TODAY);
+    expect(d.hasShared).toBe(true);
+    expect(d.month.previousTotals[0]).toMatchObject({ expenses: 600 });
+    expect(d.shareMonth!.previousTotals[0]).toMatchObject({ expenses: 300 });
+    expect(d.accounts).toEqual([]);
+
+    const other = await createTestUser();
+    await seedAccount(other.id);
+    expect((await dashboard(other.id, TODAY)).hasShared).toBe(false);
+  });
 });

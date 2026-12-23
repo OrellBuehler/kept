@@ -1,6 +1,12 @@
-import { and, eq, gte, lte } from "drizzle-orm";
-import { minor, shareOf, type Minor, type ShareBasis } from "$lib/money";
-import { accounts, getDB, transactions } from "$lib/server/db";
+import { and, eq, gte, lt, lte } from "drizzle-orm";
+import {
+  FULL_SHARE_BPS,
+  minor,
+  shareOf,
+  type Minor,
+  type ShareBasis,
+} from "$lib/money";
+import { accounts, first, getDB, transactions } from "$lib/server/db";
 import { loadTransferExclusion } from "$lib/server/transfers/exclusion";
 import { monthBounds, previousMonth } from "./dates";
 
@@ -22,8 +28,8 @@ export interface MonthSummary {
 }
 
 /**
- * Income and expenses of a "YYYY-MM" month on non-archived accounts, per
- * currency, plus the previous month for comparison.
+ * Income and expenses of a "YYYY-MM" month, per currency, plus the previous
+ * month for comparison. Archived accounts count: their payments happened.
  *
  * Transfers between the user's own accounts are excluded: rows in a linked
  * transfer (paired or mirrored), and, for rows that are not linked, the
@@ -44,15 +50,12 @@ export async function monthSummary(
   const own = await db
     .select({
       id: accounts.id,
-      archived: accounts.archived,
       currency: accounts.currency,
       shareBps: accounts.shareBps,
     })
     .from(accounts)
     .where(eq(accounts.userId, userId));
-  const active = new Map(
-    own.filter((a) => !a.archived).map((a) => [a.id, a.currency]),
-  );
+  const currencyOf = new Map(own.map((a) => [a.id, a.currency]));
   const shareBpsOf = new Map(own.map((a) => [a.id, a.shareBps]));
   const exclusion = await loadTransferExclusion(userId);
 
@@ -88,7 +91,7 @@ export async function monthSummary(
   };
   const currencies = new Set<string>();
   for (const t of rows) {
-    const currency = active.get(t.accountId);
+    const currency = currencyOf.get(t.accountId);
     if (currency === undefined) continue;
     if (exclusion.isTransfer(t)) continue;
     currencies.add(currency);
@@ -118,4 +121,31 @@ export async function monthSummary(
     totals: totalsFor(month),
     previousTotals: totalsFor(prev),
   };
+}
+
+/** Whether a shared account, archived or not, has payments in the month or the one before. */
+export async function hasSharedPayments(
+  userId: string,
+  month: string,
+): Promise<boolean> {
+  const row = await first(
+    getDB()
+      .select({ id: transactions.id })
+      .from(transactions)
+      .innerJoin(accounts, eq(accounts.id, transactions.accountId))
+      .where(
+        and(
+          eq(transactions.userId, userId),
+          eq(accounts.userId, userId),
+          lt(accounts.shareBps, FULL_SHARE_BPS),
+          gte(
+            transactions.bookingDate,
+            monthBounds(previousMonth(month)).first,
+          ),
+          lte(transactions.bookingDate, monthBounds(month).last),
+        ),
+      )
+      .limit(1),
+  );
+  return row !== undefined;
 }

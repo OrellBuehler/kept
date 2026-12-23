@@ -13,6 +13,7 @@ import {
 } from "$lib/server/categories";
 import { FULL_SHARE_BPS, parseShareBasis } from "$lib/money";
 import { addMonths } from "$lib/server/dashboard";
+import { hasSharedPayments } from "$lib/server/dashboard/month";
 import { parseForm, safeValues } from "$lib/server/forms";
 import { listAccounts } from "$lib/server/ledger/accounts";
 import { localToday } from "$lib/server/ledger/balances";
@@ -33,7 +34,9 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   return {
     month,
     basis,
-    hasShared: accounts.some((a) => !a.archived && a.shareBps < FULL_SHARE_BPS),
+    hasShared:
+      accounts.some((a) => !a.archived && a.shareBps < FULL_SHARE_BPS) ||
+      (await hasSharedPayments(user.id, month)),
     currentMonth: today.slice(0, 7),
     previousMonth: addMonths(monthStart, -1).slice(0, 7),
     nextMonth: addMonths(monthStart, 1).slice(0, 7),

@@ -6,7 +6,11 @@ import { first, getDB, plannedItems, transaction } from "$lib/server/db";
 import { getAccount } from "$lib/server/ledger/accounts";
 import { LedgerError, notFound } from "$lib/server/ledger/errors";
 import { parseMoneyInput } from "$lib/server/ledger/schemas";
-import type { ProjectedItem } from "./projection";
+import {
+  assignAccounts,
+  type ForecastAccount,
+  type ProjectedItem,
+} from "./projection";
 import type { PlannedItemInput } from "./schemas";
 
 export const PLANNED_SOURCE = "planned";
@@ -145,6 +149,7 @@ export async function updatePlannedItem(
       },
       pick(previous, AUDIT_FIELDS),
       pick(updated[0]!, AUDIT_FIELDS),
+      ["currency"],
     );
     return updated[0]!;
   });
@@ -168,6 +173,26 @@ export async function deletePlannedItem(
       before: pick(deleted[0]!, AUDIT_FIELDS),
     });
   });
+}
+
+/**
+ * Whether a planned item is still expected. Once its date has passed it stays
+ * so, as of today, only while the data of the account it falls on does not
+ * reach that date: from then on the payment is in the balance, or it did not
+ * happen. Without an account it is over with its date.
+ */
+export function isExpected(
+  item: ProjectedItem,
+  accounts: readonly ForecastAccount[],
+  today: string,
+): boolean {
+  if (item.date >= today) return true;
+  const { accountId } = assignAccounts([item], accounts)[0]!;
+  const account = accounts.find((a) => a.id === accountId);
+  return (
+    account !== undefined &&
+    (account.dataUntil === null || account.dataUntil < item.date)
+  );
 }
 
 export function plannedToItems(

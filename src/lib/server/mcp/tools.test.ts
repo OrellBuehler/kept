@@ -7,6 +7,15 @@ import { apiAuthFailureLimiter } from "$lib/server/external-api/gate";
 import { createCategory } from "$lib/server/categories";
 import { createBill } from "$lib/server/bills/bills";
 import {
+  taxCreditInputSchema,
+  taxYearInputSchema,
+} from "$lib/server/tax/schemas";
+import {
+  addTaxCredit,
+  setTransactionTaxYear,
+  upsertTaxYear,
+} from "$lib/server/tax/tax";
+import {
   EXAMPLE_IBAN_OTHER,
   EXAMPLE_QRR,
 } from "$lib/testing/fixtures/bill-identifiers";
@@ -867,6 +876,54 @@ describe("mcp tools: reports", () => {
     });
     expect(await ok("list_tax_years")).toEqual({ items: [] });
     expect((await call("get_tax_year", { year: 2025 })).isError).toBe(true);
+  });
+
+  it("says when a tax balance goes by the owner's payments", async () => {
+    const { w, ok } = await setup();
+    const tx = await seedImportedTransaction(w.a.id, w.checking.id, {
+      amount: minor(-500000),
+      bookingDate: "2025-03-10",
+    });
+    await setTransactionTaxYear(w.a.id, tx.id, 2025);
+    await upsertTaxYear(
+      w.a.id,
+      taxYearInputSchema.parse({
+        year: "2025",
+        currency: "CHF",
+        assessedTotal: "5000.00",
+      }),
+    );
+
+    const byPayments = {
+      basis: "payments",
+      note: "Based on your payments. The tax office's statement is not entered yet.",
+      remaining: null,
+      outcome: "settled",
+      amountDue: "0.00",
+    };
+    expect(await ok("list_tax_years")).toMatchObject({
+      items: [{ year: 2025, discrepancies: 0, balance: byPayments }],
+    });
+    expect(await ok("get_tax_year", { year: 2025 })).toMatchObject({
+      balance: byPayments,
+    });
+
+    await addTaxCredit(
+      w.a.id,
+      2025,
+      taxCreditInputSchema("CHF").parse({
+        bookingDate: "2025-03-11",
+        amount: "4000.00",
+      }),
+    );
+    const { balance } = await ok("get_tax_year", { year: 2025 });
+    expect(balance).toMatchObject({
+      basis: "statement",
+      note: null,
+      remaining: "1000.00",
+      outcome: "due",
+      amountDue: "1000.00",
+    });
   });
 });
 

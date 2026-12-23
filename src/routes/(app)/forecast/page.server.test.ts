@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import { createTestUser } from "$lib/testing/auth";
 import { useTestDB } from "$lib/testing/db";
 import { createTestEvent, outcome } from "$lib/testing/event";
-import { seedAccount } from "$lib/testing/ledger";
+import { seedAccount, seedImportedTransaction } from "$lib/testing/ledger";
+import { addDays } from "$lib/server/dashboard/dates";
 import { listAccountSettings, listPlannedItems } from "$lib/server/forecast";
-import { actions } from "./+page.server";
+import { localToday } from "$lib/server/ledger/balances";
+import { actions, load } from "./+page.server";
 
 type User = Awaited<ReturnType<typeof createTestUser>>;
 const run = (
@@ -23,6 +25,39 @@ const planned = (over: Record<string, string> = {}) => ({
 
 describe("forecast page actions", () => {
   useTestDB();
+
+  it("lists a past item the account's data covers, marked as over", async () => {
+    const u = await createTestUser();
+    const acc = await seedAccount(u.id);
+    const today = localToday();
+    await seedImportedTransaction(u.id, acc.id, {
+      bookingDate: addDays(today, -3),
+    });
+    for (const [label, date] of [
+      ["Covered", addDays(today, -5)],
+      ["Waiting", addDays(today, -1)],
+      ["Ahead", addDays(today, 5)],
+    ] as const) {
+      await run(
+        "createPlanned",
+        u,
+        planned({ label, date, accountId: acc.id }),
+      );
+    }
+    const data = (await load(createTestEvent({ user: u }) as never)) as {
+      planned: { label: string; over: boolean }[];
+      forecast: { items: { label: string }[] };
+    };
+    expect(data.planned.map((p) => [p.label, p.over])).toEqual([
+      ["Covered", true],
+      ["Waiting", false],
+      ["Ahead", false],
+    ]);
+    expect(data.forecast.items.map((i) => i.label)).toEqual([
+      "Waiting",
+      "Ahead",
+    ]);
+  });
 
   it("creates, updates and deletes a planned item on an account", async () => {
     const u = await createTestUser();

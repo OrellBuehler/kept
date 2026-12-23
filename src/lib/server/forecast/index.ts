@@ -1,13 +1,14 @@
 import type { Minor } from "$lib/money";
 import { accountBalances } from "$lib/server/dashboard/accounts";
 import { addDays } from "$lib/server/dashboard/dates";
+import { localToday } from "$lib/server/ledger/balances";
 import {
   billsToItems,
   loadBills,
   unprojectedBills,
   type UnprojectedBills,
 } from "./bills";
-import { listPlannedItems, plannedToItems } from "./planned";
+import { isExpected, listPlannedItems, plannedToItems } from "./planned";
 import {
   projectForecast,
   type Forecast,
@@ -28,18 +29,21 @@ export type ItemSource = (
   userId: string,
   from: string,
   to: string,
+  accounts: readonly ForecastAccount[],
 ) => Promise<ProjectedItem[]>;
 
 const billSource: ItemSource = async (userId, from) =>
   billsToItems(await loadBills(userId, from), from);
 
-const plannedSource: ItemSource = async (userId) =>
-  plannedToItems(await listPlannedItems(userId));
+const plannedSource: ItemSource = async (userId, from, _to, accounts) =>
+  plannedToItems(await listPlannedItems(userId)).filter((item) =>
+    isExpected(item, accounts, from),
+  );
 
 /**
  * Every source of projected items. To add another one (e.g. detected
  * recurring payments), append a function with the `ItemSource` signature:
- *   (userId, from, to) => await projectRecurring(userId, from, to)
+ *   (userId, from, to, accounts) => await projectRecurring(userId, from, to)
  */
 export const itemSources: readonly ItemSource[] = [billSource, plannedSource];
 
@@ -62,6 +66,15 @@ export async function forecastAccounts(
     balance: a.noData ? null : a.cashBalance,
     threshold: settings.get(a.id)?.threshold ?? null,
     defaultPayment: settings.get(a.id)?.defaultPayment ?? false,
+    dataUntil:
+      [
+        a.lastBookingDate,
+        a.lastSnapshotDate,
+        a.lastCheckedAt === null ? null : localToday(new Date(a.lastCheckedAt)),
+      ]
+        .filter((d) => d !== null)
+        .sort()
+        .at(-1) ?? null,
   }));
 }
 
@@ -71,12 +84,15 @@ export async function forecast(
   days: Horizon | number,
 ): Promise<ForecastView> {
   const to = addDays(today, days);
+  const accounts = await forecastAccounts(userId, today);
   const items = (
-    await Promise.all(itemSources.map((source) => source(userId, today, to)))
+    await Promise.all(
+      itemSources.map((source) => source(userId, today, to, accounts)),
+    )
   ).flat();
   return {
     ...projectForecast({
-      accounts: await forecastAccounts(userId, today),
+      accounts,
       items,
       from: today,
       days,

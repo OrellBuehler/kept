@@ -18,9 +18,11 @@
   import { Switch } from "$lib/components/ui/switch";
   import FormField from "$lib/components/FormField.svelte";
   import { usePreferences } from "$lib/preferences.svelte";
+  import { sections } from "../settings/sections";
   import type { PageProps } from "./$types";
 
   const prefs = usePreferences();
+  const integrations = sections.find((s) => s.label === "Integrations");
 
   let { data }: PageProps = $props();
 
@@ -273,7 +275,7 @@
   page. To send a report to a document system, use Integrations in
   <a
     class="text-foreground underline underline-offset-2"
-    href={resolve("/(app)/settings/account")}
+    href={resolve(integrations?.route ?? "/(app)/settings/account")}
   >
     Settings
   </a>.

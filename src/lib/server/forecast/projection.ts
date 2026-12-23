@@ -37,6 +37,8 @@ export interface ForecastAccount {
   /** Warn when the balance drops below this; null means 0. */
   threshold: Minor | null;
   defaultPayment: boolean;
+  /** Latest date the account's data reaches (booking, balance or "nothing new" check). */
+  dataUntil: string | null;
 }
 
 export interface BalancePoint {

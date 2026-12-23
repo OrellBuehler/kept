@@ -252,8 +252,10 @@ counterparty sorts last in both orders.
   order. `source` is `bill` (an open invoice with a due date and an amount; an overdue one counts
   as today, `ref` is the bill id for `/bills/<id>`) or `planned` (an item entered for the forecast,
   `ref` is its id). An item without an account gets the default payment account of its currency,
-  as in the forecast; `accountId` is `null` when there is none. A past planned item counts as
-  today, as in the forecast.
+  as in the forecast; `accountId` is `null` when there is none. A planned item whose date has passed
+  counts as today, as in the forecast, only while the data of its account (latest booked payment,
+  latest balance or "nothing new" confirmation) does not reach that date; without an account it is
+  no longer listed. The forecast page still returns such an item in `planned`, with `over` true.
 - `filters` echoes what to put back into the form: text as typed, `direction` as the value in
   effect, `account` the ids kept. `filterErrors` is keyed by parameter name.
 

@@ -544,7 +544,7 @@ describe("monthSummary", () => {
     ]);
   });
 
-  it("ignores archived accounts and other users", async () => {
+  it("counts the payments of archived accounts, in both months, and no other users", async () => {
     const u = await createTestUser();
     const other = await createTestUser();
     const a = await seedAccount(u.id);
@@ -559,6 +559,10 @@ describe("monthSummary", () => {
       bookingDate: "2026-10-03",
       amount: m(-900),
     });
+    await seedImportedTransaction(u.id, old.id, {
+      bookingDate: "2026-09-25",
+      amount: m(7000),
+    });
     await archiveAccount(u.id, old.id);
     await seedImportedTransaction(other.id, foreign.id, {
       bookingDate: "2026-10-03",
@@ -566,7 +570,10 @@ describe("monthSummary", () => {
     });
     const s = await monthSummary(u.id, { month: "2026-10" });
     expect(s.totals).toEqual([
-      { currency: "CHF", income: 0, expenses: 100, net: -100 },
+      { currency: "CHF", income: 0, expenses: 1000, net: -1000 },
+    ]);
+    expect(s.previousTotals).toEqual([
+      { currency: "CHF", income: 7000, expenses: 0, net: 7000 },
     ]);
     expect((await monthSummary(u.id, { month: "2024-01" })).totals).toEqual([]);
   });
@@ -659,6 +666,19 @@ describe("billsSummary and unmatchedTransactions", () => {
     expect((await unmatchedTransactions(u.id, { today: TODAY })).count).toBe(1);
     // nothing was allocated by reading the summary
     expect((await billsSummary(u.id, TODAY)).unmatchedSuggestions).toBe(1);
+  });
+
+  it("leaves archived accounts out of the unmatched hint", async () => {
+    const u = await createTestUser();
+    const old = await seedAccount(u.id, { name: "Old" });
+    await seedImportedTransaction(u.id, old.id, {
+      bookingDate: addDays(TODAY, -1),
+      amount: m(-500),
+      reference: EXAMPLE_QRR,
+      referenceType: "QRR",
+    });
+    await archiveAccountOn(u.id, old.id, TODAY);
+    expect((await unmatchedTransactions(u.id, { today: TODAY })).count).toBe(0);
   });
 
   it("finds outgoing referenced payments without allocation", async () => {

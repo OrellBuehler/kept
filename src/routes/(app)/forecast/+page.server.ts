@@ -11,6 +11,7 @@ import {
   listAccountSettings,
   listPlannedItems,
   parseHorizon,
+  PLANNED_SOURCE,
   plannedItemInputSchema,
   saveAccountSettings,
   updatePlannedItem,
@@ -33,12 +34,20 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   const user = requireUser(locals);
   const today = localToday();
   const days = parseHorizon(url.searchParams.get("days"));
+  const view = await forecast(user.id, today, days);
+  const expected = new Set(
+    view.items.filter((i) => i.source === PLANNED_SOURCE).map((i) => i.ref),
+  );
   return {
     today,
     days,
     horizons: HORIZONS,
-    forecast: await forecast(user.id, today, days),
-    planned: await listPlannedItems(user.id),
+    forecast: view,
+    planned: (await listPlannedItems(user.id)).map((p) => ({
+      ...p,
+      /** Its date has passed and it no longer counts. */
+      over: p.date < today && !expected.has(p.id),
+    })),
     settings: await listAccountSettings(user.id),
   };
 };

@@ -49,9 +49,10 @@ function compareUpcoming(a: ProjectedItem, b: ProjectedItem): number {
 
 /**
  * Payments expected from today to today + `days`, soonest first, built from
- * the same item sources and account assignment as the forecast. Overdue items
- * count as today (as in the forecast). Items are not tied to a category, so a
- * credential restricted to categories sees none.
+ * the same item sources and account assignment as the forecast. Overdue bills
+ * and past planned items that are still expected count as today (as in the
+ * forecast). Items are not tied to a category, so a credential restricted to
+ * categories sees none.
  */
 export async function upcomingPayments(
   userId: string,
@@ -63,7 +64,9 @@ export async function upcomingPayments(
   const accounts = await forecastAccounts(userId, today);
   const names = new Map(accounts.map((a) => [a.id, a.name]));
   const items = (
-    await Promise.all(itemSources.map((source) => source(userId, today, to)))
+    await Promise.all(
+      itemSources.map((source) => source(userId, today, to, accounts)),
+    )
   ).flat();
   const wanted =
     opts.accountIds === undefined ? null : new Set(opts.accountIds);

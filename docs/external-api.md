@@ -252,7 +252,9 @@ that account; payments with no account to name are then left out).
 `amount` is signed minor units (outgoing is negative). `source` is `bill` (`ref` is the bill id)
 or `planned` (`ref` is the planned item id). An item without an account is assigned the default
 payment account of its currency, as the forecast does; `accountId` is `null` when there is none.
-The list is not paged.
+A planned item whose date has passed counts as today only while the data of its account (latest
+booked payment, latest balance or "nothing new" confirmation) does not reach that date; after that,
+or without an account, it is left out. The list is not paged.
 
 ### `GET /categories`
 
@@ -293,9 +295,16 @@ Query: `status` (`suggested`, `confirmed`, `dismissed`; default all), `updatedSi
   "occurrences": 21,
   "nextExpected": "2026-10-05",
   "overdue": false,
+  "accountClosed": false,
   "updatedAt": "2026-09-06T04:00:00.000Z"
 }
 ```
+
+For income `amount` is the usual amount: a single much higher or lower payment (a 13th salary,
+a bonus) only shows in `lastAmount`, until a second one in a row confirms a new level.
+
+`accountClosed` is `true` while the latest payment of a series is on an archived account: the
+series no longer runs, is never `overdue`, and the web app leaves it out of its totals.
 
 ### `GET /accounts`
 

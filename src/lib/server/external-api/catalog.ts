@@ -56,6 +56,8 @@ export interface RecurringSeriesDto {
   nextExpected: string;
   /** The next payment is more than a week late. */
   overdue: boolean;
+  /** The latest payment is on an archived account: the series no longer runs. */
+  accountClosed: boolean;
   updatedAt: string;
 }
 
@@ -184,6 +186,7 @@ export async function listRecurringDtos(
           occurrences: v.occurrences,
           nextExpected: v.nextExpected,
           overdue: v.overdue,
+          accountClosed: v.accountClosed,
           updatedAt: iso(updatedAt),
         },
       ];

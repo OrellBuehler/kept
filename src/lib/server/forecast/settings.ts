@@ -81,8 +81,10 @@ export async function saveAccountSettings(
         {
           threshold: previous?.threshold ?? null,
           defaultPayment: previous?.defaultPayment ?? false,
+          currency: account.currency,
         },
-        { threshold, defaultPayment },
+        { threshold, defaultPayment, currency: account.currency },
+        ["currency"],
       );
       await tx
         .insert(forecastAccountSettings)

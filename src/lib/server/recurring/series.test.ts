@@ -5,6 +5,7 @@ import { createTestUser } from "$lib/testing/auth";
 import { useTestDB } from "$lib/testing/db";
 import * as database from "$lib/server/db";
 import { afterCommit, getDB, transactions } from "$lib/server/db";
+import { archiveAccount, unarchiveAccount } from "$lib/server/ledger/accounts";
 import { seedAccount, seedImportedTransaction } from "$lib/testing/ledger";
 import * as detect from "./detect";
 import {
@@ -310,6 +311,55 @@ describe("syncRecurring", () => {
     expect(s?.overdue).toBe(true);
   });
 
+  it.each([
+    ["confirmed", confirmSeries],
+    ["dismissed", dismissSeries],
+  ] as const)(
+    "keeps a %s series the same one across a price jump",
+    async (status, decide) => {
+      const { user, pay, months } = await setup();
+      await months("Example Streaming", Array<number>(6).fill(-1000));
+      await syncRecurring(user.id);
+      const [before] = await listRecurring(user.id);
+      await decide(user.id, before!.id);
+
+      await pay("2026-07-05", -1500, "Example Streaming");
+      await syncRecurring(user.id);
+      const jumped = await listRecurring(user.id, "2026-07-10");
+      expect(jumped).toEqual([
+        expect.objectContaining({
+          id: before!.id,
+          status,
+          amount: -1500,
+          lastDate: "2026-07-05",
+          occurrences: 7,
+          overdue: false,
+          priceChange: { previous: -1000, latest: -1500, delta: -500 },
+        }),
+      ]);
+
+      for (let month = 8; month <= 12; month++) {
+        await pay(
+          `2026-${String(month).padStart(2, "0")}-05`,
+          -1500,
+          "Example Streaming",
+        );
+      }
+      await pay("2027-01-05", -1500, "Example Streaming");
+      await syncRecurring(user.id);
+      expect(await listRecurring(user.id, "2027-01-10")).toEqual([
+        expect.objectContaining({
+          id: before!.id,
+          status,
+          amount: -1500,
+          occurrences: 13,
+          overdue: false,
+          priceChange: null,
+        }),
+      ]);
+    },
+  );
+
   it("keeps a dismissal when detection runs again", async () => {
     const { user, months, pay } = await setup();
     await months("Example Streaming", [-1290, -1290, -1290]);
@@ -399,6 +449,182 @@ describe("syncRecurring", () => {
     expect(
       await projectRecurring(b.user.id, "2026-01-01", "2026-12-31"),
     ).toEqual([]);
+  });
+});
+
+describe("an income series after a 13th salary", () => {
+  async function paid() {
+    const ctx = await setup();
+    await ctx.months("Employer", Array<number>(11).fill(500_000), "25");
+    await syncRecurring(ctx.user.id);
+    const [s] = await listRecurring(ctx.user.id);
+    await confirmSeries(ctx.user.id, s!.id);
+    await ctx.pay("2026-12-25", 1_000_000, "Employer");
+    await syncRecurring(ctx.user.id);
+    return { ...ctx, id: s!.id };
+  }
+
+  it("runs on at the usual amount in the list, the totals and the projection", async () => {
+    const { user, id, pay } = await paid();
+    const series = await listRecurring(user.id, "2027-01-20");
+    expect(series).toEqual([
+      expect.objectContaining({
+        id,
+        status: "confirmed",
+        amount: 500_000,
+        lastAmount: 1_000_000,
+        lastDate: "2026-12-25",
+        nextExpected: "2027-01-25",
+        overdue: false,
+        priceChange: null,
+      }),
+    ]);
+    expect(recurringTotals(series)[0]).toMatchObject({
+      inflowMonthly: 500_000,
+      inflowAnnual: 6_000_000,
+    });
+    expect(
+      await projectRecurring(user.id, "2027-01-01", "2027-01-31"),
+    ).toMatchObject([{ date: "2027-01-25", amount: 500_000 }]);
+
+    await pay("2027-01-25", 500_000, "Employer");
+    await syncRecurring(user.id);
+    expect(await listRecurring(user.id, "2027-01-26")).toEqual([
+      expect.objectContaining({ id, amount: 500_000, priceChange: null }),
+    ]);
+  });
+
+  it("keeps an amount the user edited", async () => {
+    const { user, id, pay } = await paid();
+    await editSeries(user.id, id, {
+      name: "Salary",
+      cadence: "monthly",
+      amount: "5100.00",
+    });
+    await pay("2027-01-25", 500_000, "Employer");
+    await syncRecurring(user.id);
+    expect(await listRecurring(user.id, "2027-01-26")).toEqual([
+      expect.objectContaining({
+        id,
+        status: "confirmed",
+        name: "Salary",
+        amount: 510_000,
+        lastAmount: 500_000,
+        priceChange: null,
+      }),
+    ]);
+  });
+
+  it("is still recognised on an archived account", async () => {
+    const { user, account } = await paid();
+    await archiveAccount(user.id, account.id);
+    const series = await listRecurring(user.id, "2027-03-01");
+    expect(series[0]).toMatchObject({ accountClosed: true, overdue: false });
+    expect(recurringTotals(series)).toEqual([]);
+  });
+});
+
+describe("a series on an archived account", () => {
+  async function closed() {
+    const ctx = await setup();
+    await ctx.months("Gym", [-5000, -5000, -5000]);
+    await syncRecurring(ctx.user.id);
+    const [s] = await listRecurring(ctx.user.id);
+    await confirmSeries(ctx.user.id, s!.id);
+    await archiveAccount(ctx.user.id, ctx.account.id);
+    await syncRecurring(ctx.user.id);
+    return { ...ctx, id: s!.id };
+  }
+
+  const state = async (userId: string) => {
+    const series = await listRecurring(userId, "2026-08-01");
+    return { series, totals: recurringTotals(series) };
+  };
+
+  it("stays listed, but is not overdue, in the totals or projected", async () => {
+    const { user, id } = await closed();
+    const { series, totals } = await state(user.id);
+    expect(series).toEqual([
+      expect.objectContaining({
+        id,
+        status: "confirmed",
+        accountClosed: true,
+        overdue: false,
+        occurrences: 3,
+      }),
+    ]);
+    expect(totals).toEqual([]);
+    expect(await projectRecurring(user.id, "2026-04-01", "2026-12-31")).toEqual(
+      [],
+    );
+  });
+
+  it("is back as before once the account is restored", async () => {
+    const { user, account } = await closed();
+    await unarchiveAccount(user.id, account.id);
+    const { series, totals } = await state(user.id);
+    expect(series[0]).toMatchObject({ accountClosed: false, overdue: true });
+    expect(totals[0]).toMatchObject({ outflowMonthly: 5000 });
+  });
+
+  it("goes on with its history when the payee is paid from another account", async () => {
+    const { user, id } = await closed();
+    const next = await seedAccount(user.id, { name: "New" });
+    await seedImportedTransaction(user.id, next.id, {
+      bookingDate: "2026-04-05",
+      amount: minor(-5000),
+      counterpartyName: "Gym",
+    });
+    await syncRecurring(user.id);
+    const { series, totals } = await state(user.id);
+    expect(series).toEqual([
+      expect.objectContaining({
+        id,
+        status: "confirmed",
+        accountClosed: false,
+        firstDate: "2026-01-05",
+        lastDate: "2026-04-05",
+        occurrences: 4,
+      }),
+    ]);
+    expect(totals[0]).toMatchObject({ outflowMonthly: 5000 });
+    expect(
+      await projectRecurring(user.id, "2026-05-01", "2026-05-31"),
+    ).toHaveLength(1);
+  });
+
+  it("is listed after the series that still run", async () => {
+    const { user } = await closed();
+    const next = await seedAccount(user.id, { name: "New" });
+    for (const bookingDate of ["2026-05-20", "2026-06-20", "2026-07-20"]) {
+      await seedImportedTransaction(user.id, next.id, {
+        bookingDate,
+        amount: minor(-900),
+        counterpartyName: "News",
+      });
+    }
+    await syncRecurring(user.id);
+    expect(
+      (await state(user.id)).series.map((s) => [s.name, s.accountClosed]),
+    ).toEqual([
+      ["News", false],
+      ["Gym", true],
+    ]);
+  });
+
+  it("ignores another user's archived accounts", async () => {
+    const { user, months } = await setup();
+    await months("Gym", [-5000, -5000, -5000]);
+    const other = await createTestUser();
+    const theirs = await seedAccount(other.id);
+    await seedImportedTransaction(other.id, theirs.id, {
+      bookingDate: "2026-03-05",
+      amount: minor(-5000),
+      counterpartyName: "Gym",
+    });
+    await archiveAccount(other.id, theirs.id);
+    await syncRecurring(user.id);
+    expect((await state(user.id)).series[0]?.accountClosed).toBe(false);
   });
 });
 
