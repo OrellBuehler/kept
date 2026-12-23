@@ -280,6 +280,24 @@ data class AccountDetailCandidate(
     val days: Int = 0,
 )
 
+/** What `setCategory` answers: [offer] is a rule for the payee, to accept with `alwaysCategorize`. */
+@Serializable
+data class AccountDetailCategoryAnswer(
+    val offer: AccountDetailCategoryOffer? = null,
+)
+
+@Serializable
+data class AccountDetailCategoryOffer(
+    val categoryId: String = "",
+    val payee: String = "",
+)
+
+/** What `alwaysCategorize` answers: how many further payments the new rule filed. */
+@Serializable
+data class AccountDetailRuleAnswer(
+    val categorized: Int = 0,
+)
+
 /** The result of `enableFillFromTransfers`. */
 @Serializable
 data class AccountDetailFillResult(

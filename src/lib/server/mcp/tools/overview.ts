@@ -137,7 +137,7 @@ export const overviewTools = [
   defineTool({
     name: "get_forecast",
     title: "Get the cash-flow forecast",
-    description: `Projects each account's balance over the next 30, 60 or 90 days from open bills and the owner's planned items: start and end balance, the lowest point, a low-balance warning date and the date it goes negative, as decimal strings in the account's currency. items lists the expected movements in the horizon (negative: money out), at most ${MAX_FORECAST_ITEMS}. unprojectedBills counts unpaid bills that could not be projected (no due date or amount). Not available to a connection limited to some accounts or categories.`,
+    description: `Projects each account's balance over the next 30, 60 or 90 days from open bills, the owner's planned items and confirmed recurring payments: start and end balance, the lowest point, a low-balance warning date and the date it goes negative, as decimal strings in the account's currency. items lists the expected movements in the horizon (negative: money out), at most ${MAX_FORECAST_ITEMS}. unprojectedBills counts unpaid bills that could not be projected (no due date or amount). Not available to a connection limited to some accounts or categories.`,
     scopes: ["forecast:read"],
     annotations: { readOnlyHint: true },
     input: {
@@ -155,9 +155,13 @@ export const overviewTools = [
     run: async (ctx, { days }) => {
       const f = await forecast(ctx.userId, ctx.today, days ?? 30);
       const items = f.items.slice(0, MAX_FORECAST_ITEMS);
-      // Account names belong to accounts:read, the creditor of a bill to bills:read.
+      // Account names belong to accounts:read, the creditor of a bill to bills:read
+      // and the payee of a recurring payment to recurring:read.
       const named = holds(ctx, "accounts:read");
-      const bills = holds(ctx, "bills:read");
+      const hidden = [
+        ...(holds(ctx, "bills:read") ? [] : ["bill"]),
+        ...(holds(ctx, "recurring:read") ? [] : ["recurring"]),
+      ];
       return {
         from: f.from,
         to: f.to,
@@ -181,7 +185,7 @@ export const overviewTools = [
           currency: i.currency,
           accountId: i.accountId,
           source: i.source,
-          label: i.source === "bill" && !bills ? null : i.label,
+          label: hidden.includes(i.source) ? null : i.label,
         })),
         itemsTruncated: f.items.length > items.length,
         unassigned: f.unassigned.map((u) => ({
@@ -198,7 +202,7 @@ export const overviewTools = [
   defineTool({
     name: "list_upcoming_payments",
     title: "List upcoming payments",
-    description: `Lists payments expected but not booked yet, soonest first: open bills with a due date (an overdue bill counts as today) and the owner's planned items, from today to the horizon (default ${DEFAULT_UPCOMING_DAYS} days). Each has the date, signed decimal amount (negative: money out) with currency, source (bill or planned), label, ref (the bill id or planned item id; bills can be opened with get_bill) and the account id and, with accounts:read, its name. Bills are only listed when the connection may also read bills. Optionally only one account. list_transactions has the payments already booked. Not available to a connection limited to some accounts or categories.`,
+    description: `Lists payments expected but not booked yet, soonest first: open bills with a due date (an overdue bill counts as today), the owner's planned items and confirmed recurring payments, from today to the horizon (default ${DEFAULT_UPCOMING_DAYS} days). Each has the date, signed decimal amount (negative: money out) with currency, source (bill, planned or recurring), label, ref (the id of the bill, planned item or recurring series; bills can be opened with get_bill) and the account id and, with accounts:read, its name. Bills are only listed when the connection may also read bills, recurring payments when it may read recurring payments. Optionally only one account. list_transactions has the payments already booked. Not available to a connection limited to some accounts or categories.`,
     scopes: ["forecast:read"],
     annotations: { readOnlyHint: true },
     input: {

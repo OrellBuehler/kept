@@ -12,8 +12,12 @@ import {
   sql,
 } from "drizzle-orm";
 import { minor, type Minor } from "$lib/money";
-import { recordChange } from "$lib/server/audit/record";
-import { pick, transactionSummary } from "$lib/server/audit/snapshots";
+import { recordChange, recordUpdate } from "$lib/server/audit/record";
+import {
+  pick,
+  transactionSummary,
+  TRANSFER_FIELDS,
+} from "$lib/server/audit/snapshots";
 import type { Snapshot } from "$lib/server/audit/types";
 import {
   accounts,
@@ -136,6 +140,36 @@ function mirrorSnapshot(row: typeof transactions.$inferSelect): Snapshot {
   return { ...pick(row, MIRROR_FIELDS), createdAt: row.createdAt.getTime() };
 }
 
+/** A link the user made or removed by hand, named by its two accounts. */
+async function recordTransfer(
+  tx: Tx,
+  userId: string,
+  action: "transfer.create" | "transfer.delete",
+  row: TransferRow,
+): Promise<void> {
+  const names = new Map(
+    (
+      await tx
+        .select({ id: accounts.id, name: accounts.name })
+        .from(accounts)
+        .where(
+          and(
+            eq(accounts.userId, userId),
+            inArray(accounts.id, [row.fromAccountId, row.toAccountId]),
+          ),
+        )
+    ).map((a) => [a.id, a.name]),
+  );
+  const fields = pick(row, TRANSFER_FIELDS);
+  await recordChange({
+    userId,
+    action,
+    entityId: row.id,
+    summary: `${names.get(row.fromAccountId)} → ${names.get(row.toAccountId)}`,
+    ...(action === "transfer.create" ? { after: fields } : { before: fields }),
+  });
+}
+
 /**
  * Remembers an unlink: the transfer becomes `dismissed` so the engine never
  * recreates that pair or mirror. A mirror is deleted; the paired rows stay.
@@ -166,6 +200,7 @@ export async function unlink(
               )
               .orderBy(asc(transactions.id));
       const mirrors = new Set(mirrorRows.map((m) => m.id));
+      await recordTransfer(tx, userId, "transfer.delete", row);
       // The mirror's id leaves the row first, or deleting it would delete the row too.
       await tx
         .update(transfers)
@@ -253,7 +288,7 @@ async function linkManuallyInTx(
   }
   await release(tx, userId, out.id);
   await release(tx, userId, into.id);
-  return (await first(
+  const linked = (await first(
     tx
       .insert(transfers)
       .values({
@@ -265,8 +300,10 @@ async function linkManuallyInTx(
         fromAccountId: out.accountId,
         toAccountId: into.accountId,
       })
-      .returning({ id: transfers.id }),
-  ))!.id;
+      .returning(),
+  ))!;
+  await recordTransfer(tx, userId, "transfer.create", linked);
+  return linked.id;
 }
 
 /** A booked row on the receiving account that may be the real other side of a needs-amount transfer. */
@@ -847,6 +884,16 @@ export async function enableFill(
         .update(accounts)
         .set({ fillFromTransfers: true })
         .where(and(eq(accounts.userId, userId), eq(accounts.id, accountId)));
+      await recordUpdate(
+        {
+          userId,
+          action: "account.update",
+          entityId: accountId,
+          summary: account.name,
+        },
+        { fillFromTransfers: account.fillFromTransfers },
+        { fillFromTransfers: true },
+      );
       return linkTransfersInTx(tx, userId, { targetAccountId: accountId });
     },
     { lock: ledgerLock(userId) },

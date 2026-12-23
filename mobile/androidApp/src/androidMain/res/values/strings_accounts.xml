@@ -8,6 +8,9 @@
     <string name="accounts_type_pension">Pension</string>
     <string name="accounts_type_pillar_3a">Pillar 3a</string>
     <string name="accounts_type_cash">Cash</string>
+    <string name="accounts_type_property">Property</string>
+    <string name="accounts_type_mortgage">Mortgage</string>
+    <string name="accounts_type_loan">Loan</string>
     <string name="accounts_type_other">Other</string>
 
     <!-- Account list -->
@@ -29,6 +32,7 @@
     <string name="accounts_delete_institution_text">Only institutions without accounts can be deleted. Move or delete its accounts first.</string>
     <string name="accounts_last_booking">Last booking %1$s</string>
     <string name="accounts_no_transactions">No transactions yet</string>
+    <string name="accounts_no_balance">No balance yet</string>
     <string name="accounts_last_import">Last import %1$s</string>
     <string name="accounts_last_checked">Last checked %1$s</string>
     <string name="accounts_top_up_via">Top up via %1$s</string>
@@ -80,6 +84,10 @@
     <string name="accounts_field_website_placeholder">https://www.example.com</string>
     <string name="accounts_field_opening_balance">Opening balance</string>
     <string name="accounts_field_opening_balance_hint">Negative for debt, e.g. -120.50.</string>
+    <string name="accounts_field_owed">Amount owed</string>
+    <string name="accounts_field_owed_hint">Optional. What you owed on that date.</string>
+    <string name="accounts_field_owed_positive_hint">This amount counts as money you have. Type it with a minus sign to count it as owed.</string>
+    <string name="accounts_field_property_hint">Optional. What the property was worth on that date.</string>
     <string name="accounts_field_opening_date">Opening date (balance applies from this day)</string>
     <string name="accounts_field_share">My share (%)</string>
     <string name="accounts_field_share_hint">Your ownership share if you co-own this account, e.g. 50 or 33.33. Leave at 100 otherwise. Imported amounts stay at 100%.</string>
@@ -235,6 +243,14 @@
     <string name="accounts_edit_note">Edit note</string>
     <string name="accounts_category">Category</string>
     <string name="accounts_category_search">Search categories</string>
+    <string name="accounts_rule_offer">Always use %1$s for %2$s</string>
+    <string name="accounts_rule_added">Rule added.</string>
+    <string name="accounts_category_optional">Category (optional)</string>
+    <string name="accounts_category_automatic">Automatic</string>
+    <plurals name="accounts_rule_filed">
+        <item quantity="one">Rule added. %1$d more payment categorized.</item>
+        <item quantity="other">Rule added. %1$d more payments categorized.</item>
+    </plurals>
     <string name="accounts_uncategorised">Uncategorised</string>
     <string name="accounts_tax_year">Tax payment for year</string>
     <string name="accounts_tax_year_hint">Counts this transaction as paid to the tax office. Leave empty if it is not a tax payment.</string>
@@ -281,6 +297,7 @@
     <string name="accounts_snapshots_empty_text">Record the balance on a given day to track this account over time.</string>
     <string name="accounts_add_snapshot">Add snapshot</string>
     <string name="accounts_snapshot_text">The balance at the end of the chosen day.</string>
+    <string name="accounts_snapshot_owed_text">What you owed at the end of the chosen day.</string>
     <string name="accounts_snapshot_amount_hint">Use a minus sign for a negative balance.</string>
     <string name="accounts_date">Date</string>
     <string name="accounts_balance">Balance</string>

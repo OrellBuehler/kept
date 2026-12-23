@@ -1,5 +1,5 @@
-import { and, asc, count, eq, ne } from "drizzle-orm";
-import type { CategoryKind } from "$lib/category-types";
+import { and, asc, count, eq, inArray, ne } from "drizzle-orm";
+import type { CategoryIcon, CategoryKind } from "$lib/category-types";
 import { recordChange, recordUpdate } from "$lib/server/audit/record";
 import { MAX_REVERTIBLE_IDS } from "$lib/server/audit/types";
 import {
@@ -20,7 +20,10 @@ import {
   transaction,
 } from "$lib/server/db";
 import { LedgerError, notFound } from "$lib/server/ledger/errors";
-import { lockTransactionRowInTx } from "$lib/server/ledger/transactions";
+import {
+  lockTransactionRowInTx,
+  lockTransactionRowsInTx,
+} from "$lib/server/ledger/transactions";
 import type { CategoryInput } from "./schemas";
 
 export interface CategoryView {
@@ -270,6 +273,51 @@ export async function createCategory(
   }
 }
 
+const expense = (name: string, icon: CategoryIcon, color: string) =>
+  ({ name, kind: "expense", parentId: null, icon, color }) as CategoryInput;
+const income = (name: string, icon: CategoryIcon, color: string) =>
+  ({ name, kind: "income", parentId: null, icon, color }) as CategoryInput;
+
+/** The starting set offered while there are no categories; all editable afterwards. */
+export const COMMON_CATEGORIES: readonly CategoryInput[] = [
+  expense("Groceries", "shopping-cart", "#65a30d"),
+  expense("Eating out", "utensils", "#d97706"),
+  expense("Housing", "house", "#2563eb"),
+  expense("Transport", "car", "#0891b2"),
+  expense("Health", "heart-pulse", "#dc2626"),
+  expense("Insurance", "shield", "#64748b"),
+  expense("Phone and subscriptions", "receipt", "#7c3aed"),
+  expense("Leisure", "film", "#db2777"),
+  expense("Travel", "plane", "#059669"),
+  expense("Gifts and donations", "gift", "#db2777"),
+  expense("Taxes", "receipt", "#64748b"),
+  income("Salary", "wallet", "#059669"),
+  income("Other income", "wallet", "#65a30d"),
+];
+
+/** Adds `COMMON_CATEGORIES`; refused once the user has any category. */
+export async function addCommonCategories(userId: string): Promise<number> {
+  return await transaction(
+    async (tx) => {
+      const existing = await first(
+        tx
+          .select({ id: categories.id })
+          .from(categories)
+          .where(eq(categories.userId, userId))
+          .limit(1),
+      );
+      if (existing) {
+        throw new LedgerError("conflict", "You already have categories.");
+      }
+      for (const input of COMMON_CATEGORIES) {
+        await createCategory(userId, input);
+      }
+      return COMMON_CATEGORIES.length;
+    },
+    { lock: categoryTreeLock(userId) },
+  );
+}
+
 /**
  * Validates and applies an update inside a transaction that holds
  * `categoryTreeLock(userId)`. Does not write the change log: the callers
@@ -488,6 +536,77 @@ export async function assignCategory(
         { categoryId: found.categoryId },
         { categoryId },
       );
+    },
+    { lock: categoryTreeLock(userId) },
+  );
+}
+
+/**
+ * Sets or clears the category of several payments as one change, undone as one.
+ * Ids that are not the user's (or are gone) are left out, as are payments that
+ * already have it. Returns how many changed.
+ */
+export async function assignCategories(
+  userId: string,
+  transactionIds: readonly string[],
+  categoryId: string | null,
+): Promise<number> {
+  return await transaction(
+    async (tx) => {
+      if (categoryId !== null) {
+        const category = await first(
+          tx
+            .select({ id: categories.id })
+            .from(categories)
+            .where(
+              and(eq(categories.userId, userId), eq(categories.id, categoryId)),
+            )
+            .limit(1),
+        );
+        if (!category) throw notFound("Category");
+      }
+      // Row locks first, so the categories recorded as "before" are the committed ones.
+      await lockTransactionRowsInTx(tx, userId, transactionIds);
+      const changed = (
+        await tx
+          .select({
+            id: transactions.id,
+            categoryId: transactions.categoryId,
+          })
+          .from(transactions)
+          .where(
+            and(
+              eq(transactions.userId, userId),
+              inArray(transactions.id, [...transactionIds]),
+            ),
+          )
+          .orderBy(asc(transactions.id))
+      ).filter((r) => r.categoryId !== categoryId);
+      if (changed.length === 0) return 0;
+      await tx
+        .update(transactions)
+        .set({ categoryId })
+        .where(
+          and(
+            eq(transactions.userId, userId),
+            inArray(
+              transactions.id,
+              changed.map((r) => r.id),
+            ),
+          ),
+        );
+      // What each payment had before ("" for none), for the change log.
+      const byCategory: Record<string, string[]> = {};
+      for (const r of changed)
+        (byCategory[r.categoryId ?? ""] ??= []).push(r.id);
+      await recordChange({
+        userId,
+        action: "transaction.categorize",
+        entityId: "*",
+        summary: `${categoryId === null ? "Uncategorized" : "Categorized"} ${changed.length} transaction${changed.length === 1 ? "" : "s"}`,
+        after: { categorized: changed.length, categoryId, byCategory },
+      });
+      return changed.length;
     },
     { lock: categoryTreeLock(userId) },
   );

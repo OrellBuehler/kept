@@ -2,7 +2,12 @@ import SwiftUI
 
 /// Every payment of every account in one list, newest first: sortable, filterable, with what is still expected on top.
 struct PaymentsView: View {
-    @State private var store = PageStore<PaymentsPage>(path: "payments")
+    @State private var store: PageStore<PaymentsPage>
+
+    /// `query` filters the list from the start, for the figures that link into it.
+    init(query: [String: String] = [:]) {
+        _store = State(initialValue: PageStore<PaymentsPage>(path: "payments", query: query))
+    }
 
     var body: some View {
         PageView("Payments", store: store) { page in
@@ -21,6 +26,11 @@ struct PaymentsBody: View {
     @State private var showAllUpcoming = false
     @State private var search = ""
     @State private var opened: PaymentsPage.Tx?
+    /// "Select": taps mark rows instead of opening them.
+    @State private var selecting = false
+    @State private var selected: Set<String> = []
+    @State private var exporting = false
+    @State private var exported: ExportedFile?
 
     private let upcomingPreview = 5
 
@@ -37,6 +47,12 @@ struct PaymentsBody: View {
             if value.isEmpty && !current.isEmpty { applyQuery(["q": ""]) }
         }
         .toolbar { toolbar }
+        .safeAreaInset(edge: .bottom) {
+            if selecting { selectionBar }
+        }
+        .sheet(item: $exported) { file in
+            ShareSheet(url: file.url)
+        }
         .sheet(isPresented: $showFilters) {
             PaymentsFiltersSheet(page: page, onApply: { changes in applyQuery(changes) })
         }
@@ -62,6 +78,32 @@ struct PaymentsBody: View {
         ToolbarItem(placement: .primaryAction) {
             sortMenu
         }
+        ToolbarItem(placement: .primaryAction) {
+            if selecting {
+                Button("Cancel") { stopSelecting() }
+            } else {
+                moreMenu
+            }
+        }
+    }
+
+    private var moreMenu: some View {
+        Menu {
+            if !page.categories.isEmpty {
+                Button("Select", systemImage: "checkmark.circle") { selecting = true }
+            }
+            Button("Export CSV", systemImage: "square.and.arrow.up") {
+                Task { await export() }
+            }
+        } label: {
+            if exporting {
+                ProgressView()
+            } else {
+                Image(systemName: "ellipsis.circle")
+            }
+        }
+        .disabled(exporting)
+        .accessibilityLabel(exporting ? "Exporting" : "More")
     }
 
     private var sortMenu: some View {
@@ -123,7 +165,7 @@ struct PaymentsBody: View {
             } header: {
                 Text("Upcoming")
             } footer: {
-                Text("Open bills and planned items in the next \(page.upcomingDays) days.")
+                Text("Open bills, planned and recurring payments in the next \(page.upcomingDays) days.")
             }
         }
     }
@@ -132,6 +174,10 @@ struct PaymentsBody: View {
     private func upcomingRow(_ item: PaymentsPage.Upcoming) -> some View {
         if item.source == "bill", let ref = item.ref {
             NavigationLink(value: Route.bill(ref)) {
+                upcomingContent(item)
+            }
+        } else if item.source == "recurring" {
+            NavigationLink(value: Route.recurring) {
                 upcomingContent(item)
             }
         } else {
@@ -160,12 +206,14 @@ struct PaymentsBody: View {
             } header: {
                 Text("Money in and out")
             } footer: {
-                Text(
-                    (page.filters.isActive ? "Of the payments that match the filters." : "Of all payments.")
-                        + " Transfers between your accounts count on both sides."
-                )
+                Text(totalsNote)
             }
         }
+    }
+
+    private var totalsNote: String {
+        let lead = page.filters.isActive ? "Of the payments that match the filters." : "Of all payments."
+        return lead + " " + PaymentsLogic.transfersNote(page.filters)
     }
 
     private func totalRow(_ total: PaymentsPage.Total) -> some View {
@@ -190,18 +238,35 @@ struct PaymentsBody: View {
                 emptyState
             } else {
                 ForEach(page.transactions.items) { transaction in
-                    Button {
-                        opened = transaction
-                    } label: {
-                        PaymentsRow(transaction: transaction)
-                    }
-                    .tint(.primary)
+                    paymentRow(transaction)
                 }
                 if page.transactions.pageCount > 1 { pager }
             }
         } header: {
             Text("Payments")
         }
+    }
+
+    private func paymentRow(_ transaction: PaymentsPage.Tx) -> some View {
+        let marked = selected.contains(transaction.id)
+        return Button {
+            if selecting {
+                toggle(transaction.id)
+            } else {
+                opened = transaction
+            }
+        } label: {
+            HStack(alignment: .top, spacing: 10) {
+                if selecting {
+                    Image(systemName: marked ? "checkmark.circle.fill" : "circle")
+                        .foregroundStyle(marked ? Color.accentColor : Color.secondary)
+                        .accessibilityHidden(true)
+                }
+                PaymentsRow(transaction: transaction)
+            }
+        }
+        .tint(.primary)
+        .accessibilityAddTraits(selecting && marked ? .isSelected : [])
     }
 
     private var summary: some View {
@@ -217,6 +282,34 @@ struct PaymentsBody: View {
             }
             if !activeText.isEmpty {
                 Text(activeText).font(.caption).foregroundStyle(.secondary)
+            }
+            linkChips
+        }
+    }
+
+    @ViewBuilder
+    private var linkChips: some View {
+        let chips = PaymentsLogic.linkChips(page.filters)
+        if !chips.isEmpty {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(chips) { chip in
+                        Button {
+                            applyQuery(chip.changes)
+                        } label: {
+                            HStack(spacing: 4) {
+                                Text(chip.label)
+                                Image(systemName: "xmark")
+                            }
+                            .font(.caption)
+                        }
+                        .accessibilityLabel("Remove filter \(chip.label)")
+                    }
+                }
+                // Bordered: each chip takes its own taps inside the list row.
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .controlSize(.small)
             }
         }
     }
@@ -254,14 +347,85 @@ struct PaymentsBody: View {
         .buttonStyle(.borderless)
     }
 
+    // MARK: Selection
+
+    private var selectionBar: some View {
+        HStack(spacing: 16) {
+            Text("\(selected.count) selected").font(.subheadline).monospacedDigit()
+            Spacer()
+            Button("Select all") { selected = Set(page.transactions.items.map(\.id)) }
+            Menu("Category") {
+                ForEach(PaymentsLogic.sortedCategories(page.categories)) { category in
+                    Button(PaymentsLogic.categoryLabel(category, page.categories)) {
+                        Task { await categorize(category.id) }
+                    }
+                }
+                Button("No category") {
+                    Task { await categorize(nil) }
+                }
+            }
+            .disabled(selected.isEmpty || store.busy)
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 12)
+        .background(.bar)
+    }
+
+    private func toggle(_ id: String) {
+        if selected.contains(id) {
+            selected.remove(id)
+        } else {
+            selected.insert(id)
+        }
+    }
+
+    private func stopSelecting() {
+        selecting = false
+        selected = []
+    }
+
+    private func categorize(_ categoryId: String?) async {
+        // Only what this page shows can be selected.
+        let ids = page.transactions.items.map(\.id).filter { selected.contains($0) }
+        if ids.isEmpty { return }
+        let form = PaymentsLogic.categorizeForm(ids: ids, categoryId: categoryId)
+        guard let result = await store.submit("categorize", form: form, showRefusal: true) else { return }
+        stopSelecting()
+        if let answer = try? result.decode(PaymentsCategorized.self) {
+            store.message = PaymentsLogic.categorizedText(answer.categorized, cleared: categoryId == nil)
+        }
+    }
+
+    // MARK: Export
+
+    /// The payments the filters match, on all pages, as CSV.
+    private func export() async {
+        if exporting { return }
+        exporting = true
+        defer { exporting = false }
+        var query = store.query
+        query["page"] = nil
+        do {
+            exported = try await Exports.download("payments/export", query: query)
+        } catch let error as KeptError {
+            store.message = error.message
+        } catch is CancellationError {
+            // The screen went away; nothing to show.
+        } catch {
+            store.message = "The export could not be saved on this device."
+        }
+    }
+
     // MARK: Query
 
     private func goToPage(_ number: Int) {
+        selected = []
         store.query["page"] = number <= 1 ? nil : String(number)
         Task { await store.load() }
     }
 
     private func reload() {
+        selected = []
         store.query["page"] = nil
         Task { await store.load() }
     }

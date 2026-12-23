@@ -174,7 +174,8 @@ Without `transactions:read` a bill's allocations carry only the allocation id, a
 `categoryId` and `note` only, and the tax reconciliation leaves out counterparties. Without
 `bills:read` `list_transactions` and `get_transaction` leave out `billIds` (and refuse the
 `unmatched` filter), `update_bill` and `set_bill_cancelled` answer with the bill's id, and the
-forecast hides the names of bill-based items and `list_upcoming_payments` leaves out bills. Without `accounts:read` `list_transactions` refuses `sort: "account"` (it orders by account name) and balances, the forecast,
+forecast hides the names of bill-based items and `list_upcoming_payments` leaves out bills. Without
+`recurring:read` the same holds for recurring payments. Without `accounts:read` `list_transactions` refuses `sort: "account"` (it orders by account name) and balances, the forecast,
 investments and pillar 3a give account ids but not names (and balances not types). Without
 `categories:read` budgets give category ids but not names and `update_category` answers with the
 id. `list_changes` shows an entry's short label (a creditor, counterparty or category name) only

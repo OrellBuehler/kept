@@ -32,6 +32,10 @@
         <item quantity="one">%1$d account has no recent import</item>
         <item quantity="other">%1$d accounts have no recent import</item>
     </plurals>
+    <plurals name="dashboard_uncategorized_payments">
+        <item quantity="one">%1$d payment without a category</item>
+        <item quantity="other">%1$d payments without a category</item>
+    </plurals>
     <string name="dashboard_hide_amounts">Hide amounts</string>
     <string name="dashboard_show_amounts">Show amounts</string>
 </resources>

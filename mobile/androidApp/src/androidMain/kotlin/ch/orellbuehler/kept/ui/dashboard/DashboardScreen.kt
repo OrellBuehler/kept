@@ -1,6 +1,7 @@
 package ch.orellbuehler.kept.ui.dashboard
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.WarningAmber
@@ -46,6 +46,7 @@ import ch.orellbuehler.kept.model.MonthSummary
 import ch.orellbuehler.kept.model.Spending
 import ch.orellbuehler.kept.model.load
 import ch.orellbuehler.kept.reminders.ReminderScheduler
+import ch.orellbuehler.kept.ui.accounts.accountTypeIcon
 import ch.orellbuehler.kept.ui.accounts.lastFreshLabel
 import ch.orellbuehler.kept.ui.common.LocalFormats
 import ch.orellbuehler.kept.ui.common.LocalRefreshSession
@@ -66,6 +67,8 @@ import ch.orellbuehler.kept.ui.components.SectionCard
 import ch.orellbuehler.kept.ui.components.parseColor
 import ch.orellbuehler.kept.ui.nav.Navigator
 import ch.orellbuehler.kept.ui.nav.Routes
+import ch.orellbuehler.kept.ui.payments.monthCategoryRoute
+import ch.orellbuehler.kept.ui.payments.monthUncategorizedRoute
 import ch.orellbuehler.kept.ui.theme.kept
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -168,7 +171,7 @@ fun DashboardScreen(nav: Navigator) {
             NetWorthCard(dashboard, range, vm::selectRange)
             MonthCard(dashboard.shareMonth ?: dashboard.month)
             BillsCard(dashboard.bills, nav)
-            SpendingCard(dashboard.spending)
+            SpendingCard(dashboard.spending, nav::open)
             AccountsCard(dashboard.accounts, nav, busy, vm::markChecked)
         }
     }
@@ -368,25 +371,48 @@ private fun Count(
 }
 
 @Composable
-private fun SpendingCard(spending: Spending) {
+private fun SpendingCard(
+    spending: Spending,
+    onOpen: (String) -> Unit,
+) {
     val charts = MaterialTheme.kept.charts
-    if (spending.currencies.all { it.items.isEmpty() }) return
+    if (spending.currencies.all { it.items.isEmpty() } && spending.uncategorizedCount == 0) return
     SectionCard(title = stringResource(R.string.dashboard_spending), subtitle = LocalFormats.current.month(spending.month)) {
         spending.currencies.forEach { currency ->
             val largest = currency.items.maxOfOrNull { it.spent }?.takeIf { it > 0 } ?: 1L
             currency.items.forEachIndexed { index, item ->
                 val color = parseColor(item.color, charts[index % charts.size])
-                Row(Modifier.fillMaxWidth().padding(top = if (index > 0) 12.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(10.dp).clip(CircleShape).background(color))
-                    Text(
-                        item.name.ifBlank { stringResource(R.string.dashboard_uncategorized) },
-                        modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
-                        style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 1,
-                    )
-                    AmountText(item.spent, currency.currency, style = MaterialTheme.typography.bodyMedium)
+                val link = monthCategoryRoute(item.categoryId, currency.currency, spending.month)
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .then(if (link != null) Modifier.clickable { onOpen(link) } else Modifier)
+                        .padding(vertical = 6.dp),
+                ) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(10.dp).clip(CircleShape).background(color))
+                        Text(
+                            item.name.ifBlank { stringResource(R.string.dashboard_uncategorized) },
+                            modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 1,
+                        )
+                        AmountText(item.spent, currency.currency, style = MaterialTheme.typography.bodyMedium)
+                    }
+                    ProgressBar(item.spent.toFloat() / largest, Modifier.padding(top = 6.dp), color = color)
                 }
-                ProgressBar(item.spent.toFloat() / largest, Modifier.padding(top = 6.dp), color = color)
+            }
+        }
+        val uncategorized = monthUncategorizedRoute(spending.month)
+        if (spending.uncategorizedCount > 0 && uncategorized != null) {
+            TextButton(onClick = { onOpen(uncategorized) }) {
+                Text(
+                    pluralStringResource(
+                        R.plurals.dashboard_uncategorized_payments,
+                        spending.uncategorizedCount,
+                        spending.uncategorizedCount,
+                    ),
+                )
             }
         }
     }
@@ -408,7 +434,7 @@ private fun AccountsCard(
                 subtitle = account.institution?.name,
                 leading = {
                     IconBadge(
-                        Icons.Outlined.AccountBalance,
+                        accountTypeIcon(account.type),
                         tint = parseColor(account.institution?.color, MaterialTheme.colorScheme.primary),
                     )
                 },

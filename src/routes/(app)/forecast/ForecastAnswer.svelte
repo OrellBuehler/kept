@@ -20,10 +20,12 @@
   let {
     forecast,
     days,
+    suggested,
     onChoosePayer,
   }: {
     forecast: Forecast;
     days: number;
+    suggested: number;
     onChoosePayer: (accountId: string) => void;
   } = $props();
 
@@ -149,6 +151,21 @@
       {/if}
     </div>
   {/each}
+  {#if suggested > 0}
+    <div class="flex flex-wrap items-center gap-x-2">
+      <p>
+        {count(suggested, "detected recurring payment")}
+        {suggested === 1 ? "is" : "are"} not counted.
+      </p>
+      <Button
+        variant="link"
+        class={fixClass}
+        href={resolve("/(app)/recurring")}
+      >
+        {suggested === 1 ? "Check it" : "Check them"}
+      </Button>
+    </div>
+  {/if}
   {#if unprojected > 0}
     <div class="flex flex-wrap items-center gap-x-2">
       <p>
@@ -307,7 +324,7 @@
       </div>
     </div>
 
-    {#if tone !== "incomplete" && (unassigned.length > 0 || unprojected > 0 || (!noBalances && withoutBalance.length > 0))}
+    {#if tone !== "incomplete" && (unassigned.length > 0 || suggested > 0 || unprojected > 0 || (!noBalances && withoutBalance.length > 0))}
       <div class="text-muted-foreground grid border-t pt-2 text-sm">
         {@render notCounted()}
       </div>

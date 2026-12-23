@@ -13,6 +13,7 @@
   import { Button } from "$lib/components/ui/button";
   import AccountFormDialog from "$lib/components/AccountFormDialog.svelte";
   import { ACCOUNT_TYPE_LABELS } from "$lib/account-types";
+  import { isSpendingAccount, LOAN_ACCOUNT_TYPES } from "$lib/ledger-types";
   import Amount from "$lib/components/Amount.svelte";
   import ConfirmActionDialog from "$lib/components/ConfirmActionDialog.svelte";
   import { FULL_SHARE_BPS, formatShare, shareOf } from "$lib/money";
@@ -74,7 +75,11 @@
       Object.values(data.filters).every((v) => v === ""),
   );
   // Accounts that live on recorded balances show them on the page; the rest keep them in the menu.
-  const balancesInline = $derived(noPayments || account.type === "pension");
+  const balancesInline = $derived(
+    noPayments ||
+      account.type === "pension" ||
+      !isSpendingAccount(account.type),
+  );
   /** The one button next to the balance; the empty list has its own. */
   const mainAction = $derived(
     noPayments ? null : account.lastImportAt !== null ? "import" : "add",
@@ -407,6 +412,7 @@
     currency={account.currency}
     holdings={data.hasHoldings}
     portfolios={data.showPortfolios}
+    debt={LOAN_ACCOUNT_TYPES.includes(account.type)}
     inline={balancesInline}
     bind:open={balancesOpen}
   />
@@ -455,6 +461,7 @@
     <TransactionForm
       action="?/addTransaction"
       currency={account.currency}
+      categories={data.categories}
       submitLabel="Add payment"
       successMessage="Payment added"
       onSuccess={() => (addTxOpen = false)}

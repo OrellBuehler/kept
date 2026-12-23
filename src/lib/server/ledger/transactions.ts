@@ -14,12 +14,14 @@ import {
 } from "drizzle-orm";
 import type { RowSource } from "$lib/ledger-types";
 import { recordChange, recordUpdate } from "$lib/server/audit/record";
+import { categorize, loadRules } from "$lib/server/categories/rules";
 import { transactionSummary } from "$lib/server/audit/snapshots";
 import type { Snapshot } from "$lib/server/audit/types";
 import type { Minor } from "$lib/money";
 import {
   accounts,
   billAllocations,
+  categories,
   first,
   getDB,
   likeContains,
@@ -207,6 +209,23 @@ function rowSnapshot(row: Row): Snapshot {
     deductionYear: row.deductionYear,
     createdAt: row.createdAt,
   };
+}
+
+async function assertOwnCategoryInTx(
+  tx: Pick<DB, "select">,
+  userId: string,
+  categoryId: string,
+): Promise<void> {
+  const found = await first(
+    tx
+      .select({ id: categories.id })
+      .from(categories)
+      .where(and(eq(categories.userId, userId), eq(categories.id, categoryId)))
+      .limit(1),
+  );
+  if (!found) {
+    throw new LedgerError("invalid", "Choose a category.", "categoryId");
+  }
 }
 
 function assertNotBeforeOpening(
@@ -407,10 +426,12 @@ async function assertCoversAllocationsInTx(
   }
 }
 
+/** Without `chosenCategoryId` the user's rules pick the category, as they do for imports. */
 export async function createManualTransaction(
   userId: string,
   accountId: string,
   input: TransactionInput,
+  chosenCategoryId: string | null = null,
 ): Promise<TransactionView> {
   const id = await transaction(
     async (tx) => {
@@ -420,11 +441,17 @@ export async function createManualTransaction(
         accountId,
       );
       assertNotBeforeOpening({ openingDate }, input.bookingDate);
+      if (chosenCategoryId !== null) {
+        await assertOwnCategoryInTx(tx, userId, chosenCategoryId);
+      }
+      const categoryId =
+        chosenCategoryId ?? categorize(await loadRules(userId), input);
       const created = (await first(
         tx
           .insert(transactions)
           .values({
             ...input,
+            categoryId,
             userId,
             accountId,
             currency,
@@ -447,8 +474,21 @@ export async function createManualTransaction(
           },
         ])
       ).get(created.id);
-      if (mirrorId !== undefined)
+      if (mirrorId !== undefined) {
         await takeOverMirror(tx, userId, mirrorId, created.id);
+        // The mirror's category moves along; one chosen just now wins over it.
+        if (chosenCategoryId !== null) {
+          await tx
+            .update(transactions)
+            .set({ categoryId: chosenCategoryId })
+            .where(
+              and(
+                eq(transactions.userId, userId),
+                eq(transactions.id, created.id),
+              ),
+            );
+        }
+      }
       await recordChange({
         userId,
         action: "transaction.create",
@@ -459,6 +499,7 @@ export async function createManualTransaction(
           source: "manual",
           currency,
           ...editableFields(input),
+          ...(categoryId === null ? {} : { categoryId }),
         },
       });
       await linkAfterWrite(

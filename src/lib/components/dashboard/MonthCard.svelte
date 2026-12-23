@@ -6,6 +6,7 @@
   import Amount from "$lib/components/Amount.svelte";
   import CategoryBadge from "$lib/components/CategoryBadge.svelte";
   import { minor, type Minor, type ShareBasis } from "$lib/money";
+  import { monthRange, paymentsQuery } from "$lib/payment-links";
   import { usePreferences } from "$lib/preferences.svelte";
   import type { Dashboard } from "$lib/server/dashboard";
 
@@ -34,14 +35,16 @@
     spending.currencies.some((c) => c.items.length > TOP),
   );
 
-  const uncategorizedHref = $derived.by(() => {
-    const [year, month] = spending.month.split("-").map(Number) as [
-      number,
-      number,
-    ];
-    const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
-    return `${resolve("/(app)/payments")}?uncategorized=true&direction=out&from=${spending.month}-01&to=${spending.month}-${lastDay}`;
-  });
+  const period = $derived(monthRange(spending.month));
+  const uncategorizedHref = $derived(
+    resolve("/(app)/payments") +
+      paymentsQuery({
+        categoryId: null,
+        currency: null,
+        direction: "out",
+        ...period,
+      }),
+  );
 </script>
 
 {#snippet before(value: Minor, currency: string, lead = "")}
@@ -126,27 +129,41 @@
             <ul class="space-y-2">
               {#each showAll ? c.items : c.items.slice(0, TOP) as item (item.categoryId)}
                 <li>
-                  <div class="flex items-center justify-between gap-3 text-sm">
-                    <CategoryBadge
-                      name={item.name}
-                      color={item.color}
-                      icon={item.icon}
-                    />
-                    <Amount value={item.spent} currency={c.currency} />
-                  </div>
-                  <div
-                    class="bg-muted mt-1 h-1 overflow-hidden rounded-full"
-                    aria-hidden="true"
+                  <!-- eslint-disable svelte/no-navigation-without-resolve -->
+                  <a
+                    href={resolve("/(app)/payments") +
+                      paymentsQuery({
+                        categoryId: item.categoryId,
+                        currency: c.currency,
+                        ...period,
+                      })}
+                    class="hover:bg-muted/50 focus-visible:ring-ring/50 -mx-1 block rounded-sm px-1 outline-none focus-visible:ring-[3px]"
                   >
-                    <div
-                      class="bg-primary h-full rounded-full"
-                      style:width="{Math.max(
-                        2,
-                        Math.round((item.spent / c.total) * 100),
-                      )}%"
-                      style:background-color={item.color}
-                    ></div>
-                  </div>
+                    <span
+                      class="flex items-center justify-between gap-3 text-sm"
+                    >
+                      <CategoryBadge
+                        name={item.name}
+                        color={item.color}
+                        icon={item.icon}
+                      />
+                      <Amount value={item.spent} currency={c.currency} />
+                    </span>
+                    <span
+                      class="bg-muted mt-1 block h-1 overflow-hidden rounded-full"
+                      aria-hidden="true"
+                    >
+                      <span
+                        class="bg-primary block h-full rounded-full"
+                        style:width="{Math.max(
+                          2,
+                          Math.round((item.spent / c.total) * 100),
+                        )}%"
+                        style:background-color={item.color}
+                      ></span>
+                    </span>
+                  </a>
+                  <!-- eslint-enable svelte/no-navigation-without-resolve -->
                 </li>
               {/each}
             </ul>

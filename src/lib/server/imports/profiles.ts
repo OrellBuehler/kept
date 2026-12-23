@@ -1,5 +1,7 @@
 import { and, asc, eq, ne } from "drizzle-orm";
 import { ZodError } from "zod";
+import { recordChange, recordUpdate } from "$lib/server/audit/record";
+import { CSV_PROFILE_FIELDS, pick } from "$lib/server/audit/snapshots";
 import {
   accounts,
   csvProfiles,
@@ -13,6 +15,7 @@ import {
 } from "$lib/server/importers/mapping";
 import { LedgerError, notFound } from "$lib/server/ledger/errors";
 import { getAccount } from "$lib/server/ledger/accounts";
+import { ledgerLock } from "$lib/server/ledger/lock";
 
 export interface SavedCsvProfile {
   name: string;
@@ -153,31 +156,61 @@ export async function saveCsvProfile(
   const serialized = JSON.stringify(parsed.profile);
   // Ownership check and upsert share one transaction; the unique index on the
   // account makes the upsert itself atomic.
-  const row = await transaction(async (tx) => {
-    const owned = await first(
-      tx
-        .select({ id: accounts.id })
-        .from(accounts)
-        .where(and(eq(accounts.userId, userId), eq(accounts.id, accountId)))
-        .limit(1),
-    );
-    if (!owned) throw notFound("Account");
-    return (await first(
-      tx
-        .insert(csvProfiles)
-        .values({
-          userId,
-          accountId,
-          name: trimmed,
-          profile: serialized,
-        })
-        .onConflictDoUpdate({
-          target: csvProfiles.accountId,
-          set: { name: trimmed, profile: serialized },
-        })
-        .returning(),
-    ))!;
-  });
+  const row = await transaction(
+    async (tx) => {
+      const owned = await first(
+        tx
+          .select({ id: accounts.id })
+          .from(accounts)
+          .where(and(eq(accounts.userId, userId), eq(accounts.id, accountId)))
+          .limit(1),
+      );
+      if (!owned) throw notFound("Account");
+      const previous = await first(
+        tx
+          .select()
+          .from(csvProfiles)
+          .where(
+            and(
+              eq(csvProfiles.userId, userId),
+              eq(csvProfiles.accountId, accountId),
+            ),
+          )
+          .limit(1),
+      );
+      const saved = (await first(
+        tx
+          .insert(csvProfiles)
+          .values({
+            userId,
+            accountId,
+            name: trimmed,
+            profile: serialized,
+          })
+          .onConflictDoUpdate({
+            target: csvProfiles.accountId,
+            set: { name: trimmed, profile: serialized },
+          })
+          .returning(),
+      ))!;
+      const entry = { userId, entityId: saved.id, summary: saved.name };
+      if (previous) {
+        await recordUpdate(
+          { ...entry, action: "csv_profile.update" },
+          pick(previous, CSV_PROFILE_FIELDS),
+          pick(saved, CSV_PROFILE_FIELDS),
+        );
+      } else {
+        await recordChange({
+          ...entry,
+          action: "csv_profile.create",
+          after: pick(saved, CSV_PROFILE_FIELDS),
+        });
+      }
+      return saved;
+    },
+    { lock: ledgerLock(userId) },
+  );
   return {
     name: row.name,
     profile: parsed.profile,

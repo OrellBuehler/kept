@@ -48,7 +48,7 @@ data class PaymentsTotal(
     val outflow: Long = 0,
 )
 
-/** Not booked yet: [source] is "bill" ([ref] is the bill id) or "planned". */
+/** Not booked yet: [source] is "bill" ([ref] is the bill id), "recurring" or "planned". */
 @Serializable
 data class PaymentsUpcoming(
     val date: String = "",
@@ -75,4 +75,10 @@ data class PaymentsCategory(
     val id: String = "",
     val name: String = "",
     val parentId: String? = null,
+)
+
+/** What the action `categorize` answers. */
+@Serializable
+data class PaymentsCategorized(
+    val categorized: Int = 0,
 )

@@ -12,7 +12,11 @@ FROM base AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-RUN bun --bun run build
+# The second step is the command for a locked-out administrator (README). The
+# build writes the tsconfig it resolves `$lib` with.
+RUN bun --bun run build && \
+    bun build src/lib/server/auth/reset-password-cli.ts --target=bun \
+      --tsconfig-override='node_modules/$app/tsconfig.json' --outfile=build/reset-password.js
 
 FROM base AS prod-deps
 WORKDIR /app

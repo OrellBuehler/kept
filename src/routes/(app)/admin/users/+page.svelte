@@ -1,10 +1,12 @@
 <script lang="ts">
   import PageHeader from "$lib/components/app/page-header.svelte";
   import { enhance } from "$app/forms";
+  import { refreshAll } from "$app/navigation";
   import { toast } from "svelte-sonner";
   import UserPlusIcon from "@lucide/svelte/icons/user-plus";
   import Trash2Icon from "@lucide/svelte/icons/trash-2";
   import ShieldOffIcon from "@lucide/svelte/icons/shield-off";
+  import KeyRoundIcon from "@lucide/svelte/icons/key-round";
   import EllipsisIcon from "@lucide/svelte/icons/ellipsis";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
@@ -21,6 +23,7 @@
   import { Spinner } from "$lib/components/ui/spinner/index.js";
   import FormAlert from "$lib/components/app/form-alert.svelte";
   import AdminConfirmFields from "$lib/components/app/admin-confirm-fields.svelte";
+  import CopyButton from "$lib/components/app/copy-button.svelte";
   import LocalTime from "$lib/components/app/local-time.svelte";
   import Disclosure from "$lib/components/app/disclosure.svelte";
   import { usePreferences } from "$lib/preferences.svelte";
@@ -40,11 +43,16 @@
   let resetTarget = $state<(typeof data.users)[number] | null>(null);
   let resetting = $state(false);
   let lastReset = $state<(typeof data.users)[number] | null>(null);
+  let passwordTarget = $state<(typeof data.users)[number] | null>(null);
+  let passwordResetting = $state(false);
+  let lastPassword = $state<(typeof data.users)[number] | null>(null);
+  let temporaryPassword = $state<string | null>(null);
   let confirmError = $state<string | undefined>();
   const ACTION_LABELS: Record<string, string> = {
     user_create: "Created user",
     user_delete: "Deleted user",
     user_reset_two_factor: "Reset two-factor",
+    user_reset_password: "Reset password",
     backup_download: "Downloaded backup",
     backup_link_issued: "Issued backup link",
     admin_confirm_failed: "Failed confirmation",
@@ -100,6 +108,17 @@
                   <EllipsisIcon />
                 </DropdownMenu.Trigger>
                 <DropdownMenu.Content align="end" class="w-56">
+                  {#if user.id !== me}
+                    <DropdownMenu.Item
+                      onSelect={() => {
+                        confirmError = undefined;
+                        temporaryPassword = null;
+                        passwordTarget = lastPassword = user;
+                      }}
+                    >
+                      <KeyRoundIcon /> Reset password
+                    </DropdownMenu.Item>
+                  {/if}
                   {#if user.twoFactor}
                     <DropdownMenu.Item
                       onSelect={() => {
@@ -397,5 +416,108 @@
         </Button>
       </AlertDialog.Footer>
     </form>
+  </AlertDialog.Content>
+</AlertDialog.Root>
+
+<AlertDialog.Root
+  open={passwordTarget !== null}
+  onOpenChange={(o) => {
+    if (!o && !passwordResetting) {
+      passwordTarget = null;
+      temporaryPassword = null;
+    }
+  }}
+>
+  <AlertDialog.Content>
+    {#if temporaryPassword}
+      <AlertDialog.Header>
+        <AlertDialog.Title>
+          Temporary password for {lastPassword?.username}
+        </AlertDialog.Title>
+        <AlertDialog.Description>
+          Copy it now, it is not shown again. Give it to them and ask them to
+          change it under Settings > Account after signing in.
+        </AlertDialog.Description>
+      </AlertDialog.Header>
+      <code
+        class="bg-muted block rounded-md border px-3 py-2 text-center font-mono text-base break-all select-all"
+      >
+        {temporaryPassword}
+      </code>
+      <AlertDialog.Footer>
+        <CopyButton
+          value={temporaryPassword}
+          label="Copy password"
+          copiedMessage="Password copied"
+        />
+        <Button
+          type="button"
+          onclick={() => {
+            passwordTarget = null;
+            temporaryPassword = null;
+          }}
+        >
+          Done
+        </Button>
+      </AlertDialog.Footer>
+    {:else}
+      <AlertDialog.Header>
+        <AlertDialog.Title>
+          Reset password for {lastPassword?.username}?
+        </AlertDialog.Title>
+        <AlertDialog.Description>
+          Their password is replaced by a temporary one and they are signed out
+          on every device. Two-factor, API tokens and connected apps stay.
+        </AlertDialog.Description>
+      </AlertDialog.Header>
+      <form
+        method="POST"
+        action="?/resetPassword"
+        class="flex flex-col gap-4"
+        use:enhance={() => {
+          passwordResetting = true;
+          confirmError = undefined;
+          return async ({ result }) => {
+            // Not update(): the password stays in this dialog only.
+            passwordResetting = false;
+            if (result.type === "success") {
+              temporaryPassword = String(result.data?.temporaryPassword ?? "");
+              await refreshAll();
+            } else if (result.type === "failure") {
+              const errors = result.data?.errors as
+                Record<string, string[]> | undefined;
+              confirmError =
+                errors?.adminPassword?.[0] ??
+                errors?.adminCode?.[0] ??
+                errors?.form?.[0] ??
+                "Could not reset the password.";
+            } else {
+              toast.error("Could not reset the password. Please try again.");
+              passwordTarget = null;
+            }
+          };
+        }}
+      >
+        <input type="hidden" name="userId" value={lastPassword?.id ?? ""} />
+        <FormAlert message={confirmError} />
+        <AdminConfirmFields
+          idPrefix="password-reset"
+          mode={data.confirmMode}
+          errors={undefined}
+        />
+        <AlertDialog.Footer>
+          <AlertDialog.Cancel type="button" disabled={passwordResetting}>
+            Cancel
+          </AlertDialog.Cancel>
+          <Button
+            type="submit"
+            variant="destructive"
+            disabled={passwordResetting}
+          >
+            {#if passwordResetting}<Spinner />Resetting…{:else}Reset password{/if}
+          </Button>
+        </AlertDialog.Footer>
+      </form>
+    {/if}
   </AlertDialog.Content>
 </AlertDialog.Root>

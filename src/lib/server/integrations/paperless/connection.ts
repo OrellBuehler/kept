@@ -1,6 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
+import { recordChange, recordUpdate } from "$lib/server/audit/record";
 import {
   SecretUnreadableError,
   decryptSecret,
@@ -83,6 +84,24 @@ export async function isDismissed(
 }
 
 type Tx = Pick<DB, "select" | "insert" | "update" | "delete">;
+
+const connectionLock = (userId: string) => `paperless-connection:${userId}`;
+
+/** What the change log keeps of a connection: never its token, address or webhook secret. */
+function auditFields(row: ConnectionRow) {
+  return {
+    syncEnabled: row.enabled,
+    allowInsecureTls: row.allowInsecureTls,
+    billSource: row.billSource ?? null,
+    fieldMapping: row.fieldMapping ?? null,
+  };
+}
+
+const auditEntry = (row: ConnectionRow) => ({
+  userId: row.userId,
+  entityId: row.id,
+  summary: "Paperless-ngx",
+});
 
 /** Remembers which key the user's server had at `baseUrl`, so a later reconnect reuses it. */
 async function rememberInstance(
@@ -359,7 +378,7 @@ export async function saveConnection(
     // The lock makes a concurrent first save an update instead of a conflict.
     return await transaction(
       async (tx) => saveConnectionInTx(tx, userId, input, baseUrl, token),
-      { lock: `paperless-connection:${userId}` },
+      { lock: connectionLock(userId) },
     );
   } catch (err) {
     if (isUniqueViolation(err)) {
@@ -401,6 +420,11 @@ async function saveConnectionInTx(
         })
         .returning(),
     ))!;
+    await recordChange({
+      ...auditEntry(row),
+      action: "integration.create",
+      after: auditFields(row),
+    });
     return { connection: toView(row), webhookSecret: secret };
   }
 
@@ -416,6 +440,10 @@ async function saveConnectionInTx(
   }
   const moved = existing.baseUrl !== baseUrl;
   const reset = input.differentInstance === true;
+  const newToken =
+    token !== null &&
+    (isTokenUnreadable(existing) ||
+      decryptSecret(existing.tokenEncrypted) !== token);
   let key = reset ? newInstanceKey() : rowInstanceKey(existing);
   if (moved) {
     await rememberInstance(
@@ -476,51 +504,95 @@ async function saveConnectionInTx(
       )
       .returning(),
   ))!;
+  await recordUpdate(
+    { ...auditEntry(row), action: "integration.update" },
+    {
+      ...auditFields(existing),
+      addressChanged: false,
+      tokenChanged: false,
+      documentsReset: false,
+    },
+    {
+      ...auditFields(row),
+      addressChanged: moved,
+      tokenChanged: newToken,
+      documentsReset: reset,
+    },
+  );
   return { connection: toView(row), webhookSecret: null };
 }
 
 /** Replaces the webhook secret; the old one stops working immediately. */
 export async function rotateWebhookSecret(userId: string): Promise<string> {
   const secret = newWebhookSecret();
-  const updated = await getDB()
-    .update(paperlessConnections)
-    .set({ webhookSecretHash: hashSecret(secret) })
-    .where(eq(paperlessConnections.userId, userId))
-    .returning({ id: paperlessConnections.id });
-  if (updated.length === 0) throw notFound("Paperless connection");
+  await transaction(
+    async (tx) => {
+      const [row] = await tx
+        .update(paperlessConnections)
+        .set({ webhookSecretHash: hashSecret(secret) })
+        .where(eq(paperlessConnections.userId, userId))
+        .returning();
+      if (!row) throw notFound("Paperless connection");
+      await recordUpdate(
+        { ...auditEntry(row), action: "integration.update" },
+        { webhookSecretRotated: false },
+        { webhookSecretRotated: true },
+      );
+    },
+    { lock: connectionLock(userId) },
+  );
   return secret;
 }
 
 /** Removes the connection and its link rows. Bills and their stored documents stay. */
 export async function deleteConnection(userId: string): Promise<void> {
-  await transaction(async (tx) => {
-    const row = await getConnectionRowInTx(tx, userId);
-    if (!row) throw notFound("Paperless connection");
-    await rememberDismissed(tx, row);
-    await rememberInstance(tx, userId, row.baseUrl, rowInstanceKey(row));
-    await tx
-      .delete(paperlessConnections)
-      .where(
-        and(
-          eq(paperlessConnections.userId, userId),
-          eq(paperlessConnections.id, row.id),
-        ),
-      );
-  });
+  await transaction(
+    async (tx) => {
+      const row = await getConnectionRowInTx(tx, userId);
+      if (!row) throw notFound("Paperless connection");
+      await rememberDismissed(tx, row);
+      await rememberInstance(tx, userId, row.baseUrl, rowInstanceKey(row));
+      await tx
+        .delete(paperlessConnections)
+        .where(
+          and(
+            eq(paperlessConnections.userId, userId),
+            eq(paperlessConnections.id, row.id),
+          ),
+        );
+      await recordChange({
+        ...auditEntry(row),
+        action: "integration.delete",
+        before: auditFields(row),
+      });
+    },
+    { lock: connectionLock(userId) },
+  );
 }
 
 /** Updates the user's one connection and returns it; not found when there is none. */
-async function updateConnection(
+function updateConnection(
   userId: string,
   patch: Partial<typeof paperlessConnections.$inferInsert>,
 ): Promise<ConnectionView> {
-  const [row] = await getDB()
-    .update(paperlessConnections)
-    .set(patch)
-    .where(eq(paperlessConnections.userId, userId))
-    .returning();
-  if (!row) throw notFound("Paperless connection");
-  return toView(row);
+  return transaction(
+    async (tx) => {
+      const before = await getConnectionRowInTx(tx, userId);
+      if (!before) throw notFound("Paperless connection");
+      const [row] = await tx
+        .update(paperlessConnections)
+        .set(patch)
+        .where(eq(paperlessConnections.userId, userId))
+        .returning();
+      await recordUpdate(
+        { ...auditEntry(row!), action: "integration.update" },
+        auditFields(before),
+        auditFields(row!),
+      );
+      return toView(row!);
+    },
+    { lock: connectionLock(userId) },
+  );
 }
 
 export function setEnabled(

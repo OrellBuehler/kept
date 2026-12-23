@@ -2,6 +2,8 @@ package ch.orellbuehler.kept.ui.forecast
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -23,6 +25,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -165,6 +168,7 @@ fun ForecastScreen(nav: Navigator) {
                 )
             } else {
                 WarningsCard(warnings(forecast.accounts))
+                SuggestedRecurring(page.suggestedRecurring) { nav.open(Routes.RECURRING) }
                 forecast.accounts.forEach { account ->
                     AccountCard(account, forecast.to) {
                         vm.clearFormErrors()
@@ -192,7 +196,7 @@ fun ForecastScreen(nav: Navigator) {
                         }
                     }
                 }
-                UpcomingCard(page, names)
+                UpcomingCard(page, names) { nav.open(Routes.RECURRING) }
             }
             PlannedCard(
                 page.planned,
@@ -316,6 +320,7 @@ private fun AccountCard(
 private fun UpcomingCard(
     page: ForecastPage,
     names: Map<String, String>,
+    onRecurring: () -> Unit,
 ) {
     val formats = LocalFormats.current
     val unprojected = page.forecast.unprojectedBills.noDueDate + page.forecast.unprojectedBills.noAmount
@@ -344,6 +349,7 @@ private fun UpcomingCard(
             ListRow(
                 title = item.label,
                 subtitle = "${formats.date(item.date)} · ${accountName(item, names)}",
+                onClick = onRecurring.takeIf { item.source == "recurring" },
             ) {
                 AmountText(item.amount, item.currency, tone = AmountTone.SIGNED)
                 Pill(sourceLabel(item.source))
@@ -364,12 +370,24 @@ private fun accountName(
     }
 
 @Composable
-private fun sourceLabel(source: String): String =
-    when (source) {
-        "bill" -> stringResource(R.string.forecast_source_bill)
-        "planned" -> stringResource(R.string.forecast_source_planned)
-        else -> source
+private fun sourceLabel(source: String): String = sourceLabelRes(source)?.let { stringResource(it) } ?: source
+
+@Composable
+private fun SuggestedRecurring(
+    count: Int,
+    onCheck: () -> Unit,
+) {
+    if (count <= 0) return
+    Column {
+        Text(
+            pluralStringResource(R.plurals.forecast_suggested_recurring, count, count),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        TextButton(onClick = onCheck, contentPadding = PaddingValues(0.dp)) {
+            Text(stringResource(if (count == 1) R.string.forecast_check_it else R.string.forecast_check_them))
+        }
     }
+}
 
 @Composable
 private fun PlannedCard(

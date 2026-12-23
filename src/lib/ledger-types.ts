@@ -7,9 +7,20 @@ export const ACCOUNT_TYPES = [
   "pension",
   "pillar_3a",
   "cash",
+  "property",
+  "mortgage",
+  "loan",
   "other",
 ] as const;
 export type AccountType = (typeof ACCOUNT_TYPES)[number];
+
+/** Debts paid off over years: entered as what is owed, with a minus. */
+export const LOAN_ACCOUNT_TYPES: readonly AccountType[] = ["mortgage", "loan"];
+
+/** Whether the account holds money to spend; property and long-term debts only count in net worth. */
+export function isSpendingAccount(type: AccountType): boolean {
+  return type !== "property" && !LOAN_ACCOUNT_TYPES.includes(type);
+}
 
 /** Account types a withdrawal notice can apply to. */
 export const NOTICE_ACCOUNT_TYPES: readonly AccountType[] = [

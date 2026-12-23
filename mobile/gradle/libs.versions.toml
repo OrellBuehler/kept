@@ -7,6 +7,7 @@ ktor = "3.6.2"
 coroutines = "1.11.0"
 serialization = "1.13.0"
 datetime = "0.8.0"
+kotlinx-io = "0.9.3"
 skie = "0.10.16"
 ktlint = "15.0.1"
 kover = "0.9.11"
@@ -42,6 +43,7 @@ kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-cor
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "serialization" }
 kotlinx-datetime = { group = "org.jetbrains.kotlinx", name = "kotlinx-datetime", version.ref = "datetime" }
+kotlinx-io-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-io-core", version.ref = "kotlinx-io" }
 
 # Android
 work-runtime = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "work" }

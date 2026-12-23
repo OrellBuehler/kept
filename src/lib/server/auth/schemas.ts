@@ -132,6 +132,12 @@ export const resetTwoFactorSchema = z.object({
   userId: z.string().min(1, "Missing user."),
 });
 
+export const resetPasswordSchema = z.object({
+  adminPassword: adminPasswordSchema,
+  adminCode: adminCodeSchema,
+  userId: z.string().min(1, "Missing user."),
+});
+
 const webauthnCredential = z.object({
   id: z.string().min(1).max(1024),
   rawId: z.string().min(1).max(1024),

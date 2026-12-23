@@ -145,7 +145,8 @@ jobs:
           path: ${{ runner.temp }}/TestResults.xcresult
           retention-days: 7
 
-  # Always-reporting required check: a failed or cancelled job fails the gate.
+  # Always-reporting required check: only success passes. A job that never got a
+  # runner is reported as "abandoned", neither failed nor cancelled.
   ios-gate:
     if: always()
     permissions: {}
@@ -158,6 +159,4 @@ jobs:
           RESULTS: ${{ toJSON(needs.*.result) }}
         run: |
           echo "$RESULTS"
-          if echo "$RESULTS" | grep -qE 'failure|cancelled'; then
-            exit 1
-          fi
+          jq -e 'all(. == "success")' <<<"$RESULTS"

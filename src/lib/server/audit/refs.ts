@@ -22,6 +22,10 @@ export const REFERENCE_FIELDS = {
   billId: "bill",
   institutionId: "institution",
   transactionId: "transaction",
+  outTransactionId: "transaction",
+  inTransactionId: "transaction",
+  fromAccountId: "account",
+  toAccountId: "account",
   securityId: "security",
   portfolioId: "portfolio",
 } as const;

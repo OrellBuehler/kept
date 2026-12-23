@@ -2,8 +2,10 @@ package ch.orellbuehler.kept.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ch.orellbuehler.kept.KeptSdk
 import ch.orellbuehler.kept.SessionState
@@ -16,7 +18,10 @@ import ch.orellbuehler.kept.ui.common.LocalSdk
 import ch.orellbuehler.kept.ui.common.LocalSession
 import ch.orellbuehler.kept.ui.common.LocalShowBlurAmounts
 import ch.orellbuehler.kept.ui.nav.MainScreen
+import ch.orellbuehler.kept.ui.reports.clearExports
 import ch.orellbuehler.kept.ui.theme.KeptTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 fun KeptApp(
@@ -30,6 +35,10 @@ fun KeptApp(
     // Until the session answered, what the server said last: amounts must not flash up.
     val hideAmounts = session?.preferences?.blurAmounts ?: sdk.hideAmounts
     val formats = remember(locale, hideAmounts) { Formats(locale, hideAmounts) }
+    // An export lists someone's payments: it does not outlive their sign-in.
+    val context = LocalContext.current
+    val signedIn = state is SessionState.SignedIn
+    LaunchedEffect(signedIn) { if (!signedIn) withContext(Dispatchers.IO) { clearExports(context.cacheDir) } }
     KeptTheme {
         CompositionLocalProvider(
             LocalSdk provides sdk,

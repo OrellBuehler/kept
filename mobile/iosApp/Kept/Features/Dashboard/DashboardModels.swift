@@ -147,3 +147,19 @@ struct InstitutionRef: Decodable, Sendable, Hashable {
     var logoVersion: String?
     var websiteUrl: String?
 }
+
+enum DashboardLogic {
+    /// The payments behind a row of the spending by category; nil for a month that is not one.
+    nonisolated static func paymentsQuery(
+        _ item: Dashboard.Spending.Item,
+        currency: String,
+        month: String
+    ) -> [String: String]? {
+        guard let range = PaymentsLogic.monthRange(month) else { return nil }
+        // What has no category is listed across currencies, money out only.
+        if item.categoryId == nil {
+            return PaymentsLogic.linkQuery(categoryId: nil, currency: nil, from: range.from, to: range.to, direction: "out")
+        }
+        return PaymentsLogic.linkQuery(categoryId: item.categoryId, currency: currency, from: range.from, to: range.to)
+    }
+}

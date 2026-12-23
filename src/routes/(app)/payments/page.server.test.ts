@@ -15,8 +15,9 @@ import { createTestUser } from "$lib/testing/auth";
 import { seedBill } from "$lib/testing/bills";
 import { useTestDB } from "$lib/testing/db";
 import { createTestEvent, outcome } from "$lib/testing/event";
+import { EXAMPLE_IBAN_OTHER } from "$lib/testing/fixtures/bill-identifiers";
 import { seedAccount, seedImportedTransaction } from "$lib/testing/ledger";
-import { load } from "./+page.server";
+import { actions, load } from "./+page.server";
 
 type User = Awaited<ReturnType<typeof createTestUser>>;
 type Data = {
@@ -159,6 +160,28 @@ describe("payments page", () => {
     expect(d.upcomingDays).toBe(90);
   });
 
+  it("pages and totals what is left without own transfers, in one currency", async () => {
+    const w = await world();
+    await seedAccount(w.u.id, { name: "Vault", iban: EXAMPLE_IBAN_OTHER });
+    await seedImportedTransaction(w.u.id, w.current.id, {
+      bookingDate: "2026-03-20",
+      amount: minor(-7000),
+      counterpartyIban: EXAMPLE_IBAN_OTHER,
+    });
+    expect((await data(w.u)).transactions.total).toBe(5);
+    const d = await data(
+      w.u,
+      "?transfers=false&currency=CHF&pageSize=3&page=2",
+    );
+    expect(d.transactions).toMatchObject({ total: 4, page: 2, pageCount: 2 });
+    expect(ids(d)).toEqual([w.t1.id]);
+    expect(d.totals).toEqual([
+      { currency: "CHF", count: 4, inflow: 150500, outflow: -11150 },
+    ]);
+    expect(d.filters).toMatchObject({ transfers: false, currency: "CHF" });
+    expect((await data(w.u, "?currency=EUR")).transactions.total).toBe(0);
+  });
+
   it("never shows another user's payments, accounts, categories or upcoming items", async () => {
     const w = await world();
     const otherCategory = await createCategory(w.other.id, {
@@ -192,11 +215,12 @@ describe("payments page", () => {
     // Asking for the other user's account or category finds nothing and says so.
     const probe = await data(
       w.u,
-      `?account=${w.theirs.id}&category=${otherCategory.id}`,
+      `?account=${w.theirs.id}&category=${otherCategory.id}&direct=true`,
     );
     expect(ids(probe)).toHaveLength(4);
     expect(probe.filters.account).toEqual([]);
     expect(probe.filters.category).toBe("");
+    expect(probe.filters.direct).toBe(false);
     expect(Object.keys(probe.filterErrors).sort()).toEqual([
       "account",
       "category",
@@ -240,6 +264,9 @@ describe("payments page", () => {
       min: "-100",
       max: "",
       direction: "out",
+      currency: "",
+      direct: false,
+      transfers: true,
     });
     expect(form.totals).toEqual([
       { currency: "CHF", count: 1, inflow: 0, outflow: -9900 },
@@ -349,5 +376,54 @@ describe("payments page", () => {
     ).toEqual(["Card fee"]);
     // The payment filters do not hide what is expected.
     expect((await data(w.u, "?q=zzz")).upcoming).toHaveLength(3);
+  });
+});
+
+describe("categorising the selected payments", () => {
+  useTestDB();
+
+  const categorize = (user: User, form: Record<string, string | string[]>) =>
+    outcome(() => actions.categorize(createTestEvent({ user, form }) as never));
+  const categories = async (user: User) =>
+    (await data(user)).transactions.items.map((t) => t.categoryId);
+
+  it("files and clears every selected payment", async () => {
+    const w = await world();
+    expect(
+      await categorize(w.u, {
+        transactionId: [w.t2.id, w.t3.id],
+        categoryId: w.food.id,
+      }),
+    ).toMatchObject({
+      type: "return",
+      value: { success: true, action: "categorize", categorized: 2 },
+    });
+    expect(await categories(w.u)).toEqual([
+      null,
+      w.food.id,
+      w.food.id,
+      w.food.id,
+    ]);
+    await categorize(w.u, { transactionId: w.t2.id, categoryId: "" });
+    expect(await categories(w.u)).toEqual([null, w.food.id, null, w.food.id]);
+  });
+
+  it("needs a selection and only touches the user's own rows", async () => {
+    const w = await world();
+    expect(await categorize(w.u, { categoryId: w.food.id })).toMatchObject({
+      type: "fail",
+      status: 400,
+      data: { errors: { transactionId: ["Select at least one payment."] } },
+    });
+    expect(
+      await categorize(w.other, {
+        transactionId: w.t2.id,
+        categoryId: w.food.id,
+      }),
+    ).toEqual({ type: "error", status: 404 });
+    expect(
+      await categorize(w.other, { transactionId: w.t2.id, categoryId: "" }),
+    ).toMatchObject({ type: "return", value: { categorized: 0 } });
+    expect(await categories(w.u)).toEqual([null, null, null, w.food.id]);
   });
 });

@@ -1,6 +1,7 @@
 package ch.orellbuehler.kept.ui.reports
 
 import androidx.lifecycle.viewModelScope
+import ch.orellbuehler.kept.DownloadedFile
 import ch.orellbuehler.kept.KeptException
 import ch.orellbuehler.kept.KeptSdk
 import ch.orellbuehler.kept.model.ReportsPage
@@ -58,6 +59,33 @@ class ReportsViewModel(
                 message("$failedPrefix ${e.message.orEmpty()}".trim())
             } finally {
                 mutableWorking.value = null
+            }
+        }
+    }
+
+    private val mutableExporting = MutableStateFlow(false)
+
+    /** True while the year-end folder is downloaded. */
+    val exporting: StateFlow<Boolean> = mutableExporting.asStateFlow()
+
+    private val exports = Channel<DownloadedFile>(Channel.BUFFERED)
+
+    /** A downloaded export that is ready to be shared, once each. */
+    val exported: Flow<DownloadedFile> = exports.receiveAsFlow()
+
+    fun exportYearEnd(
+        year: Int,
+        cacheDir: File,
+    ) {
+        if (mutableExporting.value) return
+        mutableExporting.value = true
+        viewModelScope.launch {
+            try {
+                exports.trySend(sdk.export("reports/year-end", yearQuery(year), cacheDir))
+            } catch (e: KeptException) {
+                message(e.message.orEmpty())
+            } finally {
+                mutableExporting.value = false
             }
         }
     }

@@ -28,6 +28,8 @@ const facts = (over: Partial<Facts> = {}): Facts => ({
   bills: [],
   budgets: [],
   accounts: [],
+  lowBalances: [],
+  pillar3a: null,
   ...over,
 });
 

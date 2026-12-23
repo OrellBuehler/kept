@@ -22,6 +22,7 @@ struct ForecastView: View {
     @State private var plannedEditor: ForecastPlannedEditor?
     @State private var settingsTarget: ForecastSettingsTarget?
     @State private var deleting: ForecastPage.Planned?
+    @State private var appeared = false
     @Environment(Router.self) private var router
     @Environment(\.formats) private var formats
 
@@ -30,6 +31,11 @@ struct ForecastView: View {
             content(page)
         }
         .toolbar { toolbar }
+        .onAppear {
+            // Coming back from the recurring payments: what is counted may have changed.
+            if appeared { Task { await store.load() } }
+            appeared = true
+        }
         .sheet(item: $plannedEditor) { editor in
             plannedSheet(editor)
         }
@@ -69,6 +75,7 @@ struct ForecastView: View {
                 emptyState
             } else {
                 warningsSection(page.forecast.accounts)
+                suggestedSection(page.suggestedRecurring ?? 0)
                 ForEach(page.forecast.accounts) { account in
                     accountSection(account, page: page)
                 }
@@ -121,6 +128,17 @@ struct ForecastView: View {
                 ForEach(warned) { account in
                     warningRow(account)
                 }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func suggestedSection(_ count: Int) -> some View {
+        if let text = ForecastLogic.suggestedText(count) {
+            let action: String = count == 1 ? "Check it" : "Check them"
+            Section {
+                Text(text).font(.subheadline)
+                NavigationLink(action, value: Route.recurring)
             }
         }
     }
@@ -237,7 +255,13 @@ struct ForecastView: View {
                 Text("Nothing expected in this period.").foregroundStyle(.secondary)
             }
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                itemRow(item, accounts: page.forecast.accounts)
+                if item.source == "recurring" {
+                    NavigationLink(value: Route.recurring) {
+                        itemRow(item, accounts: page.forecast.accounts)
+                    }
+                } else {
+                    itemRow(item, accounts: page.forecast.accounts)
+                }
             }
         } header: {
             Text("Upcoming items")
@@ -247,7 +271,7 @@ struct ForecastView: View {
     }
 
     private func itemsFooter(days: Int, skipped: Int) -> String {
-        var text = "Open bills and planned items in the next \(days) days. Overdue bills count on today."
+        var text = "Open bills, planned and recurring payments in the next \(days) days. Overdue bills count on today."
         if skipped == 1 {
             text += " 1 unpaid bill is left out because it has no due date or no amount."
         } else if skipped > 1 {

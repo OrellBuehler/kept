@@ -7,12 +7,17 @@ import SwiftUI
 final class AppModel {
     private(set) var status: SessionStatus?
     private(set) var session: SessionDetails?
+    /// A PDF or picture shared into the app that the new-bill screen has not taken yet.
+    private(set) var sharedBill: SharedBill?
+    /// Why something shared into the app was not taken.
+    var shareProblem: String?
 
     let router = Router()
 
     @ObservationIgnored private let client = SDKClient.shared
     @ObservationIgnored private var watcher: Task<Void, Never>?
     @ObservationIgnored private var savingBlur = false
+    @ObservationIgnored private var opened: [URL] = []
 
     var formats: Formats {
         Formats(
@@ -73,12 +78,67 @@ final class AppModel {
         let wasSignedIn = isSignedIn
         self.status = status
         if isSignedIn {
-            if !wasSignedIn { Task { await refreshSession() } }
+            if !wasSignedIn {
+                Task { await refreshSession() }
+                showSharedBill()
+            }
         } else {
             session = nil
             router.paths = [:]
             router.tab = .overview
         }
+    }
+
+    // MARK: Sharing into the app
+
+    /// "Share" or "Open with" handed the app a file. Several arrive one after the other.
+    func open(_ url: URL) {
+        guard url.isFileURL else { return }
+        opened.append(url)
+        guard opened.count == 1 else { return }
+        Task {
+            try? await Task.sleep(for: .milliseconds(300))
+            let urls = opened
+            opened = []
+            await take(urls)
+        }
+    }
+
+    private func take(_ urls: [URL]) async {
+        defer { SharedBillFile.discard(urls) }
+        guard urls.count == 1, let url = urls.first else {
+            shareProblem = "Share one file at a time."
+            return
+        }
+        do {
+            // Off the main actor: a file from a cloud folder may have to be downloaded first.
+            let data = try await Task.detached { try SharedBillFile.read(url) }.value
+            let document = try BillDocumentFile.prepare(data: data, name: url.lastPathComponent)
+            sharedBill = SharedBill(document: document)
+            showSharedBill()
+        } catch let error as BillDocumentError {
+            shareProblem = error.message
+        } catch {
+            shareProblem = "The file could not be read."
+        }
+    }
+
+    /// Opens the new-bill screen for the waiting file; before sign-in it waits.
+    private func showSharedBill() {
+        guard isSignedIn, let sharedBill else { return }
+        router.openSharedBill(sharedBill.id)
+    }
+
+    /// Hands the waiting file to the screen that sends it.
+    func takeSharedBill(_ id: UUID) -> SharedBill? {
+        guard let bill = sharedBill, bill.id == id else { return nil }
+        sharedBill = nil
+        return bill
+    }
+
+    /// Puts a file back that could not be sent without a session, unless a newer one arrived.
+    func keepSharedBill(_ bill: SharedBill) {
+        if sharedBill == nil { sharedBill = bill }
     }
 
     var isSignedIn: Bool {
@@ -116,12 +176,20 @@ final class AppModel {
     }
 
     func logout() async {
+        forgetFiles()
         ReminderScheduler.cancelAll()
         await client.logout()
     }
 
     func disconnect() {
+        forgetFiles()
         ReminderScheduler.cancelAll()
         client.disconnect()
+    }
+
+    /// What belongs to the user who leaves: a file waiting to become a bill and the exports in the cache.
+    private func forgetFiles() {
+        sharedBill = nil
+        Exports.clear()
     }
 }

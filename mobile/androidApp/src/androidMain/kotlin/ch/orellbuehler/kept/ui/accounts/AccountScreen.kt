@@ -88,6 +88,9 @@ class AccountViewModel(
     private val mutableFillResult = MutableStateFlow<AccountDetailFillResult?>(null)
     val fillResult: StateFlow<AccountDetailFillResult?> = mutableFillResult.asStateFlow()
 
+    private val mutableCategoryRule = MutableStateFlow<CategoryRule?>(null)
+    val categoryRule: StateFlow<CategoryRule?> = mutableCategoryRule.asStateFlow()
+
     /** Applies the filters and goes back to the first page. */
     fun applyFilters(next: TxQuery) {
         query.value = next.copy(page = 1)
@@ -128,7 +131,23 @@ class AccountViewModel(
     fun setCategory(
         transactionId: String,
         categoryId: String?,
-    ) = submit(path, "setCategory", idForm("transactionId" to transactionId, "categoryId" to categoryId.orEmpty()), showRefusal = true)
+    ) {
+        mutableCategoryRule.value = null
+        val form = idForm("transactionId" to transactionId, "categoryId" to categoryId.orEmpty())
+        submit(path, "setCategory", form, showRefusal = true) { mutableCategoryRule.value = categoryOffer(transactionId, it.json) }
+    }
+
+    fun alwaysCategorize(offer: CategoryRule.Offered) {
+        val form = idForm("transactionId" to offer.transactionId, "categoryId" to offer.categoryId)
+        // The sheet covers the snackbar, so the offer says itself why it was refused.
+        submit(path, "alwaysCategorize", form, showRefusal = true, onRefused = { mutableCategoryRule.value = offer.copy(refusal = it) }) {
+            mutableCategoryRule.value = categoryRuleAdded(offer.transactionId, it.json)
+        }
+    }
+
+    fun clearCategoryRule() {
+        mutableCategoryRule.value = null
+    }
 
     fun setTaxYear(
         transactionId: String,
@@ -353,6 +372,7 @@ fun AccountScreen(
                 nav = nav,
                 onDismiss = {
                     vm.clearCandidates()
+                    vm.clearCategoryRule()
                     detailId = null
                 },
                 onEdit = {

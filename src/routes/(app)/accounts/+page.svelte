@@ -10,6 +10,7 @@
   import InstitutionLogo from "$lib/components/InstitutionLogo.svelte";
   import InstitutionFormDialog from "$lib/components/InstitutionFormDialog.svelte";
   import { ACCOUNT_TYPE_LABELS } from "$lib/account-types";
+  import { isSpendingAccount } from "$lib/ledger-types";
   import { daysSince, formatAgo } from "$lib/format";
   import { FULL_SHARE_BPS, formatShare, minor, type Minor } from "$lib/money";
   import ExternalLinkIcon from "@lucide/svelte/icons/external-link";
@@ -95,7 +96,9 @@
     deleteInstitutionOpen = true;
   }
   function staleAgo(a: Account) {
-    if (a.archived || a.lastImportAt === null) return null;
+    if (a.archived || a.lastImportAt === null || !isSpendingAccount(a.type)) {
+      return null;
+    }
     // "Nothing new to import", confirmed by the user, counts like an import.
     const checked = (a.lastCheckedAt ?? 0) > a.lastImportAt;
     const freshAt = checked ? a.lastCheckedAt! : a.lastImportAt;
@@ -109,7 +112,11 @@
       a.noticeMonths !== null
         ? `${a.noticeMonths} ${a.noticeMonths === 1 ? "month's" : "months'"} notice`
         : null,
-      a.lastBookingDate === null && a.balance === 0 ? "No payments yet" : null,
+      a.lastBookingDate === null && a.balance === 0
+        ? isSpendingAccount(a.type)
+          ? "No payments yet"
+          : "No balance yet"
+        : null,
       a.archived ? "Archived" : null,
     ]
       .filter(Boolean)

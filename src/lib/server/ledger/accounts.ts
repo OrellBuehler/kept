@@ -31,6 +31,7 @@ import {
 import { announceBills, billsAllocatedIn } from "./allocated-bills";
 import { currentValues, type CurrentValue } from "./balances";
 import { LedgerError, notFound } from "./errors";
+import { enteredBalance } from "./snapshots";
 import type { AccountInput } from "./schemas";
 
 export interface InstitutionRef {
@@ -447,6 +448,7 @@ export async function createAccount(
             .insert(accounts)
             .values({
               ...input,
+              openingBalance: enteredBalance(input.type, input.openingBalance),
               websiteUrl: input.websiteUrl ?? null,
               depositIban: input.depositIban ?? null,
               sortOrder,
@@ -513,6 +515,11 @@ async function updateAccountInTx(
   // A client that does not know the top-up IBAN did not send it: keep the stored one.
   const input = {
     ...posted,
+    // Posted back unchanged it stays as stored, so a change of type flips nothing.
+    openingBalance:
+      posted.openingBalance === current.openingBalance
+        ? posted.openingBalance
+        : enteredBalance(posted.type, posted.openingBalance),
     depositIban:
       posted.depositIban !== undefined
         ? posted.depositIban

@@ -21,7 +21,7 @@ export interface ProjectedItem {
   amount: Minor;
   currency: string;
   accountId: string | null;
-  /** Which source produced the item, e.g. "bill" or "planned". */
+  /** Which source produced the item: "bill", "planned" or "recurring". */
   source: string;
   label: string;
   /** Id of the underlying record in its source, when it has one. */
@@ -39,6 +39,8 @@ export interface ForecastAccount {
   defaultPayment: boolean;
   /** Latest date the account's data reaches (booking, balance or "nothing new" check). */
   dataUntil: string | null;
+  /** Latest date the account's transactions reach: a balance alone does not count. */
+  transactionsUntil: string | null;
 }
 
 export interface BalancePoint {

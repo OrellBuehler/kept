@@ -21,7 +21,7 @@
         <item quantity="other">%1$s: %2$d items, %3$s out, %4$s in</item>
     </plurals>
     <string name="forecast_upcoming_title">Upcoming items</string>
-    <string name="forecast_upcoming_text">Open bills and planned items in the next %1$d days. Overdue bills count on today.</string>
+    <string name="forecast_upcoming_text">Open bills, planned and recurring payments in the next %1$d days. Overdue bills count on today.</string>
     <plurals name="forecast_unprojected">
         <item quantity="one">%1$d unpaid bill is left out because it has no due date or no amount.</item>
         <item quantity="other">%1$d unpaid bills are left out because they have no due date or no amount.</item>
@@ -29,6 +29,13 @@
     <string name="forecast_upcoming_empty">Nothing expected in this period.</string>
     <string name="forecast_source_bill">Bill</string>
     <string name="forecast_source_planned">Planned</string>
+    <string name="forecast_source_recurring">Recurring</string>
+    <plurals name="forecast_suggested_recurring">
+        <item quantity="one">%1$d detected recurring payment is not counted.</item>
+        <item quantity="other">%1$d detected recurring payments are not counted.</item>
+    </plurals>
+    <string name="forecast_check_it">Check it</string>
+    <string name="forecast_check_them">Check them</string>
     <string name="forecast_account_fallback">Account</string>
     <string name="forecast_no_account">No account</string>
     <string name="forecast_past">Past, not counted</string>

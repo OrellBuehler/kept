@@ -32,6 +32,23 @@ final class ContractTests: XCTestCase {
         XCTAssertFalse(session.preferences.defaultCurrency.isEmpty)
     }
 
+    func testDashboardSpendingLinks() throws {
+        let page = try Self.decode(DashboardPage.self, "dashboard")
+        let spending = page.dashboard.spending
+        let currency = try XCTUnwrap(spending.currencies.first { !$0.items.isEmpty })
+        let item = try XCTUnwrap(currency.items.first { $0.categoryId != nil })
+        let query = DashboardLogic.paymentsQuery(item, currency: currency.currency, month: spending.month)
+        XCTAssertEqual(query?["category"], item.categoryId)
+        XCTAssertEqual(query?["currency"], currency.currency)
+        XCTAssertEqual(query?["transfers"], "false")
+        XCTAssertNil(query?["direct"])
+        let without = Dashboard.Spending.Item(categoryId: nil, name: "", color: nil, spent: 1)
+        let expected: [String: String] = [
+            "uncategorized": "true", "direction": "out", "from": "2026-02-01", "to": "2026-02-28",
+        ]
+        XCTAssertEqual(DashboardLogic.paymentsQuery(without, currency: "CHF", month: "2026-02"), expected)
+    }
+
     func testDashboard() throws {
         let page = try Self.decode(DashboardPage.self, "dashboard")
         XCTAssertFalse(page.dashboard.netWorth.totals.isEmpty)

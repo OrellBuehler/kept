@@ -1,5 +1,7 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
+import { listChanges } from "$lib/server/audit/list";
+import { revertChange } from "$lib/server/audit/revert";
 import { first, getDB, transactions } from "$lib/server/db";
 import { LedgerError } from "$lib/server/ledger/errors";
 import { listTransactions } from "$lib/server/ledger/transactions";
@@ -11,7 +13,10 @@ import {
 } from "$lib/testing/fixtures/bill-identifiers";
 import { seedAccount, seedImportedTransaction } from "$lib/testing/ledger";
 import {
+  addCommonCategories,
+  assignCategories,
   assignCategory,
+  COMMON_CATEGORIES,
   createCategory,
   deleteCategory,
   getCategory,
@@ -537,5 +542,115 @@ describe("category writes check and write in one transaction", () => {
     ).rejects.toMatchObject({ code: "not_found" });
     expect(await listRules(a.id)).toHaveLength(1);
     expect((await listRules(a.id))[0]!.categoryId).toBe(mine.id);
+  });
+});
+
+describe("common categories", () => {
+  it("adds the set once, each valid and logged, only while there are none", async () => {
+    const u = await createTestUser();
+    const other = await createTestUser();
+    await createCategory(other.id, cat("Theirs"));
+    for (const c of COMMON_CATEGORIES) {
+      expect(categoryInputSchema.parse({ ...c, parentId: "" }), c.name).toEqual(
+        c,
+      );
+    }
+    expect(await addCommonCategories(u.id)).toBe(COMMON_CATEGORIES.length);
+    const added = await listCategories(u.id);
+    expect(added.filter((c) => c.kind === "income")).toHaveLength(2);
+    expect(added).toHaveLength(COMMON_CATEGORIES.length);
+    const log = await listChanges(u.id, { limit: 200 });
+    expect(log.items.map((e) => e.action)).toEqual(
+      COMMON_CATEGORIES.map(() => "category.create"),
+    );
+    await expect(addCommonCategories(u.id)).rejects.toThrow(/already have/i);
+    await expect(addCommonCategories(other.id)).rejects.toThrow(
+      /already have/i,
+    );
+    expect(await listCategories(other.id)).toHaveLength(1);
+  });
+});
+
+describe("categorising several payments", () => {
+  async function seeded() {
+    const u = await createTestUser();
+    const account = await seedAccount(u.id);
+    const food = await createCategory(u.id, cat("Food"));
+    const rent = await createCategory(u.id, cat("Rent"));
+    const tx = async (categoryId: string | null = null) =>
+      (await seedImportedTransaction(u.id, account.id, { categoryId })).id;
+    const categoryOf = async (id: string) =>
+      (await first(
+        getDB()
+          .select({ categoryId: transactions.categoryId })
+          .from(transactions)
+          .where(eq(transactions.id, id))
+          .limit(1),
+      ))!.categoryId;
+    return { u, food, rent, tx, categoryOf };
+  }
+  const log = async (userId: string) =>
+    (await listChanges(userId, { limit: 200 })).items.filter(
+      (e) => e.action === "transaction.categorize",
+    );
+
+  it("writes one entry that undoes to what each payment had", async () => {
+    const { u, food, rent, tx, categoryOf } = await seeded();
+    const [open, rented, already] = [
+      await tx(),
+      await tx(rent.id),
+      await tx(food.id),
+    ];
+    expect(await assignCategories(u.id, [open, rented, already], food.id)).toBe(
+      2,
+    );
+    const entries = await log(u.id);
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({
+      summary: "Categorized 2 transactions",
+      after: { categorized: 2, categoryId: food.id },
+    });
+    await revertChange(u.id, entries[0]!.id);
+    expect(await categoryOf(open)).toBeNull();
+    expect(await categoryOf(rented)).toBe(rent.id);
+    expect(await categoryOf(already)).toBe(food.id);
+  });
+
+  it("clears categories and brings them back", async () => {
+    const { u, food, tx, categoryOf } = await seeded();
+    const id = await tx(food.id);
+    expect(await assignCategories(u.id, [id], null)).toBe(1);
+    expect(await categoryOf(id)).toBeNull();
+    const [entry] = await log(u.id);
+    expect(entry!.summary).toBe("Uncategorized 1 transaction");
+    await revertChange(u.id, entry!.id);
+    expect(await categoryOf(id)).toBe(food.id);
+  });
+
+  it("records nothing when nothing changes and refuses to undo over a later edit", async () => {
+    const { u, food, rent, tx, categoryOf } = await seeded();
+    const [a, b] = [await tx(), await tx()];
+    await assignCategories(u.id, [a, b], food.id);
+    expect(await assignCategories(u.id, [a, b], food.id)).toBe(0);
+    expect(await log(u.id)).toHaveLength(1);
+    await assignCategory(u.id, a, rent.id);
+    const [entry] = await log(u.id);
+    await expect(revertChange(u.id, entry!.id)).rejects.toThrow(
+      /1 payment of 2/,
+    );
+    expect(await categoryOf(b)).toBe(food.id);
+  });
+
+  it("leaves out other users' payments and refuses their categories", async () => {
+    const { u, food, tx, categoryOf } = await seeded();
+    const mine = await tx();
+    const other = await createTestUser();
+    const theirs = await createCategory(other.id, cat("Theirs"));
+    expect(await assignCategories(other.id, [mine], theirs.id)).toBe(0);
+    expect(await categoryOf(mine)).toBeNull();
+    await expect(assignCategories(u.id, [mine], theirs.id)).rejects.toThrow(
+      /not found/i,
+    );
+    expect(await assignCategories(u.id, [mine, "nope"], food.id)).toBe(1);
   });
 });

@@ -21,7 +21,7 @@ struct ReviewView: View {
                 emptyState(page)
             } else {
                 ForEach(page.review.currencies) { currency in
-                    currencySections(currency, year: page.year)
+                    currencySections(currency, review: page.review)
                 }
             }
         }
@@ -79,12 +79,12 @@ struct ReviewView: View {
     }
 
     @ViewBuilder
-    private func currencySections(_ item: ReviewPage.CurrencyReview, year: Int) -> some View {
+    private func currencySections(_ item: ReviewPage.CurrencyReview, review: ReviewPage.Review) -> some View {
         summarySection(item)
         ReviewMonthsSection(item: item)
-        flowSection("Income", nodes: item.sankey.left, total: item.sankey.total.value, currency: item.currency)
-        flowSection("Where it went", nodes: item.sankey.right, total: item.sankey.total.value, currency: item.currency)
-        changesSection(item, year: year)
+        flowSection("Income", nodes: item.sankey.left, moneyIn: true, item: item, review: review)
+        flowSection("Where it went", nodes: item.sankey.right, moneyIn: false, item: item, review: review)
+        changesSection(item, review: review)
         counterpartiesSection(item)
         transactionsSection("Largest expenses", item.largestExpenses, currency: item.currency)
         transactionsSection("Largest income", item.largestIncome, currency: item.currency)
@@ -112,11 +112,30 @@ struct ReviewView: View {
     }
 
     @ViewBuilder
-    private func flowSection(_ title: String, nodes: [ReviewPage.Node], total: Int64, currency: String) -> some View {
+    private func flowSection(
+        _ title: String,
+        nodes: [ReviewPage.Node],
+        moneyIn: Bool,
+        item: ReviewPage.CurrencyReview,
+        review: ReviewPage.Review
+    ) -> some View {
         if !nodes.isEmpty {
             Section(title) {
                 ForEach(nodes) { node in
-                    flowRow(node, total: total, currency: currency)
+                    let query = ReviewLogic.paymentsQuery(
+                        node,
+                        currency: item.currency,
+                        moneyIn: moneyIn,
+                        from: review.from,
+                        to: review.to
+                    )
+                    if let query {
+                        NavigationLink(value: Route.paymentsFiltered(query)) {
+                            flowRow(node, total: item.sankey.total.value, currency: item.currency)
+                        }
+                    } else {
+                        flowRow(node, total: item.sankey.total.value, currency: item.currency)
+                    }
                 }
             }
         }
@@ -139,7 +158,8 @@ struct ReviewView: View {
     }
 
     @ViewBuilder
-    private func changesSection(_ item: ReviewPage.CurrencyReview, year: Int) -> some View {
+    private func changesSection(_ item: ReviewPage.CurrencyReview, review: ReviewPage.Review) -> some View {
+        let year = review.year
         Section {
             if !item.hasPreviousYear {
                 Text("No \(item.currency) transactions in \(String(year - 1)) to compare with.").foregroundStyle(.secondary)
@@ -148,7 +168,14 @@ struct ReviewView: View {
             }
             if item.hasPreviousYear {
                 ForEach(Array(item.changes.enumerated()), id: \.offset) { _, change in
-                    changeRow(change, currency: item.currency)
+                    let query = ReviewLogic.paymentsQuery(change, currency: item.currency, from: review.from, to: review.to)
+                    if let query {
+                        NavigationLink(value: Route.paymentsFiltered(query)) {
+                            changeRow(change, currency: item.currency)
+                        }
+                    } else {
+                        changeRow(change, currency: item.currency)
+                    }
                 }
             }
         } header: {

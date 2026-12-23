@@ -98,9 +98,10 @@ conflict) answers the action's status (usually `400`) with
 where `data.errors` is keyed by form field (`form` for errors that belong to no field).
 
 **Endpoints.** `GET /endpoints/bills/<id>/document`, `/endpoints/reports/<kind>?…`,
-`/endpoints/institutions/<id>/logo` answer the file as the web does;
-`POST /endpoints/imports/<pendingId>/preview` and `GET /endpoints/pillar-3a/buy-in-check`
-are the JSON previews the web's forms use.
+`/endpoints/institutions/<id>/logo`, `/endpoints/payments/export?…` (CSV of the payments the
+page's filters in the query select) and `/endpoints/reports/year-end?year=<YYYY>` (ZIP) answer
+the file as the web does; `POST /endpoints/imports/<pendingId>/preview` and
+`GET /endpoints/pillar-3a/buy-in-check` are the JSON previews the web's forms use.
 
 ## The contract
 
@@ -120,19 +121,32 @@ UPDATE_APP_CONTRACT=1 bun run test src/routes/api/app/v1/contract.test.ts
 ## Payments
 
 `GET /pages/payments?…` is one list of every transaction of every account (current, savings, credit
-card, cash, …) plus what is expected but not booked yet. All state is in the query string; there are
-no form actions. A value that does not parse is ignored and reported in `filterErrors`, the rest
-still applies.
+card, cash, …) plus what is expected but not booked yet. All state of the list is in the query
+string. A value that does not parse is ignored and reported in `filterErrors`, the rest still
+applies.
+
+The one action, `?_action=categorize`, files up to 200 payments as one change: `transactionId` (a
+list of ids) and `categoryId` (empty clears the category). It answers with `categorized`, the number
+of payments that changed.
+
+Elsewhere: on `accounts/<id>`, `setCategory` answers with `offer` (`{ categoryId, payee }` or
+`null`), which `?_action=alwaysCategorize` with the same `transactionId` and `categoryId` accepts
+(a rule for the payee, filing its payments without a category). `addTransaction` takes an optional
+`categoryId`; without one the user's rules apply. On `settings/categories`,
+`?_action=addCommonCategories` adds a starting set while there are no categories.
 
 | Parameter       | Values                                                                                                                                                 |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `account`       | account id, repeatable (`account=a&account=b`) or comma-separated (`account=a,b`); ids not the user's are dropped and reported                         |
 | `category`      | category id, including its subcategories                                                                                                               |
-| `uncategorized` | `true` / `1`: only payments without a category (ignored while `category` is set)                                                                       |
+| `direct`        | `true` / `1`: the `category` alone, without its subcategories (ignored without `category`)                                                             |
+| `uncategorized` | `true` / `1`: only payments without a category, leaving out transfers between own accounts (ignored while `category` is set)                           |
 | `from`, `to`    | booking date `YYYY-MM-DD`, inclusive                                                                                                                   |
 | `q`             | text in description, counterparty or note (case-insensitive)                                                                                           |
 | `min`, `max`    | signed decimal amount (`-12.50`; outgoing is negative), read in each payment's own currency (up to 4 decimals; finer than the currency rounds inwards) |
 | `direction`     | `all` (default), `in` (amount above zero), `out` (below zero)                                                                                          |
+| `currency`      | three-letter code: only payments in this currency                                                                                                      |
+| `transfers`     | `false` / `0`: leaves out transfers between own accounts, as budgets and the dashboard do                                                              |
 | `sort`          | `date` (default), `amount`, `counterparty`, `account`                                                                                                  |
 | `order`         | `asc` / `desc`; default `desc` for `date` and `amount`, `asc` for `counterparty` and `account`                                                         |
 | `page`          | 1-based, clamped to the last page                                                                                                                      |
@@ -228,7 +242,10 @@ counterparty sorts last in both orders.
       "q": "",
       "min": "",
       "max": "",
-      "direction": "all"
+      "direction": "all",
+      "currency": "",
+      "direct": false,
+      "transfers": true
     },
     "filterErrors": {},
     "sort": { "key": "date", "order": "desc" },
@@ -246,12 +263,16 @@ counterparty sorts last in both orders.
   `accountType` and `categoryName`. Archived accounts' payments are listed too.
 - `totals` is money in (`inflow`, the sum of payments above zero) and out (`outflow`, at most zero)
   of **everything the filters match**, not just the page, one entry per currency by currency code.
-  Currencies are never added up. A transfer between two of the user's accounts counts on both.
+  Currencies are never added up. A transfer between two of the user's accounts counts on both,
+  unless `transfers=false` or `uncategorized` leaves it out.
 - `upcoming` is not paged and not affected by the payment filters: only `account` and `days`
   narrow it (payments with no account to name are then left out). Soonest first, ties in a fixed
   order. `source` is `bill` (an open invoice with a due date and an amount; an overdue one counts
-  as today, `ref` is the bill id for `/bills/<id>`) or `planned` (an item entered for the forecast,
-  `ref` is its id). An item without an account gets the default payment account of its currency,
+  as today, `ref` is the bill id for `/bills/<id>`), `planned` (an item entered for the forecast,
+  `ref` is its id) or `recurring` (an expected occurrence of a confirmed recurring payment, `ref` is
+  the series id, which several items share; one an open bill or a planned item already stands for is
+  left out). The forecast page lists the same three in `forecast.items`, and `suggestedRecurring`
+  counts the detected series that wait for a decision and are therefore not counted. An item without an account gets the default payment account of its currency,
   as in the forecast; `accountId` is `null` when there is none. A planned item whose date has passed
   counts as today, as in the forecast, only while the data of its account (latest booked payment,
   latest balance or "nothing new" confirmation) does not reach that date; without an account it is
@@ -261,9 +282,12 @@ counterparty sorts last in both orders.
 
 ## Reminders
 
-`GET /reminders?billDueDays=3&billOverdue=true&budgetPercent=100&staleImportDays=14` evaluates the
-same triggers as the server's notification channels, with the thresholds the device asks for (a
-parameter that is left out switches that reminder off):
+`GET /reminders?billDueDays=3&billOverdue=true&budgetPercent=100&staleImportDays=14&lowBalance=true&pillar3a=true`
+evaluates the same triggers as the server's notification channels, with the thresholds the device
+asks for (a parameter that is left out switches that reminder off). `lowBalance` reports accounts the
+forecast takes below zero or their limit within 30 days (kind `low-balance`, one key per account and
+month); `pillar3a` reports, from 1 December, what can still be paid into pillar 3a (kind `pillar3a`,
+one key per year).
 
 ```json
 {
@@ -292,3 +316,7 @@ parameter that is left out switches that reminder off):
 `events` is what is worth a notification now; `key` is stable, so a device shows each key once.
 `bills` are the open bills with a due date, for notifications the device schedules ahead. The
 server sends nothing to Apple or Google: the apps poll this endpoint and notify locally.
+
+The same two switches are `lowBalanceEnabled` and `pillar3aEnabled` in `settings` of the
+`settings/notifications` page. Its `saveSettings` action keeps the stored value when a field is
+left out, so send `"on"` or `"off"`.

@@ -11,6 +11,8 @@ data class ForecastPage(
     val forecast: Forecast = Forecast(),
     val planned: List<ForecastPlanned> = emptyList(),
     val settings: List<ForecastAccountSettings> = emptyList(),
+    /** Detected recurring payments that wait for a decision and therefore do not count. */
+    val suggestedRecurring: Int = 0,
 )
 
 @Serializable
@@ -61,7 +63,7 @@ data class ForecastItem(
     val amount: Long = 0,
     val currency: String = "",
     val accountId: String? = null,
-    /** "bill" or "planned". */
+    /** "bill", "planned" or "recurring". */
     val source: String = "",
     val label: String = "",
     val ref: String? = null,

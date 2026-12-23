@@ -230,7 +230,7 @@ struct AccountsRow: View {
     var body: some View {
         NavigationLink(value: Route.account(account.id)) {
             HStack(alignment: .top, spacing: 12) {
-                IconBadge("building.columns", tint: Color(hex: account.institution?.color) ?? .accentColor)
+                IconBadge(AccountsLogic.typeIcon(account.type), tint: Color(hex: account.institution?.color) ?? .accentColor)
                 details
                 Spacer(minLength: 8)
                 balance
@@ -259,7 +259,7 @@ struct AccountsRow: View {
                 Text(text).font(.system(.caption2, design: .monospaced)).foregroundStyle(.secondary)
             }
             topUpLine
-            Text(lastBooking).font(.caption).foregroundStyle(.secondary)
+            bookingLine
             staleLine
         }
     }
@@ -277,15 +277,24 @@ struct AccountsRow: View {
         }
     }
 
-    private var lastBooking: String {
-        if let date = account.lastBookingDate { return "Last booking \(formats.date(date))" }
-        return "No transactions yet"
+    @ViewBuilder
+    private var bookingLine: some View {
+        if let note = AccountsLogic.bookingNote(
+            type: account.type,
+            lastBookingDate: account.lastBookingDate,
+            balance: account.balance,
+            formats: formats
+        ) {
+            Text(note).font(.caption).foregroundStyle(.secondary)
+        }
     }
 
     @ViewBuilder
     private var staleLine: some View {
         let now = Int64(Date().timeIntervalSince1970 * 1000)
-        if let label = AccountsLogic.staleLabel(lastImportAt: account.lastImportAt, lastCheckedAt: account.lastCheckedAt, now: now) {
+        if AccountsLogic.isSpending(account.type),
+           let label = AccountsLogic.staleLabel(lastImportAt: account.lastImportAt, lastCheckedAt: account.lastCheckedAt, now: now)
+        {
             Label(label, systemImage: "exclamationmark.triangle")
                 .font(.caption)
                 .foregroundStyle(KeptColor.warning)

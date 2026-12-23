@@ -14,7 +14,11 @@ enum Route: Hashable {
     case bill(String)
     case billNew
     case billFromDocument(String)
+    /// A new bill for a file shared into the app (`AppModel.sharedBill`).
+    case billShared(UUID)
     case payments
+    /// Payments behind a figure: the query of a link into the web's list.
+    case paymentsFiltered([String: String])
     case forecast
     case recurring
     case review
@@ -111,6 +115,19 @@ final class Router {
     func openBill(_ id: String) {
         tab = .bills
         paths[.bills] = [.bill(id)]
+    }
+
+    /// Starts a new bill for a file shared into the app.
+    func openSharedBill(_ id: UUID) {
+        tab = .bills
+        paths[.bills] = [.billShared(id)]
+    }
+
+    /// Opens a page a reminder is about. The pages it can name live under "More".
+    func openFromReminder(webPath: String) {
+        guard let route = Route(webPath: webPath) else { return }
+        tab = .more
+        paths[.more] = [route]
     }
 
     /// Follows a web path from a redirect. Tabs are selected, known pages pushed (or put in place

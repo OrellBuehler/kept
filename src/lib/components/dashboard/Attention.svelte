@@ -9,6 +9,7 @@
   import { Spinner } from "$lib/components/ui/spinner";
   import Amount from "$lib/components/Amount.svelte";
   import { submitHandler } from "$lib/form-submit";
+  import { isSpendingAccount } from "$lib/ledger-types";
   import { minor, type Minor } from "$lib/money";
   import { usePreferences } from "$lib/preferences.svelte";
   import type {
@@ -195,14 +196,19 @@
     if (includeEmptyAccounts) {
       for (const a of d.accounts) {
         if (!a.noData || a.balance !== 0) continue;
+        const spending = isSpendingAccount(a.type);
         list.push({
           kind: "link",
           key: `empty-${a.id}`,
           icon: UploadIcon,
           tone: NEUTRAL,
-          text: `${a.name} has no payments or balance yet`,
-          href: `${resolve("/(app)/import")}?account=${a.id}`,
-          action: "Import statement",
+          text: spending
+            ? `${a.name} has no payments or balance yet`
+            : `${a.name} has no balance yet`,
+          href: spending
+            ? `${resolve("/(app)/import")}?account=${a.id}`
+            : resolve("/(app)/accounts/[id]", { id: a.id }),
+          action: spending ? "Import statement" : "Enter balance",
         });
       }
     }

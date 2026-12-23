@@ -57,13 +57,24 @@
               >
                 {item.label}
               </a>
+            {:else if item.source === "recurring" && item.ref}
+              <a
+                href="{resolve('/(app)/recurring')}#series-{item.ref}"
+                class="focus-visible:ring-ring/50 truncate rounded-sm text-sm font-medium underline-offset-2 outline-none hover:underline focus-visible:ring-[3px]"
+              >
+                {item.label}
+              </a>
             {:else}
               <span class="truncate text-sm font-medium">{item.label}</span>
             {/if}
             <span class="text-muted-foreground truncate text-xs">
               {[
                 prefs.date(item.date),
-                item.source === "bill" ? "Bill" : "Planned",
+                item.source === "bill"
+                  ? "Bill"
+                  : item.source === "recurring"
+                    ? "Recurring"
+                    : "Planned",
                 item.accountName,
               ]
                 .filter(Boolean)

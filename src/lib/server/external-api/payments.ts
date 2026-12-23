@@ -5,6 +5,7 @@ import type { Grant } from "$lib/server/auth/grant";
 import { addDays } from "$lib/server/dashboard/dates";
 import { BILL_SOURCE } from "$lib/server/forecast/bills";
 import { PLANNED_SOURCE } from "$lib/server/forecast/planned";
+import { RECURRING_SOURCE } from "$lib/server/forecast/recurring";
 import { upcomingPayments } from "$lib/server/forecast/upcoming";
 import { localToday } from "$lib/server/ledger/balances";
 
@@ -17,10 +18,10 @@ export interface UpcomingPaymentDto {
   accountId: string | null;
   /** Only with the accounts:read permission. */
   accountName: string | null;
-  /** `bill` or `planned`. */
+  /** `bill`, `planned` or `recurring`. */
   source: string;
   label: string;
-  /** The bill id for a `bill`, the planned item id for a `planned` item. */
+  /** The id of the bill, planned item or recurring series, by `source`. */
   ref: string | null;
 }
 
@@ -48,9 +49,10 @@ export const upcomingQuery = z.object({
 export type UpcomingQuery = z.output<typeof upcomingQuery>;
 
 /**
- * Payments expected from today on (open bills with a due date, planned items),
- * soonest first. Bills are only listed with the bills:read permission, account
- * names with accounts:read; the grant's account restriction narrows the list
+ * Payments expected from today on (open bills with a due date, planned items,
+ * confirmed recurring payments), soonest first. Bills are only listed with the
+ * bills:read permission, recurring payments with recurring:read, account names
+ * with accounts:read; the grant's account restriction narrows the list
  * (a token with one cannot hold forecast:read, so this is a second line of
  * defence).
  */
@@ -62,9 +64,11 @@ export async function listUpcomingPaymentDtos(
 ): Promise<UpcomingPaymentsDto> {
   const days = query.days ?? DEFAULT_UPCOMING_DAYS;
   const named = grant.scopes.includes("accounts:read");
-  const sources = grant.scopes.includes("bills:read")
-    ? [BILL_SOURCE, PLANNED_SOURCE]
-    : [PLANNED_SOURCE];
+  const sources = [
+    PLANNED_SOURCE,
+    ...(grant.scopes.includes("bills:read") ? [BILL_SOURCE] : []),
+    ...(grant.scopes.includes("recurring:read") ? [RECURRING_SOURCE] : []),
+  ];
   const items = await upcomingPayments(userId, {
     today,
     days,

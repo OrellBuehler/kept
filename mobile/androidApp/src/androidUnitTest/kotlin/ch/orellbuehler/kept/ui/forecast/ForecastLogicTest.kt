@@ -1,13 +1,22 @@
 package ch.orellbuehler.kept.ui.forecast
 
+import ch.orellbuehler.kept.R
 import ch.orellbuehler.kept.model.ForecastAccount
 import ch.orellbuehler.kept.model.ForecastPlanned
 import ch.orellbuehler.kept.model.ForecastPoint
 import ch.orellbuehler.kept.model.ForecastWarning
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class ForecastLogicTest {
+    @Test
+    fun recurringPaymentsAreNamedLikeTheOtherSources() {
+        assertEquals(R.string.forecast_source_recurring, sourceLabelRes("recurring"))
+        assertEquals(R.string.forecast_source_bill, sourceLabelRes("bill"))
+        assertNull(sourceLabelRes("something-new"))
+    }
+
     @Test
     fun dailyBalancesKeepEvenSeries() {
         val points = listOf(ForecastPoint("2026-11-21", 10), ForecastPoint("2026-11-22", 20), ForecastPoint("2026-11-23", 5))

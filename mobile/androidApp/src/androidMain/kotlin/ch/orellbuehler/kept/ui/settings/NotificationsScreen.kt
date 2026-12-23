@@ -204,6 +204,8 @@ private fun TriggersCard(
     var budgetPercent by rememberSaveable { mutableStateOf(initial.budgetPercent) }
     var stale by rememberSaveable { mutableStateOf(initial.staleImportEnabled) }
     var staleDays by rememberSaveable { mutableStateOf(initial.staleImportDays) }
+    var lowBalance by rememberSaveable { mutableStateOf(initial.lowBalanceEnabled) }
+    var pillar3a by rememberSaveable { mutableStateOf(initial.pillar3aEnabled) }
     SectionCard(
         title = stringResource(R.string.notification_settings_triggers),
         subtitle = stringResource(R.string.notification_settings_triggers_text),
@@ -234,9 +236,15 @@ private fun TriggersCard(
                 error = errors["staleImportDays"],
                 keyboardType = KeyboardType.Number,
             )
+            SwitchRow(stringResource(R.string.notification_settings_low_balance), lowBalance, { lowBalance = it })
+            SwitchRow(stringResource(R.string.notification_settings_pillar3a), pillar3a, { pillar3a = it })
             errors["form"]?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
             Button(
-                onClick = { onSave(TriggerFormValues(billDue, billDueDays, overdue, budget, budgetPercent, stale, staleDays)) },
+                onClick = {
+                    onSave(
+                        TriggerFormValues(billDue, billDueDays, overdue, budget, budgetPercent, stale, staleDays, lowBalance, pillar3a),
+                    )
+                },
                 enabled = !busy,
             ) {
                 if (saving) {

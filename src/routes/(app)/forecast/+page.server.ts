@@ -19,6 +19,7 @@ import {
 import { parseForm, safeValues } from "$lib/server/forms";
 import { localToday } from "$lib/server/ledger/balances";
 import { ledgerFailure } from "$lib/server/ledger/http";
+import { listRecurring } from "$lib/server/recurring";
 import type { Actions, PageServerLoad, RequestEvent } from "./$types";
 
 const plannedFields = [
@@ -43,6 +44,10 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     days,
     horizons: HORIZONS,
     forecast: view,
+    /** Detected recurring payments that wait for a decision, so they do not count. */
+    suggestedRecurring: (await listRecurring(user.id, today)).filter(
+      (s) => s.status === "suggested" && !s.accountClosed,
+    ).length,
     planned: (await listPlannedItems(user.id)).map((p) => ({
       ...p,
       /** Its date has passed and it no longer counts. */

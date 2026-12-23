@@ -108,9 +108,14 @@ struct CategoriesView: View {
                 ContentUnavailableView {
                     Label("No categories yet", systemImage: "tag")
                 } description: {
-                    Text("Create your own, for example \"Groceries\" or \"Salary\".")
+                    Text("Create your own, for example \"Groceries\" or \"Salary\", or start with a common set you can change.")
                 } actions: {
+                    // Explicit styles: in a list row, buttons without one are all triggered by a tap.
+                    Button("Add common categories") { Task { await addCommonCategories() } }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(store.busy)
                     Button("Add category") { sheet = .newCategory }
+                        .buttonStyle(.borderless)
                 }
             }
             ForEach(CategoriesLogic.ordered(page.categories)) { category in
@@ -173,6 +178,10 @@ struct CategoriesView: View {
     }
 
     // MARK: Actions
+
+    private func addCommonCategories() async {
+        await store.submit("addCommonCategories", showRefusal: true)
+    }
 
     private func deleteCategory(_ category: CategoriesPage.Category) async {
         await store.submit("deleteCategory", form: FormFields(["id": category.id]), showRefusal: true)

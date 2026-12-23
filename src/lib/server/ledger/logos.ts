@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { and, eq } from "drizzle-orm";
-import { first, getDB, institutions } from "$lib/server/db";
+import { recordUpdate } from "$lib/server/audit/record";
+import { first, getDB, institutions, transaction } from "$lib/server/db";
 import { LedgerError, notFound } from "./errors";
 import { UnsafeSvgError, sanitizeSvg } from "./svg-sanitize";
 
@@ -40,14 +41,18 @@ export function sniffLogo(bytes: Uint8Array): LogoMime | null {
     return "image/webp";
   }
   const head = new TextDecoder("utf-8").decode(bytes.subarray(0, 2048));
-  if (
-    /^\ufeff?\s*(<\?xml[^>]*\?>\s*)?(<!--[\s\S]*?-->\s*)*(<!DOCTYPE[^>]*>\s*)?<svg[\s>]/i.test(
-      head,
-    )
-  ) {
-    return "image/svg+xml";
+  return isSvg(head) ? "image/svg+xml" : null;
+}
+
+/** Skips the comments one by one: a repeated group in the pattern takes exponential time on crafted files. */
+function isSvg(head: string): boolean {
+  let rest = head.replace(/^\ufeff?\s*(<\?xml[^>]*\?>)?/i, "").trimStart();
+  while (rest.startsWith("<!--")) {
+    const end = rest.indexOf("-->", 4);
+    if (end === -1) return false;
+    rest = rest.slice(end + 3).trimStart();
   }
-  return null;
+  return /^(<!DOCTYPE[^>]*>\s*)?<svg[\s>]/i.test(rest);
 }
 
 export interface StoredLogo {
@@ -100,12 +105,11 @@ export async function setInstitutionLogo(
 ): Promise<string> {
   const { bytes, mime } = prepareLogo(upload);
   const version = createHash("sha256").update(bytes).digest("hex").slice(0, 16);
-  const updated = await getDB()
-    .update(institutions)
-    .set({ logo: Buffer.from(bytes), logoMime: mime, logoVersion: version })
-    .where(and(eq(institutions.userId, userId), eq(institutions.id, id)))
-    .returning({ id: institutions.id });
-  if (updated.length === 0) throw notFound("Bank or provider");
+  await writeLogo(userId, id, {
+    logo: Buffer.from(bytes),
+    logoMime: mime,
+    logoVersion: version,
+  });
   return version;
 }
 
@@ -113,12 +117,48 @@ export async function removeInstitutionLogo(
   userId: string,
   id: string,
 ): Promise<void> {
-  const updated = await getDB()
-    .update(institutions)
-    .set({ logo: null, logoMime: null, logoVersion: null })
-    .where(and(eq(institutions.userId, userId), eq(institutions.id, id)))
-    .returning({ id: institutions.id });
-  if (updated.length === 0) throw notFound("Bank or provider");
+  await writeLogo(userId, id, {
+    logo: null,
+    logoMime: null,
+    logoVersion: null,
+  });
+}
+
+/** The change log names the image by its version only, never its bytes. */
+async function writeLogo(
+  userId: string,
+  id: string,
+  values: {
+    logo: Buffer | null;
+    logoMime: LogoMime | null;
+    logoVersion: string | null;
+  },
+): Promise<void> {
+  const own = and(eq(institutions.userId, userId), eq(institutions.id, id));
+  await transaction(async (tx) => {
+    const before = await first(
+      tx
+        .select({
+          name: institutions.name,
+          logoVersion: institutions.logoVersion,
+        })
+        .from(institutions)
+        .where(own)
+        .limit(1),
+    );
+    if (!before) throw notFound("Bank or provider");
+    await tx.update(institutions).set(values).where(own);
+    await recordUpdate(
+      {
+        userId,
+        action: "institution.update",
+        entityId: id,
+        summary: before.name,
+      },
+      { logoVersion: before.logoVersion },
+      { logoVersion: values.logoVersion },
+    );
+  });
 }
 
 export async function readInstitutionLogo(

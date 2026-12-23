@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
+import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -18,6 +19,7 @@ import android.os.Build
 import android.os.PersistableBundle
 import android.provider.OpenableColumns
 import android.util.Base64
+import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -172,7 +174,7 @@ private fun imageToPdf(
 }
 
 /**
- * Reads a picked or photographed document off the main thread and turns it into what the server
+ * Reads a picked, photographed or shared document off the main thread and turns it into what the server
  * takes: a PDF of at most [MAX_DOCUMENT_BYTES]. A photo or image file becomes a one-page PDF.
  */
 suspend fun prepareUpload(
@@ -180,43 +182,48 @@ suspend fun prepareUpload(
     uri: Uri,
 ): UploadPrep =
     withContext(Dispatchers.IO) {
-        val resolver = context.contentResolver
-        var name = "document"
-        var size = -1L
         try {
-            resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { cursor ->
-                if (cursor.moveToFirst()) {
-                    cursor.getString(0)?.let { name = it }
-                    if (!cursor.isNull(1)) size = cursor.getLong(1)
-                }
-            }
-        } catch (e: SecurityException) {
-            return@withContext UploadPrep.Unreadable
+            readUpload(context.contentResolver, uri)
+        } catch (e: Exception) {
+            // A shared uri is answered by another app's provider, which may fail in any way.
+            Log.w("Upload", "could not read the document: ${e.javaClass.simpleName}")
+            UploadPrep.Unreadable
         }
-        val isImage = resolver.getType(uri)?.startsWith("image/") == true
-        val limit = if (isImage) MAX_IMAGE_BYTES else MAX_DOCUMENT_BYTES
-        if (size > limit) return@withContext UploadPrep.TooLarge
-        val bytes =
-            try {
-                resolver.openInputStream(uri)?.use { readLimited(it, limit) ?: return@withContext UploadPrep.TooLarge }
-            } catch (e: java.io.IOException) {
-                null
-            } ?: return@withContext UploadPrep.Unreadable
-        if (isPdf(bytes)) {
-            return@withContext if (bytes.size > MAX_DOCUMENT_BYTES) {
-                UploadPrep.TooLarge
-            } else {
-                UploadPrep.Ready(safeFileName(name), Base64.encodeToString(bytes, Base64.NO_WRAP))
-            }
-        }
-        for (side in imageSides) {
-            val pdf = imageToPdf(bytes, side) ?: return@withContext UploadPrep.NotSupported
-            if (pdf.size <= MAX_DOCUMENT_BYTES) {
-                return@withContext UploadPrep.Ready(safeFileName(name, "pdf"), Base64.encodeToString(pdf, Base64.NO_WRAP))
-            }
-        }
-        UploadPrep.TooLarge
     }
+
+private fun readUpload(
+    resolver: ContentResolver,
+    uri: Uri,
+): UploadPrep {
+    var name = "document"
+    var size = -1L
+    resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { cursor ->
+        if (cursor.moveToFirst()) {
+            cursor.getString(0)?.let { name = it }
+            if (!cursor.isNull(1)) size = cursor.getLong(1)
+        }
+    }
+    val isImage = resolver.getType(uri)?.startsWith("image/") == true
+    val limit = if (isImage) MAX_IMAGE_BYTES else MAX_DOCUMENT_BYTES
+    if (size > limit) return UploadPrep.TooLarge
+    val input = resolver.openInputStream(uri) ?: return UploadPrep.Unreadable
+    // The size above is only what the provider says: the limit holds while reading.
+    val bytes = input.use { readLimited(it, limit) } ?: return UploadPrep.TooLarge
+    if (isPdf(bytes)) {
+        return if (bytes.size > MAX_DOCUMENT_BYTES) {
+            UploadPrep.TooLarge
+        } else {
+            UploadPrep.Ready(safeFileName(name), Base64.encodeToString(bytes, Base64.NO_WRAP))
+        }
+    }
+    for (side in imageSides) {
+        val pdf = imageToPdf(bytes, side) ?: return UploadPrep.NotSupported
+        if (pdf.size <= MAX_DOCUMENT_BYTES) {
+            return UploadPrep.Ready(safeFileName(name, "pdf"), Base64.encodeToString(pdf, Base64.NO_WRAP))
+        }
+    }
+    return UploadPrep.TooLarge
+}
 
 /** The two ways to hand the app a document; [reading] is true while a chosen file is being read. */
 class DocumentSource(

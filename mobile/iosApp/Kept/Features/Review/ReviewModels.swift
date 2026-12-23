@@ -121,6 +121,48 @@ enum ReviewLogic {
         return formatter.string(from: date)
     }
 
+    /// The payments behind a node of the flow; nil for "Other", "Saved" and "From savings", which are sums.
+    nonisolated static func paymentsQuery(
+        _ node: ReviewPage.Node,
+        currency: String,
+        moneyIn: Bool,
+        from: String,
+        to: String
+    ) -> [String: String]? {
+        if node.kind == "uncategorized" {
+            return PaymentsLogic.linkQuery(
+                categoryId: nil,
+                currency: currency,
+                from: from,
+                to: to,
+                direction: moneyIn ? "in" : "out"
+            )
+        }
+        guard node.kind == "income" || node.kind == "expense" else { return nil }
+        // The id is "income:<category>" or "expense:<category>".
+        let categoryId = String(node.id.dropFirst(node.kind.count + 1))
+        return PaymentsLogic.linkQuery(categoryId: categoryId, currency: currency, from: from, to: to)
+    }
+
+    /// This year's payments behind one of the biggest changes; nil when there are none.
+    nonisolated static func paymentsQuery(
+        _ change: ReviewPage.Change,
+        currency: String,
+        from: String,
+        to: String
+    ) -> [String: String]? {
+        if change.amount == 0 { return nil }
+        var direction: String?
+        if change.categoryId == nil { direction = change.side == "income" ? "in" : "out" }
+        return PaymentsLogic.linkQuery(
+            categoryId: change.categoryId,
+            currency: currency,
+            from: from,
+            to: to,
+            direction: direction
+        )
+    }
+
     /// "+12%", "-5%" or "new" for a change against the year before.
     nonisolated static func changeLabel(_ change: ReviewPage.Change, formats: Formats) -> String {
         guard let pct = change.changePct else { return "new" }

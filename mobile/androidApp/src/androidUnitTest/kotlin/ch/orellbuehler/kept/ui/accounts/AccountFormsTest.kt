@@ -122,6 +122,29 @@ class AccountFormsTest {
         assertEquals("", InstitutionDraft.from(null).websiteUrl)
     }
 
+    @Test
+    fun showsADebtWithoutSignAndFollowsAChangeOfType() {
+        val loan = savedAccount.copy(type = "loan", openingBalance = -500_000)
+        val draft = AccountDraft.from(loan, "", "CHF")
+        assertEquals("5000.00", draft.openingBalance)
+        // Posted back as a savings account it must not turn into money one has.
+        assertEquals("-5000.00", draft.withType("savings", loan).openingBalance)
+        assertEquals("5000.00", draft.withType("mortgage", loan).openingBalance)
+        val typed = draft.copy(openingBalance = "4000")
+        assertEquals("4000", typed.withType("savings", loan).openingBalance)
+        assertEquals("", AccountDraft().withType("loan", null).openingBalance)
+    }
+
+    @Test
+    fun knowsWhichAccountsHoldMoneyToSpend() {
+        assertEquals(
+            listOf("current", "savings", "credit_card", "investment", "pension", "pillar_3a", "cash", "other", "future"),
+            (ACCOUNT_TYPES + "future").filter(::isSpendingAccount),
+        )
+        assertNull(accountTypeLabel("future"))
+        ACCOUNT_TYPES.forEach { assertTrue(accountTypeLabel(it) != null, it) }
+    }
+
     private val savedAccount =
         AccountsAccount(
             id = "a",
@@ -180,6 +203,13 @@ class AccountFormsTest {
         assertTrue(outgoing.outgoing)
         assertEquals("-3", outgoing.signedAmount())
         assertEquals("", TxDraft().signedAmount())
+    }
+
+    @Test
+    fun sendsTheCategoryOfANewTransactionOnlyWhenOneIsChosen() {
+        assertFalse("categoryId" in TxDraft().toFields(null, noteOnly = false))
+        assertEquals("c1", TxDraft(categoryId = "c1").toFields(null, noteOnly = false)["categoryId"])
+        assertFalse("categoryId" in TxDraft(categoryId = "c1").toFields("tx1", noteOnly = false))
     }
 
     @Test

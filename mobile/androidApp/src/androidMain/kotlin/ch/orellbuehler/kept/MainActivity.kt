@@ -6,27 +6,28 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import ch.orellbuehler.kept.reminders.ReminderScheduler
+import ch.orellbuehler.kept.reminders.reminderRoute
 import ch.orellbuehler.kept.ui.AppViewModel
 import ch.orellbuehler.kept.ui.KeptApp
+import ch.orellbuehler.kept.ui.bills.sharedDocument
 
 class MainActivity : ComponentActivity() {
     private val sdk get() = (application as KeptApplication).sdk
 
     private val appViewModel: AppViewModel by viewModels {
-        object : ViewModelProvider.Factory {
-            @Suppress("UNCHECKED_CAST")
-            override fun <T : ViewModel> create(modelClass: Class<T>): T = AppViewModel(sdk) as T
-        }
+        viewModelFactory { initializer { AppViewModel(sdk, createSavedStateHandle()) } }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent { KeptApp(sdk, appViewModel) }
-        if (savedInstanceState == null) handleIncoming(intent)
+        // Started again from the recent apps, the activity gets its old intent once more: that one was handled.
+        if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) handleIncoming(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -41,10 +42,12 @@ class MainActivity : ComponentActivity() {
         ReminderScheduler.syncNow(this)
     }
 
-    /** A tap on a reminder opens the bill it is about; the browser comes back from a sign-in. */
+    /** A tap on a reminder opens what it is about; the browser comes back from a sign-in; another app shares a file. */
     private fun handleIncoming(intent: Intent?) {
         intent?.getStringExtra(ReminderScheduler.EXTRA_BILL_ID)?.let(appViewModel::openBill)
+        reminderRoute(intent?.getStringExtra(ReminderScheduler.EXTRA_KIND))?.let(appViewModel::openPath)
         intent?.data?.takeIf { it.scheme == KeptSdk.BROWSER_CALLBACK_SCHEME }?.let { appViewModel.browserReturned(it.toString()) }
+        intent?.let { sharedDocument(it, packageName) }?.let(appViewModel::share)
         if (BuildConfig.DEBUG) screenshotLaunch(intent)
     }
 

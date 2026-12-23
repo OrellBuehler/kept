@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -42,6 +43,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ch.orellbuehler.kept.R
+import ch.orellbuehler.kept.model.AccountDetailCategory
 import ch.orellbuehler.kept.model.AccountDetailPage
 import ch.orellbuehler.kept.model.AccountDetailTx
 import ch.orellbuehler.kept.ui.common.LocalFormats
@@ -49,6 +51,8 @@ import ch.orellbuehler.kept.ui.common.LocalSession
 import ch.orellbuehler.kept.ui.components.AmountField
 import ch.orellbuehler.kept.ui.components.AmountText
 import ch.orellbuehler.kept.ui.components.AmountTone
+import ch.orellbuehler.kept.ui.components.Choice
+import ch.orellbuehler.kept.ui.components.ChoiceField
 import ch.orellbuehler.kept.ui.components.ConfirmDialog
 import ch.orellbuehler.kept.ui.components.DateField
 import ch.orellbuehler.kept.ui.components.FormSheet
@@ -164,6 +168,7 @@ internal fun TransactionContent(
             onSelect = { vm.setCategory(tx.id, it) },
             enabled = !busy,
         )
+        CategoryRuleRow(page, tx, vm, busy)
         YearTag(
             title = stringResource(R.string.accounts_tax_year),
             hint = stringResource(R.string.accounts_tax_year_hint),
@@ -204,6 +209,39 @@ internal fun TransactionContent(
                 )
             }
         }
+    }
+}
+
+/** "Always use this category for the payee", offered after a category was set, then what the new rule did. */
+@Composable
+private fun CategoryRuleRow(
+    page: AccountDetailPage,
+    tx: AccountDetailTx,
+    vm: AccountViewModel,
+    busy: Boolean,
+) {
+    val state by vm.categoryRule.collectAsStateWithLifecycle()
+    when (val rule = state?.takeIf { it.transactionId == tx.id }) {
+        null -> Unit
+        is CategoryRule.Offered -> {
+            val category = page.categories.firstOrNull { it.id == rule.categoryId && it.id == tx.categoryId } ?: return
+            OutlinedButton(onClick = { vm.alwaysCategorize(rule) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.accounts_rule_offer, categoryLabel(category, page.categories), rule.payee))
+            }
+            rule.refusal?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            }
+        }
+        is CategoryRule.Added ->
+            Text(
+                if (rule.categorized > 0) {
+                    pluralStringResource(R.plurals.accounts_rule_filed, rule.categorized, rule.categorized)
+                } else {
+                    stringResource(R.string.accounts_rule_added)
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
     }
 }
 
@@ -426,7 +464,7 @@ private fun TransferSection(
                                                     if (candidate.days == 0) {
                                                         stringResource(R.string.accounts_same_day)
                                                     } else {
-                                                        androidx.compose.ui.res.pluralStringResource(
+                                                        pluralStringResource(
                                                             R.plurals.accounts_days_apart,
                                                             candidate.days,
                                                             candidate.days,
@@ -466,6 +504,7 @@ internal fun TransactionFormSheet(
     busy: Boolean,
     errors: Map<String, String>,
     onDismiss: () -> Unit,
+    categories: List<AccountDetailCategory> = emptyList(),
     onSubmit: (TxDraft) -> Unit,
 ) {
     val today = serverToday(LocalSession.current?.today)
@@ -538,6 +577,16 @@ internal fun TransactionFormSheet(
                 value = draft.reference,
                 onValueChange = { draft = draft.copy(reference = it) },
                 error = errors["reference"],
+            )
+        }
+        if (tx == null && categories.isNotEmpty()) {
+            val automatic = Choice("", stringResource(R.string.accounts_category_automatic))
+            ChoiceField(
+                label = stringResource(R.string.accounts_category_optional),
+                options = listOf(automatic) + orderedCategories(categories).map { Choice(it.id, categoryLabel(it, categories)) },
+                selected = draft.categoryId,
+                onSelect = { draft = draft.copy(categoryId = it) },
+                error = errors["categoryId"],
             )
         }
         FormTextField(

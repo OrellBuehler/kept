@@ -1,12 +1,19 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { totpCode } from "$lib/server/auth/totp";
 import {
   confirmTotpEnrolment,
   getTwoFactorStatus,
   startTotpEnrolment,
 } from "$lib/server/auth/two-factor";
-import { listUsers } from "$lib/server/auth/users";
-import { adminAuditLog, authEvents, getDB } from "$lib/server/db";
+import { createApiToken, verifyApiToken } from "$lib/server/auth/api-tokens";
+import {
+  createPendingLogin,
+  getPendingLogin,
+} from "$lib/server/auth/challenges";
+import { verifyPassword } from "$lib/server/auth/password";
+import { validateSessionToken } from "$lib/server/auth/sessions";
+import { findUserById, listUsers } from "$lib/server/auth/users";
+import { adminAuditLog, authEvents, changeLog, getDB } from "$lib/server/db";
 import {
   listAdminAuditLog,
   recordAdminAction,
@@ -571,6 +578,152 @@ describe("admin/users", () => {
       expect(await mode(plain)).toBe("password");
       expect(await mode(withTotp)).toBe("totp");
       expect(await mode(withKey)).toBe("passkey");
+    });
+  });
+
+  describe("password reset", () => {
+    const audit = async () => await getDB().select().from(adminAuditLog);
+    const reset = (
+      user: Awaited<ReturnType<typeof createTestUser>>,
+      form: Record<string, string>,
+    ) =>
+      outcome(() =>
+        actions.resetPassword(createTestEvent({ user, form }) as never),
+      );
+    const hashOf = async (id: string) => (await findUserById(id))!.passwordHash;
+
+    it("gives a temporary password once and signs the user out everywhere", async () => {
+      const admin = await createTestUser({ role: "admin", username: "boss" });
+      const member = await createTestUser({ username: "worker" });
+      await enableTotp(member);
+      const web = await loginTestUser(member);
+      const app = await loginTestUser(member);
+      const mine = await loginTestUser(admin);
+      const pending = await createPendingLogin(member.id);
+      const { token } = await createApiToken(member.id, {
+        name: "Companion",
+        scopes: ["bills:read"],
+        categoryIds: null,
+        expiresAt: null,
+      });
+      const logs = (["log", "info", "warn", "error"] as const).map((m) =>
+        vi.spyOn(console, m).mockImplementation(() => {}),
+      );
+
+      const r = (await reset(admin, {
+        userId: member.id,
+        adminPassword: admin.password,
+      })) as { value: { temporaryPassword: string } };
+      const temporary = r.value.temporaryPassword;
+      expect(r).toEqual({
+        type: "return",
+        value: {
+          passwordReset: true,
+          username: "worker",
+          temporaryPassword: expect.stringMatching(
+            /^[a-z2-9]{4}(-[a-z2-9]{4}){3}$/,
+          ),
+        },
+      });
+
+      const hash = await hashOf(member.id);
+      expect(await verifyPassword(temporary, hash)).toBe(true);
+      expect(await verifyPassword(member.password, hash)).toBe(false);
+      expect(await validateSessionToken(web.token)).toBeNull();
+      expect(await validateSessionToken(app.token)).toBeNull();
+      expect(await getPendingLogin(pending.token)).toBeNull();
+      expect(await validateSessionToken(mine.token)).not.toBeNull();
+      expect(await verifyApiToken(token)).not.toBeNull();
+      expect((await getTwoFactorStatus(member.id)).enabled).toBe(true);
+
+      expect(await audit()).toEqual([
+        expect.objectContaining({
+          action: "user_reset_password",
+          actorUsername: "boss",
+          targetUsername: "worker",
+          details: null,
+        }),
+      ]);
+      const events = await getDB().select().from(authEvents);
+      expect(events.find((e) => e.type === "password_reset")).toMatchObject({
+        userId: member.id,
+        actorId: admin.id,
+      });
+      const written = JSON.stringify([
+        await audit(),
+        events,
+        await getDB().select().from(changeLog),
+        logs.flatMap((l) => l.mock.calls),
+        await outcome(() => load(createTestEvent({ user: admin }) as never)),
+      ]);
+      expect(written).not.toContain(temporary);
+      logs.forEach((l) => l.mockRestore());
+    });
+
+    it("refuses the administrator's own password and points to the account settings", async () => {
+      const admin = await createTestUser({ role: "admin" });
+      const before = await hashOf(admin.id);
+      const r = await reset(admin, {
+        userId: admin.id,
+        adminPassword: admin.password,
+      });
+      expect(r).toMatchObject({
+        type: "fail",
+        status: 400,
+        data: {
+          errors: {
+            form: ["Change your own password under Settings > Account."],
+          },
+        },
+      });
+      expect(await hashOf(admin.id)).toBe(before);
+    });
+
+    it("is refused to a member, even with their own password", async () => {
+      const member = await createTestUser();
+      const other = await createTestUser();
+      const before = await hashOf(other.id);
+      const r = await reset(member, {
+        userId: other.id,
+        adminPassword: member.password,
+      });
+      expect(r).toEqual({ type: "error", status: 403 });
+      expect(await hashOf(other.id)).toBe(before);
+      expect(await audit()).toHaveLength(0);
+    });
+
+    it("needs the administrator's password, and a code with two-step on", async () => {
+      const admin = await createTestUser({ role: "admin" });
+      const member = await createTestUser();
+      const before = await hashOf(member.id);
+      expect(
+        await reset(admin, { userId: member.id, adminPassword: "wrong-one-x" }),
+      ).toMatchObject({ type: "fail", status: 400 });
+      await enableTotp(admin);
+      expect(
+        await reset(admin, {
+          userId: member.id,
+          adminPassword: admin.password,
+        }),
+      ).toMatchObject({
+        type: "fail",
+        status: 400,
+        data: { errors: { adminCode: ["That code is not valid."] } },
+      });
+      expect(await hashOf(member.id)).toBe(before);
+    });
+
+    it("an unknown user fails before anything is confirmed", async () => {
+      const admin = await createTestUser({ role: "admin" });
+      const r = await reset(admin, {
+        userId: "missing",
+        adminPassword: "wrong-one-x",
+      });
+      expect(r).toMatchObject({
+        type: "fail",
+        data: { errors: { form: ["User not found."] } },
+      });
+      expect(await audit()).toHaveLength(0);
     });
   });
 });

@@ -1,8 +1,8 @@
 import Foundation
 
 /// `GET pages/payments?…`: every transaction of every account in one list, plus what is still
-/// expected. The state is the query (`account`, `category`, `uncategorized`, `from`, `to`, `q`, `min`, `max`,
-/// `direction`, `sort`, `order`, `page`). Amounts are minor units of the currency next to them.
+/// expected. The state is the query (`account`, `category`, `direct`, `uncategorized`, `from`, `to`, `q`, `min`, `max`,
+/// `direction`, `currency`, `transfers`, `sort`, `order`, `page`). Amounts are minor units of the currency next to them.
 struct PaymentsPage: Decodable, Sendable {
     let transactions: TxList
     let totals: [Total]
@@ -51,7 +51,8 @@ struct PaymentsPage: Decodable, Sendable {
         var id: String { currency }
     }
 
-    /// An open bill with a due date (`source` "bill", `ref` is the bill id) or a planned item of the forecast ("planned").
+    /// An open bill with a due date (`source` "bill", `ref` is the bill id), a planned item of the forecast ("planned")
+    /// or the next payment of a recurring one ("recurring").
     struct Upcoming: Decodable, Sendable {
         let date: String
         let amount: Int64
@@ -87,9 +88,14 @@ struct PaymentsPage: Decodable, Sendable {
         let min: String
         let max: String
         let direction: String
+        /// The next three are set by links from a figure; nil from older servers.
+        let currency: String?
+        let direct: Bool?
+        let transfers: Bool?
 
         var isActive: Bool {
-            return !account.isEmpty || !category.isEmpty || uncategorized || !from.isEmpty || !to.isEmpty
+            let linked = !(currency ?? "").isEmpty || transfers == false
+            return linked || !account.isEmpty || !category.isEmpty || uncategorized || !from.isEmpty || !to.isEmpty
                 || !q.isEmpty || !min.isEmpty || !max.isEmpty || direction != "all"
         }
     }
@@ -98,4 +104,9 @@ struct PaymentsPage: Decodable, Sendable {
         let key: String
         let order: String
     }
+}
+
+/// What the action `categorize` answers.
+struct PaymentsCategorized: Decodable, Sendable {
+    let categorized: Int
 }

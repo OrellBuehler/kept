@@ -22,6 +22,17 @@ final class ForecastContractTests: XCTestCase {
         XCTAssertTrue(page.planned.allSatisfy { $0.over == false })
     }
 
+    func testRecurringPayments() throws {
+        let page = try ContractTests.decode(ForecastPage.self, "forecast")
+        XCTAssertNotNil(page.suggestedRecurring)
+        XCTAssertTrue(page.forecast.items.contains { $0.source == "recurring" })
+        XCTAssertEqual(ForecastLogic.sourceLabel("recurring"), "Recurring")
+        XCTAssertEqual(PaymentsLogic.sourceLabel("recurring"), "Recurring")
+        XCTAssertNil(ForecastLogic.suggestedText(0))
+        XCTAssertEqual(ForecastLogic.suggestedText(1), "1 detected recurring payment is not counted.")
+        XCTAssertEqual(ForecastLogic.suggestedText(3), "3 detected recurring payments are not counted.")
+    }
+
     func testPastPlannedItemsComeLast() throws {
         let json = """
         [{"id":"a","accountId":null,"date":"2026-01-01","amount":-1,"currency":"CHF","label":"Past","over":true},

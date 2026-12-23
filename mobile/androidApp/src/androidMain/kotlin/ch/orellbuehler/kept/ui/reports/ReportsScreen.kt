@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -52,18 +53,24 @@ fun ReportsScreen(nav: Navigator) {
     val vm = keptViewModel { ReportsViewModel(it) }
     val state by vm.state.collectAsStateWithLifecycle()
     val working by vm.working.collectAsStateWithLifecycle()
+    val exporting by vm.exporting.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val directory = remember { File(context.cacheDir, DOCUMENTS_DIR) }
     var last by remember { mutableStateOf<File?>(null) }
     val noViewer = stringResource(R.string.reports_no_viewer)
     val openTitle = stringResource(R.string.reports_open_title)
     val shareTitle = stringResource(R.string.reports_share_title)
+    val exportTitle = stringResource(R.string.reports_export_title)
+    val noExportTarget = stringResource(R.string.reports_no_export_target)
 
     LaunchedEffect(vm) {
         vm.downloaded.collect { file ->
             last = file
             if (!openPdf(context, file, openTitle)) vm.notify(noViewer)
         }
+    }
+    LaunchedEffect(vm) {
+        vm.exported.collect { if (!shareExport(context, it, exportTitle)) vm.notify(noExportTarget) }
     }
 
     PageScaffold(
@@ -82,9 +89,12 @@ fun ReportsScreen(nav: Navigator) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            if (working != null) {
+            if (working != null || exporting) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
-                Text(stringResource(R.string.reports_working), style = MaterialTheme.typography.bodySmall)
+                Text(
+                    stringResource(if (exporting) R.string.reports_exporting else R.string.reports_working),
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
             last?.let { file ->
                 SectionCard(title = stringResource(R.string.reports_last_title), subtitle = file.name) {
@@ -146,7 +156,28 @@ fun ReportsScreen(nav: Navigator) {
                 working == null,
                 download,
             )
+            YearEndCard(page.today, !exporting) { vm.exportYearEnd(it, context.cacheDir) }
         }
+    }
+}
+
+@Composable
+private fun YearEndCard(
+    today: String,
+    enabled: Boolean,
+    onDownload: (year: Int) -> Unit,
+) {
+    val years = folderYears(today)
+    // Last year: the one a tax return is filed for.
+    var year by rememberSaveable { mutableIntStateOf(years[1]) }
+    SectionCard(title = stringResource(R.string.reports_year_end_title), subtitle = stringResource(R.string.reports_year_end_text)) {
+        ChoiceField(
+            label = stringResource(R.string.reports_year_end_year),
+            options = years.map { Choice(it.toString(), it.toString()) },
+            selected = year.toString(),
+            onSelect = { year = it.toInt() },
+        )
+        DownloadButton(stringResource(R.string.reports_download_zip), enabled, outlined = true) { onDownload(year) }
     }
 }
 

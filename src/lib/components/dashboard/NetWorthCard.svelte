@@ -4,6 +4,7 @@
   import * as Card from "$lib/components/ui/card";
   import Amount from "$lib/components/Amount.svelte";
   import InfoPopover from "./InfoPopover.svelte";
+  import { isSpendingAccount } from "$lib/ledger-types";
   import NetWorthChart from "./NetWorthChart.svelte";
   import { minor, type ShareBasis } from "$lib/money";
   import { usePreferences } from "$lib/preferences.svelte";
@@ -45,6 +46,8 @@
     if (reasons.has("pension")) items.push("pension and pillar 3a accounts");
     if (reasons.has("investment_cash"))
       items.push("cash in investment accounts");
+    if (d.accounts.some((a) => !isSpendingAccount(a.type)))
+      items.push("property, mortgages and loans");
     return items;
   });
 

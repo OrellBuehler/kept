@@ -8,6 +8,8 @@
   import Amount from "$lib/components/Amount.svelte";
   import CategoryBadge from "$lib/components/CategoryBadge.svelte";
   import { minor } from "$lib/money";
+  import { resolve } from "$app/paths";
+  import { monthRange, paymentsQuery } from "$lib/payment-links";
   import { cn } from "$lib/utils";
   import MoreHorizontalIcon from "@lucide/svelte/icons/ellipsis";
   import PencilIcon from "@lucide/svelte/icons/pencil";
@@ -21,11 +23,14 @@
 
   let {
     report,
+    month,
     onAdd,
     onEdit,
     onDelete,
   }: {
     report: Report;
+    /** "YYYY-MM", for the links to the payments behind a row. */
+    month: string;
     onAdd: (currency: string, categoryId?: string) => void;
     onEdit: (row: Row, currency: string) => void;
     onDelete: (row: Row) => void;
@@ -50,6 +55,17 @@
   function percent(spent: number, budget: number) {
     return Math.max(0, Math.min(100, Math.round((spent / budget) * 100)));
   }
+
+  const paymentsHref = (categoryId: string, direct = false) =>
+    resolve("/(app)/payments") +
+    paymentsQuery({
+      categoryId,
+      currency: report.currency,
+      direct,
+      ...monthRange(month),
+    });
+  const linkClass =
+    "focus-visible:ring-ring/50 min-w-0 flex-1 rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-[3px]";
 
   const barClass = (over: boolean) =>
     cn("bg-muted", over && "[&_[data-slot=progress-indicator]]:bg-destructive");
@@ -125,12 +141,16 @@
         {#each rows as row (row.budgetId)}
           <li class="grid grid-cols-[minmax(0,1fr)] gap-1.5 py-3">
             <div class="flex items-center gap-2">
-              <CategoryBadge
-                name={label(row)}
-                color={row.color}
-                icon={row.icon}
-                class="flex-1 text-sm font-medium [&>span:last-child]:wrap-anywhere [&>span:last-child]:whitespace-normal"
-              />
+              <!-- eslint-disable svelte/no-navigation-without-resolve -->
+              <a href={paymentsHref(row.categoryId)} class={linkClass}>
+                <CategoryBadge
+                  name={label(row)}
+                  color={row.color}
+                  icon={row.icon}
+                  class="text-sm font-medium [&>span:last-child]:wrap-anywhere [&>span:last-child]:whitespace-normal"
+                />
+              </a>
+              <!-- eslint-enable svelte/no-navigation-without-resolve -->
               <span
                 class={cn(
                   "flex shrink-0 items-center gap-1 text-sm",
@@ -220,12 +240,20 @@
           <ul class="divide-y">
             {#each report.unbudgeted as row (row.categoryId)}
               <li class="flex items-center gap-2 py-1">
-                <CategoryBadge
-                  name={label(row)}
-                  color={row.color}
-                  icon={row.icon}
-                  class="flex-1 text-sm"
-                />
+                <!-- eslint-disable svelte/no-navigation-without-resolve -->
+                <!-- Without a budget a parent counts its own payments only. -->
+                <a
+                  href={paymentsHref(row.categoryId, row.parentName === null)}
+                  class={linkClass}
+                >
+                  <CategoryBadge
+                    name={label(row)}
+                    color={row.color}
+                    icon={row.icon}
+                    class="text-sm"
+                  />
+                </a>
+                <!-- eslint-enable svelte/no-navigation-without-resolve -->
                 <Amount
                   value={row.spent}
                   currency={report.currency}

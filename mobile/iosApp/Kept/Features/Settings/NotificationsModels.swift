@@ -10,6 +10,9 @@ struct NotificationSettingsPage: Decodable, Sendable {
         var budgetPercent: Int
         var staleImportEnabled: Bool
         var staleImportDays: Int
+        /// nil from a server without these triggers.
+        var lowBalanceEnabled: Bool?
+        var pillar3aEnabled: Bool?
     }
 
     struct Channel: Decodable, Sendable, Identifiable {
@@ -93,7 +96,9 @@ enum NotificationSettingsLogic {
         budgetEnabled: Bool,
         budgetPercent: String,
         staleImportEnabled: Bool,
-        staleImportDays: String
+        staleImportDays: String,
+        lowBalanceEnabled: Bool? = nil,
+        pillar3aEnabled: Bool? = nil
     ) -> FormFields {
         var form = FormFields()
         form.check("billDueEnabled", billDueEnabled)
@@ -103,6 +108,9 @@ enum NotificationSettingsLogic {
         form.set("budgetPercent", budgetPercent.trimmingCharacters(in: .whitespaces))
         form.check("staleImportEnabled", staleImportEnabled)
         form.set("staleImportDays", staleImportDays.trimmingCharacters(in: .whitespaces))
+        // "off" rather than left out: the server keeps what is stored for a field it does not get.
+        if let lowBalanceEnabled { form.set("lowBalanceEnabled", lowBalanceEnabled ? "on" : "off") }
+        if let pillar3aEnabled { form.set("pillar3aEnabled", pillar3aEnabled ? "on" : "off") }
         return form
     }
 

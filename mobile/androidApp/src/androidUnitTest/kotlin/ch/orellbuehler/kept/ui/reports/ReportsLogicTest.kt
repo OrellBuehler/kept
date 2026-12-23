@@ -79,4 +79,31 @@ class ReportsLogicTest {
         assertEquals("x.pdf", safeFileName(null, "x.pdf"))
         assertEquals("x.pdf", safeFileName("..", "x.pdf"))
     }
+
+    @Test
+    fun theYearEndFolderOffersThisYearAndNineBefore() {
+        val years = folderYears("2026-12-23")
+        assertEquals(10, years.size)
+        assertEquals(listOf(2026, 2025), years.take(2))
+        assertEquals(2017, years.last())
+    }
+
+    @Test
+    fun clearingExportsLeavesTheOtherDocuments() {
+        val cache =
+            kotlin.io.path
+                .createTempDirectory("kept")
+                .toFile()
+        try {
+            val export = java.io.File(exportDirectory(cache).apply { mkdirs() }, "kept-payments.csv").apply { writeText("a") }
+            val report = java.io.File(cache, "$DOCUMENTS_DIR/report.pdf").apply { writeText("b") }
+            // The FileProvider shares the documents directory only.
+            assertTrue(export.path.startsWith(java.io.File(cache, DOCUMENTS_DIR).path + java.io.File.separator))
+            clearExports(cache)
+            assertFalse(export.exists())
+            assertTrue(report.exists())
+        } finally {
+            cache.deleteRecursively()
+        }
+    }
 }

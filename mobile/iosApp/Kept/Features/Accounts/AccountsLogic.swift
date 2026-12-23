@@ -31,6 +31,9 @@ enum AccountsLogic {
         ("pension", "Pension"),
         ("pillar_3a", "Pillar 3a"),
         ("cash", "Cash"),
+        ("property", "Property"),
+        ("mortgage", "Mortgage"),
+        ("loan", "Loan"),
         ("other", "Other"),
     ]
 
@@ -41,6 +44,45 @@ enum AccountsLogic {
             return entry.label
         }
         return type
+    }
+
+    /// The types the form offers; also the account's own one when this app does not know it yet.
+    static func typeOptions(current: String) -> [(value: String, label: String)] {
+        if accountTypes.contains(where: { $0.value == current }) { return accountTypes }
+        return accountTypes + [(value: current, label: current)]
+    }
+
+    static func typeIcon(_ type: String) -> String {
+        switch type {
+        case "property": return "house"
+        case "mortgage": return "key"
+        case "loan": return "banknote"
+        default: return "building.columns"
+        }
+    }
+
+    /// A debt paid off over years: typed as what is owed.
+    static func isLoan(_ type: String) -> Bool {
+        return type == "mortgage" || type == "loan"
+    }
+
+    /// Whether the account holds money to spend; property and long-term debts only count in net worth.
+    static func isSpending(_ type: String) -> Bool {
+        return type != "property" && !isLoan(type)
+    }
+
+    /// What the opening balance field starts with. A debt is typed as what is owed, so it has no sign.
+    static func openingInput(_ balance: Int64, currency: String, type: String) -> String {
+        if balance == 0 { return "" }
+        let amount = isLoan(type) ? Swift.abs(balance) : balance
+        return Formats.amountInput(amount, currency)
+    }
+
+    /// The line about the newest payment; property and loans without one miss nothing once they have a balance.
+    static func bookingNote(type: String, lastBookingDate: String?, balance: Int64, formats: Formats) -> String? {
+        if let date = lastBookingDate { return "Last booking \(formats.date(date))" }
+        if isSpending(type) { return "No transactions yet" }
+        return balance == 0 ? "No balance yet" : nil
     }
 
     static func hasNotice(_ type: String) -> Bool {
@@ -260,6 +302,11 @@ enum AccountsLogic {
             return parent.name + " / " + category.name
         }
         return category.name
+    }
+
+    static func ruleAddedText(_ categorized: Int) -> String {
+        if categorized <= 0 { return "Rule added." }
+        return "Rule added. \(plural(categorized, "more payment")) categorized."
     }
 
     /// Categories sorted by their label, for a picker.

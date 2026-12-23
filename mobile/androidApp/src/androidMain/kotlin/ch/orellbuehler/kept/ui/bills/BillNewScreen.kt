@@ -1,5 +1,6 @@
 package ch.orellbuehler.kept.ui.bills
 
+import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,24 +24,28 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
 import ch.orellbuehler.kept.FormBody
 import ch.orellbuehler.kept.KeptSdk
 import ch.orellbuehler.kept.R
 import ch.orellbuehler.kept.model.BillNewPage
 import ch.orellbuehler.kept.model.BillSlipOption
 import ch.orellbuehler.kept.model.load
+import ch.orellbuehler.kept.ui.AppViewModel
 import ch.orellbuehler.kept.ui.common.LocalSession
 import ch.orellbuehler.kept.ui.common.PageViewModel
 import ch.orellbuehler.kept.ui.common.UiEvent
@@ -53,6 +58,9 @@ import ch.orellbuehler.kept.ui.components.SectionCard
 import ch.orellbuehler.kept.ui.nav.Navigator
 import ch.orellbuehler.kept.ui.theme.kept
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
 class BillNewViewModel(
     sdk: KeptSdk,
@@ -90,21 +98,44 @@ class BillNewViewModel(
     }
 
     fun notify(text: String) = message(text)
+
+    private val mutableReading = MutableStateFlow(false)
+
+    /** True while a file another app shared is being read. */
+    val reading: StateFlow<Boolean> = mutableReading.asStateFlow()
+
+    /** Reads a shared file in the view model, so that turning the phone does not start over. */
+    fun receive(
+        read: suspend () -> UploadPrep,
+        onRead: (UploadPrep) -> Unit,
+    ) {
+        mutableReading.value = true
+        viewModelScope.launch {
+            try {
+                onRead(read())
+            } finally {
+                mutableReading.value = false
+            }
+        }
+    }
 }
 
 /**
  * Adds a bill: first an optional document that pre-fills the form, then the form itself.
- * With [documentId] it starts from a document the server already has.
+ * With [documentId] it starts from a document the server already has; with [app] it takes a file another app shared.
  */
 @Composable
 fun BillNewScreen(
     nav: Navigator,
     documentId: String? = null,
+    app: AppViewModel? = null,
 ) {
     val vm = keptViewModel { BillNewViewModel(it, MutableStateFlow(documentId)) }
     val state by vm.state.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     val errors by vm.formErrors.collectAsStateWithLifecycle()
+    val reading by vm.reading.collectAsStateWithLifecycle()
+    if (app != null) SharedFile(app, vm)
     PageScaffold(
         title = stringResource(R.string.bills_new_title),
         state = state,
@@ -119,8 +150,63 @@ fun BillNewScreen(
         },
     ) { page, padding ->
         ScrollColumn(padding) {
-            NewBillContent(page, vm, busy, errors)
+            if (reading) Reading()
+            NewBillContent(page, vm, busy || reading, errors)
         }
+    }
+}
+
+@Composable
+private fun SharedFile(
+    app: AppViewModel,
+    vm: BillNewViewModel,
+) {
+    val shared by app.shared.collectAsStateWithLifecycle()
+    val context = LocalContext.current.applicationContext
+    val messages = uploadMessages()
+    val several = stringResource(R.string.bills_share_several)
+    LaunchedEffect(shared) {
+        when (val document = if (shared != null) app.takeShared() else null) {
+            is SharedDocument.File ->
+                vm.receive({ prepareUpload(context, Uri.parse(document.uri)) }) { prep -> vm.take(prep, messages) }
+            SharedDocument.Several -> vm.notify(several)
+            SharedDocument.NotSupported -> vm.notify(messages.notSupported)
+            null -> Unit
+        }
+    }
+}
+
+private class UploadMessages(
+    val tooLarge: String,
+    val notSupported: String,
+    val unreadable: String,
+)
+
+@Composable
+private fun uploadMessages() =
+    UploadMessages(
+        stringResource(R.string.bills_upload_too_large),
+        stringResource(R.string.bills_upload_not_supported),
+        stringResource(R.string.bills_upload_unreadable),
+    )
+
+private fun BillNewViewModel.take(
+    prep: UploadPrep,
+    messages: UploadMessages,
+) {
+    when (prep) {
+        is UploadPrep.Ready -> upload(prep)
+        UploadPrep.TooLarge -> notify(messages.tooLarge)
+        UploadPrep.NotSupported -> notify(messages.notSupported)
+        UploadPrep.Unreadable -> notify(messages.unreadable)
+    }
+}
+
+@Composable
+private fun Reading() {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+        Text(stringResource(R.string.bills_new_reading))
     }
 }
 
@@ -190,27 +276,12 @@ private fun UploadStep(
     errors: Map<String, String>,
     onManual: () -> Unit,
 ) {
-    val tooLarge = stringResource(R.string.bills_upload_too_large)
-    val notSupported = stringResource(R.string.bills_upload_not_supported)
-    val unreadable = stringResource(R.string.bills_upload_unreadable)
-    val source =
-        rememberDocumentSource { prep ->
-            when (prep) {
-                is UploadPrep.Ready -> vm.upload(prep)
-                UploadPrep.TooLarge -> vm.notify(tooLarge)
-                UploadPrep.NotSupported -> vm.notify(notSupported)
-                UploadPrep.Unreadable -> vm.notify(unreadable)
-            }
-        }
+    val messages = uploadMessages()
+    val source = rememberDocumentSource { prep -> vm.take(prep, messages) }
     val working = busy || source.reading
     SectionCard(title = stringResource(R.string.bills_new_upload_title), subtitle = stringResource(R.string.bills_new_upload_text)) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (working) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                    Text(stringResource(R.string.bills_new_reading))
-                }
-            }
+            if (working) Reading()
             (errors["file"] ?: errors["form"])?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Button(onClick = source.pickFile, enabled = !working, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Outlined.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))

@@ -1,6 +1,7 @@
 package ch.orellbuehler.kept.ui.budgets
 
 import ch.orellbuehler.kept.model.BudgetCategory
+import ch.orellbuehler.kept.model.BudgetUnbudgetedRow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -28,6 +29,19 @@ class BudgetsLogicTest {
     @Test
     fun onlyExpenseCategoriesCanBeBudgeted() {
         assertEquals(listOf(food, groceries), expenseCategories(listOf(food, groceries, salary)))
+    }
+
+    @Test
+    fun anUnbudgetedRowWithoutAParentLeadsToTheCategoryAlone() {
+        val period = "&from=2026-02-01&to=2026-02-28"
+        assertEquals(
+            "payments/filtered/category=a&transfers=false&direct=true&currency=CHF$period",
+            unbudgetedRoute(BudgetUnbudgetedRow("a"), "CHF", "2026-02"),
+        )
+        assertEquals(
+            "payments/filtered/category=b&transfers=false&currency=CHF$period",
+            unbudgetedRoute(BudgetUnbudgetedRow("b", parentName = "Food"), "CHF", "2026-02"),
+        )
     }
 
     @Test

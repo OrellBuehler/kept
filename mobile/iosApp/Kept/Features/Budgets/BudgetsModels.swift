@@ -82,4 +82,26 @@ enum BudgetsLogic {
         if let parent, !parent.isEmpty { return parent + " / " + category }
         return category
     }
+
+    /// The payments behind a budget row; nil for a month that is not one.
+    nonisolated static func paymentsQuery(_ row: BudgetsPage.Row, currency: String, month: String) -> [String: String]? {
+        guard let range = PaymentsLogic.monthRange(month) else { return nil }
+        return PaymentsLogic.linkQuery(categoryId: row.categoryId, currency: currency, from: range.from, to: range.to)
+    }
+
+    /// The payments behind spending without a budget, where a parent counts its own payments only.
+    nonisolated static func paymentsQuery(
+        _ item: BudgetsPage.Unbudgeted,
+        currency: String,
+        month: String
+    ) -> [String: String]? {
+        guard let range = PaymentsLogic.monthRange(month) else { return nil }
+        return PaymentsLogic.linkQuery(
+            categoryId: item.categoryId,
+            currency: currency,
+            from: range.from,
+            to: range.to,
+            direct: item.parentName == nil
+        )
+    }
 }

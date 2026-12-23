@@ -201,4 +201,20 @@ class AccountsLogicTest {
         assertNull(transactionSubtitle(onlyDescription))
         assertNull(transactionTitle(both.copy(counterpartyName = " ", description = null)))
     }
+
+    @Test
+    fun offersTheRuleTheServerAnswersWith() {
+        val answer = """{"success":true,"action":"setCategory","id":"t1","offer":{"categoryId":"c1","payee":"Example Grocer"}}"""
+        assertEquals(CategoryRule.Offered("t1", "c1", "Example Grocer"), categoryOffer("t1", answer))
+        assertNull(categoryOffer("t1", """{"success":true,"action":"setCategory","id":"t1","offer":null}"""))
+        assertNull(categoryOffer("t1", """{"success":true}"""))
+        assertNull(categoryOffer("t1", "not json"))
+    }
+
+    @Test
+    fun countsWhatTheNewRuleFiled() {
+        val answer = """{"success":true,"action":"alwaysCategorize","categorized":3}"""
+        assertEquals(CategoryRule.Added("t1", 3), categoryRuleAdded("t1", answer))
+        assertEquals(CategoryRule.Added("t1", 0), categoryRuleAdded("t1", "not json"))
+    }
 }

@@ -56,7 +56,9 @@
     (data.settings.billDueEnabled ||
       data.settings.billOverdueEnabled ||
       data.settings.budgetEnabled ||
-      data.settings.staleImportEnabled) &&
+      data.settings.staleImportEnabled ||
+      data.settings.lowBalanceEnabled ||
+      data.settings.pillar3aEnabled) &&
       !data.channels.some((c) => c.enabled && !c.needsReentry),
   );
 
@@ -225,6 +227,29 @@
             {triggerErrors.staleImportDays[0]}
           </p>
         {/if}
+        <div class="flex min-h-10 items-center gap-3">
+          <!-- "off" tells a switched-off switch from a client that lacks it. -->
+          <input type="hidden" name="lowBalanceEnabled" value="off" />
+          <Switch
+            id="lowBalanceEnabled"
+            name="lowBalanceEnabled"
+            checked={data.settings.lowBalanceEnabled}
+          />
+          <Label for="lowBalanceEnabled">
+            An account runs low within 30 days
+          </Label>
+        </div>
+        <div class="flex min-h-10 items-center gap-3">
+          <input type="hidden" name="pillar3aEnabled" value="off" />
+          <Switch
+            id="pillar3aEnabled"
+            name="pillar3aEnabled"
+            checked={data.settings.pillar3aEnabled}
+          />
+          <Label for="pillar3aEnabled">
+            Pillar 3a still has room in December
+          </Label>
+        </div>
         <FormAlert message={formError(triggerErrors)} />
         <Button
           type="submit"

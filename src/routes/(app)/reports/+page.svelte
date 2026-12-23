@@ -5,6 +5,7 @@
   import { untrack } from "svelte";
   import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import DownloadIcon from "@lucide/svelte/icons/download";
+  import FolderArchiveIcon from "@lucide/svelte/icons/folder-archive";
   import LandmarkIcon from "@lucide/svelte/icons/landmark";
   import ReceiptIcon from "@lucide/svelte/icons/receipt";
   import WalletIcon from "@lucide/svelte/icons/wallet";
@@ -41,6 +42,9 @@
   }
 
   const initial = untrack(() => lastFullMonth(data.today));
+  const thisYear = untrack(() => Number(data.today.slice(0, 4)));
+  const years = Array.from({ length: 10 }, (_, i) => thisYear - i);
+  let folderYear = $state(thisYear - 1);
 
   let statementOpen = $state(false);
   let showArchived = $state(false);
@@ -71,7 +75,11 @@
   <title>Reports · Kept</title>
 </svelte:head>
 
-<PageHeader title="Reports" description="PDFs to keep or share." class="mb-6" />
+<PageHeader
+  title="Reports"
+  description="Files to keep or share."
+  class="mb-6"
+/>
 
 {#snippet heading(title: string, question: string, Icon: typeof LandmarkIcon)}
   <div
@@ -262,6 +270,30 @@
         Download PDF
       </Button>
     {/if}
+  </div>
+
+  <div class="flex flex-wrap items-center gap-3 p-4">
+    {@render heading(
+      "Year-end folder",
+      "Everything for one year's tax return?",
+      FolderArchiveIcon,
+    )}
+    <form
+      method="GET"
+      action={resolve("/(app)/reports/year-end")}
+      data-sveltekit-reload
+      class="ms-auto flex items-center gap-2"
+    >
+      <NativeSelect name="year" aria-label="Year" bind:value={folderYear}>
+        {#each years as year (year)}
+          <option value={year}>{year}</option>
+        {/each}
+      </NativeSelect>
+      <Button type="submit" variant="outline">
+        <DownloadIcon />
+        Download ZIP
+      </Button>
+    </form>
   </div>
 </Card.Root>
 

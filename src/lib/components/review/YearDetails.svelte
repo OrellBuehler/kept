@@ -1,12 +1,23 @@
 <script lang="ts">
+  import { resolve } from "$app/paths";
   import * as Card from "$lib/components/ui/card";
   import * as Tabs from "$lib/components/ui/tabs";
   import Amount from "$lib/components/Amount.svelte";
   import { minor, type Minor } from "$lib/money";
+  import { changeQuery } from "$lib/payment-links";
   import { usePreferences } from "$lib/preferences.svelte";
   import type { CurrencyReview } from "$lib/server/review";
 
-  let { review: c, year }: { review: CurrencyReview; year: number } = $props();
+  let {
+    review: c,
+    year,
+    period,
+  }: {
+    review: CurrencyReview;
+    year: number;
+    /** What the review covers, for the links to the payments behind a row. */
+    period: { from: string; to: string };
+  } = $props();
 
   const prefs = usePreferences();
 
@@ -23,6 +34,7 @@
     detail: string;
     value: Minor;
     flow?: boolean;
+    href?: string;
   };
 
   const tabs = $derived.by(() => {
@@ -86,11 +98,14 @@
             ch.changePct === null
               ? "new"
               : `${direction} ${percent.format(Math.abs(ch.changePct))}`;
+          const query = changeQuery(ch, c.currency, period);
           return {
             key: `${ch.side}:${ch.categoryId ?? "none"}`,
             name: ch.name,
             detail: `${side} ${pct}`,
             value: minor(Math.abs(ch.change)),
+            href:
+              query === null ? undefined : resolve("/(app)/payments") + query,
           };
         }),
       });
@@ -103,6 +118,19 @@
     tabs.some((t) => t.value === selected) ? selected : "payees",
   );
 </script>
+
+{#snippet content(row: Row)}
+  <span class="block min-w-0">
+    <span class="block text-sm font-medium break-words">{row.name}</span>
+    <span class="text-muted-foreground block text-xs">{row.detail}</span>
+  </span>
+  <Amount
+    value={row.value}
+    currency={c.currency}
+    flow={row.flow}
+    class="text-sm"
+  />
+{/snippet}
 
 <Card.Root class="gap-3">
   <Card.Header>
@@ -135,17 +163,21 @@
           {:else}
             <ul class="divide-y">
               {#each tab.rows as row (row.key)}
-                <li class="flex items-center justify-between gap-3 py-2">
-                  <div class="min-w-0">
-                    <p class="text-sm font-medium break-words">{row.name}</p>
-                    <p class="text-muted-foreground text-xs">{row.detail}</p>
-                  </div>
-                  <Amount
-                    value={row.value}
-                    currency={c.currency}
-                    flow={row.flow}
-                    class="text-sm"
-                  />
+                <li>
+                  {#if row.href}
+                    <!-- eslint-disable svelte/no-navigation-without-resolve -->
+                    <a
+                      href={row.href}
+                      class="hover:bg-muted/50 focus-visible:ring-ring/50 flex items-center justify-between gap-3 py-2 outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
+                    >
+                      {@render content(row)}
+                    </a>
+                    <!-- eslint-enable svelte/no-navigation-without-resolve -->
+                  {:else}
+                    <div class="flex items-center justify-between gap-3 py-2">
+                      {@render content(row)}
+                    </div>
+                  {/if}
                 </li>
               {/each}
             </ul>

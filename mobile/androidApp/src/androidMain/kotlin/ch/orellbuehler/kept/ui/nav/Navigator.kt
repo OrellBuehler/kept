@@ -23,6 +23,9 @@ object Routes {
     const val BUDGETS = "budgets"
     const val MORE = "more"
     const val PAYMENTS = "payments"
+
+    /** The payments behind a figure of another screen; the app's own path, the web passes it as a query. */
+    const val PAYMENTS_FILTERED = "payments/filtered/{filter}"
     const val FORECAST = "forecast"
     const val RECURRING = "recurring"
     const val REVIEW = "review"
@@ -52,6 +55,9 @@ object Routes {
     fun billNewFromDocument(documentId: String) = "bills/new/$documentId"
 
     fun taxYear(year: Int) = "taxes/$year"
+
+    /** [filter] is the query of the web's link, see `paymentsRoute`. */
+    fun paymentsFiltered(filter: String) = "payments/filtered/$filter"
 
     fun importPending(id: String) = "import/$id"
 

@@ -22,6 +22,7 @@ export const CHANGE_ACTIONS = {
   "transaction.create": "create",
   "transaction.update": "update",
   "transaction.delete": "delete",
+  "transaction.categorize": "other",
   "category.create": "create",
   "category.update": "update",
   "category.delete": "delete",
@@ -84,6 +85,18 @@ export const CHANGE_ACTIONS = {
   "pillar3a_contribution.update": "update",
   "pillar3a_contribution.delete": "delete",
   "pillar3a_year.update": "update",
+  "notification_setting.update": "update",
+  "notification_channel.create": "create",
+  "notification_channel.update": "update",
+  "notification_channel.delete": "delete",
+  "transfer.create": "create",
+  "transfer.delete": "delete",
+  "csv_profile.create": "create",
+  "csv_profile.update": "update",
+  "csv_profile.delete": "delete",
+  "integration.create": "create",
+  "integration.update": "update",
+  "integration.delete": "delete",
 } as const satisfies Record<string, ChangeOp>;
 
 export type ChangeAction = keyof typeof CHANGE_ACTIONS;

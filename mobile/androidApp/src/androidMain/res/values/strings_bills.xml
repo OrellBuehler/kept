@@ -164,6 +164,7 @@
     <string name="bills_upload_too_large">The file is larger than 20 MB.</string>
     <string name="bills_upload_not_supported">Choose a PDF or an image.</string>
     <string name="bills_upload_unreadable">The file could not be read.</string>
+    <string name="bills_share_several">Share one file at a time.</string>
 
     <!-- Form -->
     <string name="bills_form_kind">Type</string>

@@ -101,6 +101,10 @@ class CategoriesViewModel(
         submit("settings/categories", "deleteCategory", FormBody().set("id", id), showRefusal = true)
     }
 
+    fun addCommonCategories() {
+        submit("settings/categories", "addCommonCategories", showRefusal = true)
+    }
+
     fun saveRule(
         id: String?,
         values: RuleFormValues,
@@ -153,6 +157,8 @@ fun CategoriesScreen(nav: Navigator) {
         ScrollColumn(padding) {
             CategoriesCard(
                 page = page,
+                busy = busy,
+                onAddCommon = vm::addCommonCategories,
                 onAdd = {
                     vm.clearFormErrors()
                     categorySheet = ""
@@ -234,6 +240,8 @@ fun CategoriesScreen(nav: Navigator) {
 @Composable
 private fun CategoriesCard(
     page: CategoriesPage,
+    busy: Boolean,
+    onAddCommon: () -> Unit,
     onAdd: () -> Unit,
     onEdit: (CategoriesCategory) -> Unit,
     onDelete: (CategoriesCategory) -> Unit,
@@ -257,6 +265,7 @@ private fun CategoriesCard(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                OutlinedButton(onClick = onAddCommon, enabled = !busy) { Text(stringResource(R.string.categories_add_common)) }
             }
         }
         page.categories.forEachIndexed { index, category ->

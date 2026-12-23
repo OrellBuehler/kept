@@ -104,6 +104,16 @@ export const endpoints: readonly Route<EndpointModule>[] = [
     () => import("../../../(app)/reports/[kind]/+server"),
   ),
   endpoint(
+    "reports/year-end",
+    "/(app)/reports/year-end",
+    () => import("../../../(app)/reports/year-end/+server"),
+  ),
+  endpoint(
+    "payments/export",
+    "/(app)/payments/export",
+    () => import("../../../(app)/payments/export/+server"),
+  ),
+  endpoint(
     "institutions/[id]/logo",
     "/(app)/institutions/[id]/logo",
     () => import("../../../(app)/institutions/[id]/logo/+server"),

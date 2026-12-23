@@ -27,6 +27,51 @@ final class ReviewContractTests: XCTestCase {
         XCTAssertTrue(eur.largestExpenses.contains { $0.categoryName == nil })
     }
 
+    func testPaymentLinks() throws {
+        let page = try ContractTests.decode(ReviewPage.self, "review")
+        let currency = try XCTUnwrap(page.review.currencies.first { !$0.sankey.right.isEmpty })
+        let from = page.review.from
+        let to = page.review.to
+        for node in currency.sankey.right {
+            let query = ReviewLogic.paymentsQuery(node, currency: currency.currency, moneyIn: false, from: from, to: to)
+            if query != nil {
+                XCTAssertEqual(query?["currency"], currency.currency)
+                XCTAssertEqual(query?["to"], to)
+            }
+            switch node.kind {
+            case "expense":
+                XCTAssertEqual(query?["category"], String(node.id.dropFirst("expense:".count)))
+                XCTAssertNil(query?["direction"])
+            case "uncategorized":
+                XCTAssertEqual(query?["uncategorized"], "true")
+                XCTAssertEqual(query?["direction"], "out")
+            default:
+                XCTAssertNil(query)
+            }
+        }
+        let uncategorized = try change("null", amount: 1)
+        let money: [String: String] = [
+            "uncategorized": "true", "currency": "CHF", "direction": "in", "from": "2026-01-01", "to": "2026-03-05",
+        ]
+        XCTAssertEqual(
+            ReviewLogic.paymentsQuery(uncategorized, currency: "CHF", from: "2026-01-01", to: "2026-03-05"),
+            money
+        )
+        let category = try change(#""c1""#, amount: 1)
+        let filed: [String: String] = [
+            "category": "c1", "currency": "CHF", "transfers": "false", "from": "2026-01-01", "to": "2026-03-05",
+        ]
+        XCTAssertEqual(ReviewLogic.paymentsQuery(category, currency: "CHF", from: "2026-01-01", to: "2026-03-05"), filed)
+        let nothing = try change(#""c1""#, amount: 0)
+        XCTAssertNil(ReviewLogic.paymentsQuery(nothing, currency: "CHF", from: from, to: to))
+    }
+
+    private func change(_ categoryId: String, amount: Int) throws -> ReviewPage.Change {
+        let json = #"{"categoryId":"# + categoryId
+            + #","name":"A","side":"income","previous":0,"change":1,"amount":"# + String(amount) + "}"
+        return try JSONDecoder().decode(ReviewPage.Change.self, from: Data(json.utf8))
+    }
+
     func testLogic() {
         XCTAssertEqual(ReviewLogic.years(first: 2024, current: 2026, selected: 2026), [2026, 2025, 2024])
         XCTAssertEqual(ReviewLogic.years(first: 2025, current: 2026, selected: 2023), [2026, 2025, 2024, 2023])

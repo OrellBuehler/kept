@@ -10,8 +10,19 @@ enum ReminderScheduler {
     static let taskIdentifier = "ch.orellbuehler.kept.reminders"
     /// Posted (object: the bill id) when a reminder is tapped.
     static let openBill = Notification.Name("ch.orellbuehler.kept.openBill")
+    /// Posted (object: the web path of the page) when a reminder about a page is tapped.
+    static let openPage = Notification.Name("ch.orellbuehler.kept.openPage")
     private static let scheduledPrefix = "bill-due:"
     private static let refreshInterval: TimeInterval = 6 * 60 * 60
+
+    /// The page a notice of this kind is about; nil when it opens a bill or just the app.
+    static func webPath(kind: String) -> String? {
+        switch kind {
+        case "low-balance": return "/forecast"
+        case "pillar3a": return "/pillar-3a"
+        default: return nil
+        }
+    }
 
     /// Whether the system lets the app notify. Asks the user the first time when `request` is set.
     static func authorized(request: Bool) async -> Bool {
@@ -52,7 +63,15 @@ enum ReminderScheduler {
         let pending = await center.pendingNotificationRequests().map(\.identifier)
         center.removePendingNotificationRequests(withIdentifiers: pending.filter { $0.hasPrefix(scheduledPrefix) })
         for notice in plan.now {
-            await add(id: notice.id, title: notice.title, body: notice.body, billId: notice.billId, at: nil, to: center)
+            await add(
+                id: notice.id,
+                title: notice.title,
+                body: notice.body,
+                billId: notice.billId,
+                path: webPath(kind: notice.kind),
+                at: nil,
+                to: center
+            )
         }
         client.markRemindersShown(plan.now.map(\.id))
 
@@ -66,6 +85,7 @@ enum ReminderScheduler {
                 title: today ? "Bill due today" : "Bill due soon",
                 body: today ? "\(label) is due today." : "\(label) is due on \(formats.date(reminder.dueDate)).",
                 billId: reminder.billId,
+                path: nil,
                 at: reminder.fireAt,
                 to: center
             )
@@ -77,6 +97,7 @@ enum ReminderScheduler {
         title: String,
         body: String,
         billId: String?,
+        path: String?,
         at date: Date?,
         to center: UNUserNotificationCenter
     ) async {
@@ -84,7 +105,10 @@ enum ReminderScheduler {
         content.title = title
         content.body = body
         content.sound = .default
-        if let billId { content.userInfo = ["billId": billId] }
+        var info: [String: String] = [:]
+        if let billId { info["billId"] = billId }
+        if let path { info["path"] = path }
+        content.userInfo = info
         var trigger: UNNotificationTrigger?
         if let date {
             let interval = date.timeIntervalSinceNow
@@ -124,7 +148,7 @@ enum ReminderScheduler {
     }
 }
 
-/// Shows reminders while the app is open and opens the bill a tapped reminder is about.
+/// Shows reminders while the app is open and opens what a tapped reminder is about.
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     func application(
         _ application: UIApplication,
@@ -145,10 +169,15 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse
     ) async {
-        let billId = response.notification.request.content.userInfo["billId"] as? String
-        guard let billId else { return }
+        let info = response.notification.request.content.userInfo
+        let billId = info["billId"] as? String
+        let path = info["path"] as? String
         await MainActor.run {
-            NotificationCenter.default.post(name: ReminderScheduler.openBill, object: billId)
+            if let billId {
+                NotificationCenter.default.post(name: ReminderScheduler.openBill, object: billId)
+            } else if let path {
+                NotificationCenter.default.post(name: ReminderScheduler.openPage, object: path)
+            }
         }
     }
 }

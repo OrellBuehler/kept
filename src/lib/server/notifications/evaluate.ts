@@ -1,4 +1,5 @@
-import { formatAmount } from "$lib/money";
+import { formatAmount, type Minor } from "$lib/money";
+import { PILLAR_3A_CURRENCY } from "$lib/pillar-3a";
 import { daysBetween, type BillWithStatus } from "$lib/server/bills/status";
 import type { BudgetRow } from "$lib/server/categories/budgets";
 import type { NotificationEvent, TriggerSettings } from "./types";
@@ -32,6 +33,25 @@ export interface AccountFact {
   lastImportDate: string;
 }
 
+/** An account the forecast takes below zero, or below the limit set for it. */
+export interface LowBalanceFact {
+  accountId: string;
+  name: string;
+  currency: string;
+  /** First day below the limit. */
+  date: string;
+  balance: Minor;
+  negative: boolean;
+  /** The balance is below the limit already. */
+  already: boolean;
+}
+
+export interface Pillar3aFact {
+  year: number;
+  /** Still to be paid in to use the year's limit. */
+  left: Minor;
+}
+
 export interface Facts {
   /** Local date, YYYY-MM-DD. */
   today: string;
@@ -40,6 +60,9 @@ export interface Facts {
   bills: readonly BillFact[];
   budgets: readonly BudgetFact[];
   accounts: readonly AccountFact[];
+  lowBalances: readonly LowBalanceFact[];
+  /** Null when there is nothing to say, and outside December. */
+  pillar3a: Pillar3aFact | null;
 }
 
 const isOpen = (b: BillFact) =>
@@ -106,6 +129,30 @@ export function evaluateTriggers(
         body: `${a.name} was last imported ${plural(days)} ago (${a.lastImportDate}).`,
       });
     }
+  }
+
+  if (settings.lowBalanceEnabled) {
+    for (const a of facts.lowBalances) {
+      const limit = a.negative ? "zero" : "your limit";
+      const what = a.already
+        ? `is below ${limit} today`
+        : `drops below ${limit} on ${a.date}`;
+      events.push({
+        // By month, so a date that moves by a few days is not told again.
+        key: `low-balance:${a.accountId}:${a.date.slice(0, 7)}`,
+        title: "Account runs low",
+        body: `${a.name} ${what} (${formatAmount(a.balance, a.currency)}).`,
+      });
+    }
+  }
+
+  if (settings.pillar3aEnabled && facts.pillar3a) {
+    const { year, left } = facts.pillar3a;
+    events.push({
+      key: `pillar3a:${year}`,
+      title: "Pillar 3a",
+      body: `${formatAmount(left, PILLAR_3A_CURRENCY)} can still be paid into pillar 3a for ${year}. It must arrive by 31 December.`,
+    });
   }
 
   return events;

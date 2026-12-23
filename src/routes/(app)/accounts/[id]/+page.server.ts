@@ -4,7 +4,11 @@ import { requireUser } from "$lib/server/auth/guards";
 import {
   assignCategory,
   assignCategorySchema,
+  categoryChoiceSchema,
+  createPayeeRule,
   listCategories,
+  offerPayeeRule,
+  payeeRuleSchema,
 } from "$lib/server/categories";
 import { linksByEntity } from "$lib/server/external-api/links";
 import { parseForm, safeValues } from "$lib/server/forms";
@@ -308,12 +312,16 @@ export const actions: Actions = {
     const user = requireUser(locals);
     const account = await orNotFoundAsync(() => getAccount(user.id, params.id));
     const form = await request.formData();
-    const values = safeValues(form, transactionFields);
+    const values = safeValues(form, [...transactionFields, "categoryId"]);
     const parsed = parseForm(transactionInputSchema(account.currency), form);
-    if (!parsed.ok) {
+    const category = parseForm(categoryChoiceSchema, form);
+    if (!parsed.ok || !category.ok) {
       return fail(400, {
         action: "addTransaction",
-        errors: parsed.errors,
+        errors: {
+          ...(parsed.ok ? {} : parsed.errors),
+          ...(category.ok ? {} : category.errors),
+        },
         values,
       });
     }
@@ -322,6 +330,7 @@ export const actions: Actions = {
         user.id,
         account.id,
         parsed.data,
+        category.data.categoryId,
       );
       return {
         success: true as const,
@@ -676,9 +685,49 @@ export const actions: Actions = {
         success: true as const,
         action: "setCategory" as const,
         id: existing.id,
+        /** "Always use this category for <payee>", accepted with `alwaysCategorize`. */
+        offer: await offerPayeeRule(
+          user.id,
+          existing.id,
+          parsed.data.categoryId,
+        ),
       };
     } catch (err) {
       return ledgerFailure("setCategory", err, values);
+    }
+  },
+
+  alwaysCategorize: async ({ locals, params, request }) => {
+    const user = requireUser(locals);
+    const account = await orNotFoundAsync(() => getAccount(user.id, params.id));
+    const form = await request.formData();
+    const values = safeValues(form, ["transactionId", "categoryId"]);
+    const parsed = parseForm(payeeRuleSchema, form);
+    if (!parsed.ok) {
+      return fail(400, {
+        action: "alwaysCategorize",
+        errors: parsed.errors,
+        values,
+      });
+    }
+    const existing = await ownedTransaction(
+      user.id,
+      account.id,
+      parsed.data.transactionId,
+    );
+    try {
+      const { categorized } = await createPayeeRule(
+        user.id,
+        existing.id,
+        parsed.data.categoryId,
+      );
+      return {
+        success: true as const,
+        action: "alwaysCategorize" as const,
+        categorized,
+      };
+    } catch (err) {
+      return ledgerFailure("alwaysCategorize", err, values);
     }
   },
 

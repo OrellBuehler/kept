@@ -1,6 +1,10 @@
 import { and, desc, eq } from "drizzle-orm";
-import type { RowSource } from "$lib/ledger-types";
-import type { Minor } from "$lib/money";
+import {
+  LOAN_ACCOUNT_TYPES,
+  type AccountType,
+  type RowSource,
+} from "$lib/ledger-types";
+import { minor, type Minor } from "$lib/money";
 import {
   accounts,
   balanceSnapshots,
@@ -39,6 +43,16 @@ const columns = {
 
 const AUDIT_FIELDS = ["accountId", "date", "amount", "note"] as const;
 
+/**
+ * What a balance typed by hand is stored as: for a mortgage or loan it is what
+ * is owed, with or without a sign. Imported statements keep the file's sign.
+ */
+export function enteredBalance(type: AccountType, amount: Minor): Minor {
+  return LOAN_ACCOUNT_TYPES.includes(type) && amount > 0
+    ? minor(-amount)
+    : amount;
+}
+
 async function assertAccount(
   userId: string,
   accountId: string,
@@ -46,12 +60,13 @@ async function assertAccount(
 ) {
   const found = await first(
     conn
-      .select({ id: accounts.id })
+      .select({ type: accounts.type })
       .from(accounts)
       .where(and(eq(accounts.userId, userId), eq(accounts.id, accountId)))
       .limit(1),
   );
   if (!found) throw notFound("Account");
+  return found;
 }
 
 /** Newest first. */
@@ -106,11 +121,17 @@ export async function createSnapshot(
     // The unique index on (account, date, source) rejects a second manual balance for the date.
     row = await transaction(
       async (tx) => {
-        await assertAccount(userId, accountId, tx);
+        const account = await assertAccount(userId, accountId, tx);
         const created = (
           await tx
             .insert(balanceSnapshots)
-            .values({ ...input, userId, accountId, source: "manual" })
+            .values({
+              ...input,
+              amount: enteredBalance(account.type, input.amount),
+              userId,
+              accountId,
+              source: "manual",
+            })
             .returning(columns)
         )[0]!;
         await recordChange({

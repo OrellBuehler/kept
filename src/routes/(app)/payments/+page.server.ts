@@ -1,7 +1,14 @@
+import { fail } from "@sveltejs/kit";
+import { z } from "zod";
 import { requireUser } from "$lib/server/auth/guards";
-import { listCategories } from "$lib/server/categories";
+import {
+  assignCategories,
+  assignCategoriesSchema,
+  listCategories,
+} from "$lib/server/categories";
 import { upcomingPayments } from "$lib/server/forecast/upcoming";
 import { localToday } from "$lib/server/ledger/balances";
+import { ledgerFailure } from "$lib/server/ledger/http";
 import {
   listAllTransactions,
   listPaymentAccounts,
@@ -16,12 +23,12 @@ import {
   PAYMENT_SORTS,
   SORT_ORDERS,
 } from "$lib/payments-types";
-import type { PageServerLoad } from "./$types";
+import type { Actions, PageServerLoad } from "./$types";
 
 /**
  * Every transaction of every account in one list, plus what is still expected.
- * All state is in the URL (`parsePaymentsQuery` lists the params), so the
- * page is a plain GET: no form actions.
+ * All state of the list is in the URL (`parsePaymentsQuery` lists the params);
+ * the one action files the selected payments.
  */
 export const load: PageServerLoad = async ({ locals, url }) => {
   const user = requireUser(locals);
@@ -53,7 +60,9 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   ) {
     filterErrors.category = ["Choose a category from the list."];
     raw.category = "";
+    raw.direct = false;
     delete filters.categoryId;
+    delete filters.direct;
   }
 
   return {
@@ -87,3 +96,34 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     },
   };
 };
+
+export const actions = {
+  /** Sets or clears the category of the selected payments (`transactionId` repeats). */
+  categorize: async ({ locals, request }) => {
+    const user = requireUser(locals);
+    const form = await request.formData();
+    const parsed = assignCategoriesSchema.safeParse({
+      transactionId: form.getAll("transactionId"),
+      categoryId: form.get("categoryId") ?? undefined,
+    });
+    if (!parsed.success) {
+      return fail(400, {
+        action: "categorize",
+        errors: z.flattenError(parsed.error).fieldErrors,
+      });
+    }
+    try {
+      return {
+        success: true as const,
+        action: "categorize" as const,
+        categorized: await assignCategories(
+          user.id,
+          parsed.data.transactionId,
+          parsed.data.categoryId,
+        ),
+      };
+    } catch (err) {
+      return ledgerFailure("categorize", err, {});
+    }
+  },
+} satisfies Actions;

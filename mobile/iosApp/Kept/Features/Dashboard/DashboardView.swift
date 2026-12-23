@@ -200,21 +200,28 @@ struct DashboardView: View {
                     let largest = max(currency.items.map(\.spent).max() ?? 1, 1)
                     ForEach(Array(currency.items.enumerated()), id: \.offset) { index, item in
                         let color = Color(hex: item.color) ?? KeptColor.charts[index % KeptColor.charts.count]
-                        VStack(spacing: 6) {
-                            HStack {
-                                Circle().fill(color).frame(width: 10, height: 10)
-                                Text(item.name.isEmpty ? "Uncategorised" : item.name).lineLimit(1)
-                                Spacer()
-                                AmountText(item.spent, currency.currency)
-                            }
-                            .font(.subheadline)
-                            ProgressBar(fraction: Double(item.spent) / Double(largest), color: color)
+                        let query = DashboardLogic.paymentsQuery(item, currency: currency.currency, month: spending.month)
+                        NavigationLink(value: query.map { Route.paymentsFiltered($0) }) {
+                            spendingRow(item, currency: currency.currency, largest: largest, color: color)
                         }
-                        .padding(.vertical, 2)
                     }
                 }
             }
         }
+    }
+
+    private func spendingRow(_ item: Dashboard.Spending.Item, currency: String, largest: Int64, color: Color) -> some View {
+        VStack(spacing: 6) {
+            HStack {
+                Circle().fill(color).frame(width: 10, height: 10)
+                Text(item.name.isEmpty ? "Uncategorised" : item.name).lineLimit(1)
+                Spacer()
+                AmountText(item.spent, currency)
+            }
+            .font(.subheadline)
+            ProgressBar(fraction: Double(item.spent) / Double(largest), color: color)
+        }
+        .padding(.vertical, 2)
     }
 
     @ViewBuilder
@@ -226,7 +233,7 @@ struct DashboardView: View {
                         ValueRow(
                             account.name,
                             subtitle: account.institution?.name,
-                            systemImage: "building.columns",
+                            systemImage: AccountsLogic.typeIcon(account.type),
                             tint: Color(hex: account.institution?.color) ?? .accentColor
                         ) {
                             AmountText(account.balance, account.currency, tone: .negative)

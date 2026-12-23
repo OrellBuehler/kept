@@ -1,5 +1,6 @@
 import { fail, redirect } from "@sveltejs/kit";
 import { slipCount } from "$lib/bill-slips";
+import { isSpendingAccount } from "$lib/ledger-types";
 import { requireUser } from "$lib/server/auth/guards";
 import {
   allocateFromInput,
@@ -95,7 +96,11 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
     }),
     candidateQuery: q,
     accounts: (await listAccounts(user.id))
-      .filter((a) => !a.archived || a.id === bill.expectedAccountId)
+      .filter(
+        (a) =>
+          a.id === bill.expectedAccountId ||
+          (!a.archived && isSpendingAccount(a.type)),
+      )
       .map((a) => ({ id: a.id, name: a.name, currency: a.currency })),
     document: bill.documentId
       ? await orNotFoundAsync(() => getDocumentMeta(user.id, bill.documentId!))

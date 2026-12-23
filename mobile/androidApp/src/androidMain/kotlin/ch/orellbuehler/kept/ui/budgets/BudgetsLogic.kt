@@ -2,6 +2,8 @@ package ch.orellbuehler.kept.ui.budgets
 
 import ch.orellbuehler.kept.FormBody
 import ch.orellbuehler.kept.model.BudgetCategory
+import ch.orellbuehler.kept.model.BudgetUnbudgetedRow
+import ch.orellbuehler.kept.ui.payments.monthCategoryRoute
 
 /** The share of a budget that is spent, 0..100, like the web's progress bar. */
 fun budgetPercent(
@@ -20,6 +22,13 @@ fun budgetCategoryLabel(
     val parent = category.parentId?.let { id -> all.firstOrNull { it.id == id } }
     return if (parent != null) "${parent.name} / ${category.name}" else category.name
 }
+
+/** Without a parent the row's figure is the category alone: its subcategories have rows of their own. */
+fun unbudgetedRoute(
+    row: BudgetUnbudgetedRow,
+    currency: String,
+    month: String,
+): String? = monthCategoryRoute(row.categoryId, currency, month, direct = row.parentName == null)
 
 fun expenseCategories(all: List<BudgetCategory>): List<BudgetCategory> = all.filter { it.kind == "expense" }
 

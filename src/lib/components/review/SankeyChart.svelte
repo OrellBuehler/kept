@@ -7,7 +7,16 @@
 
   const prefs = usePreferences();
 
-  let { graph, currency }: { graph: SankeyGraph; currency: string } = $props();
+  let {
+    graph,
+    currency,
+    nodeHref,
+  }: {
+    graph: SankeyGraph;
+    currency: string;
+    /** The payments behind a category node; null for the sums that have none. */
+    nodeHref: (node: SankeyNode) => string | null;
+  } = $props();
 
   const MARGIN = { left: 150, right: 150, top: 8, bottom: 8 };
   const WIDTH = 780;
@@ -62,26 +71,39 @@
         <p class="text-muted-foreground text-xs font-medium">{group.title}</p>
         <ul class="space-y-2">
           {#each group.nodes as n (n.id)}
+            {@const href = nodeHref(n)}
             <li>
-              <div class="flex items-center justify-between gap-3 text-sm">
-                <span class="min-w-0 break-words">{n.label}</span>
-                <Amount value={minor(n.value)} {currency} />
-              </div>
-              <div
-                class="bg-muted mt-1 h-1.5 overflow-hidden rounded-full"
-                aria-hidden="true"
+              <!-- eslint-disable svelte/no-navigation-without-resolve -->
+              <svelte:element
+                this={href ? "a" : "div"}
+                {href}
+                class={cn(
+                  "block",
+                  href &&
+                    "hover:bg-muted/50 focus-visible:ring-ring/50 -mx-1 rounded-sm px-1 outline-none focus-visible:ring-[3px]",
+                )}
               >
-                <div
-                  class="h-full rounded-full"
-                  style:width="{Math.max(
-                    2,
-                    Math.round(
-                      (n.value / (graph.total?.value ?? n.value)) * 100,
-                    ),
-                  )}%"
-                  style:background-color={color(n)}
-                ></div>
-              </div>
+                <span class="flex items-center justify-between gap-3 text-sm">
+                  <span class="min-w-0 break-words">{n.label}</span>
+                  <Amount value={minor(n.value)} {currency} />
+                </span>
+                <span
+                  class="bg-muted mt-1 block h-1.5 overflow-hidden rounded-full"
+                  aria-hidden="true"
+                >
+                  <span
+                    class="block h-full rounded-full"
+                    style:width="{Math.max(
+                      2,
+                      Math.round(
+                        (n.value / (graph.total?.value ?? n.value)) * 100,
+                      ),
+                    )}%"
+                    style:background-color={color(n)}
+                  ></span>
+                </span>
+              </svelte:element>
+              <!-- eslint-enable svelte/no-navigation-without-resolve -->
             </li>
           {/each}
         </ul>
@@ -93,7 +115,7 @@
     <svg
       viewBox="0 0 {WIDTH} {height}"
       class="h-auto w-full"
-      role="img"
+      role="group"
       aria-label="Where income came from and where it went, in {currency}. {summary}"
     >
       <g transform="translate({MARGIN.left},{MARGIN.top})">
@@ -133,18 +155,31 @@
               {compact(n.value)}
             </text>
           {:else}
-            <text
-              x={n.column === 0 ? n.x - 6 : n.x + n.width + 6}
-              y={n.y + n.height / 2}
-              dominant-baseline="middle"
-              text-anchor={n.column === 0 ? "end" : "start"}
-              class="fill-foreground text-[11px]"
+            {@const href = nodeHref(n)}
+            <!-- eslint-disable svelte/no-navigation-without-resolve -->
+            <svelte:element
+              this={href ? "a" : "g"}
+              xmlns="http://www.w3.org/2000/svg"
+              {href}
+              class={cn(
+                href &&
+                  "focus-visible:outline-ring cursor-pointer hover:underline focus-visible:underline",
+              )}
             >
-              {short(n.label)}
-              <tspan class={cn("fill-muted-foreground", blurClass)}>
-                {compact(n.value)}
-              </tspan>
-            </text>
+              <text
+                x={n.column === 0 ? n.x - 6 : n.x + n.width + 6}
+                y={n.y + n.height / 2}
+                dominant-baseline="middle"
+                text-anchor={n.column === 0 ? "end" : "start"}
+                class="fill-foreground text-[11px]"
+              >
+                {short(n.label)}
+                <tspan class={cn("fill-muted-foreground", blurClass)}>
+                  {compact(n.value)}
+                </tspan>
+              </text>
+            </svelte:element>
+            <!-- eslint-enable svelte/no-navigation-without-resolve -->
           {/if}
         {/each}
       </g>

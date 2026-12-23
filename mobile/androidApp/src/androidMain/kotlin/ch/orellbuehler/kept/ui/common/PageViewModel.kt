@@ -115,7 +115,8 @@ open class PageViewModel<T>(
      * Runs a form action of [path]. On success the page is reloaded, [UiEvent.Saved] is sent (plus
      * [UiEvent.Navigate] when the web would navigate) and [onSuccess] runs. A refused form fills
      * [formErrors]; when [showRefusal] is set the first error is also shown as a message, for
-     * actions that have no form on screen (delete, toggle).
+     * actions that have no form on screen (delete, toggle). [onRefused] gets the reason of any
+     * failure, for a screen that shows it in place.
      */
     protected fun submit(
         path: String,
@@ -124,6 +125,7 @@ open class PageViewModel<T>(
         query: Map<String, String> = emptyMap(),
         showRefusal: Boolean = false,
         reload: Boolean = true,
+        onRefused: (String) -> Unit = {},
         onSuccess: (ActionResponse) -> Unit = {},
     ) {
         if (mutableBusy.value) return
@@ -139,11 +141,13 @@ open class PageViewModel<T>(
                     if (reload) refresh()
                 } else {
                     mutableFormErrors.value = result.fieldErrors
+                    onRefused(result.message.orEmpty())
                     if (showRefusal || result.fieldErrors.isEmpty()) {
                         eventChannel.trySend(UiEvent.Message(result.message.orEmpty()))
                     }
                 }
             } catch (e: KeptException) {
+                onRefused(e.message.orEmpty())
                 eventChannel.trySend(UiEvent.Message(e.message.orEmpty()))
             } finally {
                 mutableBusy.value = false

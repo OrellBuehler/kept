@@ -6,6 +6,7 @@ import { seedAccount, seedImportedTransaction } from "$lib/testing/ledger";
 import { addDays } from "$lib/server/dashboard/dates";
 import { listAccountSettings, listPlannedItems } from "$lib/server/forecast";
 import { localToday } from "$lib/server/ledger/balances";
+import { confirmSeries, listRecurring } from "$lib/server/recurring";
 import { actions, load } from "./+page.server";
 
 type User = Awaited<ReturnType<typeof createTestUser>>;
@@ -57,6 +58,28 @@ describe("forecast page actions", () => {
       "Waiting",
       "Ahead",
     ]);
+  });
+
+  it("says how many detected recurring payments are not counted", async () => {
+    const u = await createTestUser();
+    const acc = await seedAccount(u.id);
+    const suggested = async () =>
+      (
+        (await load(createTestEvent({ user: u }) as never)) as {
+          suggestedRecurring: number;
+        }
+      ).suggestedRecurring;
+    expect(await suggested()).toBe(0);
+    for (const daysAgo of [75, 45, 15]) {
+      await seedImportedTransaction(u.id, acc.id, {
+        bookingDate: addDays(localToday(), -daysAgo),
+        counterpartyName: "Example Streaming",
+      });
+    }
+    expect(await suggested()).toBe(1);
+    const [series] = await listRecurring(u.id);
+    await confirmSeries(u.id, series!.id);
+    expect(await suggested()).toBe(0);
   });
 
   it("creates, updates and deletes a planned item on an account", async () => {

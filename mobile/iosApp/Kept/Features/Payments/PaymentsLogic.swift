@@ -6,6 +6,14 @@ struct PaymentsSortOption: Identifiable {
     var id: String { value }
 }
 
+/// A filter only a link from a figure sets, shown as a chip that removes it.
+struct PaymentsFilterChip: Identifiable {
+    let label: String
+    /// The query changes that drop it.
+    let changes: [String: String]
+    var id: String { label }
+}
+
 /// Pure helpers of the payments screen (no UI, no state), so tests can call them.
 enum PaymentsLogic {
     /// The query value of the category filter that means "no category".
@@ -18,8 +26,10 @@ enum PaymentsLogic {
         PaymentsSortOption(value: "account", label: "Account"),
     ]
 
-    /// The query keys the filter sheet and "Clear" set; the search text `q` is handled by the search field.
-    static let filterKeys = ["account", "category", "uncategorized", "direction", "from", "to", "min", "max"]
+    /// The query keys of the filters, which "Clear" empties; the search text `q` is handled by the search field.
+    static let filterKeys = [
+        "account", "category", "uncategorized", "direct", "currency", "transfers", "direction", "from", "to", "min", "max",
+    ]
 
     /// The `account` query value for the selected ids: comma-joined in the accounts' own order, "" for none.
     static func accountQuery(selected: Set<String>, order: [String]) -> String {
@@ -53,7 +63,80 @@ enum PaymentsLogic {
     static func sourceLabel(_ source: String) -> String {
         if source == "bill" { return "Bill" }
         if source == "planned" { return "Planned" }
+        if source == "recurring" { return "Recurring" }
         return source
+    }
+
+    /// The query of a link into Payments, as the web's `paymentsQuery` builds it: the list shows what the figure
+    /// counted. `categoryId` nil is "no category", `currency` nil a figure across currencies, and `direct` a
+    /// category without its subcategories.
+    static func linkQuery(
+        categoryId: String?,
+        currency: String?,
+        from: String,
+        to: String,
+        direction: String? = nil,
+        direct: Bool = false
+    ) -> [String: String] {
+        var query = ["from": from, "to": to]
+        if let categoryId {
+            query["category"] = categoryId
+            query["transfers"] = "false"
+        } else {
+            // This list leaves transfers out already.
+            query["uncategorized"] = "true"
+        }
+        if direct { query["direct"] = "true" }
+        if let currency { query["currency"] = currency }
+        if let direction { query["direction"] = direction }
+        return query
+    }
+
+    /// The chips for the filters that have no field in the filter sheet, in the web's order.
+    static func linkChips(_ filters: PaymentsPage.Filters) -> [PaymentsFilterChip] {
+        var chips: [PaymentsFilterChip] = []
+        if filters.direct == true {
+            chips.append(PaymentsFilterChip(label: "Without subcategories", changes: ["direct": ""]))
+        }
+        if let currency = filters.currency, !currency.isEmpty {
+            chips.append(PaymentsFilterChip(label: currency, changes: ["currency": ""]))
+        }
+        if filters.transfers == false {
+            chips.append(PaymentsFilterChip(label: "Without own transfers", changes: ["transfers": ""]))
+        }
+        return chips
+    }
+
+    /// What the totals do with transfers between own accounts.
+    static func transfersNote(_ filters: PaymentsPage.Filters) -> String {
+        let both = "Transfers between your accounts count on both sides."
+        // An older server counts them always and does not send the field.
+        guard let transfers = filters.transfers else { return both }
+        if filters.uncategorized { return "Transfers between your own accounts need no category and are left out." }
+        return transfers ? both : "Transfers between your own accounts are left out."
+    }
+
+    /// The first and last day of a month "YYYY-MM"; nil when it is not one.
+    static func monthRange(_ month: String) -> (from: String, to: String)? {
+        let parts = month.split(separator: "-")
+        guard parts.count == 2, let year = Int(parts[0]), let number = Int(parts[1]), (1 ... 12).contains(number) else {
+            return nil
+        }
+        let last = ReportsLogic.daysInMonth(year: year, month: number)
+        return (month + "-01", month + "-" + String(last))
+    }
+
+    /// The fields of `categorize`; no category clears theirs.
+    static func categorizeForm(ids: [String], categoryId: String?) -> FormFields {
+        var form = FormFields()
+        for id in ids { form.add("transactionId", id) }
+        form.set("categoryId", categoryId ?? "")
+        return form
+    }
+
+    static func categorizedText(_ count: Int, cleared: Bool) -> String {
+        let what = countText(count)
+        return cleared ? what + " left without a category" : what + " categorized"
     }
 
     /// "Parent / Child" for subcategories, otherwise the name.
@@ -80,10 +163,14 @@ enum PaymentsLogic {
         return filters.uncategorized ? uncategorized : ""
     }
 
-    /// The query changes for the category picker's value.
-    static func categoryQuery(_ selection: String) -> [String: String] {
-        if selection == uncategorized { return ["category": "", "uncategorized": "true"] }
-        return ["category": selection, "uncategorized": ""]
+    /// The query changes for the category picker's value. A category other than `previous` counts its
+    /// subcategories again.
+    static func categoryQuery(_ selection: String, previous: String? = nil) -> [String: String] {
+        var query: [String: String] = selection == uncategorized
+            ? ["category": "", "uncategorized": "true"]
+            : ["category": selection, "uncategorized": ""]
+        if let previous, previous != selection { query["direct"] = "" }
+        return query
     }
 
     /// One short phrase per active filter, for the line under the list's header.

@@ -27,6 +27,7 @@ export class AuthError extends Error {
       | "user_not_found"
       | "cannot_delete_self"
       | "cannot_delete_last_admin"
+      | "cannot_reset_self"
       | "invalid_code"
       | "passkey_required"
       | "pending_expired"

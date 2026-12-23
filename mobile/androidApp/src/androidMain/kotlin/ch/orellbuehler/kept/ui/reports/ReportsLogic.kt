@@ -29,6 +29,12 @@ private fun parseDate(value: String): LocalDate? =
         null
     }
 
+/** The years the year-end folder offers, this one first. */
+fun folderYears(today: String): List<Int> {
+    val year = (parseDate(today) ?: LocalDate.now()).year
+    return List(10) { year - it }
+}
+
 /** True when both dates are set and the start is after the end. */
 fun rangeInvalid(
     from: String,

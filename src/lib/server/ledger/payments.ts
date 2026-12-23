@@ -37,9 +37,11 @@ import {
   getDB,
   transactions,
 } from "$lib/server/db";
+import { loadTransferExclusion } from "$lib/server/transfers/exclusion";
 import {
   DEFAULT_PAGE_SIZE,
   MAX_PAGE_SIZE,
+  currencySchema,
   dateSchema,
   type TransactionFilters,
 } from "./schemas";
@@ -78,8 +80,13 @@ export interface PaymentFilters extends Omit<
   accountIds?: readonly string[];
   /** This category and its subcategories. */
   categoryId?: string;
+  /** With `categoryId`: the category alone, without its subcategories. */
+  direct?: boolean;
   uncategorized?: boolean;
   direction?: PaymentDirection;
+  currency?: string;
+  /** False leaves out transfers between own accounts, as budgets and dashboard do. */
+  transfers?: boolean;
 }
 
 export interface PaymentOptions {
@@ -196,6 +203,7 @@ async function amountCondition(
 async function categoryCondition(
   userId: string,
   categoryId: string,
+  direct: boolean,
 ): Promise<SQL> {
   const ids = (
     await getDB()
@@ -206,7 +214,7 @@ async function categoryCondition(
           eq(categories.userId, userId),
           or(
             eq(categories.id, categoryId),
-            eq(categories.parentId, categoryId),
+            direct ? undefined : eq(categories.parentId, categoryId),
           ),
         ),
       )
@@ -230,7 +238,10 @@ async function paymentWhere(
         : inArray(transactions.accountId, [...f.accountIds])
       : undefined,
     f.categoryId !== undefined
-      ? await categoryCondition(userId, f.categoryId)
+      ? await categoryCondition(userId, f.categoryId, f.direct === true)
+      : undefined,
+    f.currency !== undefined
+      ? eq(transactions.currency, f.currency)
       : undefined,
     f.uncategorized === true ? isNull(transactions.categoryId) : undefined,
     f.uncategorized === false ? isNotNull(transactions.categoryId) : undefined,
@@ -239,24 +250,69 @@ async function paymentWhere(
   );
 }
 
+const ownAccount = (userId: string) =>
+  and(eq(accounts.id, transactions.accountId), eq(accounts.userId, userId));
+
+/** Uncategorized means "needs a category", which a transfer between own accounts does not. */
+const leavesOutTransfers = (f: PaymentFilters) =>
+  f.uncategorized === true || f.transfers === false;
+
+/**
+ * The matching payments without the transfers between own accounts, in order.
+ * Which rows are transfers is decided in code (`loadTransferExclusion`), so
+ * every matching row is read, with just the columns that takes.
+ */
+async function withoutTransfers(
+  userId: string,
+  where: SQL | undefined,
+  orderBy: SQL[],
+) {
+  const exclusion = await loadTransferExclusion(userId);
+  const rows = await getDB()
+    .select({
+      id: transactions.id,
+      accountId: transactions.accountId,
+      amount: transactions.amount,
+      currency: transactions.currency,
+      reference: transactions.reference,
+      counterpartyIban: transactions.counterpartyIban,
+      source: transactions.source,
+    })
+    .from(transactions)
+    .innerJoin(accounts, ownAccount(userId))
+    .where(where)
+    .orderBy(...orderBy);
+  return rows.filter((r) => !exclusion.isTransfer(r));
+}
+
 /**
  * Every transaction of every account of the user, paged. Sorted by `sort` and
  * `order` (default: booking date, newest first); filters as in `PaymentFilters`.
+ * With `uncategorized` or `transfers: false`, transfers between own accounts
+ * are left out.
  */
 export async function listAllTransactions(
   userId: string,
   opts: PaymentOptions = {},
 ): Promise<PaymentPage> {
-  const where = await paymentWhere(userId, opts.filters ?? {});
+  const filters = opts.filters ?? {};
+  const where = await paymentWhere(userId, filters);
+  const orderBy = paymentOrderBy(opts.sort, opts.order);
   const pageSize = Math.max(1, Math.floor(opts.pageSize ?? DEFAULT_PAGE_SIZE));
   const requested = Math.max(1, Math.floor(opts.page ?? 1));
 
   const db = getDB();
-  const total = (await first(
-    db.select({ n: count() }).from(transactions).where(where).limit(1),
-  ))!.n;
+  const listed = leavesOutTransfers(filters)
+    ? await withoutTransfers(userId, where, orderBy)
+    : null;
+  const total = listed
+    ? listed.length
+    : (await first(
+        db.select({ n: count() }).from(transactions).where(where).limit(1),
+      ))!.n;
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
   const page = Math.min(requested, pageCount);
+  const start = (page - 1) * pageSize;
   const rows = await db
     .select({
       ...transactionColumns,
@@ -265,10 +321,7 @@ export async function listAllTransactions(
       categoryName: categories.name,
     })
     .from(transactions)
-    .innerJoin(
-      accounts,
-      and(eq(accounts.id, transactions.accountId), eq(accounts.userId, userId)),
-    )
+    .innerJoin(accounts, ownAccount(userId))
     .leftJoin(
       categories,
       and(
@@ -276,10 +329,20 @@ export async function listAllTransactions(
         eq(categories.userId, userId),
       ),
     )
-    .where(where)
-    .orderBy(...paymentOrderBy(opts.sort, opts.order))
+    .where(
+      listed
+        ? and(
+            eq(transactions.userId, userId),
+            inArray(
+              transactions.id,
+              listed.slice(start, start + pageSize).map((r) => r.id),
+            ),
+          )
+        : where,
+    )
+    .orderBy(...orderBy)
     .limit(pageSize)
-    .offset((page - 1) * pageSize);
+    .offset(listed ? 0 : start);
   const items = await decorate(userId, rows.map(toRow));
   return { items, total, page, pageSize, pageCount };
 }
@@ -289,6 +352,10 @@ export async function paymentTotals(
   userId: string,
   filters: PaymentFilters = {},
 ): Promise<CurrencyTotal[]> {
+  const where = await paymentWhere(userId, filters);
+  if (leavesOutTransfers(filters)) {
+    return addUp(await withoutTransfers(userId, where, []));
+  }
   const rows = await getDB()
     .select({
       currency: transactions.currency,
@@ -303,7 +370,7 @@ export async function paymentTotals(
         ),
     })
     .from(transactions)
-    .where(await paymentWhere(userId, filters))
+    .where(where)
     .groupBy(transactions.currency)
     .orderBy(asc(transactions.currency));
   return rows.map((r) => ({
@@ -312,6 +379,26 @@ export async function paymentTotals(
     inflow: minor(r.inflow),
     outflow: minor(r.outflow),
   }));
+}
+
+/** `paymentTotals` over rows already read. */
+function addUp(rows: { currency: string; amount: Minor }[]): CurrencyTotal[] {
+  const sums = new Map<string, { n: number; in: number; out: number }>();
+  for (const r of rows) {
+    const s = sums.get(r.currency) ?? { n: 0, in: 0, out: 0 };
+    s.n += 1;
+    if (r.amount > 0) s.in += r.amount;
+    else s.out += r.amount;
+    sums.set(r.currency, s);
+  }
+  return [...sums]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([currency, s]) => ({
+      currency,
+      count: s.n,
+      inflow: minor(s.in),
+      outflow: minor(s.out),
+    }));
 }
 
 export interface PaymentAccount {
@@ -352,6 +439,9 @@ export interface PaymentsFormValues {
   min: string;
   max: string;
   direction: PaymentDirection;
+  currency: string;
+  direct: boolean;
+  transfers: boolean;
 }
 
 export interface ParsedPaymentsQuery {
@@ -372,10 +462,11 @@ const idParam = z.string().min(1).max(64);
 const truthy = z.stringbool();
 
 /**
- * Parses `account` (repeatable, or comma-separated), `category`, `uncategorized`, `from`, `to`,
- * `q`, `min`, `max`, `direction`, `sort`, `order`, `page`, `pageSize`, `days`.
+ * Parses `account` (repeatable, or comma-separated), `category`, `direct`, `uncategorized`,
+ * `from`, `to`, `q`, `min`, `max`, `direction`, `currency`, `transfers`, `sort`, `order`,
+ * `page`, `pageSize`, `days`.
  * A value that does not parse is ignored and reported; the rest still applies.
- * `uncategorized` is ignored while a category is chosen.
+ * `uncategorized` is ignored while a category is chosen, `direct` while none is.
  */
 export function parsePaymentsQuery(
   params: URLSearchParams,
@@ -410,6 +501,9 @@ export function parsePaymentsQuery(
     min: get("min"),
     max: get("max"),
     direction: "all",
+    currency: "",
+    direct: false,
+    transfers: true,
   };
 
   if (raw.category !== "") {
@@ -420,14 +514,29 @@ export function parsePaymentsQuery(
       raw.category = "";
     }
   }
-  const flag = get("uncategorized");
-  if (flag !== "") {
-    const r = truthy.safeParse(flag);
-    if (!r.success) errors.uncategorized = ["Use true or false."];
-    else if (r.data && filters.categoryId === undefined) {
-      raw.uncategorized = true;
-      filters.uncategorized = true;
-    }
+  const flag = (name: "uncategorized" | "direct" | "transfers") => {
+    const value = get(name);
+    if (value === "") return undefined;
+    const r = truthy.safeParse(value);
+    if (!r.success) errors[name] = ["Use true or false."];
+    return r.data;
+  };
+  if (flag("uncategorized") && filters.categoryId === undefined) {
+    raw.uncategorized = true;
+    filters.uncategorized = true;
+  }
+  if (flag("direct") && filters.categoryId !== undefined) {
+    raw.direct = true;
+    filters.direct = true;
+  }
+  if (flag("transfers") === false) {
+    raw.transfers = false;
+    filters.transfers = false;
+  }
+  if (get("currency") !== "") {
+    const r = currencySchema.safeParse(get("currency"));
+    if (r.success) raw.currency = filters.currency = r.data;
+    else errors.currency = [r.error.issues[0]!.message];
   }
 
   for (const key of ["from", "to"] as const) {

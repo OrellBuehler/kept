@@ -232,6 +232,8 @@ private fun RemindersCard() {
                     update(settings.copy(staleImportDays = it))
                 }
             }
+            SwitchRow(stringResource(R.string.reminders_low_balance), settings.lowBalance, { update(settings.copy(lowBalance = it)) })
+            SwitchRow(stringResource(R.string.reminders_pillar3a), settings.pillar3a, { update(settings.copy(pillar3a = it)) })
         }
     }
 }

@@ -392,7 +392,8 @@ private fun AccountRow(
     val ibanMode = LocalSession.current?.preferences?.ibanDisplay ?: "full"
     val iban = account.iban?.let { displayIban(it, ibanMode) }
     val topUpIban = account.depositIban?.takeIf { account.type != "pillar_3a" }?.let { displayIban(it, ibanMode) }
-    val stale = staleImportDays(account.lastImportAt, account.lastCheckedAt, now)
+    // Property and long-term debts have no statements to fall behind with.
+    val stale = if (isSpendingAccount(account.type)) staleImportDays(account.lastImportAt, account.lastCheckedAt, now) else null
     val website = websiteOf(account)
     val context = LocalContext.current
     Row(
@@ -403,7 +404,7 @@ private fun AccountRow(
         verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        IconBadge(Icons.Outlined.AccountBalance, tint = parseColor(account.institution?.color, MaterialTheme.colorScheme.primary))
+        IconBadge(accountTypeIcon(account.type), tint = parseColor(account.institution?.color, MaterialTheme.colorScheme.primary))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(account.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 2)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -419,15 +420,9 @@ private fun AccountRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Text(
-                if (account.lastBookingDate != null) {
-                    stringResource(R.string.accounts_last_booking, formats.date(account.lastBookingDate))
-                } else {
-                    stringResource(R.string.accounts_no_transactions)
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            bookingNote(account)?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             if (stale != null) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Icon(
@@ -467,6 +462,18 @@ private fun AccountRow(
     }
 }
 
+/** The line about the newest payment; property and debts without one miss nothing once they have a balance. */
+@Composable
+private fun bookingNote(account: AccountsAccount): String? {
+    val date = account.lastBookingDate
+    return when {
+        date != null -> stringResource(R.string.accounts_last_booking, LocalFormats.current.date(date))
+        isSpendingAccount(account.type) -> stringResource(R.string.accounts_no_transactions)
+        account.balance == 0L -> stringResource(R.string.accounts_no_balance)
+        else -> null
+    }
+}
+
 /** Opens a portal link in the browser, and says so when the phone has none. */
 internal fun openWebsite(
     context: Context,
@@ -499,7 +506,7 @@ internal fun daysAgo(days: Int): String =
 @Composable
 internal fun AccountBadges(account: AccountsAccount) {
     val formats = LocalFormats.current
-    Pill(stringResource(accountTypeLabel(account.type)))
+    Pill(accountTypeName(account.type))
     if (account.shareBps < FULL_SHARE_BPS) {
         Pill(stringResource(R.string.accounts_shared_badge, formatShare(account.shareBps)))
     }

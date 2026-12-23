@@ -4,6 +4,26 @@
 
 ### Added
 
+- **Forecast**: confirmed recurring payments count, with both ends of a transfer to your own
+  savings. A bill or planned payment for the same thing is counted once.
+- **Notifications**: an account runs low within 30 days, and in December what still fits into
+  pillar 3a. Both are off until you switch them on, also as reminders on the phone.
+- **Categories**: after you pick a category for a payment, "Always use it for this payee" files the
+  others without a category and the ones to come.
+- **Categories**: select several payments and file them at once, undone as one change. A payment
+  entered by hand takes a category or follows your rules.
+- **Categories**: a starting set in one click while you have none.
+- **Payments**: rows in budgets, on the dashboard and in the year review open the payments behind them.
+- **Payments**: export what the filters show as CSV.
+- **Reports**: a year-end folder (ZIP) for the tax return: tax and deduction reports, balances on
+  31 December, pillar 3a contributions and the documents of tagged bills.
+- **Accounts**: property, mortgages and loans count in net worth, never in the money to spend.
+- **Users**: an administrator can give another user a temporary password. A command on the server
+  helps the only administrator who is locked out (README).
+- **Change log**: transfers linked by hand, CSV mappings, logos, notification settings and the
+  Paperless connection are recorded too.
+- **Apps**: share a PDF or a picture from your mail into Kept to add the bill. The additions above
+  work in the apps as well.
 - **Bills**: a PDF with several payment slips (one full amount and instalments, for example) lets you
   pick the slip a bill is for and add a bill for each of the others without typing. Before, all but
   one were ignored without a word.
@@ -26,6 +46,8 @@
 - **Year in review, monthly totals**: payments of archived accounts count in the period they were
   booked in, as they already did in net worth and budgets.
 - **Budget alerts** count your share of shared accounts, like the budgets page.
+- **Payments**: "Uncategorized" leaves out transfers between your own accounts, like the count on the
+  dashboard.
 - **Forecast**: a planned payment stops counting once its date has passed and the data of its account
   reaches that date. It stays listed as past until you delete it.
 

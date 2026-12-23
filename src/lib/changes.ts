@@ -31,6 +31,7 @@ export const ACTION_LABELS: Record<string, string> = {
   "transaction.create": "Added a payment",
   "transaction.update": "Edited a payment",
   "transaction.delete": "Deleted a payment",
+  "transaction.categorize": "Set the category of several payments",
   "category.create": "Created a category",
   "category.update": "Edited a category",
   "category.delete": "Deleted a category",
@@ -93,6 +94,18 @@ export const ACTION_LABELS: Record<string, string> = {
   "pillar3a_contribution.update": "Edited a 3a contribution",
   "pillar3a_contribution.delete": "Deleted a 3a contribution",
   "pillar3a_year.update": "Changed a 3a year setting",
+  "notification_setting.update": "Changed notification settings",
+  "notification_channel.create": "Set up a notification channel",
+  "notification_channel.update": "Changed a notification channel",
+  "notification_channel.delete": "Removed a notification channel",
+  "transfer.create": "Linked two payments as a transfer",
+  "transfer.delete": "Unlinked a transfer",
+  "csv_profile.create": "Saved a CSV column mapping",
+  "csv_profile.update": "Changed a CSV column mapping",
+  "csv_profile.delete": "Removed a CSV column mapping",
+  "integration.create": "Connected an integration",
+  "integration.update": "Changed an integration",
+  "integration.delete": "Disconnected an integration",
 };
 
 /** Falls back to the raw action so a new one is readable (and the test fails) rather than blank. */
@@ -138,6 +151,17 @@ export const ENTITY_LABELS: Record<string, { one: string; many: string }> = {
     many: "3a contributions",
   },
   pillar3a_year: { one: "3a year setting", many: "3a year settings" },
+  notification_setting: {
+    one: "Notification setting",
+    many: "Notification settings",
+  },
+  notification_channel: {
+    one: "Notification channel",
+    many: "Notification channels",
+  },
+  transfer: { one: "Transfer", many: "Transfers" },
+  csv_profile: { one: "CSV column mapping", many: "CSV column mappings" },
+  integration: { one: "Integration", many: "Integrations" },
 };
 
 export function entityLabel(type: string): string {
@@ -183,6 +207,16 @@ export function humanize(key: string): string {
 }
 
 export const FIELD_LABELS: Record<string, string> = {
+  billDueEnabled: "Bill due soon",
+  billDueDays: "Days before the due date",
+  billOverdueEnabled: "Bill overdue",
+  budgetEnabled: "Budget reached",
+  budgetPercent: "Budget share in percent",
+  staleImportEnabled: "No recent import",
+  staleImportDays: "Days without an import",
+  lowBalanceEnabled: "Account runs low",
+  pillar3aEnabled: "Pillar 3a reminder",
+  sendsMessages: "Send messages",
   kind: "Kind",
   creditorName: "From",
   creditorIban: "IBAN to pay to",
@@ -292,6 +326,21 @@ export const FIELD_LABELS: Record<string, string> = {
   gapYears: "Gap years",
   deduction: "Deduction",
   earnedIncome: "Earned income",
+  outTransactionId: "Money out",
+  inTransactionId: "Money in",
+  fromAccountId: "From account",
+  toAccountId: "To account",
+  method: "How",
+  logoVersion: "Logo",
+  profile: "Columns",
+  syncEnabled: "Sync",
+  allowInsecureTls: "Accept an untrusted certificate",
+  billSource: "Bill source",
+  fieldMapping: "Custom field mapping",
+  addressChanged: "Address changed",
+  tokenChanged: "Access token changed",
+  webhookSecretRotated: "New webhook secret",
+  documentsReset: "Document links reset",
 };
 
 export function fieldLabel(key: string): string {
@@ -346,6 +395,7 @@ const ENUM_FIELDS: ReadonlySet<string> = new Set([
   "side",
   "closeReason",
   "deduction",
+  "method",
 ]);
 
 /** Stored values that stay unclear when only capitalised. */
@@ -361,6 +411,11 @@ const VALUE_LABELS: Record<string, Record<string, string>> = {
   side: TRADE_SIDE_LABELS,
   closeReason: PORTFOLIO_CLOSE_REASON_LABELS,
   deduction: PILLAR_3A_DEDUCTION_LABELS,
+  method: {
+    paired: "Automatically",
+    mirrored: "Copied payment",
+    manual: "By hand",
+  },
   type: ACCOUNT_TYPE_LABELS,
   deductionType: DEDUCTION_LABELS,
   source: { manual: "By hand", mirror: "Copied from a transfer" },
@@ -435,6 +490,8 @@ function reference(
       return refs.categories[id] ?? "Deleted category";
     case "accountId":
     case "expectedAccountId":
+    case "fromAccountId":
+    case "toAccountId":
       return refs.accounts[id]?.name ?? "Deleted account";
     case "institutionId":
       return refs.institutions[id] ?? "Deleted bank or provider";
@@ -446,7 +503,9 @@ function reference(
       const bill = refs.bills[id];
       return bill ? (bill.name ?? "Unnamed bill") : "Deleted bill";
     }
-    case "transactionId": {
+    case "transactionId":
+    case "outTransactionId":
+    case "inTransactionId": {
       const tx = refs.transactions[id];
       if (!tx) return "Deleted payment";
       const booked = date(tx.bookingDate);
@@ -515,6 +574,15 @@ export function formatChangeValue(
   currency: string | null,
 ): string {
   if (value === null || value === undefined || value === "") return EMPTY;
+  // Stored settings that say nothing when written out.
+  if (field === "logoVersion") return "Image";
+  if (field === "profile") return "Column settings";
+  if (field === "fieldMapping") return "Custom fields";
+  if (field === "billSource") {
+    const source = value as { kind?: unknown; label?: unknown };
+    const kind = source.kind === "tag" ? "Tag" : "Saved view";
+    return clip(`${kind} ${String(source.label ?? "")}`.trim());
+  }
   if (isTruncated(value)) {
     return `${value.count} ${value.count === 1 ? "item" : "items"}`;
   }
@@ -638,7 +706,7 @@ export function diffRows(entry: DiffEntry, ctx: FormatContext): DiffRow[] {
 /** What a revert of this entry does, for the confirmation text. */
 export function revertEffect(action: string, entityLabelText: string): string {
   const what = entityLabelText.toLowerCase();
-  if (action === "category_rule.apply") {
+  if (action === "category_rule.apply" || action === "transaction.categorize") {
     return "The payments this filed will go back to how they were.";
   }
   if (action === "pillar3a_contribution.annotate") {

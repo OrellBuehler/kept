@@ -1,5 +1,9 @@
 import { and, eq, lte, max } from "drizzle-orm";
-import type { AccountType, WithdrawalPeriod } from "$lib/ledger-types";
+import {
+  isSpendingAccount,
+  type AccountType,
+  type WithdrawalPeriod,
+} from "$lib/ledger-types";
 import { minor, type Minor } from "$lib/money";
 import { balanceSnapshots, getDB } from "$lib/server/db";
 import { latestHoldingsActivity } from "$lib/server/investments/load";
@@ -159,7 +163,8 @@ export async function accountBalances(
       lastCheckedAt: a.lastCheckedAt,
       lastSnapshotDate,
       lastPortfolioValueDate,
-      stale,
+      // A house or a mortgage has no statement to be late with.
+      stale: stale && isSpendingAccount(a.type),
       noData:
         a.lastImportAt === null &&
         lastSnapshotDate === null &&

@@ -123,6 +123,8 @@ internal fun SnapshotFormSheet(
     busy: Boolean,
     errors: Map<String, String>,
     onDismiss: () -> Unit,
+    /** A mortgage or loan: a balance is typed as what is owed. */
+    debt: Boolean = false,
     onSubmit: (SnapshotDraft) -> Unit,
 ) {
     val today = serverToday(LocalSession.current?.today)
@@ -137,7 +139,7 @@ internal fun SnapshotFormSheet(
         submitEnabled = draft.amount.isNotBlank(),
     ) {
         Text(
-            stringResource(R.string.accounts_snapshot_text),
+            stringResource(if (debt) R.string.accounts_snapshot_owed_text else R.string.accounts_snapshot_text),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -148,11 +150,11 @@ internal fun SnapshotFormSheet(
             error = errors["date"],
         )
         AmountField(
-            label = stringResource(R.string.accounts_balance),
+            label = stringResource(if (debt) R.string.accounts_field_owed else R.string.accounts_balance),
             value = draft.amount,
             onValueChange = { draft = draft.copy(amount = it) },
             error = errors["amount"],
-            hint = stringResource(R.string.accounts_snapshot_amount_hint),
+            hint = if (debt) null else stringResource(R.string.accounts_snapshot_amount_hint),
             currency = currency,
         )
         FormTextField(

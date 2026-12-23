@@ -10,6 +10,8 @@ final class ReportsModel {
     var generating: String?
     var message: String?
     var preview: URL?
+    /// A finished export for the share sheet.
+    var exported: ExportedFile?
 
     func generate(_ kind: String, query: [String: String] = [:]) async {
         if generating != nil { return }
@@ -29,6 +31,22 @@ final class ReportsModel {
             message = "The report could not be saved on this device."
         }
     }
+
+    /// The year-end folder, a ZIP too large to hold in memory or to preview.
+    func exportYearEnd(_ year: Int) async {
+        if generating != nil { return }
+        generating = "year-end"
+        defer { generating = nil }
+        do {
+            exported = try await Exports.download("reports/year-end", query: ["year": String(year)])
+        } catch let error as KeptError {
+            message = error.message
+        } catch is CancellationError {
+            // The screen went away; nothing to show.
+        } catch {
+            message = "The export could not be saved on this device."
+        }
+    }
 }
 
 /// PDF reports to keep or share.
@@ -42,6 +60,9 @@ struct ReportsView: View {
         }
         .messageAlert(Binding(get: { model.message }, set: { model.message = $0 }))
         .quickLookPreview(Binding(get: { model.preview }, set: { model.preview = $0 }))
+        .sheet(item: Binding(get: { model.exported }, set: { model.exported = $0 })) { file in
+            ShareSheet(url: file.url)
+        }
     }
 }
 
@@ -56,6 +77,7 @@ struct ReportsOptions: View {
     @State private var from: String
     @State private var to: String
     @State private var taxYear: Int
+    @State private var folderYear: Int
 
     init(page: ReportsPage, model: ReportsModel) {
         self.page = page
@@ -67,6 +89,8 @@ struct ReportsOptions: View {
         _to = State(initialValue: range.to)
         let years = ReportsLogic.taxYears(today: page.today)
         _taxYear = State(initialValue: years.count > 1 ? years[1] : years[0])
+        // Last year: the one a tax return is usually made for.
+        _folderYear = State(initialValue: ReportsLogic.folderYears(today: page.today)[1])
     }
 
     var body: some View {
@@ -76,6 +100,7 @@ struct ReportsOptions: View {
             netWorthSection
             taxSection
             taxDeductionsSection
+            yearEndSection
         }
     }
 
@@ -217,6 +242,26 @@ struct ReportsOptions: View {
             Text("Tax report")
         } footer: {
             Text("The tax report of the selected year.")
+        }
+    }
+
+    private var yearEndSection: some View {
+        Section {
+            Picker("Year", selection: $folderYear) {
+                ForEach(ReportsLogic.folderYears(today: page.today), id: \.self) { year in
+                    Text(String(year)).tag(year)
+                }
+            }
+            Button {
+                Task { await model.exportYearEnd(folderYear) }
+            } label: {
+                downloadLabel("year-end", "Download ZIP")
+            }
+            .disabled(busy)
+        } header: {
+            Text("Year-end folder")
+        } footer: {
+            Text("Everything for one year's tax return.")
         }
     }
 

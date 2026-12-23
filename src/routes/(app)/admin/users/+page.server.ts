@@ -7,8 +7,13 @@ import {
 } from "$lib/server/auth/admin-audit";
 import { requireAdmin } from "$lib/server/auth/guards";
 import {
+  assertCanResetPassword,
+  resetPassword,
+} from "$lib/server/auth/password-reset";
+import {
   createUserSchema,
   deleteUserSchema,
+  resetPasswordSchema,
   resetTwoFactorSchema,
 } from "$lib/server/auth/schemas";
 import { AuthError } from "$lib/server/auth/types";
@@ -118,6 +123,48 @@ export const actions: Actions = {
       throw err;
     }
     return { deleted: true as const };
+  },
+
+  resetPassword: async ({ locals, request }) => {
+    const admin = requireAdmin(locals);
+    const parsed = parseForm(resetPasswordSchema, await request.formData());
+    if (!parsed.ok) return fail(400, { errors: parsed.errors });
+
+    // Cheap preconditions before the confirmation spends a TOTP step or recovery
+    // code; resetPassword re-checks them.
+    try {
+      await assertCanResetPassword(admin.id, parsed.data.userId);
+    } catch (err) {
+      if (err instanceof AuthError) {
+        return fail(400, { errors: { form: [err.message] } });
+      }
+      throw err;
+    }
+
+    const refused = await adminConfirmationFailure(admin, locals.session?.id, {
+      password: parsed.data.adminPassword,
+      code: parsed.data.adminCode,
+    });
+    if (refused) return refused;
+
+    try {
+      const reset = await resetPassword(
+        admin,
+        parsed.data.userId,
+        (tx, target) =>
+          recordAdminActionInTx(tx, admin, "user_reset_password", { target }),
+      );
+      return {
+        passwordReset: true as const,
+        username: reset.username,
+        temporaryPassword: reset.password,
+      };
+    } catch (err) {
+      if (err instanceof AuthError) {
+        return fail(400, { errors: { form: [err.message] } });
+      }
+      throw err;
+    }
   },
 
   resetTwoFactor: async ({ locals, request }) => {
