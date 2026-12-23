@@ -11,6 +11,9 @@ import { createTestUser, type TestUser } from "$lib/testing/auth";
 import { billInput } from "$lib/testing/bills";
 import { useTestDB } from "$lib/testing/db";
 import { createTestEvent, outcome } from "$lib/testing/event";
+import { seedSecurity, seedTrade } from "$lib/testing/investments";
+import { seedAccount } from "$lib/testing/ledger";
+import { listTrades } from "$lib/server/investments";
 import { actions, load } from "./+page.server";
 import type { PageData } from "./$types";
 
@@ -343,5 +346,26 @@ describe("settings/changes bulk revert", () => {
     const r = await act("revertAll", other, { tokenId: "c1" });
     expect(r.type).toBe("fail");
     expect((await getBill(owner.id, bill.id)).id).toBe(bill.id);
+  });
+});
+
+describe("settings/changes: investments", () => {
+  it("names the security of a trade and undoes it", async () => {
+    const u = await createTestUser();
+    const account = await seedAccount(u.id, { type: "investment" });
+    const security = await asWeb(u, () => seedSecurity(u.id));
+    await asWeb(u, () =>
+      seedTrade(u.id, account.id, security.id, { amount: 100_000 }),
+    );
+
+    const data = await loadPage(u, "?type=trade");
+    expect(data.items.map((e) => [e.action, e.blocked])).toEqual([
+      ["trade.create", null],
+    ]);
+    expect(data.refs.securities[security.id]).toBe("Example World ETF");
+
+    const r = await act("revert", u, { entryId: data.items[0]!.id });
+    expect(r).toMatchObject({ type: "return", value: { reverted: 1 } });
+    expect(await listTrades(u.id, account.id)).toEqual([]);
   });
 });

@@ -5,10 +5,10 @@ import { listChanges } from "$lib/server/audit/list";
 import { revertChange } from "$lib/server/audit/revert";
 import { documents, getDB } from "$lib/server/db";
 import { createTestUser } from "$lib/testing/auth";
-import { seedBill } from "$lib/testing/bills";
+import { billInput, seedBill } from "$lib/testing/bills";
 import { useTestDB } from "$lib/testing/db";
 import { useTestStore } from "$lib/testing/store";
-import { attachDocument, deleteBill, getBill } from "./bills";
+import { attachDocument, createBill, deleteBill, getBill } from "./bills";
 import { getDocumentMeta, storeDocument } from "./documents";
 import {
   HELD_DOCUMENT_TTL_MS,
@@ -77,10 +77,72 @@ describe("bill delete and its document", () => {
       const result = await revertChange(u.id, entry.id);
       expect(result.warnings).toEqual([]);
       expect((await getBill(u.id, bill.id)).documentId).toBe(doc.id);
-      expect(await heldUntil(doc.id)).toBeNull();
       expect(await keys()).toHaveLength(1);
     },
   );
+
+  const replaceDocument = async (userId: string, billId: string) => {
+    const other = await storeDocument(
+      userId,
+      pdf("other"),
+      "other.pdf",
+      "text/plain",
+    );
+    await attachDocument(userId, billId, other.id);
+  };
+
+  it.each([
+    ["is deleted", deleteBill],
+    ["gets another file", replaceDocument],
+  ])(
+    "keeps a shared document held for an undo when the other bill %s",
+    async (_, change) => {
+      const u = await createTestUser();
+      const { bill, doc } = await billWithDocument(u.id, "shared");
+      const second = await seedBill(u.id);
+      await attachDocument(u.id, second.id, doc.id);
+      await asConnection(u.id, "mcp", () => deleteBill(u.id, bill.id));
+      const entry = (await listChanges(u.id, { limit: 1 })).items[0]!;
+
+      await change(u.id, second.id);
+
+      expect((await getDocumentMeta(u.id, doc.id)).id).toBe(doc.id);
+      const result = await revertChange(u.id, entry.id);
+      expect(result.warnings).toEqual([]);
+      expect((await getBill(u.id, bill.id)).documentId).toBe(doc.id);
+    },
+  );
+
+  it("keeps a held document when creating another bill with it is undone", async () => {
+    const u = await createTestUser();
+    const { bill, doc } = await billWithDocument(u.id, "create");
+    await asConnection(u.id, "mcp", () => deleteBill(u.id, bill.id));
+    await createBill(u.id, billInput(), { documentId: doc.id });
+    const created = (await listChanges(u.id, { limit: 1 })).items[0]!;
+    expect(created.action).toBe("bill.create");
+
+    await revertChange(u.id, created.id);
+
+    expect((await getDocumentMeta(u.id, doc.id)).id).toBe(doc.id);
+    expect(await keys()).toHaveLength(1);
+  });
+
+  it("keeps a shared document for the second undo when the first restored bill is deleted again", async () => {
+    const u = await createTestUser();
+    const { bill, doc } = await billWithDocument(u.id, "twice");
+    const second = await seedBill(u.id);
+    await attachDocument(u.id, second.id, doc.id);
+    await asConnection(u.id, "mcp", () => deleteBill(u.id, bill.id));
+    const first = (await listChanges(u.id, { limit: 1 })).items[0]!;
+    await asConnection(u.id, "mcp", () => deleteBill(u.id, second.id));
+    const other = (await listChanges(u.id, { limit: 1 })).items[0]!;
+
+    await revertChange(u.id, first.id);
+    await deleteBill(u.id, bill.id);
+
+    expect((await revertChange(u.id, other.id)).warnings).toEqual([]);
+    expect((await getBill(u.id, second.id)).documentId).toBe(doc.id);
+  });
 
   it("says the document is gone when it was deleted before the undo", async () => {
     const u = await createTestUser();
@@ -128,6 +190,19 @@ describe("the sweep of held documents", () => {
     expect(await keys()).toEqual([]);
     expect(await heldUntil(doc.id)).toBeNull();
     expect(await getDocumentMeta(u.id, doc.id).catch(() => null)).toBeNull();
+  });
+
+  it("removes a shared held document once no bill uses it and its time is up", async () => {
+    const u = await createTestUser();
+    const { bill, doc } = await billWithDocument(u.id, "last");
+    const second = await seedBill(u.id);
+    await attachDocument(u.id, second.id, doc.id);
+    await asConnection(u.id, "mcp", () => deleteBill(u.id, bill.id));
+    await deleteBill(u.id, second.id);
+    expect(await keys()).toHaveLength(1);
+
+    expect(await sweepHeldDocuments(Date.now() + 31 * 24 * 3_600_000)).toBe(1);
+    expect(await keys()).toEqual([]);
   });
 
   it("is not triggered by the abandoned-upload sweep, however old the document is", async () => {

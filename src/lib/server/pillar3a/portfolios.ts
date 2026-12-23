@@ -4,6 +4,8 @@ import type { Minor } from "$lib/money";
 import { returnBps } from "$lib/pillar-3a";
 import type { PortfolioCloseReason } from "$lib/pillar-3a-types";
 import { isValidQrr } from "$lib/references";
+import { recordChange, recordUpdate } from "$lib/server/audit/record";
+import { pick, PORTFOLIO_FIELDS } from "$lib/server/audit/snapshots";
 import {
   accounts,
   first,
@@ -57,7 +59,7 @@ const columns = {
 type Reader = Pick<DB, "select">;
 
 /** The account must be the user's own and a pillar 3a account. Runs in the portfolio write transactions. */
-async function assertPillar3aAccount(
+export async function assertPillar3aAccount(
   tx: Reader,
   userId: string,
   accountId: string,
@@ -214,7 +216,7 @@ const referenceTaken = () =>
   );
 
 /** Runs inside the transaction of createPortfolio / updatePortfolio. */
-async function assertReference(
+export async function assertReference(
   tx: Reader,
   userId: string,
   depositIban: string | null,
@@ -246,7 +248,7 @@ function mapReferenceViolation(err: unknown, reference: string | null): never {
   throw err;
 }
 
-function assertDates(openedOn: string | null, closedOn: string | null) {
+export function assertDates(openedOn: string | null, closedOn: string | null) {
   if (openedOn !== null && closedOn !== null && closedOn < openedOn) {
     throw new LedgerError(
       "invalid",
@@ -292,12 +294,20 @@ export async function createPortfolio(
                 .limit(1),
             )
           )?.m ?? -1) + 1;
-        return (await first(
+        const created = (await first(
           tx
             .insert(portfolios)
             .values({ ...input, sortOrder, userId, accountId })
-            .returning({ id: portfolios.id }),
-        ))!.id;
+            .returning(columns),
+        ))!;
+        await recordChange({
+          userId,
+          action: "portfolio.create",
+          entityId: created.id,
+          summary: created.name,
+          after: pick(created, PORTFOLIO_FIELDS),
+        });
+        return created.id;
       },
       { lock: ledgerLock(userId) },
     );
@@ -317,11 +327,7 @@ export async function updatePortfolio(
       async (tx) => {
         const current = await first(
           tx
-            .select({
-              accountId: portfolios.accountId,
-              closedOn: portfolios.closedOn,
-              sortOrder: portfolios.sortOrder,
-            })
+            .select(columns)
             .from(portfolios)
             .where(and(eq(portfolios.userId, userId), eq(portfolios.id, id)))
             .limit(1),
@@ -341,10 +347,23 @@ export async function updatePortfolio(
         );
         assertDates(input.openedOn, current.closedOn);
         const { sortOrder, ...rest } = input;
-        await tx
-          .update(portfolios)
-          .set({ ...rest, sortOrder: sortOrder ?? current.sortOrder })
-          .where(and(eq(portfolios.userId, userId), eq(portfolios.id, id)));
+        const updated = (await first(
+          tx
+            .update(portfolios)
+            .set({ ...rest, sortOrder: sortOrder ?? current.sortOrder })
+            .where(and(eq(portfolios.userId, userId), eq(portfolios.id, id)))
+            .returning(columns),
+        ))!;
+        await recordUpdate(
+          {
+            userId,
+            action: "portfolio.update",
+            entityId: id,
+            summary: updated.name,
+          },
+          pick(current, PORTFOLIO_FIELDS),
+          pick(updated, PORTFOLIO_FIELDS),
+        );
       },
       { lock: ledgerLock(userId) },
     );
@@ -364,17 +383,30 @@ export async function closePortfolio(
     async (tx) => {
       const current = await first(
         tx
-          .select({ openedOn: portfolios.openedOn })
+          .select(columns)
           .from(portfolios)
           .where(and(eq(portfolios.userId, userId), eq(portfolios.id, id)))
           .limit(1),
       );
       if (!current) throw notFound("Portfolio");
       assertDates(current.openedOn, input.closedOn);
-      await tx
-        .update(portfolios)
-        .set({ closedOn: input.closedOn, closeReason: input.closeReason })
-        .where(and(eq(portfolios.userId, userId), eq(portfolios.id, id)));
+      const closed = (await first(
+        tx
+          .update(portfolios)
+          .set({ closedOn: input.closedOn, closeReason: input.closeReason })
+          .where(and(eq(portfolios.userId, userId), eq(portfolios.id, id)))
+          .returning(columns),
+      ))!;
+      await recordUpdate(
+        {
+          userId,
+          action: "portfolio.close",
+          entityId: id,
+          summary: closed.name,
+        },
+        pick(current, PORTFOLIO_FIELDS),
+        pick(closed, PORTFOLIO_FIELDS),
+      );
     },
     { lock: ledgerLock(userId) },
   );
@@ -387,22 +419,76 @@ export async function reopenPortfolio(
 ): Promise<PortfolioView> {
   await transaction(
     async (tx) => {
-      const found = await first(
+      const current = await first(
         tx
-          .select({ id: portfolios.id })
+          .select(columns)
           .from(portfolios)
           .where(and(eq(portfolios.userId, userId), eq(portfolios.id, id)))
           .limit(1),
       );
-      if (!found) throw notFound("Portfolio");
-      await tx
-        .update(portfolios)
-        .set({ closedOn: null, closeReason: null })
-        .where(and(eq(portfolios.userId, userId), eq(portfolios.id, id)));
+      if (!current) throw notFound("Portfolio");
+      const reopened = (await first(
+        tx
+          .update(portfolios)
+          .set({ closedOn: null, closeReason: null })
+          .where(and(eq(portfolios.userId, userId), eq(portfolios.id, id)))
+          .returning(columns),
+      ))!;
+      await recordUpdate(
+        {
+          userId,
+          action: "portfolio.reopen",
+          entityId: id,
+          summary: reopened.name,
+        },
+        pick(current, PORTFOLIO_FIELDS),
+        pick(reopened, PORTFOLIO_FIELDS),
+      );
     },
     { lock: ledgerLock(userId) },
   );
   return await getPortfolio(userId, id);
+}
+
+/** The checks and the delete of `deletePortfolio`; records nothing. */
+export async function deletePortfolioInTx(
+  tx: Pick<DB, "select" | "delete">,
+  userId: string,
+  id: string,
+) {
+  const found = await first(
+    tx
+      .select()
+      .from(portfolios)
+      .where(and(eq(portfolios.userId, userId), eq(portfolios.id, id)))
+      .limit(1),
+  );
+  if (!found) throw notFound("Portfolio");
+  const used =
+    (await first(
+      tx
+        .select({ id: portfolioValues.id })
+        .from(portfolioValues)
+        .where(eq(portfolioValues.portfolioId, id))
+        .limit(1),
+    )) ??
+    (await first(
+      tx
+        .select({ id: pillar3aContributions.id })
+        .from(pillar3aContributions)
+        .where(eq(pillar3aContributions.portfolioId, id))
+        .limit(1),
+    ));
+  if (used) {
+    throw new LedgerError(
+      "conflict",
+      "This portfolio has values or contributions. Close it instead of deleting it.",
+    );
+  }
+  await tx
+    .delete(portfolios)
+    .where(and(eq(portfolios.userId, userId), eq(portfolios.id, id)));
+  return found;
 }
 
 /** Only possible while the portfolio has no values and no contributions; closing is the normal end. */
@@ -412,38 +498,17 @@ export async function deletePortfolio(
 ): Promise<void> {
   await transaction(
     async (tx) => {
-      const found = await first(
-        tx
-          .select({ id: portfolios.id })
-          .from(portfolios)
-          .where(and(eq(portfolios.userId, userId), eq(portfolios.id, id)))
-          .limit(1),
-      );
-      if (!found) throw notFound("Portfolio");
-      const used =
-        (await first(
-          tx
-            .select({ id: portfolioValues.id })
-            .from(portfolioValues)
-            .where(eq(portfolioValues.portfolioId, id))
-            .limit(1),
-        )) ??
-        (await first(
-          tx
-            .select({ id: pillar3aContributions.id })
-            .from(pillar3aContributions)
-            .where(eq(pillar3aContributions.portfolioId, id))
-            .limit(1),
-        ));
-      if (used) {
-        throw new LedgerError(
-          "conflict",
-          "This portfolio has values or contributions. Close it instead of deleting it.",
-        );
-      }
-      await tx
-        .delete(portfolios)
-        .where(and(eq(portfolios.userId, userId), eq(portfolios.id, id)));
+      const deleted = await deletePortfolioInTx(tx, userId, id);
+      await recordChange({
+        userId,
+        action: "portfolio.delete",
+        entityId: id,
+        summary: deleted.name,
+        before: {
+          ...pick(deleted, PORTFOLIO_FIELDS),
+          createdAt: deleted.createdAt.getTime(),
+        },
+      });
     },
     { lock: ledgerLock(userId) },
   );

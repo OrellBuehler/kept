@@ -4,7 +4,17 @@
  * `changes.test.ts` fails when an action has no label.
  */
 import { ACCOUNT_TYPE_LABELS } from "$lib/account-types";
+import {
+  SECURITY_KIND_LABELS,
+  TRADE_SIDE_LABELS,
+} from "$lib/investment-labels";
 import { formatShare, type Minor } from "$lib/money";
+import { PILLAR_3A_CURRENCY } from "$lib/pillar-3a";
+import {
+  PILLAR_3A_DEDUCTION_LABELS,
+  PORTFOLIO_CLOSE_REASON_LABELS,
+} from "$lib/pillar-3a-types";
+import type { Fixed8 } from "$lib/quantity";
 import { DEDUCTION_LABELS } from "$lib/tax-deductions";
 
 export const ACTION_LABELS: Record<string, string> = {
@@ -51,6 +61,7 @@ export const ACTION_LABELS: Record<string, string> = {
   "tax_year.update": "Edited a tax year",
   "tax_year.delete": "Deleted a tax year",
   "tax_credit.create": "Added a tax office credit",
+  "tax_credit.update": "Edited a tax office credit",
   "tax_credit.delete": "Deleted a tax office credit",
   "deduction_mapping.update": "Changed a tax deduction mapping",
   "preference.update": "Changed preferences",
@@ -59,6 +70,29 @@ export const ACTION_LABELS: Record<string, string> = {
   "external_link.create": "Added a link",
   "external_link.update": "Edited a link",
   "external_link.delete": "Removed a link",
+  "security.create": "Added a security",
+  "security.update": "Edited a security",
+  "security.delete": "Deleted a security",
+  "trade.create": "Added a trade",
+  "trade.update": "Edited a trade",
+  "trade.delete": "Deleted a trade",
+  "security_price.create": "Entered a price",
+  "security_price.update": "Changed a price",
+  "security_price.delete": "Deleted a price",
+  "market_data_setting.update": "Changed the market data setting",
+  "portfolio.create": "Added a portfolio",
+  "portfolio.update": "Edited a portfolio",
+  "portfolio.close": "Closed a portfolio",
+  "portfolio.reopen": "Reopened a portfolio",
+  "portfolio.delete": "Deleted a portfolio",
+  "portfolio_value.create": "Entered a portfolio value",
+  "portfolio_value.update": "Changed a portfolio value",
+  "portfolio_value.delete": "Deleted a portfolio value",
+  "pillar3a_contribution.create": "Added a 3a contribution",
+  "pillar3a_contribution.annotate": "Set the details of a 3a payment",
+  "pillar3a_contribution.update": "Edited a 3a contribution",
+  "pillar3a_contribution.delete": "Deleted a 3a contribution",
+  "pillar3a_year.update": "Changed a 3a year setting",
 };
 
 /** Falls back to the raw action so a new one is readable (and the test fails) rather than blank. */
@@ -90,6 +124,20 @@ export const ENTITY_LABELS: Record<string, { one: string; many: string }> = {
   preference: { one: "Preferences", many: "Preferences" },
   import: { one: "Import", many: "Imports" },
   external_link: { one: "Link", many: "Links" },
+  security: { one: "Security", many: "Securities" },
+  trade: { one: "Trade", many: "Trades" },
+  security_price: { one: "Price", many: "Prices" },
+  market_data_setting: {
+    one: "Market data setting",
+    many: "Market data settings",
+  },
+  portfolio: { one: "Portfolio", many: "Portfolios" },
+  portfolio_value: { one: "Portfolio value", many: "Portfolio values" },
+  pillar3a_contribution: {
+    one: "3a contribution",
+    many: "3a contributions",
+  },
+  pillar3a_year: { one: "3a year setting", many: "3a year settings" },
 };
 
 export function entityLabel(type: string): string {
@@ -220,6 +268,30 @@ export const FIELD_LABELS: Record<string, string> = {
   deductionMappings: "Tax deduction mappings",
   categorized: "Payments categorized",
   tooLarge: "Too large to restore",
+  securityId: "Security",
+  securityCurrency: "Price currency",
+  side: "Side",
+  quantity: "Quantity",
+  splitNew: "New shares",
+  splitOld: "Old shares",
+  price: "Price",
+  prices: "Prices entered by hand",
+  fees: "Fees",
+  isin: "ISIN",
+  symbol: "Symbol",
+  enabled: "Market data",
+  portfolioId: "Portfolio",
+  number: "Number",
+  strategy: "Strategy",
+  depositReference: "Payment reference",
+  openedOn: "Opened on",
+  closedOn: "Closed on",
+  closeReason: "Reason for closing",
+  gain: "Gain",
+  gainBps: "Return",
+  gapYears: "Gap years",
+  deduction: "Deduction",
+  earnedIncome: "Earned income",
 };
 
 export function fieldLabel(key: string): string {
@@ -229,6 +301,13 @@ export function fieldLabel(key: string): string {
 /** Bookkeeping that means nothing to the person reading the log. */
 const INTERNAL_FIELDS: ReadonlySet<string> = new Set(["seq", "byCategory"]);
 
+/** Kept on both sides of an edit, changed or not, for reading its other values. */
+const CONTEXT_FIELDS: ReadonlySet<string> = new Set([
+  "accountId",
+  "currency",
+  "securityCurrency",
+]);
+
 /** Fields holding minor units; the currency comes from the same record. */
 export const MONEY_FIELDS: ReadonlySet<string> = new Set([
   "amount",
@@ -236,7 +315,13 @@ export const MONEY_FIELDS: ReadonlySet<string> = new Set([
   "freeWithdrawal",
   "threshold",
   "assessedTotal",
+  "fees",
+  "gain",
+  "earnedIncome",
 ]);
+
+/** Fields holding numbers scaled by 1e8 (see quantity.ts). */
+const FIXED_FIELDS: ReadonlySet<string> = new Set(["quantity", "price"]);
 
 const IBAN_FIELDS: ReadonlySet<string> = new Set([
   "iban",
@@ -258,6 +343,9 @@ const ENUM_FIELDS: ReadonlySet<string> = new Set([
   "linkedType",
   "deductionType",
   "freeWithdrawalPeriod",
+  "side",
+  "closeReason",
+  "deduction",
 ]);
 
 /** Stored values that stay unclear when only capitalised. */
@@ -269,7 +357,10 @@ const VALUE_LABELS: Record<string, Record<string, string>> = {
     NON: "None",
   },
   amountSign: { income: "Money in", expense: "Money out" },
-  kind: { expense: "Spending" },
+  kind: { expense: "Spending", buy_in: "Buy-in", ...SECURITY_KIND_LABELS },
+  side: TRADE_SIDE_LABELS,
+  closeReason: PORTFOLIO_CLOSE_REASON_LABELS,
+  deduction: PILLAR_3A_DEDUCTION_LABELS,
   type: ACCOUNT_TYPE_LABELS,
   deductionType: DEDUCTION_LABELS,
   source: { manual: "By hand", mirror: "Copied from a transfer" },
@@ -297,10 +388,13 @@ export interface ChangeReferencesLike {
     string,
     { name: string | null; bookingDate: string; currency: string }
   >;
+  securities: Record<string, string>;
+  portfolios: Record<string, string>;
 }
 
 export interface Formatters {
   amount(value: Minor, currency: string): string;
+  quantity(value: Fixed8): string;
   date(iso: string): string;
   dateTime(ms: number): string;
   /** The display form of an IBAN, or null when the user hides them. */
@@ -344,6 +438,10 @@ function reference(
       return refs.accounts[id]?.name ?? "Deleted account";
     case "institutionId":
       return refs.institutions[id] ?? "Deleted bank or provider";
+    case "securityId":
+      return refs.securities[id] ?? "Deleted security";
+    case "portfolioId":
+      return refs.portfolios[id] ?? "Deleted portfolio";
     case "billId": {
       const bill = refs.bills[id];
       return bill ? (bill.name ?? "Unnamed bill") : "Deleted bill";
@@ -358,6 +456,12 @@ function reference(
       return null;
   }
 }
+
+const PILLAR_3A_ENTITIES: ReadonlySet<string> = new Set([
+  "portfolio_value",
+  "pillar3a_contribution",
+  "pillar3a_year",
+]);
 
 /**
  * The currency an amount in `snapshot` is in: its own `currency`, else the
@@ -395,6 +499,7 @@ export function currencyOf(
   if (entity.type === "transaction") {
     return refs.transactions[entity.id]?.currency ?? null;
   }
+  if (PILLAR_3A_ENTITIES.has(entity.type)) return PILLAR_3A_CURRENCY;
   return null;
 }
 
@@ -420,7 +525,10 @@ export function formatChangeValue(
         ? ctx.amount(value as Minor, currency)
         : `${value} (minor units)`;
     }
-    if (field === "shareBps") return formatShare(value);
+    if (field === "shareBps" || field === "gainBps") return formatShare(value);
+    if (FIXED_FIELDS.has(field) && Number.isSafeInteger(value)) {
+      return ctx.quantity(value as Fixed8);
+    }
     if (field.endsWith("At") && Number.isFinite(value)) {
       return ctx.dateTime(value);
     }
@@ -461,6 +569,8 @@ export function formatSummary(
 ): string {
   const payment = /^Payment of (\d{4}-\d{2}-\d{2})$/.exec(summary);
   if (payment) return `Payment of ${date(payment[1]!)}`;
+  const dated = /^(.*), (\d{4}-\d{2}-\d{2})$/s.exec(summary);
+  if (dated) return `${dated[1]}, ${date(dated[2]!)}`;
   const filed = /^Categorized (\d+) transactions?$/.exec(summary);
   if (filed) {
     const n = Number(filed[1]);
@@ -498,13 +608,19 @@ export function diffRows(entry: DiffEntry, ctx: FormatContext): DiffRow[] {
     { type: entry.entityType, id: entry.entityId },
     ctx.refs,
   );
+  const whole = entry.before === null || entry.after === null;
   const keys = [
     ...new Set([
       ...Object.keys(entry.after ?? {}),
       ...Object.keys(entry.before ?? {}),
     ]),
-  ].filter((field) => !INTERNAL_FIELDS.has(field));
-  const whole = entry.before === null || entry.after === null;
+  ].filter(
+    (field) =>
+      !INTERNAL_FIELDS.has(field) &&
+      (whole ||
+        !CONTEXT_FIELDS.has(field) ||
+        entry.before![field] !== entry.after![field]),
+  );
   const rows = keys.map((field) => ({
     field,
     label: fieldLabel(field),
@@ -524,6 +640,9 @@ export function revertEffect(action: string, entityLabelText: string): string {
   const what = entityLabelText.toLowerCase();
   if (action === "category_rule.apply") {
     return "The payments this filed will go back to how they were.";
+  }
+  if (action === "pillar3a_contribution.annotate") {
+    return "The details set on this payment will be removed. The payment stays.";
   }
   if (action.endsWith(".create") || action === "allocation.auto_match") {
     return `The ${what} that was created will be deleted again.`;

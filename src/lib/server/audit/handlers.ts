@@ -1,10 +1,6 @@
 /**
- * How each kind of change is undone. A handler runs inside the revert
- * transaction (which holds `lock`), checks that the data still looks the way
- * the entry left it, performs the inverse change with plain queries (it never
- * writes the change log itself) and returns the entry the revert should write.
+ * How each kind of change is undone; see `handler.ts` for what a handler does.
  */
-import { isDeepStrictEqual } from "node:util";
 import { and, asc, count, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { AllocationOrigin } from "$lib/bill-types";
 import type { CategoryKind } from "$lib/category-types";
@@ -22,7 +18,6 @@ import {
   matchDismissals,
   transactions,
   afterCommit,
-  type DB,
 } from "$lib/server/db";
 import {
   allocateRow,
@@ -56,93 +51,25 @@ import {
   transactionSummary,
 } from "./snapshots";
 import {
-  opOf,
-  RevertError,
-  type ChangeAction,
-  type ChangeEntry,
-  type Snapshot,
-} from "./types";
-
-export type Tx = Pick<DB, "select" | "insert" | "update" | "delete">;
-
-/** The change a revert makes, as the entry it writes. */
-export interface Inverse {
-  action: ChangeAction;
-  entityId: string;
-  summary: string | null;
-  before?: Snapshot | null;
-  after?: Snapshot | null;
-  /** Work that must follow the commit (file removal); a failure is logged, never fails the revert. */
-  postCommit?: () => Promise<void>;
-}
-
-export interface RevertContext {
-  tx: Tx;
-  userId: string;
-  entry: ChangeEntry;
-  /** What could not be restored along with the entry. */
-  warnings: string[];
-}
-
-export interface RevertHandler {
-  /** The one lock key the revert transaction takes. */
-  lock(userId: string, entry: ChangeEntry): string;
-  /** Why this entry can never be reverted, judged from the entry alone. */
-  blocker(entry: ChangeEntry): string | null;
-  revert(ctx: RevertContext): Promise<Inverse>;
-}
-
-const conflict = (message: string) => new RevertError("conflict", message);
-
-function snapshotOf(value: Snapshot | null, what: string): Snapshot {
-  if (value === null) {
-    throw new RevertError(
-      "not_revertible",
-      `This entry has no saved ${what}, so it cannot be undone.`,
-    );
-  }
-  return value;
-}
-
-/** Refuses when any of `expected`'s fields differs from `current`. Names the fields, never their values. */
-function assertUnchanged(
-  current: Snapshot,
-  expected: Snapshot,
-  what: string,
-): void {
-  const changed = Object.keys(expected).filter(
-    (k) => !isDeepStrictEqual(current[k] ?? null, expected[k] ?? null),
-  );
-  if (changed.length > 0) {
-    throw conflict(
-      `${what} was changed after this entry (${changed.join(", ")}). Not undone, so that later changes are not lost.`,
-    );
-  }
-}
-
-function without(snapshot: Snapshot, ...keys: string[]): Snapshot {
-  const copy: Snapshot = { ...snapshot };
-  for (const k of keys) delete copy[k];
-  return copy;
-}
+  asConflict,
+  assertUnchanged,
+  conflict,
+  snapshotOf,
+  without,
+  type Inverse,
+  type RevertContext,
+  type RevertHandler,
+  type Tx,
+} from "./handler";
+import { investmentHandlers } from "./handlers-investments";
+import { pillar3aHandlers } from "./handlers-pillar3a";
+import { opOf, RevertError, type ChangeEntry, type Snapshot } from "./types";
 
 const str = (v: unknown) => v as string;
 const strOrNull = (v: unknown) => (v ?? null) as string | null;
 
 function plural(n: number, one: string, many = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`;
-}
-
-/** Runs a LedgerError of a shared validation as a refused revert. */
-async function asConflict<T>(fn: () => Promise<T>): Promise<T> {
-  try {
-    return await fn();
-  } catch (err) {
-    if (err instanceof LedgerError && !(err instanceof RevertError)) {
-      throw conflict(err.message);
-    }
-    throw err;
-  }
 }
 
 // --- bills ---------------------------------------------------------------
@@ -415,15 +342,6 @@ async function revertBillDelete({
     createdAt: new Date(saved.createdAt as number),
   });
   const restored = await getBillInTx(tx, userId, id);
-  if (typeof fields.documentId === "string") {
-    // The document was held for this undo: attached again, it stays.
-    await tx
-      .update(documents)
-      .set({ heldUntil: null })
-      .where(
-        and(eq(documents.userId, userId), eq(documents.id, fields.documentId)),
-      );
-  }
   let lost = 0;
   for (const a of saved.allocations ?? []) {
     try {
@@ -1192,4 +1110,6 @@ export const HANDLERS: Readonly<Record<string, RevertHandler>> = {
   transaction: transactionHandler,
   category: categoryHandler,
   category_rule: ruleHandler,
+  ...investmentHandlers,
+  ...pillar3aHandlers,
 };

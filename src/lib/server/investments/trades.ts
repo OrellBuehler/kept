@@ -3,6 +3,13 @@ import { and, desc, eq, inArray } from "drizzle-orm";
 import type { TradeSide } from "$lib/investment-types";
 import type { Minor } from "$lib/money";
 import type { Fixed8 } from "$lib/quantity";
+import { recordChange, recordUpdate } from "$lib/server/audit/record";
+import {
+  datedSummary,
+  deletedTradeSnapshot,
+  pick,
+  TRADE_FIELDS,
+} from "$lib/server/audit/snapshots";
 import {
   type DB,
   accounts,
@@ -84,21 +91,43 @@ async function assertSecurityInTx(tx: Tx, userId: string, securityId: string) {
   if (!found) throw notFound("Security");
 }
 
+/** A stored trade and what the change log needs to know about it. */
+export interface TradeRecord {
+  row: typeof trades.$inferSelect;
+  securityName: string;
+  securityCurrency: string;
+  accountCurrency: string;
+}
+
+export async function findTradeInTx(
+  tx: Tx,
+  userId: string,
+  id: string,
+): Promise<TradeRecord | undefined> {
+  return await first(
+    tx
+      .select({
+        row: trades,
+        securityName: securities.name,
+        securityCurrency: securities.currency,
+        accountCurrency: accounts.currency,
+      })
+      .from(trades)
+      .innerJoin(securities, eq(securities.id, trades.securityId))
+      .innerJoin(accounts, eq(accounts.id, trades.accountId))
+      .where(and(eq(trades.userId, userId), eq(trades.id, id)))
+      .limit(1),
+  );
+}
+
 async function getTradeInTx(
   tx: Tx,
   userId: string,
   id: string,
-): Promise<TradeView> {
-  const row = await first(
-    tx
-      .select(columns)
-      .from(trades)
-      .innerJoin(securities, eq(securities.id, trades.securityId))
-      .where(and(eq(trades.userId, userId), eq(trades.id, id)))
-      .limit(1),
-  );
-  if (!row) throw notFound("Trade");
-  return row;
+): Promise<TradeRecord> {
+  const found = await findTradeInTx(tx, userId, id);
+  if (!found) throw notFound("Trade");
+  return found;
 }
 
 /** Newest first. */
@@ -232,34 +261,125 @@ async function discardProviderPrices(
     );
 }
 
+/**
+ * The checks and the write of `createTrade`, under the ledger lock; records
+ * nothing. `kept` restores a deleted trade as it was.
+ */
+export async function createTradeInTx(
+  tx: Tx,
+  userId: string,
+  accountId: string,
+  input: TradeInput,
+  kept: { id?: string; createdAt?: Date; seq?: number } = {},
+): Promise<TradeRecord> {
+  await assertAccountInTx(tx, userId, accountId);
+  await assertSecurityInTx(tx, userId, input.securityId);
+  await assertSequenceInTx(tx, userId, {
+    accountId,
+    securityId: input.securityId,
+    add: input,
+  });
+  const inserted = (await first(
+    tx
+      .insert(trades)
+      .values({ ...input, ...kept, userId, accountId })
+      .returning({ id: trades.id }),
+  ))!;
+  if (input.side === "split") {
+    await discardProviderPrices(tx, userId, [input.securityId]);
+  }
+  return await getTradeInTx(tx, userId, inserted.id);
+}
+
+/** The checks and the write of `updateTrade`; records nothing. */
+export async function updateTradeInTx(
+  tx: Tx,
+  userId: string,
+  id: string,
+  input: TradeInput,
+): Promise<{ before: TradeRecord; after: TradeRecord }> {
+  const before = await getTradeInTx(tx, userId, id);
+  const current = before.row;
+  await assertSecurityInTx(tx, userId, input.securityId);
+  if (input.securityId === current.securityId) {
+    await assertSequenceInTx(tx, userId, {
+      accountId: current.accountId,
+      securityId: current.securityId,
+      excludeId: id,
+      add: input,
+    });
+  } else {
+    await assertSequenceInTx(tx, userId, {
+      accountId: current.accountId,
+      securityId: current.securityId,
+      excludeId: id,
+    });
+    await assertSequenceInTx(tx, userId, {
+      accountId: current.accountId,
+      securityId: input.securityId,
+      add: input,
+    });
+  }
+  await tx
+    .update(trades)
+    .set({ splitNew: null, splitOld: null, ...input })
+    .where(and(eq(trades.userId, userId), eq(trades.id, id)));
+  if (current.side === "split") {
+    await discardProviderPrices(tx, userId, [current.securityId]);
+  }
+  if (input.side === "split") {
+    await discardProviderPrices(tx, userId, [input.securityId]);
+  }
+  return { before, after: await getTradeInTx(tx, userId, id) };
+}
+
+/** The checks and the delete of `deleteTrade`; records nothing. */
+export async function deleteTradeInTx(
+  tx: Tx,
+  userId: string,
+  id: string,
+): Promise<TradeRecord> {
+  const found = await getTradeInTx(tx, userId, id);
+  const current = found.row;
+  await assertSequenceInTx(tx, userId, {
+    accountId: current.accountId,
+    securityId: current.securityId,
+    excludeId: id,
+  });
+  await tx
+    .delete(trades)
+    .where(and(eq(trades.userId, userId), eq(trades.id, id)));
+  if (current.side === "split") {
+    await discardProviderPrices(tx, userId, [current.securityId]);
+  }
+  return found;
+}
+
 export async function createTrade(
   userId: string,
   accountId: string,
   input: TradeInput,
 ): Promise<TradeView> {
-  const row = await transaction(
+  const id = await transaction(
     async (tx) => {
-      await assertAccountInTx(tx, userId, accountId);
-      await assertSecurityInTx(tx, userId, input.securityId);
-      await assertSequenceInTx(tx, userId, {
+      const { row, securityName } = await createTradeInTx(
+        tx,
+        userId,
         accountId,
-        securityId: input.securityId,
-        add: input,
+        input,
+      );
+      await recordChange({
+        userId,
+        action: "trade.create",
+        entityId: row.id,
+        summary: datedSummary(securityName, row.date),
+        after: pick(row, TRADE_FIELDS),
       });
-      const inserted = (await first(
-        tx
-          .insert(trades)
-          .values({ ...input, userId, accountId })
-          .returning({ id: trades.id }),
-      ))!;
-      if (input.side === "split") {
-        await discardProviderPrices(tx, userId, [input.securityId]);
-      }
-      return inserted;
+      return row.id;
     },
     { lock: ledgerLock(userId) },
   );
-  return await getTrade(userId, row.id);
+  return await getTrade(userId, id);
 }
 
 export async function updateTrade(
@@ -269,37 +389,28 @@ export async function updateTrade(
 ): Promise<TradeView> {
   await transaction(
     async (tx) => {
-      const current = await getTradeInTx(tx, userId, id);
-      await assertSecurityInTx(tx, userId, input.securityId);
-      if (input.securityId === current.securityId) {
-        await assertSequenceInTx(tx, userId, {
-          accountId: current.accountId,
-          securityId: current.securityId,
-          excludeId: id,
-          add: input,
-        });
-      } else {
-        await assertSequenceInTx(tx, userId, {
-          accountId: current.accountId,
-          securityId: current.securityId,
-          excludeId: id,
-        });
-        await assertSequenceInTx(tx, userId, {
-          accountId: current.accountId,
-          securityId: input.securityId,
-          add: input,
-        });
-      }
-      await tx
-        .update(trades)
-        .set({ splitNew: null, splitOld: null, ...input })
-        .where(and(eq(trades.userId, userId), eq(trades.id, id)));
-      if (current.side === "split") {
-        await discardProviderPrices(tx, userId, [current.securityId]);
-      }
-      if (input.side === "split") {
-        await discardProviderPrices(tx, userId, [input.securityId]);
-      }
+      const { before, after } = await updateTradeInTx(tx, userId, id, input);
+      await recordUpdate(
+        {
+          userId,
+          action: "trade.update",
+          entityId: id,
+          summary: datedSummary(after.securityName, after.row.date),
+        },
+        {
+          ...pick(before.row, TRADE_FIELDS),
+          securityCurrency: before.securityCurrency,
+        },
+        {
+          ...pick(after.row, TRADE_FIELDS),
+          securityCurrency: after.securityCurrency,
+        },
+        // The account names the currency of the amounts. A trade moved back to
+        // its security needs the one the price was read in.
+        before.row.securityId === after.row.securityId
+          ? ["accountId"]
+          : ["accountId", "securityCurrency"],
+      );
     },
     { lock: ledgerLock(userId) },
   );
@@ -309,18 +420,14 @@ export async function updateTrade(
 export async function deleteTrade(userId: string, id: string): Promise<void> {
   await transaction(
     async (tx) => {
-      const current = await getTradeInTx(tx, userId, id);
-      await assertSequenceInTx(tx, userId, {
-        accountId: current.accountId,
-        securityId: current.securityId,
-        excludeId: id,
+      const deleted = await deleteTradeInTx(tx, userId, id);
+      await recordChange({
+        userId,
+        action: "trade.delete",
+        entityId: id,
+        summary: datedSummary(deleted.securityName, deleted.row.date),
+        before: deletedTradeSnapshot(deleted),
       });
-      await tx
-        .delete(trades)
-        .where(and(eq(trades.userId, userId), eq(trades.id, id)));
-      if (current.side === "split") {
-        await discardProviderPrices(tx, userId, [current.securityId]);
-      }
     },
     { lock: ledgerLock(userId) },
   );

@@ -8,7 +8,6 @@ import {
   lt,
   notExists,
   sql,
-  type SQL,
 } from "drizzle-orm";
 import { z } from "zod";
 import type { BillKind, BillReferenceType } from "$lib/bill-types";
@@ -370,12 +369,12 @@ export async function updateBill(
 /**
  * Deletes an uploaded document that no bill references any more. The reference
  * check is part of the delete statement, so a bill attached in the meantime
- * keeps its document.
+ * keeps its document. A held document stays for the sweep in `held-documents.ts`:
+ * undoing the delete of another bill that shared it still needs it.
  */
 export async function deleteDocumentIfUnused(
   userId: string,
   documentId: string | null,
-  also?: SQL,
 ): Promise<boolean> {
   if (documentId === null) return false;
   return deleteDocumentWhere(
@@ -383,13 +382,13 @@ export async function deleteDocumentIfUnused(
     documentId,
     and(
       eq(documents.source, "upload"),
+      isNull(documents.heldUntil),
       notExists(
         getDB()
           .select({ one: sql`1` })
           .from(bills)
           .where(eq(bills.documentId, documents.id)),
       ),
-      also,
     ),
   );
 }
@@ -575,10 +574,16 @@ export async function attachDocument(
   const { view, previous } = await transaction(async (tx) => {
     const current = await getBillInTx(tx, userId, billId);
     await assertOwnedDocumentInTx(tx, userId, documentId);
+    // The stored warnings are about the file they were read from.
+    const extraction =
+      current.documentId === documentId ? current.extraction : null;
     const row = await first(
       tx
         .update(bills)
-        .set({ documentId })
+        .set({
+          documentId,
+          ...(extraction === null ? { extraction: null } : {}),
+        })
         .where(and(eq(bills.userId, userId), eq(bills.id, billId)))
         .returning(),
     );
@@ -591,8 +596,8 @@ export async function attachDocument(
         entityId: billId,
         summary: billSummary(view),
       },
-      { documentId: current.documentId },
-      { documentId: view.documentId },
+      { documentId: current.documentId, extraction: current.extraction },
+      { documentId: view.documentId, extraction: view.extraction },
     );
     return { view, previous: current.documentId };
   });
@@ -648,11 +653,7 @@ export async function sweepUnreferencedDocuments(
   // attached since the query above keeps its document.
   let removed = 0;
   for (const d of stale) {
-    if (
-      await deleteDocumentIfUnused(userId, d.id, isNull(documents.heldUntil))
-    ) {
-      removed++;
-    }
+    if (await deleteDocumentIfUnused(userId, d.id)) removed++;
   }
   return removed;
 }
