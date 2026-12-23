@@ -1,5 +1,56 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Bills**: a PDF with several payment slips (one full amount and instalments, for example) lets you
+  pick the slip a bill is for and add a bill for each of the others without typing. Before, all but
+  one were ignored without a word.
+- **Bills**: copy buttons for amount, IBAN, reference and message on a bill that is still to pay, and
+  what could not be read reliably from the PDF stays visible until it is paid.
+- **Change log**: investments and pillar 3a are recorded too, and most of these changes can be undone.
+- **Taxes**: a line of the tax office's statement can be edited, and the date is kept while you enter
+  several lines.
+- **Payments**: the search finds references and IBANs, with or without spaces.
+- **Apps**: hide or show amounts with the eye button on the overview.
+- **Apps**: tapping a payment opens it, with its category, tax year and transfer.
+- **Apps**: choosing between the payment slips of a PDF, editing a line of the tax office's statement
+  and past planned payments work as on the web.
+
+### Changed
+
+- **Web app**: a calmer design. A shorter menu with groups, settings by topic, and pages that answer
+  the main question first: what needs attention on the dashboard, whether a bill is paid and what to
+  do next, which account runs low on the forecast. Details are one click away.
+- **Year in review, monthly totals**: payments of archived accounts count in the period they were
+  booked in, as they already did in net worth and budgets.
+- **Budget alerts** count your share of shared accounts, like the budgets page.
+- **Forecast**: a planned payment stops counting once its date has passed and the data of its account
+  reaches that date. It stays listed as past until you delete it.
+
+### Fixed
+
+- **Pillar 3a**: the limits for 2027 (CHF 7'373 with a pension fund, CHF 36'864 without). A buy-in
+  that leaves part of a chosen gap open warns that the rest cannot be paid later.
+- **Taxes**: without the tax office's statement, the PDF report, the assistant connection and the apps
+  said the whole amount was still due although your payments covered it. They now go by your payments
+  and say so.
+- **Recurring payments**: a series is still followed after a price rise of more than 25%, and the rise
+  is shown. A 13th salary or a bonus does not change the usual amount. Payments on archived accounts
+  are no longer overdue.
+- **Budgets and spending by category** leave out transfers to your own accounts that are not linked.
+- **Notifications**: no "last imported" notice for accounts that were never imported.
+- **Watch folder**: a file that covers several accounts can be dropped into the folder of each of them.
+- **Change log**: edited amounts of budgets, planned payments, recurring payments and tax years show
+  their currency.
+- **Bills**: a PDF shared by several bills stays while the delete of one of them, made through the API
+  or an assistant, can still be undone.
+- **Apps**: "Blur amounts" now hides them on every screen and in notifications; some sums still showed.
+- **Apps**: one reminder per bill and day instead of two when both a background check and a scheduled
+  reminder were due.
+- **Apps**: a suggested payment says why it needs a look, as on the web, instead of "Several matches".
+
 ## 0.8.2
 
 ### Fixed

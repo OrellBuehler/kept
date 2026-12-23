@@ -2,6 +2,7 @@
   import { enhance } from "$app/forms";
   import { resolve } from "$app/paths";
   import CircleCheckIcon from "@lucide/svelte/icons/circle-check";
+  import PencilIcon from "@lucide/svelte/icons/pencil";
   import PlusIcon from "@lucide/svelte/icons/plus";
   import Trash2Icon from "@lucide/svelte/icons/trash-2";
   import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert";
@@ -25,7 +26,12 @@
   let {
     reconciliation,
     onAddLine,
-  }: { reconciliation: Reconciliation; onAddLine: () => void } = $props();
+    onEditLine,
+  }: {
+    reconciliation: Reconciliation;
+    onAddLine: () => void;
+    onEditLine: (line: CreditLine) => void;
+  } = $props();
 
   const year = $derived(reconciliation.year.year);
   const currency = $derived(reconciliation.year.currency);
@@ -113,23 +119,30 @@
       {/if}
     </div>
     <Amount value={line.amount} {currency} class="text-sm font-semibold" />
-    <form
-      method="POST"
-      action="?/deleteCredit"
-      class="-my-2"
-      use:enhance={rowAction}
-    >
-      <input type="hidden" name="creditId" value={line.id} />
+    <div class="-my-2 flex">
       <Button
-        type="submit"
+        type="button"
         variant="ghost"
         size="icon"
-        aria-label="Delete this statement line"
-        title="Delete statement line"
+        aria-label="Edit this statement line"
+        title="Edit statement line"
+        onclick={() => onEditLine(line)}
       >
-        <Trash2Icon />
+        <PencilIcon />
       </Button>
-    </form>
+      <form method="POST" action="?/deleteCredit" use:enhance={rowAction}>
+        <input type="hidden" name="creditId" value={line.id} />
+        <Button
+          type="submit"
+          variant="ghost"
+          size="icon"
+          aria-label="Delete this statement line"
+          title="Delete statement line"
+        >
+          <Trash2Icon />
+        </Button>
+      </form>
+    </div>
   </div>
 {/snippet}
 

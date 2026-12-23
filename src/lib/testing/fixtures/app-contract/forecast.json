@@ -2453,7 +2453,8 @@
         "date": "2026-12-02",
         "amount": -45000,
         "currency": "CHF",
-        "label": "Car service"
+        "label": "Car service",
+        "over": false
       },
       {
         "id": "071fa338-5c64-43b9-b018-c441d1405c5e",
@@ -2461,7 +2462,8 @@
         "date": "2026-12-17",
         "amount": -90000,
         "currency": "CHF",
-        "label": "Holiday booking"
+        "label": "Holiday booking",
+        "over": false
       },
       {
         "id": "af815d5a-73cc-4867-a44c-ec345c10aa8e",
@@ -2469,7 +2471,8 @@
         "date": "2026-12-25",
         "amount": -12000,
         "currency": "USD",
-        "label": "Conference fee"
+        "label": "Conference fee",
+        "over": false
       },
       {
         "id": "3cc66a3b-0889-48ca-b9f5-fc4861ca0d35",
@@ -2477,7 +2480,8 @@
         "date": "2027-01-01",
         "amount": 30000,
         "currency": "CHF",
-        "label": "Tax refund"
+        "label": "Tax refund",
+        "over": false
       }
     ],
     "settings": [

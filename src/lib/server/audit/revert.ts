@@ -7,7 +7,8 @@ import {
 } from "$lib/server/db";
 import { describeError } from "$lib/server/errors";
 import { LedgerError } from "$lib/server/ledger/errors";
-import { HANDLERS, type Inverse } from "./handlers";
+import type { Inverse } from "./handler";
+import { HANDLERS } from "./handlers";
 import { getChange, getChangeInTx } from "./list";
 import { insertEntry } from "./record";
 import {

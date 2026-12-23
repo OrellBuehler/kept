@@ -92,13 +92,20 @@ export function diff(
 
 /**
  * Records an update of `before` into `after` (full snapshots of the entity)
- * as the fields that changed. Does nothing when none did.
+ * as the fields that changed. Does nothing when none did. `keep` names fields
+ * both sides hold even when equal, for what the changed ones are read by.
  */
 export async function recordUpdate(
   input: Omit<RecordChangeInput, "before" | "after">,
   before: Snapshot,
   after: Snapshot,
+  keep: readonly string[] = [],
 ): Promise<void> {
   const changed = diff(before, after);
-  if (changed) await recordChange({ ...input, ...changed });
+  if (!changed) return;
+  for (const key of keep) {
+    changed.before[key] = before[key] ?? null;
+    changed.after[key] = after[key] ?? null;
+  }
+  await recordChange({ ...input, ...changed });
 }

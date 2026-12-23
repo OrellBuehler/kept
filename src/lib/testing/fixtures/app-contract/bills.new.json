@@ -49,6 +49,7 @@
     ],
     "draft": null,
     "documentId": null,
-    "extraction": null
+    "extraction": null,
+    "slips": []
   }
 }

@@ -30,16 +30,28 @@ export function paymentTitle(tx: {
   return tx.counterpartyName ?? tx.description ?? "No description";
 }
 
-function matched(tx: TransactionView, search: string) {
+function matched(
+  tx: TransactionView,
+  search: string,
+  displayIban: (iban: string) => string | null,
+) {
   const needle = search.trim().toLowerCase();
   if (needle === "" || paymentTitle(tx).toLowerCase().includes(needle)) {
     return null;
   }
-  return (
-    [tx.description, tx.note, tx.reference, tx.counterpartyName].find((text) =>
-      text?.toLowerCase().includes(needle),
-    ) ?? null
-  );
+  const text = [
+    tx.description,
+    tx.note,
+    tx.reference,
+    tx.counterpartyName,
+  ].find((t) => t?.toLowerCase().includes(needle));
+  if (text) return text;
+  const compact = needle.replace(/\s+/g, "");
+  if (compact === "") return null;
+  if (tx.reference?.toLowerCase().includes(compact)) return tx.reference;
+  return tx.counterpartyIban?.toLowerCase().includes(compact)
+    ? displayIban(tx.counterpartyIban)
+    : null;
 }
 
 export function toPaymentRow(
@@ -49,6 +61,7 @@ export function toPaymentRow(
     currency: string;
     accountName?: string | null;
     search?: string;
+    displayIban: (iban: string) => string | null;
     href?: string;
   },
 ): PaymentRow {
@@ -75,7 +88,7 @@ export function toPaymentRow(
     id: tx.id,
     date: tx.bookingDate,
     title: paymentTitle(tx),
-    extra: matched(tx, opts.search ?? ""),
+    extra: matched(tx, opts.search ?? "", opts.displayIban),
     meta,
     amount: tx.amount,
     currency: opts.currency,

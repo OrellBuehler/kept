@@ -60,11 +60,27 @@ struct PageView<T: Decodable & Sendable, Content: View>: View {
 extension View {
     /// Shows `message` in an alert and clears it when dismissed.
     func messageAlert(_ message: Binding<String?>) -> some View {
-        alert(
+        modifier(MessageAlert(message: message))
+    }
+}
+
+private struct MessageAlert: ViewModifier {
+    let message: Binding<String?>
+
+    @Environment(\.formats) private var formats
+
+    /// The server writes some messages with amounts in them.
+    private var text: String {
+        let text = message.wrappedValue ?? ""
+        return formats.hideAmounts ? SDKClient.shared.maskAmounts(text) : text
+    }
+
+    func body(content: Content) -> some View {
+        content.alert(
             "Kept",
             isPresented: Binding(get: { message.wrappedValue != nil }, set: { if !$0 { message.wrappedValue = nil } }),
             actions: { Button("OK", role: .cancel) {} },
-            message: { Text(message.wrappedValue ?? "") }
+            message: { Text(text) }
         )
     }
 }

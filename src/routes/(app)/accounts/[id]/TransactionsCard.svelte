@@ -61,7 +61,12 @@
 
   const rows = $derived(
     transactions.items.map((tx) =>
-      toPaymentRow(tx, { categories, currency, search: filters.q }),
+      toPaymentRow(tx, {
+        categories,
+        currency,
+        search: filters.q,
+        displayIban: (iban) => prefs.iban(iban),
+      }),
     ),
   );
 

@@ -75,6 +75,22 @@ internal fun TransactionSheet(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        TransactionContent(page, tx, vm, nav, onDismiss, onEdit, onDelete)
+    }
+}
+
+/** What [TransactionSheet] holds, for a sheet that is already open. */
+@Composable
+internal fun TransactionContent(
+    page: AccountDetailPage,
+    tx: AccountDetailTx,
+    vm: AccountViewModel,
+    nav: Navigator,
+    onDismiss: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+) {
     val formats = LocalFormats.current
     val busy by vm.busy.collectAsStateWithLifecycle()
     val errors by vm.formErrors.collectAsStateWithLifecycle()
@@ -85,109 +101,107 @@ internal fun TransactionSheet(
     val currency = page.account.currency
     val links = page.transactionLinks[tx.id].orEmpty().filter { it.url.startsWith("https://") || it.url.startsWith("http://") }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
-                .padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.accounts_transaction), style = MaterialTheme.typography.titleLarge)
-                SourcePill(tx)
-                if (tx.reversal) Pill(stringResource(R.string.accounts_reversal))
-            }
-            Column {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .navigationBarsPadding()
+            .padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.accounts_transaction), style = MaterialTheme.typography.titleLarge)
+            SourcePill(tx)
+            if (tx.reversal) Pill(stringResource(R.string.accounts_reversal))
+        }
+        Column {
+            Text(
+                formats.date(tx.bookingDate),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            AmountText(
+                tx.amount,
+                currency,
+                tone = AmountTone.SIGNED,
+                showPlus = true,
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+        links.forEach { link ->
+            TextButton(onClick = { uriHandler.openUri(link.url) }) { Text(link.label.ifBlank { link.url }, maxLines = 1) }
+        }
+        TransactionDetails(tx)
+        if (mirror) {
+            Text(
+                stringResource(R.string.accounts_mirror_text, tx.mirrorOf?.accountName.orEmpty()),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (tx.mirrorOf?.noBankCounterpart == true) {
                 Text(
-                    formats.date(tx.bookingDate),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                AmountText(
-                    tx.amount,
-                    currency,
-                    tone = AmountTone.SIGNED,
-                    showPlus = true,
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-            links.forEach { link ->
-                TextButton(onClick = { uriHandler.openUri(link.url) }) { Text(link.label.ifBlank { link.url }, maxLines = 1) }
-            }
-            TransactionDetails(tx)
-            if (mirror) {
-                Text(
-                    stringResource(R.string.accounts_mirror_text, tx.mirrorOf?.accountName.orEmpty()),
+                    stringResource(R.string.accounts_no_counterpart_text),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MaterialTheme.kept.warning,
                 )
-                if (tx.mirrorOf?.noBankCounterpart == true) {
-                    Text(
-                        stringResource(R.string.accounts_no_counterpart_text),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.kept.warning,
-                    )
+            }
+        } else if (imported) {
+            Text(
+                stringResource(R.string.accounts_imported_text),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        OutlinedButton(onClick = onEdit, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Outlined.Edit, contentDescription = null)
+            Text(stringResource(if (locked) R.string.accounts_edit_note else R.string.edit), Modifier.padding(start = 8.dp))
+        }
+
+        CategoryPicker(
+            categories = page.categories,
+            selectedId = tx.categoryId,
+            onSelect = { vm.setCategory(tx.id, it) },
+            enabled = !busy,
+        )
+        YearTag(
+            title = stringResource(R.string.accounts_tax_year),
+            hint = stringResource(R.string.accounts_tax_year_hint),
+            initial = tx.taxYear,
+            error = errors["taxYear"],
+            busy = busy,
+            onSave = { vm.setTaxYear(tx.id, it) },
+            openLabel = tx.taxYear?.let { stringResource(R.string.accounts_open_tax, it) },
+            onOpen = {
+                tx.taxYear?.let { year ->
+                    onDismiss()
+                    nav.open(Routes.taxYear(year))
                 }
-            } else if (imported) {
+            },
+        )
+        YearTag(
+            title = stringResource(R.string.accounts_deduction_year),
+            hint = stringResource(R.string.accounts_deduction_year_hint),
+            initial = tx.deductionYear,
+            error = errors["deductionYear"],
+            busy = busy,
+            onSave = { vm.setDeductionYear(tx.id, it) },
+        )
+        TransferSection(tx, vm, nav, busy, errors["form"], onDismiss)
+
+        if (!imported) {
+            OutlinedButton(
+                onClick = onDelete,
+                modifier = Modifier.fillMaxWidth(),
+                colors =
+                    androidx.compose.material3.ButtonDefaults
+                        .outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            ) {
+                Icon(Icons.Outlined.Delete, contentDescription = null)
                 Text(
-                    stringResource(R.string.accounts_imported_text),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    stringResource(if (mirror) R.string.accounts_remove_mirror else R.string.accounts_delete_transaction),
+                    Modifier.padding(start = 8.dp),
                 )
-            }
-            OutlinedButton(onClick = onEdit, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Outlined.Edit, contentDescription = null)
-                Text(stringResource(if (locked) R.string.accounts_edit_note else R.string.edit), Modifier.padding(start = 8.dp))
-            }
-
-            CategoryPicker(
-                categories = page.categories,
-                selectedId = tx.categoryId,
-                onSelect = { vm.setCategory(tx.id, it) },
-                enabled = !busy,
-            )
-            YearTag(
-                title = stringResource(R.string.accounts_tax_year),
-                hint = stringResource(R.string.accounts_tax_year_hint),
-                initial = tx.taxYear,
-                error = errors["taxYear"],
-                busy = busy,
-                onSave = { vm.setTaxYear(tx.id, it) },
-                openLabel = tx.taxYear?.let { stringResource(R.string.accounts_open_tax, it) },
-                onOpen = {
-                    tx.taxYear?.let { year ->
-                        onDismiss()
-                        nav.open(Routes.taxYear(year))
-                    }
-                },
-            )
-            YearTag(
-                title = stringResource(R.string.accounts_deduction_year),
-                hint = stringResource(R.string.accounts_deduction_year_hint),
-                initial = tx.deductionYear,
-                error = errors["deductionYear"],
-                busy = busy,
-                onSave = { vm.setDeductionYear(tx.id, it) },
-            )
-            TransferSection(tx, vm, nav, busy, errors["form"], onDismiss)
-
-            if (!imported) {
-                OutlinedButton(
-                    onClick = onDelete,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors =
-                        androidx.compose.material3.ButtonDefaults
-                            .outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) {
-                    Icon(Icons.Outlined.Delete, contentDescription = null)
-                    Text(
-                        stringResource(if (mirror) R.string.accounts_remove_mirror else R.string.accounts_delete_transaction),
-                        Modifier.padding(start = 8.dp),
-                    )
-                }
             }
         }
     }

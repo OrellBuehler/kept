@@ -241,5 +241,7 @@ struct ReviewMonthsSection: View {
         .chartYAxis(.hidden)
         .frame(height: 180)
         .padding(.vertical, 4)
+        // VoiceOver reads every bar's value out of a chart.
+        .accessibilityHidden(formats.hideAmounts)
     }
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { slipsWarning } from "$lib/bill-slips";
 import { runAutoMatching } from "$lib/server/bills/suggestions";
 import { getBill, listBills } from "$lib/server/bills/bills";
 import { storeDocument } from "$lib/server/bills/documents";
@@ -119,6 +120,7 @@ describe("new bill page", () => {
         draft: null,
         documentId: null,
         extraction: null,
+        slips: [],
       },
     });
   });
@@ -178,6 +180,79 @@ describe("new bill page", () => {
       documentId: v.documentId,
       extraction: { source: "qr" },
     });
+  });
+
+  it("offers every slip and makes one bill at a time without typing", async () => {
+    const u = await createTestUser();
+    const slip = (amount: string, message: string) =>
+      buildPayload({ amount, message, billInformation: "" });
+    const pdf = await buildBillPdf({
+      qrPayload: slip("2000.00", "Full amount"),
+      slipPages: [
+        [slip("1000.00", "Instalment 1")],
+        [slip("1000.00", "Instalment 2")],
+      ],
+    });
+    const up = await outcome(() =>
+      actions.upload(uploadEvent(u, pdfFile(pdf))),
+    );
+    const documentId = (up as { location: string }).location.split("=")[1]!;
+    expect(await listBills(u.id)).toEqual([]);
+
+    const view = async (query = "") => {
+      const r = await loadAs(u, `?document=${documentId}${query}`);
+      return (
+        r as {
+          value: {
+            draft: Record<string, string>;
+            slips: { selected: boolean; billId: string | null }[];
+            extraction: { warnings: string[] };
+          };
+        }
+      ).value;
+    };
+    const selected = (v: Awaited<ReturnType<typeof view>>) =>
+      v.slips.findIndex((s) => s.selected) + 1;
+    const save = async (v: Awaited<ReturnType<typeof view>>) => {
+      const r = await outcome(() =>
+        actions.create(
+          createTestEvent({
+            user: u,
+            form: billForm({ ...v.draft, documentId }),
+          }) as never,
+        ),
+      );
+      expect(r.type).toBe("redirect");
+      return (r as { location: string }).location.split("/")[2]!;
+    };
+
+    const first = await view();
+    expect(selected(first)).toBe(3);
+    expect(first.draft.message).toBe("Instalment 2");
+    expect((await view("&slip=1")).draft.amount).toBe("2000.00");
+    expect(selected(await view("&slip=2"))).toBe(2);
+    expect(selected(await view("&slip=abc"))).toBe(3);
+
+    const a = await save(first);
+    const next = await view();
+    expect(selected(next)).toBe(1);
+    expect(next.slips.map((s) => s.billId)).toEqual([null, null, a]);
+    const b = await save(next);
+    const last = await view();
+    expect(selected(last)).toBe(2);
+    const c = await save(last);
+    expect((await view()).slips.map((s) => s.billId)).toEqual([b, c, a]);
+
+    const made = await Promise.all([a, b, c].map((id) => getBill(u.id, id)));
+    expect(made.map((bill) => [bill.message, bill.amount])).toEqual([
+      ["Instalment 2", 100000],
+      ["Full amount", 200000],
+      ["Instalment 1", 100000],
+    ]);
+    for (const bill of made) {
+      expect(bill.documentId).toBe(documentId);
+      expect(bill.extraction?.warnings).toEqual([slipsWarning(3)]);
+    }
   });
 
   it("maps upload problems to messages", async () => {

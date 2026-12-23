@@ -1858,9 +1858,10 @@ describe("consumers", () => {
       bookingDate: "2026-03-12",
       amount: m(-50),
     });
+    // Left out before it is linked too: it goes to the user's own IBAN.
     expect(
       (await spendingByCategory(user.id, "2026-03")).currencies[0]!.total,
-    ).toBe(10700);
+    ).toBe(700);
     await linkTransfers(user.id, {});
     const mirror = (await rowsOf(b.id))[0]!;
     await getDB()

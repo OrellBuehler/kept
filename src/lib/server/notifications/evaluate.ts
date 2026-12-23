@@ -27,7 +27,7 @@ export interface AccountFact {
   name: string;
   /**
    * Local date (YYYY-MM-DD) of the last import or of the day the user confirmed
-   * there was nothing new to import, whichever is later; of creation when neither happened.
+   * there was nothing new to import, whichever is later.
    */
   lastImportDate: string;
 }

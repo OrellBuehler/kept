@@ -31,7 +31,13 @@ function balanceOut(b: TaxBalance, currency: string) {
     creditedByOffice: decimal(b.creditedByOffice, currency),
     difference: decimal(b.difference, currency),
     assessedTotal: decimalOrNull(b.assessedTotal, currency),
-    remaining: decimalOrNull(b.remaining, currency),
+    remaining:
+      b.basis === "payments" ? null : decimalOrNull(b.remaining, currency),
+    basis: b.basis,
+    note:
+      b.basis === "payments"
+        ? "Based on your payments. The tax office's statement is not entered yet."
+        : null,
     outcome: b.outcome,
     amountDue: decimal(b.amountDue, currency),
     refundExpected: decimal(b.refundExpected, currency),
@@ -88,7 +94,7 @@ export const overviewTools = [
     name: "list_recurring_payments",
     title: "List recurring payments",
     description:
-      "Lists recurring payments Kept detected (subscriptions, rent, insurance...): name, cadence, typical amount per occurrence, monthly and annual cost (negative: money out, decimal strings in the currency), when the next one is expected and whether it is overdue. status is suggested (detected, not yet confirmed by the owner), confirmed or dismissed. Not available to a connection limited to some accounts or categories, because they are detected across all of them.",
+      "Lists recurring payments Kept detected (subscriptions, rent, insurance...): name, cadence, typical amount per occurrence, monthly and annual cost (negative: money out, decimal strings in the currency), when the next one is expected and whether it is overdue. accountClosed means the latest payment is on an archived account: the series no longer runs and its costs should not be counted. status is suggested (detected, not yet confirmed by the owner), confirmed or dismissed. Not available to a connection limited to some accounts or categories, because they are detected across all of them.",
     scopes: ["recurring:read"],
     annotations: { readOnlyHint: true },
     input: {
@@ -121,6 +127,7 @@ export const overviewTools = [
           occurrences: s.occurrences,
           nextExpected: s.nextExpected,
           overdue: s.overdue,
+          accountClosed: s.accountClosed,
         })),
         nextCursor: page.nextCursor,
       };
@@ -352,7 +359,7 @@ export const overviewTools = [
     name: "list_tax_years",
     title: "List tax years",
     description:
-      "Lists the tax years the owner tracks, newest first: tax authority, currency, the balance between what the owner paid and what the tax office counted (decimal strings), the outcome (due, refund, settled, unknown) and how many lines do not reconcile. Use the year with get_tax_year. Not available to a connection limited to some accounts or categories.",
+      "Lists the tax years the owner tracks, newest first: tax authority, currency, the balance between what the owner paid and what the tax office counted (decimal strings), the outcome (due, refund, settled, unknown) and how many lines do not reconcile. While balance.basis is payments, no statement of the tax office is entered: the outcome comes from the owner's payments alone and is not confirmed by the office. Use the year with get_tax_year. Not available to a connection limited to some accounts or categories.",
     scopes: ["taxes:read"],
     annotations: { readOnlyHint: true },
     input: {},
@@ -372,7 +379,7 @@ export const overviewTools = [
     name: "get_tax_year",
     title: "Get a tax year's reconciliation",
     description:
-      "Reconciles one tax year: the owner's tax payments against the lines the tax office counted. Each row is matched, amount_mismatch, missing_office (paid but not counted) or missing_mine (counted but no payment found), with dates, decimal amounts and the payment id; plus the balance and counts. Not available to a connection limited to some accounts or categories.",
+      "Reconciles one tax year: the owner's tax payments against the lines the tax office counted. Each row is matched, amount_mismatch, missing_office (paid but not counted) or missing_mine (counted but no payment found), with dates, decimal amounts and the payment id; plus the balance and counts. While balance.basis is payments, no statement of the tax office is entered: every row then reads missing_office only because there is nothing to compare with, and the outcome comes from the owner's payments alone. Not available to a connection limited to some accounts or categories.",
     scopes: ["taxes:read"],
     annotations: { readOnlyHint: true },
     input: { year: z.number().int().min(1900).max(2200) },

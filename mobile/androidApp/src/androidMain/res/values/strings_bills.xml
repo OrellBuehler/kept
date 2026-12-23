@@ -69,6 +69,9 @@
     <string name="bills_rule_iban_amount">IBAN + amount</string>
     <string name="bills_several_matches">Several matches</string>
     <string name="bills_refund">Refund</string>
+    <string name="bills_note_iban_mismatch">The payment went to a different account than the bill names.</string>
+    <string name="bills_note_other_payments">Other payments fit this bill too. Link each one that paid it, such as instalments.</string>
+    <string name="bills_note_other_bills">This payment also fits another of your bills.</string>
     <string name="bills_applies">applies %1$s</string>
     <string name="bills_confirm">Confirm</string>
     <string name="bills_dismiss">Dismiss</string>
@@ -82,7 +85,7 @@
     <string name="bills_uncancel">Uncancel</string>
     <string name="bills_reread">Re-read document</string>
     <string name="bills_delete_title">Delete this bill?</string>
-    <string name="bills_delete_text">The bill and its matched payments are removed. The transactions themselves stay in your accounts. An uploaded document is deleted with it.</string>
+    <string name="bills_delete_text">The bill and its matched payments are removed. The transactions themselves stay in your accounts. An uploaded document is deleted with it unless another bill uses it.</string>
     <string name="bills_edit_title">Edit bill</string>
     <string name="bills_review_hint">Values read from the document again. Nothing is saved until you press Save. Fields the document did not provide keep their current values.</string>
     <string name="bills_slip_title">Payment details</string>
@@ -147,6 +150,16 @@
     <string name="bills_new_nothing">Nothing could be read</string>
     <string name="bills_new_nothing_text">The document has no QR code or recognisable text. Enter the details yourself; the document is kept with the bill.</string>
     <string name="bills_new_save">Save bill</string>
+    <plurals name="bills_slips_title">
+        <item quantity="one">This PDF has %1$d payment slip</item>
+        <item quantity="other">This PDF has %1$d payment slips</item>
+    </plurals>
+    <string name="bills_slips_text">They can be alternatives, such as one full payment or instalments. Pick the one this bill is for.</string>
+    <string name="bills_slip_no_amount">No fixed amount</string>
+    <string name="bills_slip_page">Page %1$d</string>
+    <string name="bills_slip_added">Bill added</string>
+    <string name="bills_from_pdf">From the PDF</string>
+    <string name="bills_add_slip">Add a bill for another slip</string>
     <string name="bills_new_attached">The uploaded document is attached when you save.</string>
     <string name="bills_upload_too_large">The file is larger than 20 MB.</string>
     <string name="bills_upload_not_supported">Choose a PDF or an image.</string>

@@ -136,15 +136,11 @@ struct ForecastView: View {
 
     private func warningDetail(_ warning: ForecastPage.Warning, currency: String) -> String {
         let date = formats.date(warning.date)
-        let balance = money(warning.balance, currency)
+        let balance = formats.money(warning.balance, currency)
         if warning.negative {
             return "On \(date), to \(balance)."
         }
-        return "Limit \(money(warning.limit, currency)). On \(date), to \(balance)."
-    }
-
-    private func money(_ minor: Int64, _ currency: String) -> String {
-        formats.hideAmounts ? "\(currency) •••" : formats.money(minor, currency)
+        return "Limit \(formats.money(warning.limit, currency)). On \(date), to \(balance)."
     }
 
     @ViewBuilder
@@ -274,7 +270,7 @@ struct ForecastView: View {
             if page.planned.isEmpty {
                 Text("None yet. Add a salary or a tax installment to see its effect.").foregroundStyle(.secondary)
             }
-            ForEach(page.planned) { item in
+            ForEach(ForecastLogic.plannedInOrder(page.planned)) { item in
                 plannedRow(item, accounts: page.forecast.accounts)
             }
         } header: {
@@ -285,12 +281,17 @@ struct ForecastView: View {
     }
 
     private func plannedRow(_ item: ForecastPage.Planned, accounts: [ForecastPage.Account]) -> some View {
-        let subtitle = formats.date(item.date) + " · " + ForecastLogic.accountName(item.accountId, in: accounts)
+        var subtitle = formats.date(item.date) + " · " + ForecastLogic.accountName(item.accountId, in: accounts)
+        if item.isPast { subtitle += " · Past, not counted" }
         return Button {
             plannedEditor = ForecastPlannedEditor(item: item)
         } label: {
             ValueRow(item.label, subtitle: subtitle) {
-                AmountText(item.amount, item.currency, tone: .signed)
+                if item.isPast {
+                    Text(formats.money(item.amount, item.currency)).monospacedDigit().foregroundStyle(.secondary)
+                } else {
+                    AmountText(item.amount, item.currency, tone: .signed)
+                }
             }
         }
         .tint(.primary)

@@ -20,6 +20,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -390,16 +391,30 @@ private fun PlannedCard(
                 modifier = Modifier.padding(16.dp),
             )
         }
-        planned.forEachIndexed { index, item ->
+        plannedInOrder(planned).forEachIndexed { index, item ->
             if (index > 0) RowDivider()
-            var menu by remember { mutableStateOf(false) }
+            var menu by remember(item.id) { mutableStateOf(false) }
             val account = item.accountId?.let { names[it] ?: stringResource(R.string.forecast_account_fallback) }
+            val past = if (item.over) stringResource(R.string.forecast_past) else null
             ListRow(
                 title = item.label,
-                subtitle = "${formats.date(item.date)} · ${account ?: stringResource(R.string.forecast_no_account)}",
+                subtitle =
+                    listOfNotNull(
+                        formats.date(item.date),
+                        account ?: stringResource(R.string.forecast_no_account),
+                        past,
+                    ).joinToString(" · "),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    AmountText(item.amount, item.currency, tone = AmountTone.SIGNED)
+                    if (item.over) {
+                        AmountText(
+                            item.amount,
+                            item.currency,
+                            style = LocalTextStyle.current.copy(color = MaterialTheme.colorScheme.onSurfaceVariant),
+                        )
+                    } else {
+                        AmountText(item.amount, item.currency, tone = AmountTone.SIGNED)
+                    }
                     Box {
                         IconButton(onClick = { menu = true }) {
                             Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.more_actions))

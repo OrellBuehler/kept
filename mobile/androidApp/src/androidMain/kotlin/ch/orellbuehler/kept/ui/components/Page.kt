@@ -29,7 +29,9 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -38,8 +40,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import ch.orellbuehler.kept.Amounts
 import ch.orellbuehler.kept.R
 import ch.orellbuehler.kept.ui.common.Load
+import ch.orellbuehler.kept.ui.common.LocalFormats
 import ch.orellbuehler.kept.ui.common.UiEvent
 import kotlinx.coroutines.flow.Flow
 
@@ -69,11 +73,15 @@ fun <T> PageScaffold(
 ) {
     val snackbar = remember { SnackbarHostState() }
     val scroll = TopAppBarDefaults.pinnedScrollBehavior()
+    // The server writes some messages with amounts in them.
+    val hideAmounts by rememberUpdatedState(LocalFormats.current.hideAmounts)
     if (events != null) {
         LaunchedEffect(events) {
             events.collect { event ->
                 if (event is UiEvent.Message) {
-                    if (event.text.isNotBlank()) snackbar.showSnackbar(event.text)
+                    if (event.text.isNotBlank()) {
+                        snackbar.showSnackbar(if (hideAmounts) Amounts.mask(event.text) else event.text)
+                    }
                 } else {
                     onEvent(event)
                 }

@@ -90,6 +90,8 @@ data class ForecastPlanned(
     val amount: Long = 0,
     val currency: String = "",
     val label: String = "",
+    /** The date has passed and the forecast no longer counts it. */
+    val over: Boolean = false,
 )
 
 @Serializable

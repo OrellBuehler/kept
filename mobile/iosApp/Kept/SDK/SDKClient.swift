@@ -17,6 +17,13 @@ final class SDKClient: @unchecked Sendable {
 
     var serverURL: String? { sdk.serverUrl }
     var insecure: Bool { sdk.insecure }
+    /// "Blur amounts" as the server last said it, for what shows before the session answered.
+    var hideAmounts: Bool { sdk.hideAmounts }
+
+    /// Takes the amounts out of a sentence the server wrote.
+    func maskAmounts(_ text: String) -> String {
+        sdk.maskAmounts(text: text)
+    }
 
     func watchStatus(deliver: @MainActor @Sendable (SessionStatus) -> Void) async {
         for await state in sdk.state {
@@ -157,6 +164,11 @@ final class SDKClient: @unchecked Sendable {
         }
     }
 
+    /// Hides amounts on screen or shows them again: the preference the web's header button sets.
+    func setBlurAmounts(_ blur: Bool) async throws {
+        try await call { try await self.sdk.setBlurAmounts(blur: blur) }
+    }
+
     /// A file the web serves: "bills/<id>/document", "reports/<kind>", "institutions/<id>/logo".
     func download(_ path: String, query: [String: String] = [:]) async throws -> DownloadedFile {
         try await call {
@@ -238,6 +250,11 @@ final class SDKClient: @unchecked Sendable {
 
     func markRemindersShown(_ keys: [String]) {
         sdk.reminders.markShown(keys: keys)
+    }
+
+    /// Nothing still pending will reach the user: cancelled, or notifications are not permitted.
+    func forgetPendingReminders() {
+        sdk.reminders.forgetPending(nowEpochSeconds: Int64(Date().timeIntervalSince1970))
     }
 
     // MARK: Helpers

@@ -132,3 +132,107 @@ export function pick<T extends object, K extends keyof T & string>(
 ): Snapshot {
   return Object.fromEntries(keys.map((k) => [k, row[k] ?? null]));
 }
+
+// Investments and pillar 3a: the columns a snapshot takes (see `pick`).
+
+export const SECURITY_FIELDS = [
+  "name",
+  "kind",
+  "isin",
+  "symbol",
+  "currency",
+] as const;
+
+export const TRADE_FIELDS = [
+  "accountId",
+  "securityId",
+  "date",
+  "side",
+  "quantity",
+  "splitNew",
+  "splitOld",
+  "price",
+  "fees",
+  "amount",
+  "note",
+] as const;
+
+export const PRICE_FIELDS = ["securityId", "date", "price"] as const;
+
+export const PORTFOLIO_FIELDS = [
+  "accountId",
+  "name",
+  "number",
+  "strategy",
+  "depositReference",
+  "openedOn",
+  "closedOn",
+  "closeReason",
+  "sortOrder",
+] as const;
+
+export const PORTFOLIO_VALUE_FIELDS = [
+  "portfolioId",
+  "date",
+  "amount",
+  "gain",
+  "gainBps",
+  "note",
+] as const;
+
+const CONTRIBUTION_FIELDS = [
+  "portfolioId",
+  "transactionId",
+  "date",
+  "amount",
+  "kind",
+  "note",
+] as const;
+
+/** A deleted trade, with what restoring it needs beyond its fields. */
+export function deletedTradeSnapshot(t: {
+  row: Record<(typeof TRADE_FIELDS)[number], unknown> & {
+    createdAt: Date;
+    seq: number;
+  };
+  securityCurrency: string;
+  accountCurrency: string;
+}): Snapshot {
+  return {
+    ...pick(t.row, TRADE_FIELDS),
+    currency: t.accountCurrency,
+    securityCurrency: t.securityCurrency,
+    createdAt: t.row.createdAt.getTime(),
+    seq: t.row.seq,
+  };
+}
+
+/** A deleted security with the manual prices that went with it. */
+export function deletedSecuritySnapshot(
+  security: Record<(typeof SECURITY_FIELDS)[number], unknown> & {
+    createdAt: Date;
+  },
+  prices: ReadonlyArray<{ id: string; date: string; price: number }>,
+): Snapshot {
+  return {
+    ...pick(security, SECURITY_FIELDS),
+    createdAt: security.createdAt.getTime(),
+    prices: [...prices],
+  };
+}
+
+/** A contribution row with the gap years it closes, which live in a table of their own. */
+export function contributionFields(
+  row: Record<(typeof CONTRIBUTION_FIELDS)[number], unknown>,
+  gapYears: readonly number[],
+): Snapshot {
+  return {
+    ...pick(row, CONTRIBUTION_FIELDS),
+    gapYears: [...gapYears].sort((a, b) => a - b),
+  };
+}
+
+/** The summary of an entry whose entity has a date but no name of its own. */
+export function datedSummary(name: string, date: string): string {
+  return `${name}, ${date}`;
+}

@@ -20,6 +20,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -28,6 +29,7 @@ import ch.orellbuehler.kept.KeptSdk
 import ch.orellbuehler.kept.R
 import ch.orellbuehler.kept.model.PreferencesPage
 import ch.orellbuehler.kept.model.load
+import ch.orellbuehler.kept.reminders.ReminderScheduler
 import ch.orellbuehler.kept.ui.common.LocalRefreshSession
 import ch.orellbuehler.kept.ui.common.PageViewModel
 import ch.orellbuehler.kept.ui.common.UiEvent
@@ -63,13 +65,20 @@ fun PreferencesScreen(nav: Navigator) {
     val errors by vm.formErrors.collectAsStateWithLifecycle()
     val saved = stringResource(R.string.preferences_saved)
     val refreshSession = LocalRefreshSession.current
+    val context = LocalContext.current
     PageScaffold(
         title = stringResource(R.string.preferences_title),
         state = state,
         onRefresh = vm::refresh,
         onBack = nav::back,
         events = vm.events,
-        onEvent = { if (it is UiEvent.Saved) refreshSession() },
+        onEvent = {
+            if (it is UiEvent.Saved) {
+                refreshSession()
+                // "Blur amounts" also decides what scheduled notifications say.
+                ReminderScheduler.syncNow(context)
+            }
+        },
     ) { page, padding ->
         val initial = PreferencesFormValues.of(page.preferences)
         var ibanDisplay by rememberSaveable { mutableStateOf(initial.ibanDisplay) }

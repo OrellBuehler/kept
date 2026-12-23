@@ -25,6 +25,7 @@
     type FormatContext,
   } from "$lib/changes";
   import { usePreferences } from "$lib/preferences.svelte";
+  import { formatFixed } from "$lib/quantity";
   import { cn } from "$lib/utils";
   import * as Alert from "$lib/components/ui/alert/index.js";
   import * as Card from "$lib/components/ui/card/index.js";
@@ -51,6 +52,7 @@
   const ctx: FormatContext = $derived({
     refs: data.refs,
     amount: (v, c) => prefs.amount(v, c),
+    quantity: (v) => formatFixed(v, prefs.locale),
     date: (iso) => prefs.date(iso),
     dateTime: (ms) => prefs.dateTime(ms),
     iban: (iban) => prefs.iban(iban),

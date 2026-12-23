@@ -69,7 +69,7 @@ describe("review years", () => {
     expect(defaultReviewYear(TODAY, [])).toBe(2026);
   });
 
-  it("lists years with transactions on active accounts, newest first", async () => {
+  it("lists years with transactions, archived accounts included, newest first", async () => {
     const { user, tx } = await setup();
     const other = await createTestUser();
     const otherAccount = await seedAccount(other.id);
@@ -84,7 +84,7 @@ describe("review years", () => {
     await tx(-10, "2024-02-01");
     await tx(-10, "2025-02-01");
     await tx(-10, "2025-03-01");
-    expect(await reviewYears(user.id)).toEqual([2025, 2024]);
+    expect(await reviewYears(user.id)).toEqual([2025, 2024, 2018]);
   });
 });
 
@@ -341,21 +341,43 @@ describe("yearReview", () => {
     expect(r.currencies[0]!.expenses).toBe(10);
   });
 
-  it("only sees the given user's data and ignores archived accounts", async () => {
-    const { tx, user } = await setup();
+  it("only sees the given user's data and keeps the payments of archived accounts", async () => {
+    const { tx, user, cat } = await setup();
+    const salary = await cat("Salary", income);
     const other = await createTestUser();
     await seedImportedTransaction(other.id, (await seedAccount(other.id)).id, {
       amount: m(-777),
       bookingDate: "2025-01-01",
     });
     const archived = await seedAccount(user.id, { name: "Old" });
-    await seedImportedTransaction(user.id, archived.id, {
-      amount: m(-555),
-      bookingDate: "2025-01-01",
-    });
+    const old = async (
+      amount: number,
+      bookingDate: string,
+      categoryId?: string,
+    ) =>
+      await seedImportedTransaction(user.id, archived.id, {
+        amount: m(amount),
+        bookingDate,
+        categoryId,
+      });
+    await old(-400, "2024-03-01");
+    await old(5000, "2025-12-25", salary.id);
+    await old(-555, "2025-12-31");
     await setAccountArchived(user.id, archived.id, true);
     await tx(-10, "2025-01-01");
+
     const r = await yearReview(user.id, { year: 2025, today: TODAY });
-    expect(r.currencies[0]!.expenses).toBe(10);
+    const chf = r.currencies[0]!;
+    expect(chf).toMatchObject({
+      income: 5000,
+      expenses: 565,
+      hasPreviousYear: true,
+    });
+    expect(chf.months[11]).toMatchObject({ income: 5000, expenses: 555 });
+    expect(chf.changes.find((c) => c.categoryId === null)).toMatchObject({
+      amount: 565,
+      previous: 400,
+    });
+    expect(chf.largestExpenses[0]!.amount).toBe(-555);
   });
 });

@@ -23,6 +23,8 @@ struct RecurringPage: Decodable, Sendable {
         let occurrences: Int
         let nextExpected: String
         let overdue: Bool
+        /// nil from older servers.
+        let accountClosed: Bool?
         let priceChange: PriceChange?
     }
 
@@ -57,6 +59,11 @@ enum RecurringLogic {
 
     nonisolated static func series(_ all: [RecurringPage.Series], status: String) -> [RecurringPage.Series] {
         all.filter { $0.status == status }
+    }
+
+    /// What stands in place of the next date when the account of a series is archived.
+    nonisolated static func archivedText(_ status: String) -> String {
+        status == "confirmed" ? "account archived, not counted" : "account archived"
     }
 
     /// The text of the amount field: positive, the series keeps its direction.

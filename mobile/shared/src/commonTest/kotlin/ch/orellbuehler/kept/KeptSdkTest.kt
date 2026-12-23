@@ -440,4 +440,36 @@ class KeptSdkTest {
             assertIs<SessionState.NoServer>(sdk.state.value)
             assertTrue(prefs.values.isEmpty())
         }
+
+    @Test
+    fun blurAmountsIsSetWithTheWebsAction() =
+        runTest {
+            var answer = """{"ok":true,"data":{"success":true}}"""
+            val sdk = signedIn { json(answer) }
+            sdk.setBlurAmounts(true)
+            val request = requests.last()
+            assertEquals("/api/app/v1/pages/settings/preferences", request.url.encodedPath)
+            assertEquals("setBlur", request.url.parameters["_action"])
+            assertEquals("""{"blurAmounts":"true"}""", request.body.toByteArray().decodeToString())
+
+            answer = """{"ok":false,"message":"Send true or false.","data":{}}"""
+            assertEquals("Send true or false.", assertFailsWith<KeptException> { sdk.setBlurAmounts(false) }.message)
+        }
+
+    @Test
+    fun keepsWhetherAmountsAreHidden() =
+        runTest {
+            var blur = true
+            val sdk = signedIn { json("""{"ok":true,"user":$USER,"preferences":{"blurAmounts":$blur},"data":{}}""") }
+            assertFalse(sdk.hideAmounts)
+            sdk.session()
+            assertTrue(sdk.hideAmounts)
+            blur = false
+            sdk.sessionJson()
+            assertFalse(sdk.hideAmounts)
+            sdk.setBlurAmounts(true)
+            assertTrue(sdk.hideAmounts)
+            sdk.logout()
+            assertFalse(sdk.hideAmounts)
+        }
 }

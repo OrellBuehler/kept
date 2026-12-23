@@ -12,6 +12,11 @@ struct TaxBalance: Decodable, Sendable {
     let outcome: String
     let amountDue: Int64
     let refundExpected: Int64
+    /// "statement" or "payments"; nil from older servers.
+    let basis: String?
+
+    /// No statement of the tax office is entered: only your own payments are known.
+    var byPayments: Bool { basis == "payments" }
 }
 
 /// `GET pages/taxes`.
@@ -102,7 +107,7 @@ struct TaxYearPage: Decodable, Sendable {
         let via: String
     }
 
-    struct Credit: Decodable, Sendable {
+    struct Credit: Decodable, Sendable, Identifiable {
         let id: String
         let date: String
         let amount: Int64
@@ -229,8 +234,17 @@ enum TaxText {
         switch balance.outcome {
         case "due": return "Due"
         case "refund": return "Refund"
-        case "settled": return "Settled"
+        case "settled": return balance.byPayments ? "Your payments cover the final amount" : "Settled"
         default: return "No assessment"
+        }
+    }
+
+    /// The outcome of a year without a statement of the tax office, which is only about your own payments.
+    nonisolated static func paymentsOutcome(_ balance: TaxBalance, amount: (Int64) -> String) -> String {
+        switch balance.outcome {
+        case "due": return "\(amount(balance.amountDue)) left after your payments"
+        case "refund": return "Your payments are \(amount(balance.refundExpected)) over the final amount"
+        default: return outcomeLabel(balance)
         }
     }
 
@@ -266,8 +280,15 @@ enum TaxText {
     }
 
     /// The form of a statement line of the tax office.
-    nonisolated static func creditForm(date: String, amount: String, reference: String, description: String) -> FormFields {
+    nonisolated static func creditForm(
+        creditId: String? = nil,
+        date: String,
+        amount: String,
+        reference: String,
+        description: String
+    ) -> FormFields {
         var form = FormFields()
+        if let creditId { form.set("creditId", creditId) }
         form.set("bookingDate", date)
         form.set("amount", amount.trimmingCharacters(in: .whitespaces))
         form.set("reference", reference.trimmingCharacters(in: .whitespaces))

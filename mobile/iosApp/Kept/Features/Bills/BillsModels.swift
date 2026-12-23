@@ -27,6 +27,7 @@ struct BillRecord: Decodable, Sendable, Identifiable, Hashable {
     var dueInDays: Int?
     var lastPaymentDate: String?
     let allocationCount: Int
+    var extraction: BillExtraction?
 }
 
 /// The transaction fields the bill screens show.
@@ -77,6 +78,10 @@ struct BillSuggestion: Decodable, Sendable, Identifiable, Hashable {
     let confidence: String
     let amount: Int64
     let ambiguous: Bool
+    /// Why it is ambiguous. Nil from servers before 0.7, which do not say.
+    let otherBills: Int?
+    let otherPayments: Int?
+    let ibanMismatch: Bool?
     let auto: Bool
     let bill: BillRef
     let transaction: BillTransaction
@@ -101,7 +106,7 @@ struct BillAccountOption: Decodable, Sendable, Identifiable, Hashable {
 }
 
 /// What the server read from an uploaded PDF.
-struct BillExtraction: Decodable, Sendable {
+struct BillExtraction: Decodable, Sendable, Hashable {
     var source: String?
     var warnings: [String]?
 }
@@ -178,6 +183,8 @@ struct BillDetailPage: Decodable, Sendable {
     let candidateQuery: String
     let accounts: [BillAccountOption]
     var document: Document?
+    /// How many payment slips of the bill's PDF no bill was made from yet; nil from older servers.
+    var slipsWithoutBill: Int?
 
     struct ExternalLink: Decodable, Sendable, Identifiable, Hashable {
         let id: String
@@ -210,12 +217,30 @@ struct BillDetailPage: Decodable, Sendable {
     }
 }
 
+/// One payment slip of a PDF that has several; `number` is the `slip` query parameter of the new bill page.
+struct BillSlipOption: Decodable, Sendable, Identifiable {
+    let number: Int
+    let page: Int
+    let amount: Int64?
+    let currency: String
+    let creditorName: String
+    let reference: String?
+    let message: String?
+    /// The slip the draft is filled in from.
+    let selected: Bool
+    /// The bill already made from this slip.
+    let billId: String?
+    var id: Int { number }
+}
+
 /// `GET pages/bills/new`, with `document=<id>` once a PDF was uploaded.
 struct BillNewPage: Decodable, Sendable {
     let accounts: [BillAccountOption]
     var draft: BillDraft?
     var documentId: String?
     var extraction: BillExtraction?
+    /// Empty unless the PDF has more than one slip; nil from older servers.
+    var slips: [BillSlipOption]?
 }
 
 /// The answer of the `reextract` action.
@@ -391,6 +416,27 @@ enum BillText {
         status == "credit_due" || status == "overpaid"
     }
 
+    /// Why a suggested payment needs a look, worded like the web's suggestion card.
+    nonisolated static func suggestionNotes(_ suggestion: BillSuggestion) -> [String] {
+        var notes: [String] = []
+        if suggestion.ibanMismatch == true {
+            notes.append("The payment went to a different account than the bill names.")
+        }
+        if (suggestion.otherPayments ?? 0) > 0 {
+            notes.append("Other payments fit this bill too. Link each one that paid it, such as instalments.")
+        }
+        if (suggestion.otherBills ?? 0) > 0 {
+            notes.append("This payment also fits another of your bills.")
+        }
+        return notes
+    }
+
+    /// Ambiguous, on a server too old to say why.
+    nonisolated static func unexplainedAmbiguity(_ suggestion: BillSuggestion) -> Bool {
+        let explained = suggestion.ibanMismatch != nil || suggestion.otherPayments != nil || suggestion.otherBills != nil
+        return suggestion.ambiguous && !explained
+    }
+
     nonisolated static func normalizeIban(_ input: String) -> String {
         input.filter { !$0.isWhitespace }.uppercased()
     }
@@ -446,6 +492,23 @@ enum BillText {
     nonisolated static func payableAmount(_ bill: BillRecord) -> Int64? {
         if let remaining = bill.remaining { return remaining > 0 ? remaining : nil }
         return bill.amount
+    }
+
+    /// What the PDF reader noticed stays on a bill while money is still owed either way.
+    nonisolated static func pdfWarnings(status: String, _ warnings: [String]?) -> [String] {
+        ["open", "partially_paid", "credit_due"].contains(status) ? warnings ?? [] : []
+    }
+
+    /// The warnings of a new bill without the one the slip picker says already.
+    nonisolated static func warningsBesidesSlips(_ warnings: [String], slips: Int) -> [String] {
+        slips < 2 ? warnings : warnings.filter { !$0.hasPrefix("The PDF has \(slips) payment slips.") }
+    }
+
+    /// "Page 2 · Creditor · Message" under the amount of a payment slip.
+    nonisolated static func slipSubtitle(_ slip: BillSlipOption) -> String {
+        var parts = ["Page \(slip.page)", slip.creditorName]
+        if let message = slip.message, !message.isEmpty { parts.append(message) }
+        return parts.joined(separator: " \u{00B7} ")
     }
 
     /// Only web links are opened from the app.

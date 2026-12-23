@@ -2,6 +2,7 @@ package ch.orellbuehler.kept.model
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -19,6 +20,7 @@ class TaxesContractTest {
         assertEquals(21000, year.balance.amountDue)
         assertEquals(5, year.discrepancies)
         assertEquals(false, year.reconciled)
+        assertEquals("statement", year.balance.basis)
     }
 
     @Test
@@ -45,6 +47,13 @@ class TaxesContractTest {
         assertEquals(-160000L, rec.balance.remainingByMe)
         assertEquals(0, rec.otherCurrencyLines)
         assertEquals(0, page.deductionMoves)
+        assertEquals("statement", rec.balance.basis)
+    }
+
+    @Test
+    fun knowsABalanceThatGoesByYourPaymentsOnly() {
+        assertTrue(decodePage<TaxBalance>("""{"basis":"payments","outcome":"due","amountDue":50}""").byPayments)
+        assertFalse(decodePage<TaxBalance>("""{"outcome":"settled"}""").byPayments)
     }
 
     @Test

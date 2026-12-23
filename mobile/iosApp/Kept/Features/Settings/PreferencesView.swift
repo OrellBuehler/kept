@@ -177,6 +177,8 @@ struct PreferencesForm: View {
         let result = await store.submit("save", form: PreferencesLogic.form(draft))
         if result != nil {
             await model.refreshSession()
+            // "Blur amounts" also decides what scheduled notifications say.
+            await ReminderScheduler.sync()
         }
     }
 }

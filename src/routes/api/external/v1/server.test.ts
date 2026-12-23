@@ -995,6 +995,7 @@ describe("external API: accounts and recurring series", () => {
     expect(all.body.items.map((x: Item) => x.id)).not.toContain(theirs.id);
     expect(Object.keys(all.body.items[0]).sort()).toEqual(
       [
+        "accountClosed",
         "amount",
         "annualCost",
         "cadence",

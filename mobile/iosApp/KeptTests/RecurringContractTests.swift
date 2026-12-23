@@ -15,6 +15,9 @@ final class RecurringContractTests: XCTestCase {
         XCTAssertTrue(page.series.contains { $0.counterpartyIban == nil })
         XCTAssertTrue(page.series.contains { $0.overdue })
         XCTAssertTrue(page.series.contains { $0.amount > 0 })
+        XCTAssertTrue(page.series.allSatisfy { $0.accountClosed == false })
+        XCTAssertEqual(RecurringLogic.archivedText("confirmed"), "account archived, not counted")
+        XCTAssertEqual(RecurringLogic.archivedText("suggested"), "account archived")
     }
 
     func testLogic() {

@@ -1,13 +1,19 @@
 import SwiftUI
 
 /// Add a bill: optionally upload a document first (the server reads the QR-bill from it), then check the form and save.
+/// With `documentId` it starts from a document the server already has.
 struct BillNewView: View {
-    @State private var store = PageStore<BillNewPage>(path: "bills/new")
+    @State private var store: PageStore<BillNewPage>
+
+    init(documentId: String? = nil) {
+        let query = documentId.map { ["document": $0] } ?? [:]
+        _store = State(initialValue: PageStore<BillNewPage>(path: "bills/new", query: query))
+    }
 
     var body: some View {
         PageView("Add bill", store: store) { page in
             BillNewContent(store: store, page: page)
-                .id(page.documentId ?? "none")
+                .id("\(page.documentId ?? "none"):\(page.slips?.first { $0.selected }?.number ?? 0)")
         }
     }
 }
@@ -91,6 +97,7 @@ private struct BillNewContent: View {
     @ViewBuilder
     private var formSections: some View {
         sourceNotice
+        slipSection
         BillFormFields(values: $values, accounts: page.accounts, errors: store.formErrors)
         Section {
             Button {
@@ -121,7 +128,7 @@ private struct BillNewContent: View {
     @ViewBuilder
     private var sourceNotice: some View {
         let source = page.extraction?.source
-        let warnings = page.extraction?.warnings ?? []
+        let warnings = BillText.warningsBesidesSlips(page.extraction?.warnings ?? [], slips: page.slips?.count ?? 0)
         if source != nil || !warnings.isEmpty {
             Section {
                 if source == "qr" {
@@ -143,6 +150,33 @@ private struct BillNewContent: View {
                 }
             }
         }
+    }
+
+    @ViewBuilder
+    private var slipSection: some View {
+        let slips = page.slips ?? []
+        if slips.count > 1 {
+            Section {
+                ForEach(slips) { slip in
+                    Button {
+                        Task { await select(slip) }
+                    } label: {
+                        BillSlipRow(slip: slip)
+                    }
+                    .tint(.primary)
+                    .accessibilityAddTraits(slip.selected ? .isSelected : [])
+                }
+            } header: {
+                Text("This PDF has \(slips.count) payment slips")
+            } footer: {
+                Text("They can be alternatives, such as one full payment or instalments. Pick the one this bill is for.")
+            }
+        }
+    }
+
+    private func select(_ slip: BillSlipOption) async {
+        store.query["slip"] = String(slip.number)
+        await store.load()
     }
 
     private func save() async {
@@ -176,6 +210,33 @@ private struct BillNewContent: View {
             uploadError = error.message
         } catch {
             uploadError = "The file could not be uploaded."
+        }
+    }
+}
+
+private struct BillSlipRow: View {
+    let slip: BillSlipOption
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: slip.selected ? "largecircle.fill.circle" : "circle")
+                .foregroundStyle(slip.selected ? Color.accentColor : Color.secondary)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                if let amount = slip.amount {
+                    AmountText(amount, slip.currency).fontWeight(.semibold)
+                } else {
+                    Text("No fixed amount").fontWeight(.semibold)
+                }
+                Text(BillText.slipSubtitle(slip)).font(.caption).foregroundStyle(.secondary)
+                if let reference = slip.reference {
+                    Text(BillText.groupReference(reference)).font(.caption.monospaced()).foregroundStyle(.secondary)
+                }
+            }
+            Spacer(minLength: 8)
+            if slip.billId != nil {
+                Text("Bill added").font(.caption).foregroundStyle(.secondary)
+            }
         }
     }
 }

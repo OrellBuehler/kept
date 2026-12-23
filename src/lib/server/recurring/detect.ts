@@ -20,12 +20,15 @@ export interface DetectedSeries {
   counterpartyIban: string | null;
   cadence: Cadence;
   currency: string;
-  /** Signed: negative for payments, positive for income. Equals `lastAmount`. */
+  /**
+   * Signed: negative for payments, positive for income. What the series pays
+   * now: `lastAmount`, except for income after a single jumped payment.
+   */
   amount: Minor;
   firstDate: string;
   lastDate: string;
   lastAmount: Minor;
-  /** Amount of the occurrence before the last one. */
+  /** What `lastAmount` is compared with to report a price change. */
   previousAmount: Minor;
   occurrences: number;
 }
@@ -52,8 +55,14 @@ const MAX_STEPS = 3;
 const MIN_FIT = 0.75;
 /** Share of gaps that must be exactly one cadence step. */
 const MIN_EXACT = 0.5;
-/** Amounts further than this fraction from the median are not part of the series. */
+/** Amounts within this fraction of each other are the same price. */
 const AMOUNT_TOLERANCE = 0.25;
+/**
+ * A payment on the expected date is still the series at up to this factor more
+ * or less: an introductory price ending or a larger plan often costs two to two
+ * and a half times as much; far beyond that it is more likely something else.
+ */
+const MAX_PRICE_JUMP = 3;
 /** A payment and an opposite one of the same size within this many days cancel out. */
 const REFUND_WINDOW_DAYS = 45;
 /** A price change smaller than this fraction of the previous amount is noise. */
@@ -79,6 +88,23 @@ export function counterpartyKey(
   if (name) return `name:${name}`;
   const description = t.description ? words(t.description) : "";
   return description ? `desc:${description}` : null;
+}
+
+/** The `key` of the series a payment can belong to; null without a payee. */
+export function seriesKey(
+  t: Pick<
+    DetectInput,
+    | "amount"
+    | "currency"
+    | "counterpartyIban"
+    | "counterpartyName"
+    | "description"
+  >,
+): string | null {
+  const payee = counterpartyKey(t);
+  return payee === null
+    ? null
+    : `${payee}|${t.currency}|${t.amount < 0 ? "out" : "in"}`;
 }
 
 function median(values: number[]): number {
@@ -115,12 +141,55 @@ function cancelOut(rows: DetectInput[]): DetectInput[] {
   return sorted.filter((t) => !gone.has(t) && !t.reversal);
 }
 
-function fitCadence(dates: string[]): Cadence | null {
-  const gaps = dates.slice(1).map((d, i) => daysBetween(dates[i]!, d));
+/**
+ * One payment per cycle: of two less than half a cycle apart, the one further
+ * from the usual amount or the expected date is an extra, such as a 13th salary
+ * paid on its own.
+ */
+function onePerCycle(payments: DetectInput[], cadence: Cadence): DetectInput[] {
+  const out: DetectInput[] = [];
+  for (const t of payments) {
+    const taken = out[out.length - 1];
+    if (
+      !taken ||
+      daysBetween(taken.bookingDate, t.bookingDate) >= RULES[cadence].days / 2
+    ) {
+      out.push(t);
+      continue;
+    }
+    const before = out.slice(-4, -1);
+    if (before.length === 0) continue;
+    const usual = median(before.map((b) => b.amount));
+    const due = occurrenceAfter(
+      before[before.length - 1]!.bookingDate,
+      cadence,
+      1,
+    );
+    const closer =
+      Math.abs(t.amount - usual) - Math.abs(taken.amount - usual) ||
+      Math.abs(daysBetween(due, t.bookingDate)) -
+        Math.abs(daysBetween(due, taken.bookingDate));
+    if (closer < 0) out[out.length - 1] = t;
+  }
+  return out;
+}
+
+/** `extras`: up to one more payment per three cycles does not disturb the rhythm. */
+function fitCadence(payments: DetectInput[], extras: boolean): Cadence | null {
   let best: { cadence: Cadence; exact: number } | null = null;
   for (const cadence of Object.keys(RULES) as Cadence[]) {
     const rule = RULES[cadence];
-    if (dates.length < rule.minOccurrences) continue;
+    let own = payments;
+    if (extras) {
+      const regular = onePerCycle(payments, cadence);
+      if ((payments.length - regular.length) * 3 <= regular.length) {
+        own = regular;
+      }
+    }
+    if (own.length < rule.minOccurrences) continue;
+    const gaps = own
+      .slice(1)
+      .map((t, i) => daysBetween(own[i]!.bookingDate, t.bookingDate));
     const maxSteps = cadence === "yearly" ? 1 : MAX_STEPS;
     let fits = 0;
     let exact = 0;
@@ -139,12 +208,154 @@ function fitCadence(dates: string[]): Cadence | null {
   return best?.cadence ?? null;
 }
 
+function samePrice(a: DetectInput, b: DetectInput): boolean {
+  const price = Math.abs(a.amount);
+  return Math.abs(Math.abs(b.amount) - price) <= price * AMOUNT_TOLERANCE;
+}
+
+/** Whether `next` is at an established price: the level's, or twice in a row. */
+function settles(
+  level: DetectInput,
+  previous: DetectInput,
+  next: DetectInput,
+): boolean {
+  return samePrice(level, next) || samePrice(previous, next);
+}
+
+/**
+ * Adds to `core`, the payments at one price, those that continue its rhythm at
+ * another one. Walking both ways from the first core payment, a slot without a
+ * core payment takes a payment dated within the cadence's tolerance of it. A
+ * changed price is only taken on the very next slot after a payment at an
+ * established price seen at least twice, and has to be paid again before the
+ * series goes on from it, so unrelated purchases cannot keep it alive.
+ */
+function followPriceChanges(
+  core: DetectInput[],
+  side: DetectInput[],
+  cadence: Cadence,
+): DetectInput[] {
+  const { tolerance } = RULES[cadence];
+  const maxSteps = cadence === "yearly" ? 1 : MAX_STEPS;
+  const series = new Set(core);
+
+  const walk = (direction: 1 | -1, ahead: DetectInput[]) => {
+    let previous: DetectInput | undefined = core[0]!;
+    let level = core[0]!;
+    while (previous) {
+      const from: DetectInput = previous;
+      const known = [...series].filter((t) => samePrice(level, t)).length;
+      previous = undefined;
+      for (let step = 1; step <= maxSteps && !previous; step++) {
+        const due = occurrenceAfter(
+          from.bookingDate,
+          cadence,
+          direction * step,
+        );
+        const off = (t: DetectInput) => daysBetween(due, t.bookingDate);
+        if (ahead[0] && direction * off(ahead[0]) <= tolerance) break;
+        previous = side
+          .filter((t) => {
+            if (series.has(t) || Math.abs(off(t)) > tolerance) return false;
+            if (samePrice(level, t)) return true;
+            if (step > 1) return false;
+            if (samePrice(from, t)) return true;
+            const factor = t.amount / level.amount;
+            return (
+              samePrice(level, from) &&
+              known >= 2 &&
+              factor <= MAX_PRICE_JUMP &&
+              factor >= 1 / MAX_PRICE_JUMP
+            );
+          })
+          .sort(
+            (a, b) =>
+              Math.abs(a.amount - level.amount) -
+                Math.abs(b.amount - level.amount) ||
+              Math.abs(off(a)) - Math.abs(off(b)),
+          )[0];
+      }
+      if (previous) series.add(previous);
+      else previous = ahead.shift();
+      if (previous && settles(level, from, previous)) level = previous;
+    }
+  };
+  walk(1, core.slice(1));
+  walk(-1, []);
+  return side.filter((t) => series.has(t));
+}
+
+interface Fit {
+  cadence: Cadence;
+  payments: DetectInput[];
+}
+
+/** The series made of the payments at about `price` and those that continue them. */
+function seriesAt(side: DetectInput[], price: number): Fit | null {
+  const core = side.filter(
+    (t) => Math.abs(Math.abs(t.amount) - price) <= price * AMOUNT_TOLERANCE,
+  );
+  const cadence = fitCadence(core, side[0]!.amount > 0);
+  if (!cadence) return null;
+  return { cadence, payments: followPriceChanges(core, side, cadence) };
+}
+
+/**
+ * The series around the median amount. When a price change left no rhythm
+ * there, the latest price is tried too, but only counts when the series then
+ * explains most of the payee's payments.
+ */
+function findSeries(side: DetectInput[]): Fit | null {
+  const usual = seriesAt(side, median(side.map((t) => Math.abs(t.amount))));
+  if (usual) return usual;
+  const latest = seriesAt(side, Math.abs(side[side.length - 1]!.amount));
+  return latest && latest.payments.length >= side.length * MIN_FIT
+    ? latest
+    : null;
+}
+
+/**
+ * What a series pays now. For money out that is simply the latest payment,
+ * compared with the usual price when the one before it was a single jump.
+ * Income keeps its usual amount after a single jumped one (13th salary, bonus,
+ * unpaid leave) until a second in a row shows that it is the new level.
+ */
+function standing(payments: DetectInput[]) {
+  const latest = payments[payments.length - 1]!;
+  let level = payments[0]!;
+  let before = level;
+  for (let i = 1; i < payments.length; i++) {
+    const t = payments[i]!;
+    if (settles(level, payments[i - 1]!, t)) {
+      before = level;
+      level = t;
+    }
+  }
+  if (latest.amount < 0) {
+    const previous = payments[payments.length - 2]!;
+    return {
+      latest,
+      amount: latest.amount,
+      previousAmount:
+        level === latest && samePrice(before, latest)
+          ? before.amount
+          : previous.amount,
+    };
+  }
+  return {
+    latest,
+    amount: level.amount,
+    previousAmount: latest === level ? before.amount : latest.amount,
+  };
+}
+
 /**
  * Finds regular payments. Transactions are grouped by payee (IBAN, else name,
- * else description), currency and direction. Within a group, payments whose
- * amount is far from the median are ignored, refunds and reversals cancel the
- * payment they belong to, and the remaining dates must follow a weekly,
- * monthly, quarterly or yearly rhythm. Skipped occurrences are tolerated.
+ * else description), currency and direction. Refunds and reversals cancel the
+ * payment they belong to. The payments at about the usual amount must follow a
+ * weekly, monthly, quarterly or yearly rhythm (skipped occurrences are
+ * tolerated); other amounts belong to the series only where they continue that
+ * rhythm, as after a price change.
  */
 export function detectSeries(transactions: DetectInput[]): DetectedSeries[] {
   const groups = new Map<string, DetectInput[]>();
@@ -163,19 +374,18 @@ export function detectSeries(transactions: DetectInput[]): DetectedSeries[] {
     for (const sign of [-1, 1]) {
       const side = settled.filter((t) => Math.sign(t.amount) === sign);
       if (side.length < 2) continue;
-      const mid = median(side.map((t) => Math.abs(t.amount)));
-      const kept = side.filter(
-        (t) => Math.abs(Math.abs(t.amount) - mid) <= mid * AMOUNT_TOLERANCE,
-      );
-      const dates = kept.map((t) => t.bookingDate);
-      const cadence = fitCadence(dates);
-      if (!cadence) continue;
-      const last = kept[kept.length - 1]!;
-      const previous = kept[kept.length - 2]!;
+      const fit = findSeries(side);
+      if (!fit) continue;
+      const { cadence, payments: kept } = fit;
+      const {
+        latest: last,
+        amount,
+        previousAmount,
+      } = standing(sign > 0 ? onePerCycle(kept, cadence) : kept);
       const named = [...kept].reverse().find((t) => t.counterpartyName?.trim());
       const fallback = bucket.split("|")[0]!.replace(/^[a-z]+:/, "");
       out.push({
-        key: `${bucket}|${sign < 0 ? "out" : "in"}`,
+        key: seriesKey(last)!,
         name: (named?.counterpartyName ?? last.description ?? fallback)
           .trim()
           .slice(0, 100),
@@ -184,11 +394,11 @@ export function detectSeries(transactions: DetectInput[]): DetectedSeries[] {
           : null,
         cadence,
         currency: last.currency,
-        amount: last.amount,
-        firstDate: dates[0]!,
+        amount,
+        firstDate: kept[0]!.bookingDate,
         lastDate: last.bookingDate,
         lastAmount: last.amount,
-        previousAmount: previous.amount,
+        previousAmount,
         occurrences: kept.length,
       });
     }

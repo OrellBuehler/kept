@@ -34,7 +34,7 @@ struct AmountText: View {
     }
 
     var body: some View {
-        Text(formats.hideAmounts ? "\(currency) •••" : formats.money(minor, currency, showPlus: showPlus))
+        Text(formats.money(minor, currency, showPlus: showPlus))
             .monospacedDigit()
             .lineLimit(1)
             .foregroundStyle(color ?? Color.primary)

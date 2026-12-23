@@ -11,7 +11,9 @@
   import { Button } from "$lib/components/ui/button";
   import BillForm from "$lib/components/bills/BillForm.svelte";
   import DocumentUpload from "$lib/components/bills/DocumentUpload.svelte";
+  import SlipPicker from "$lib/components/bills/SlipPicker.svelte";
   import { emptyBillValues, type BillFormValues } from "$lib/bill-display";
+  import { slipsWarning } from "$lib/bill-slips";
   import { formatIban } from "$lib/iban";
   import { usePreferences } from "$lib/preferences.svelte";
   import { formatReference } from "$lib/references";
@@ -38,7 +40,13 @@
   });
 
   const source = $derived(data.extraction?.source ?? null);
-  const warnings = $derived(data.extraction?.warnings ?? []);
+  // The slip picker says it already.
+  const warnings = $derived(
+    (data.extraction?.warnings ?? []).filter(
+      (w) => w !== slipsWarning(data.slips.length),
+    ),
+  );
+  const slip = $derived(data.slips.find((s) => s.selected)?.number ?? 0);
 </script>
 
 <svelte:head>
@@ -110,9 +118,13 @@
       </ul>
     {/if}
 
+    {#if data.documentId && data.slips.length > 1}
+      <SlipPicker slips={data.slips} documentId={data.documentId} />
+    {/if}
+
     <Card.Root>
       <Card.Content>
-        {#key data.documentId}
+        {#key `${data.documentId}:${slip}`}
           <BillForm
             action="?/create"
             {values}

@@ -57,6 +57,41 @@ describe("tax report", () => {
     expect(text).toContain("Still due");
   });
 
+  it.each([
+    ["5000.00", /Your payments cover the assessed total\./],
+    ["6000.00", /Still due by your payments: CHF 1.000\.00/],
+    ["4000.00", /Refund to expect by your payments: CHF 1.000\.00/],
+  ])(
+    "goes by your payments without a statement (assessed %s)",
+    async (assessedTotal, expected) => {
+      const user = await createTestUser();
+      const account = await seedAccount(user.id);
+      const tx = await seedImportedTransaction(user.id, account.id, {
+        amount: minor(-500000),
+        bookingDate: "2025-03-10",
+      });
+      await setTransactionTaxYear(user.id, tx.id, 2025);
+      await upsertTaxYear(
+        user.id,
+        taxYearInputSchema.parse({
+          year: "2025",
+          currency: "CHF",
+          assessedTotal,
+        }),
+      );
+
+      const built = await buildReport(user.id, "tax", { year: "2025" }, TODAY);
+      const text = await pdfText(built.bytes);
+      expect(text).toMatch(expected);
+      expect(text).toContain(
+        "Based on your payments. The tax office's statement is not entered yet.",
+      );
+      expect(text).not.toContain("Settled");
+      expect(text).not.toContain("Not counted by tax office");
+      expect(text).not.toContain("Remaining by the tax office's figures CHF");
+    },
+  );
+
   it("rejects a missing year and hides other users' years", async () => {
     const a = await createTestUser();
     const b = await createTestUser();

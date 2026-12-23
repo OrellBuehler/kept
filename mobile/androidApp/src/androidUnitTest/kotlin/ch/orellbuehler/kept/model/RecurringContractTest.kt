@@ -32,5 +32,7 @@ class RecurringContractTest {
         assertEquals("CHF", total.currency)
         assertTrue(total.outflowMonthly > 0 && total.inflowAnnual > 0)
         assertNull(page.series.first { it.priceChange == null }.priceChange)
+        assertTrue(page.series.none { it.accountClosed })
+        assertTrue(decodePage<RecurringSeries>("""{"id":"s","accountClosed":true}""").accountClosed)
     }
 }

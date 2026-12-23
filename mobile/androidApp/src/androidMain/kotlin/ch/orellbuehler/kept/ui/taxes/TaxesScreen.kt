@@ -138,8 +138,15 @@ private fun YearCard(
         title = year.year.toString(),
         subtitle = year.authority ?: stringResource(R.string.taxes_no_authority),
         onClick = onClick,
-        trailing = { StatusPill(year) },
+        trailing = { if (!year.balance.byPayments) StatusPill(year) },
     ) {
+        if (year.balance.byPayments) {
+            Label(stringResource(R.string.taxes_paid_by_you))
+            AmountText(year.balance.paidByMe, year.currency)
+            OutcomeText(year.balance, year.currency, Modifier.padding(top = 8.dp))
+            Label(stringResource(R.string.taxes_unconfirmed))
+            return@SectionCard
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
                 Label(stringResource(R.string.taxes_paid_by_you))

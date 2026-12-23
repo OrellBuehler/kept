@@ -32,6 +32,7 @@ final class BillsContractTests: XCTestCase {
         XCTAssertEqual(page.bill.amount, 194_975)
         XCTAssertEqual(page.bill.referenceType, "QRR")
         XCTAssertNotNil(page.bill.documentId)
+        XCTAssertEqual(page.slipsWithoutBill, 0)
         XCTAssertEqual(page.document?.fileName, "invoice-2001.pdf")
         XCTAssertEqual(page.links.count, 1)
         XCTAssertEqual(page.suggestions.count, 1)
@@ -74,6 +75,27 @@ final class BillsContractTests: XCTestCase {
         XCTAssertNil(page.draft)
         XCTAssertNil(page.documentId)
         XCTAssertNil(page.extraction)
+        XCTAssertEqual(page.slips?.count, 0)
+    }
+
+    func testPaymentSlips() throws {
+        let json = """
+        {"accounts":[],"slips":[{"number":1,"page":1,"amount":500,"currency":"CHF","creditorName":"Example Energy Ltd",
+        "reference":null,"message":null,"selected":false,"billId":"b1"},
+        {"number":2,"page":2,"amount":null,"currency":"CHF","creditorName":"Example Energy Ltd",
+        "reference":null,"message":"Instalment 2","selected":true,"billId":null}]}
+        """
+        let page = try JSONDecoder().decode(BillNewPage.self, from: Data(json.utf8))
+        let slips = try XCTUnwrap(page.slips)
+        XCTAssertEqual(slips.map(\.number), [1, 2])
+        XCTAssertEqual(slips[0].billId, "b1")
+        XCTAssertNil(slips[1].amount)
+        XCTAssertTrue(slips[1].selected)
+        XCTAssertEqual(BillText.slipSubtitle(slips[1]), "Page 2 \u{00B7} Example Energy Ltd \u{00B7} Instalment 2")
+        let warning = "The PDF has 2 payment slips. Check that this bill is for the right one."
+        XCTAssertEqual(BillText.warningsBesidesSlips([warning, "Other"], slips: 2), ["Other"])
+        XCTAssertEqual(BillText.pdfWarnings(status: "open", ["Other"]), ["Other"])
+        XCTAssertEqual(BillText.pdfWarnings(status: "paid", ["Other"]), [])
     }
 
     func testBillNewWithDocument() throws {
@@ -119,6 +141,32 @@ final class BillsContractTests: XCTestCase {
         XCTAssertEqual(fromQr.currency, "CHF")
         let locked = BillFormValues.merged(base, with: draft, source: "qr", hasAllocations: true)
         XCTAssertEqual(locked.currency, "EUR")
+    }
+
+    private func suggestion(_ fields: String) throws -> BillSuggestion {
+        let json = """
+        {"billId": "b", "transactionId": "t", "rule": "reference", "confidence": "high", "amount": 100, "auto": false,
+         "bill": {"id": "b", "kind": "invoice", "currency": "CHF"},
+         "transaction": {"id": "t", "bookingDate": "2026-03-01", "amount": -100, "currency": "CHF", "accountId": "a",
+                         "accountName": "Example Account", "unallocated": 100, "suggestedAmount": 100}, \(fields)}
+        """
+        return try JSONDecoder().decode(BillSuggestion.self, from: Data(json.utf8))
+    }
+
+    func testSuggestionNotes() throws {
+        let otherAccount = try suggestion(#""ambiguous": true, "ibanMismatch": true, "otherBills": 0, "otherPayments": 0"#)
+        XCTAssertEqual(
+            BillText.suggestionNotes(otherAccount),
+            ["The payment went to a different account than the bill names."]
+        )
+        XCTAssertFalse(BillText.unexplainedAmbiguity(otherAccount))
+
+        let several = try suggestion(#""ambiguous": true, "ibanMismatch": false, "otherBills": 1, "otherPayments": 2"#)
+        XCTAssertEqual(BillText.suggestionNotes(several).count, 2)
+
+        let older = try suggestion(#""ambiguous": true"#)
+        XCTAssertTrue(BillText.suggestionNotes(older).isEmpty)
+        XCTAssertTrue(BillText.unexplainedAmbiguity(older))
     }
 
     func testConfirmForms() {

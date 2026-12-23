@@ -17,6 +17,7 @@
         "occurrences": 3,
         "nextExpected": "2026-11-10",
         "overdue": true,
+        "accountClosed": false,
         "priceChange": {
           "previous": -1190,
           "latest": -1290,
@@ -39,6 +40,7 @@
         "occurrences": 3,
         "nextExpected": "2026-11-25",
         "overdue": false,
+        "accountClosed": false,
         "priceChange": null
       },
       {
@@ -57,6 +59,7 @@
         "occurrences": 4,
         "nextExpected": "2026-12-01",
         "overdue": false,
+        "accountClosed": false,
         "priceChange": null
       },
       {
@@ -75,6 +78,7 @@
         "occurrences": 2,
         "nextExpected": "2027-11-12",
         "overdue": false,
+        "accountClosed": false,
         "priceChange": {
           "previous": -90000,
           "latest": -120000,

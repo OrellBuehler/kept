@@ -1,6 +1,7 @@
 import { and, eq, min, max } from "drizzle-orm";
 import type { SecurityKind } from "$lib/investment-types";
 import type { Fixed8 } from "$lib/quantity";
+import { recordUpdate } from "$lib/server/audit/record";
 import {
   accounts,
   first,
@@ -10,9 +11,11 @@ import {
   securities,
   securityPrices,
   trades,
+  transaction,
 } from "$lib/server/db";
 import { describeError } from "$lib/server/errors";
 import { LedgerError } from "$lib/server/ledger/errors";
+import { ledgerLock } from "$lib/server/ledger/lock";
 import { isRealDate } from "$lib/server/ledger/schemas";
 import { upsertFxRates, upsertProviderPrices } from "./prices";
 
@@ -109,13 +112,30 @@ export async function setMarketDataEnabled(
   userId: string,
   enabled: boolean,
 ): Promise<MarketDataSettingsView> {
-  await getDB()
-    .insert(marketDataSettings)
-    .values({ userId, enabled })
-    .onConflictDoUpdate({
-      target: marketDataSettings.userId,
-      set: { enabled, updatedAt: new Date() },
-    });
+  await transaction(
+    async (tx) => {
+      const previous = await first(
+        tx
+          .select({ enabled: marketDataSettings.enabled })
+          .from(marketDataSettings)
+          .where(eq(marketDataSettings.userId, userId))
+          .limit(1),
+      );
+      await tx
+        .insert(marketDataSettings)
+        .values({ userId, enabled })
+        .onConflictDoUpdate({
+          target: marketDataSettings.userId,
+          set: { enabled, updatedAt: new Date() },
+        });
+      await recordUpdate(
+        { userId, action: "market_data_setting.update", entityId: userId },
+        { enabled: previous?.enabled ?? false },
+        { enabled },
+      );
+    },
+    { lock: ledgerLock(userId) },
+  );
   return await getMarketDataSettings(userId);
 }
 

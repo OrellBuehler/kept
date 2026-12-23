@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -29,24 +30,26 @@ fun OutcomeText(
 ) {
     val formats = LocalFormats.current
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val label = outcomeText(balance)
+    val lines = if (balance.byPayments) Int.MAX_VALUE else 1
     when (balance.outcome) {
         "due" ->
             Text(
-                stringResource(R.string.taxes_outcome_due, formats.money(balance.amountDue, currency)),
+                stringResource(label, formats.money(balance.amountDue, currency)),
                 modifier,
                 fontWeight = FontWeight.Medium,
-                maxLines = 1,
+                maxLines = lines,
             )
         "refund" ->
             Text(
-                stringResource(R.string.taxes_outcome_refund, formats.money(balance.refundExpected, currency)),
+                stringResource(label, formats.money(balance.refundExpected, currency)),
                 modifier,
-                color = MaterialTheme.kept.positive,
+                color = if (balance.byPayments) Color.Unspecified else MaterialTheme.kept.positive,
                 fontWeight = FontWeight.Medium,
-                maxLines = 1,
+                maxLines = lines,
             )
-        "settled" -> Text(stringResource(R.string.taxes_outcome_settled), modifier, color = muted)
-        else -> Text(stringResource(R.string.taxes_outcome_unknown), modifier, color = muted)
+        "settled" -> Text(stringResource(label), modifier, color = muted)
+        else -> Text(stringResource(label), modifier, color = muted)
     }
 }
 

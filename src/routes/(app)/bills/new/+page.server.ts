@@ -19,6 +19,7 @@ import {
   BILL_FORM_FIELDS,
   billInputSchema,
   optionalDocumentIdSchema,
+  slipQuerySchema,
 } from "$lib/server/bills/schemas";
 import { autoMatchQuietly } from "$lib/server/bills/auto-match";
 import { parseForm, safeValues } from "$lib/server/forms";
@@ -33,11 +34,22 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     .map((a) => ({ id: a.id, name: a.name, currency: a.currency }));
   const documentId = url.searchParams.get("document");
   if (!documentId) {
-    return { accounts, draft: null, documentId: null, extraction: null };
+    return {
+      accounts,
+      draft: null,
+      documentId: null,
+      extraction: null,
+      slips: [],
+    };
   }
   await orNotFoundAsync(() => getDocumentMeta(user.id, documentId));
-  const { draft, extraction } = await draftForDocument(user.id, documentId);
-  return { accounts, draft, documentId, extraction };
+  const slip = slipQuerySchema.parse(url.searchParams.get("slip") ?? undefined);
+  const { draft, extraction, slips } = await draftForDocument(
+    user.id,
+    documentId,
+    { slip },
+  );
+  return { accounts, draft, documentId, extraction, slips };
 };
 
 export const actions: Actions = {
@@ -90,7 +102,8 @@ export const actions: Actions = {
     try {
       const documentId = doc.data.documentId;
       const extraction = documentId
-        ? (await draftForDocument(user.id, documentId)).extraction
+        ? (await draftForDocument(user.id, documentId, { like: parsed.data }))
+            .extraction
         : null;
       id = (await createBill(user.id, parsed.data, { documentId, extraction }))
         .id;

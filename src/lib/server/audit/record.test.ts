@@ -4,6 +4,7 @@ import { minor } from "$lib/money";
 import { createTestUser } from "$lib/testing/auth";
 import { API_SCOPES } from "$lib/api-tokens";
 import { seedBill } from "$lib/testing/bills";
+import { shownRows } from "$lib/testing/change-log";
 import { useTestDB } from "$lib/testing/db";
 import { EXAMPLE_IBAN } from "$lib/testing/fixtures/bill-identifiers";
 import { callApi, seedToken } from "$lib/testing/external-api";
@@ -47,6 +48,7 @@ import {
   deleteTaxCredit,
   deleteTaxYear,
   setTransactionTaxYear,
+  updateTaxCredit,
   upsertTaxYear,
 } from "$lib/server/tax/tax";
 import {
@@ -66,6 +68,13 @@ const entry = (userId: string, action: string, entityId?: string) =>
       (e) => e.action === action && (!entityId || e.entityId === entityId),
     ),
   );
+
+async function expectAmountsWithCurrency(userId: string) {
+  for (const e of (await listChanges(userId, { limit: 200 })).items) {
+    const rows = JSON.stringify(await shownRows(userId, e));
+    expect(rows, e.action).not.toContain("minor units");
+  }
+}
 
 describe("recordChange", () => {
   it("refuses to run outside a transaction", async () => {
@@ -536,7 +545,7 @@ describe("what the log keeps of everyday changes", () => {
       label: "Roof repair",
       date: "2026-12-15",
       direction: "expense",
-      amount: "50.00",
+      amount: "60.00",
       accountId: account.id,
       currency: null,
     });
@@ -556,6 +565,7 @@ describe("what the log keeps of everyday changes", () => {
       before: { threshold: null, defaultPayment: false },
       after: { threshold: 10000, defaultPayment: true },
     });
+    await expectAmountsWithCurrency(u.id);
 
     await updatePreferences(u.id, { pageSize: 25 });
     const pref = await entry(u.id, "preference.update");
@@ -600,6 +610,7 @@ describe("what the log keeps of everyday changes", () => {
       before: { name: "Rent", amount: -100000 },
       after: { name: "Flat rent", amount: -110000 },
     });
+    await expectAmountsWithCurrency(u.id);
 
     const year = await upsertTaxYear(u.id, {
       year: 2025,
@@ -663,6 +674,59 @@ describe("what the log keeps of everyday changes", () => {
     expect(await entry(u.id, "tax_year.delete", year.id!)).toMatchObject({
       before: { year: 2025, statementLines: 0 },
     });
+  });
+
+  it("shows the amounts of a tax year and its statement lines in its currency", async () => {
+    const u = await createTestUser();
+    const year = {
+      year: 2025,
+      authority: null,
+      currency: "CHF",
+      assessedTotal: minor(5000),
+      notes: null,
+    };
+    const { id } = await upsertTaxYear(u.id, year);
+    await upsertTaxYear(u.id, { ...year, assessedTotal: minor(6000) });
+    const line = {
+      bookingDate: "2025-06-01",
+      amount: minor(3000),
+      reference: null,
+      description: null,
+    };
+    const credit = await addTaxCredit(u.id, 2025, line);
+    await updateTaxCredit(u.id, 2025, credit.id, {
+      ...line,
+      amount: minor(3500),
+    });
+    await deleteTaxCredit(u.id, credit.id);
+
+    const shown = async (action: string, entityId: string, field: string) => {
+      const rows = await shownRows(
+        u.id,
+        (await entry(u.id, action, entityId))!,
+      );
+      expect(JSON.stringify(rows)).not.toContain("minor units");
+      return rows.filter((r) => r.field === field || r.field === "currency");
+    };
+    expect(await shown("tax_year.update", id!, "assessedTotal")).toEqual([
+      expect.objectContaining({ before: "CHF 5000", after: "CHF 6000" }),
+    ]);
+    expect(await shown("tax_credit.update", credit.id, "amount")).toEqual([
+      expect.objectContaining({ before: "CHF 3000", after: "CHF 3500" }),
+    ]);
+    expect(await shown("tax_credit.create", credit.id, "amount")).toEqual([
+      expect.objectContaining({ after: "CHF 3000" }),
+      expect.objectContaining({ field: "currency", after: "CHF" }),
+    ]);
+    expect(await shown("tax_credit.delete", credit.id, "amount")).toEqual([
+      expect.objectContaining({ before: "CHF 3500" }),
+      expect.objectContaining({ field: "currency", before: "CHF" }),
+    ]);
+
+    const n = (await listChanges(u.id, { limit: 200 })).items.length;
+    const again = await addTaxCredit(u.id, 2025, line);
+    await updateTaxCredit(u.id, 2025, again.id, line);
+    expect((await listChanges(u.id, { limit: 200 })).items).toHaveLength(n + 1);
   });
 
   it("records one entry per import and per undo, not one per transaction", async () => {

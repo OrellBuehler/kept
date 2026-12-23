@@ -222,6 +222,7 @@
         "currency": "CHF"
       }
     ],
-    "document": null
+    "document": null,
+    "slipsWithoutBill": 0
   }
 }

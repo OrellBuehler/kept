@@ -58,7 +58,11 @@
       <p class="text-muted-foreground text-xs">
         {CADENCE_LABELS[s.cadence]}
         {#if s.status !== "dismissed"}
-          · next {prefs.date(s.nextExpected)}
+          {#if s.accountClosed}
+            · account archived{s.status === "confirmed" ? ", not counted" : ""}
+          {:else}
+            · next {prefs.date(s.nextExpected)}
+          {/if}
         {/if}
       </p>
       {#if price}

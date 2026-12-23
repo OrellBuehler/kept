@@ -1,4 +1,7 @@
+import { and, eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
+import { slipsWarning } from "$lib/bill-slips";
+import { bills, getDB } from "$lib/server/db";
 import { minor } from "$lib/money";
 import { allocate, listBillAllocations } from "$lib/server/bills/allocations";
 import { runAutoMatching } from "$lib/server/bills/suggestions";
@@ -192,6 +195,7 @@ describe("bill detail page", () => {
       "dismissed",
       "document",
       "links",
+      "slipsWithoutBill",
       "suggestions",
     ]);
     expect(v.bill).toMatchObject({
@@ -386,6 +390,113 @@ describe("bill detail page", () => {
       type: "fail",
       status: 400,
     });
+  });
+
+  const slip = (amount: string, message: string) =>
+    buildPayload({ amount, message, billInformation: "" });
+  /** A full amount and two instalments on one document. */
+  const slipsDocument = async (userId: string) =>
+    storeDocument(
+      userId,
+      await buildBillPdf({
+        qrPayload: slip("2000.00", "Full amount"),
+        slipPages: [
+          [slip("1000.00", "Instalment 1")],
+          [slip("1000.00", "Instalment 2")],
+        ],
+      }),
+      "tax.pdf",
+      "application/pdf",
+    );
+  const slipBill = async (userId: string, documentId: string, n: number) => {
+    const bill = await seedBill(userId, {
+      creditorName: "Example Energy Ltd",
+      creditorIban: QR_IBAN,
+      amount: minor(100000),
+      reference: EXAMPLE_QRR,
+      referenceType: "QRR",
+      message: `Instalment ${n}`,
+    });
+    await attachDocument(userId, bill.id, documentId);
+    return bill;
+  };
+  const withSlips = async (userId: string, billId: string) => {
+    await getDB()
+      .update(bills)
+      .set({
+        extraction: JSON.stringify({
+          source: "qr",
+          warnings: [slipsWarning(3)],
+        }),
+      })
+      .where(and(eq(bills.userId, userId), eq(bills.id, billId)));
+  };
+  const slipsLeft = async (u: User, id: string) =>
+    ((await loadAs(u, id)) as { value: { slipsWithoutBill: number } }).value
+      .slipsWithoutBill;
+
+  it("counts the payment slips of its PDF that have no bill yet", async () => {
+    const u = await createTestUser();
+    const doc = await slipsDocument(u.id);
+    const first = await slipBill(u.id, doc.id, 1);
+    expect(await slipsLeft(u, first.id)).toBe(0);
+    await withSlips(u.id, first.id);
+    expect(await slipsLeft(u, first.id)).toBe(2);
+
+    const other = await createTestUser();
+    await seedBill(other.id);
+    expect(await slipsLeft(u, first.id)).toBe(2);
+
+    await slipBill(u.id, doc.id, 2);
+    await slipBill(u.id, doc.id, 2);
+    expect(await slipsLeft(u, first.id)).toBe(1);
+
+    const full = await seedBill(u.id, {
+      amount: minor(200000),
+      message: "Full amount",
+    });
+    await attachDocument(u.id, full.id, doc.id);
+    expect(await slipsLeft(u, first.id)).toBe(0);
+  });
+
+  it("reads the PDF again from the slip the bill was made from", async () => {
+    const u = await createTestUser();
+    const doc = await slipsDocument(u.id);
+    const bill = await slipBill(u.id, doc.id, 1);
+    expect(await run("reextract", u, bill.id)).toMatchObject({
+      type: "return",
+      value: { draft: { message: "Instalment 1", amount: "1000.00" } },
+    });
+  });
+
+  it("keeps a shared PDF until its last bill is deleted", async () => {
+    const u = await createTestUser();
+    const doc = await slipsDocument(u.id);
+    const a = await slipBill(u.id, doc.id, 1);
+    const b = await slipBill(u.id, doc.id, 2);
+    await run("delete", u, a.id);
+    expect((await getDocumentMeta(u.id, doc.id)).id).toBe(doc.id);
+    expect((await getBill(u.id, b.id)).documentId).toBe(doc.id);
+    await run("delete", u, b.id);
+    await expect(getDocumentMeta(u.id, doc.id)).rejects.toThrow(/not found/i);
+  });
+
+  it("drops the warnings of a PDF that is replaced", async () => {
+    const u = await createTestUser();
+    const doc = await slipsDocument(u.id);
+    const bill = await slipBill(u.id, doc.id, 1);
+    await withSlips(u.id, bill.id);
+    await attachDocument(u.id, bill.id, doc.id);
+    expect((await getBill(u.id, bill.id)).extraction).not.toBeNull();
+
+    const replacement = await storeDocument(
+      u.id,
+      await qrPdf(),
+      "new.pdf",
+      "application/pdf",
+    );
+    await attachDocument(u.id, bill.id, replacement.id);
+    expect((await getBill(u.id, bill.id)).extraction).toBeNull();
   });
 
   it("the document endpoint 404s for a bill without one", async () => {

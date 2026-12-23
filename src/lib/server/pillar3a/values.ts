@@ -1,6 +1,12 @@
 import { and, asc, desc, eq, inArray, lte } from "drizzle-orm";
 import type { Minor } from "$lib/money";
 import { returnBps } from "$lib/pillar-3a";
+import { recordChange, recordUpdate } from "$lib/server/audit/record";
+import {
+  datedSummary,
+  pick,
+  PORTFOLIO_VALUE_FIELDS,
+} from "$lib/server/audit/snapshots";
 import {
   accounts,
   first,
@@ -8,6 +14,7 @@ import {
   portfolios,
   portfolioValues,
   transaction,
+  type DB,
 } from "$lib/server/db";
 import { LedgerError, notFound } from "$lib/server/ledger/errors";
 import { ledgerLock } from "$lib/server/ledger/lock";
@@ -77,7 +84,11 @@ export async function setValues(
       const owned = new Map(
         (
           await tx
-            .select({ id: portfolios.id, closedOn: portfolios.closedOn })
+            .select({
+              id: portfolios.id,
+              name: portfolios.name,
+              closedOn: portfolios.closedOn,
+            })
             .from(portfolios)
             .where(
               and(
@@ -86,14 +97,14 @@ export async function setValues(
                 inArray(portfolios.id, ids),
               ),
             )
-        ).map((p) => [p.id, p.closedOn]),
+        ).map((p) => [p.id, p]),
       );
       for (const e of entries) {
         if (!owned.has(e.portfolioId)) throw notFound("Portfolio");
         if (e.amount < 0) {
           throw new LedgerError("invalid", "The value must not be negative.");
         }
-        const closedOn = owned.get(e.portfolioId) ?? null;
+        const closedOn = owned.get(e.portfolioId)!.closedOn;
         if (closedOn !== null && date >= closedOn) {
           throw new LedgerError(
             "invalid",
@@ -103,27 +114,61 @@ export async function setValues(
         }
       }
       for (const e of entries) {
-        await tx
-          .insert(portfolioValues)
-          .values({
-            userId,
-            portfolioId: e.portfolioId,
-            date,
-            amount: e.amount,
-            gain: e.gain ?? null,
-            gainBps: e.gainBps ?? null,
-            note,
-          })
-          .onConflictDoUpdate({
-            target: [portfolioValues.portfolioId, portfolioValues.date],
-            set: {
+        const previous = await first(
+          tx
+            .select(columns)
+            .from(portfolioValues)
+            .where(
+              and(
+                eq(portfolioValues.userId, userId),
+                eq(portfolioValues.portfolioId, e.portfolioId),
+                eq(portfolioValues.date, date),
+              ),
+            )
+            .limit(1),
+        );
+        const saved = (await first(
+          tx
+            .insert(portfolioValues)
+            .values({
+              userId,
+              portfolioId: e.portfolioId,
+              date,
               amount: e.amount,
-              ...(e.gain !== undefined && { gain: e.gain }),
-              ...(e.gainBps !== undefined && { gainBps: e.gainBps }),
+              gain: e.gain ?? null,
+              gainBps: e.gainBps ?? null,
               note,
-              updatedAt: new Date(),
-            },
+            })
+            .onConflictDoUpdate({
+              target: [portfolioValues.portfolioId, portfolioValues.date],
+              set: {
+                amount: e.amount,
+                ...(e.gain !== undefined && { gain: e.gain }),
+                ...(e.gainBps !== undefined && { gainBps: e.gainBps }),
+                note,
+                updatedAt: new Date(),
+              },
+            })
+            .returning(columns),
+        ))!;
+        const entry = {
+          userId,
+          entityId: saved.id,
+          summary: datedSummary(owned.get(e.portfolioId)!.name, date),
+        };
+        if (previous) {
+          await recordUpdate(
+            { ...entry, action: "portfolio_value.update" },
+            pick(previous, PORTFOLIO_VALUE_FIELDS),
+            pick(saved, PORTFOLIO_VALUE_FIELDS),
+          );
+        } else {
+          await recordChange({
+            ...entry,
+            action: "portfolio_value.create",
+            after: pick(saved, PORTFOLIO_VALUE_FIELDS),
           });
+        }
       }
     },
     { lock: ledgerLock(userId) },
@@ -165,12 +210,47 @@ export async function listValues(
     .orderBy(desc(portfolioValues.date));
 }
 
+/** A stored value and the name of its portfolio. */
+export async function findValueInTx(
+  tx: Pick<DB, "select">,
+  userId: string,
+  id: string,
+) {
+  return await first(
+    tx
+      .select({ row: portfolioValues, portfolioName: portfolios.name })
+      .from(portfolioValues)
+      .innerJoin(portfolios, eq(portfolios.id, portfolioValues.portfolioId))
+      .where(
+        and(eq(portfolioValues.userId, userId), eq(portfolioValues.id, id)),
+      )
+      .limit(1),
+  );
+}
+
 export async function deleteValue(userId: string, id: string): Promise<void> {
-  const deleted = await getDB()
-    .delete(portfolioValues)
-    .where(and(eq(portfolioValues.userId, userId), eq(portfolioValues.id, id)))
-    .returning({ id: portfolioValues.id });
-  if (deleted.length === 0) throw notFound("Value");
+  await transaction(
+    async (tx) => {
+      const found = await findValueInTx(tx, userId, id);
+      if (!found) throw notFound("Value");
+      await tx
+        .delete(portfolioValues)
+        .where(
+          and(eq(portfolioValues.userId, userId), eq(portfolioValues.id, id)),
+        );
+      await recordChange({
+        userId,
+        action: "portfolio_value.delete",
+        entityId: id,
+        summary: datedSummary(found.portfolioName, found.row.date),
+        before: {
+          ...pick(found.row, PORTFOLIO_VALUE_FIELDS),
+          createdAt: found.row.createdAt.getTime(),
+        },
+      });
+    },
+    { lock: ledgerLock(userId) },
+  );
 }
 
 export interface PortfolioPerformancePoint {

@@ -371,6 +371,9 @@ class AccountFormsTest {
         assertEquals(mapOf("from" to "2026-01-01", "q" to "shop", "min" to "-100", "page" to "3"), query.toParams())
         assertTrue(query.hasFilters)
         assertFalse(TxQuery(page = 2).hasFilters)
+        // A payment opened from the payments screen: not a filter.
+        assertEquals(mapOf("tx" to "t1"), TxQuery(tx = "t1").toParams())
+        assertFalse(TxQuery(tx = "t1").hasFilters)
     }
 
     @Test

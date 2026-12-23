@@ -54,15 +54,15 @@ const manual = (
 describe("pillar3aOverview", () => {
   it("is empty and lists the running year for a new user", async () => {
     const user = await createTestUser();
-    const o = await pillar3aOverview(user.id, TODAY);
-    expect(o.years.map((y) => y.year)).toEqual([2027, 2026, 2025]);
+    const o = await pillar3aOverview(user.id, "2028-03-01");
+    expect(o.years.map((y) => y.year)).toEqual([2028, 2027, 2026, 2025]);
     expect(o.years[0]).toMatchObject({
       deduction: "small",
       settingInherited: true,
-      limit: 725_800,
+      limit: 737_300,
       limitUnconfirmed: true,
       ordinary: 0,
-      gap: 725_800,
+      gap: 737_300,
       buyInEligible: false,
     });
     expect(o.portfolios).toEqual([]);
@@ -115,7 +115,7 @@ describe("pillar3aOverview", () => {
       deduction: "large",
       settingInherited: false,
       limit: 1_000_000,
-      limitUnconfirmed: true,
+      limitUnconfirmed: false,
       buyIn: 200_000,
       ordinary: 0,
     });

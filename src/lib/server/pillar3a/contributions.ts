@@ -13,6 +13,8 @@ import {
   type ContributionFact,
 } from "$lib/pillar-3a";
 import type { Pillar3aContributionKind } from "$lib/pillar-3a-types";
+import { recordChange, recordUpdate } from "$lib/server/audit/record";
+import { contributionFields, datedSummary } from "$lib/server/audit/snapshots";
 import {
   first,
   isUniqueViolationOn,
@@ -36,6 +38,7 @@ import { matchReferenceSql } from "./reference-match";
 import { listYearSettingsInTx, type YearSettingView } from "./years";
 
 type Reader = Pick<DB, "select">;
+type Tx = Pick<DB, "select" | "insert" | "update" | "delete">;
 
 export interface DetectedContribution {
   transactionId: string;
@@ -241,7 +244,7 @@ export async function detectedContributions(
 }
 
 /** `detectedContributions` on a transaction you already hold. */
-async function detectedContributionsInTx(
+export async function detectedContributionsInTx(
   tx: Reader,
   userId: string,
 ): Promise<DetectedContribution[]> {
@@ -626,7 +629,51 @@ const buyInYearUnique: UniqueTarget = {
   columns: ["user_id", "year"],
 };
 
-interface Spec {
+/** A contribution as it is stored: its row, the gap years it closes and its portfolio. */
+export interface StoredContribution {
+  row: typeof pillar3aContributions.$inferSelect;
+  gapYears: number[];
+  portfolioName: string;
+}
+
+export async function findContributionInTx(
+  tx: Reader,
+  userId: string,
+  target: ContributionTarget,
+): Promise<StoredContribution | undefined> {
+  const found = await first(
+    tx
+      .select({ row: pillar3aContributions, portfolioName: portfolios.name })
+      .from(pillar3aContributions)
+      .innerJoin(
+        portfolios,
+        eq(portfolios.id, pillar3aContributions.portfolioId),
+      )
+      .where(
+        and(
+          eq(pillar3aContributions.userId, userId),
+          "id" in target
+            ? eq(pillar3aContributions.id, target.id)
+            : eq(pillar3aContributions.transactionId, target.transactionId),
+        ),
+      )
+      .limit(1),
+  );
+  if (!found) return undefined;
+  const gaps = await tx
+    .select({ year: pillar3aBuyInYears.year })
+    .from(pillar3aBuyInYears)
+    .where(
+      and(
+        eq(pillar3aBuyInYears.userId, userId),
+        eq(pillar3aBuyInYears.contributionId, found.row.id),
+      ),
+    )
+    .orderBy(pillar3aBuyInYears.year);
+  return { ...found, gapYears: gaps.map((g) => g.year) };
+}
+
+export interface ContributionSpec {
   existingId: string | null;
   transactionId: string | null;
   portfolioId: string;
@@ -637,9 +684,105 @@ interface Spec {
   note: string | null;
 }
 
+/**
+ * The buy-in checks and the writes of saving a contribution, under the ledger
+ * lock; records nothing. `kept` restores a deleted row under its old id.
+ */
+export async function saveContributionInTx(
+  tx: Tx,
+  userId: string,
+  spec: ContributionSpec,
+  today: string,
+  kept: { id?: string; createdAt?: Date } = {},
+): Promise<{
+  before: StoredContribution | null;
+  after: StoredContribution;
+  warnings: string[];
+}> {
+  const factsBefore = await loadFacts(tx, userId);
+  let before: StoredContribution | null = null;
+  if (spec.existingId) {
+    before =
+      (await findContributionInTx(tx, userId, { id: spec.existingId })) ?? null;
+    if (!before) throw notFound("Contribution");
+  }
+  let warnings: string[] = [];
+  const key = spec.transactionId
+    ? `tx:${spec.transactionId}`
+    : spec.existingId
+      ? `c:${spec.existingId}`
+      : null;
+  const gapYears = spec.kind === "buy_in" ? [...new Set(spec.gapYears)] : [];
+  if (spec.kind === "buy_in") {
+    const check = evaluateBuyIn(
+      factsBefore,
+      {
+        key,
+        contributionId: spec.existingId,
+        date: spec.date,
+        amount: spec.amount,
+        gapYears,
+      },
+      today,
+    );
+    if (check.errors.length > 0) {
+      throw new LedgerError("invalid", check.errors.join(" "), "gapYears");
+    }
+    warnings = check.warnings;
+  }
+  const values = {
+    portfolioId: spec.portfolioId,
+    date: spec.date,
+    amount: spec.amount,
+    kind: spec.kind,
+    note: spec.note,
+  };
+  let savedId: string;
+  if (spec.existingId) {
+    await tx
+      .update(pillar3aContributions)
+      .set(values)
+      .where(
+        and(
+          eq(pillar3aContributions.userId, userId),
+          eq(pillar3aContributions.id, spec.existingId),
+        ),
+      );
+    savedId = spec.existingId;
+  } else {
+    savedId = (await first(
+      tx
+        .insert(pillar3aContributions)
+        .values({
+          ...values,
+          ...kept,
+          userId,
+          transactionId: spec.transactionId,
+        })
+        .returning({ id: pillar3aContributions.id }),
+    ))!.id;
+  }
+  await tx
+    .delete(pillar3aBuyInYears)
+    .where(eq(pillar3aBuyInYears.contributionId, savedId));
+  for (const year of gapYears) {
+    await tx
+      .insert(pillar3aBuyInYears)
+      .values({ userId, contributionId: savedId, year });
+  }
+  assertNoNewBuyInErrors(
+    buyInErrors(factsBefore, today),
+    buyInErrors(await loadFacts(tx, userId), today),
+    spec.transactionId ? `tx:${spec.transactionId}` : `c:${savedId}`,
+    "This change is not possible.",
+  );
+  const after = (await findContributionInTx(tx, userId, { id: savedId }))!;
+  return { before, after, warnings };
+}
+
 async function save(
   userId: string,
-  spec: Spec,
+  spec: ContributionSpec,
   today: string,
 ): Promise<ContributionSaved> {
   let savedId = "";
@@ -647,75 +790,31 @@ async function save(
   try {
     await transaction(
       async (tx) => {
-        const factsBefore = await loadFacts(tx, userId);
-        const key = spec.transactionId
-          ? `tx:${spec.transactionId}`
-          : spec.existingId
-            ? `c:${spec.existingId}`
-            : null;
-        const gapYears =
-          spec.kind === "buy_in" ? [...new Set(spec.gapYears)] : [];
-        if (spec.kind === "buy_in") {
-          const check = evaluateBuyIn(
-            factsBefore,
-            {
-              key,
-              contributionId: spec.existingId,
-              date: spec.date,
-              amount: spec.amount,
-              gapYears,
-            },
-            today,
-          );
-          if (check.errors.length > 0) {
-            throw new LedgerError(
-              "invalid",
-              check.errors.join(" "),
-              "gapYears",
-            );
-          }
-          warnings = check.warnings;
-        }
-        const values = {
-          portfolioId: spec.portfolioId,
-          date: spec.date,
-          amount: spec.amount,
-          kind: spec.kind,
-          note: spec.note,
+        const saved = await saveContributionInTx(tx, userId, spec, today);
+        const { before, after } = saved;
+        savedId = after.row.id;
+        warnings = saved.warnings;
+        const entry = {
+          userId,
+          entityId: savedId,
+          summary: datedSummary(after.portfolioName, after.row.date),
         };
-        if (spec.existingId) {
-          await tx
-            .update(pillar3aContributions)
-            .set(values)
-            .where(
-              and(
-                eq(pillar3aContributions.userId, userId),
-                eq(pillar3aContributions.id, spec.existingId),
-              ),
-            );
-          savedId = spec.existingId;
+        const fields = contributionFields(after.row, after.gapYears);
+        if (before) {
+          await recordUpdate(
+            { ...entry, action: "pillar3a_contribution.update" },
+            contributionFields(before.row, before.gapYears),
+            fields,
+          );
         } else {
-          savedId = (await first(
-            tx
-              .insert(pillar3aContributions)
-              .values({ ...values, userId, transactionId: spec.transactionId })
-              .returning({ id: pillar3aContributions.id }),
-          ))!.id;
+          await recordChange({
+            ...entry,
+            action: after.row.transactionId
+              ? "pillar3a_contribution.annotate"
+              : "pillar3a_contribution.create",
+            after: fields,
+          });
         }
-        await tx
-          .delete(pillar3aBuyInYears)
-          .where(eq(pillar3aBuyInYears.contributionId, savedId));
-        for (const year of gapYears) {
-          await tx
-            .insert(pillar3aBuyInYears)
-            .values({ userId, contributionId: savedId, year });
-        }
-        assertNoNewBuyInErrors(
-          buyInErrors(factsBefore, today),
-          buyInErrors(await loadFacts(tx, userId), today),
-          spec.transactionId ? `tx:${spec.transactionId}` : `c:${savedId}`,
-          "This change is not possible.",
-        );
       },
       { lock: ledgerLock(userId) },
     );
@@ -855,6 +954,33 @@ export async function updateDetectedContribution(
   );
 }
 
+/** The buy-in checks and the delete of `deleteContribution`; records nothing. */
+export async function deleteContributionInTx(
+  tx: Tx,
+  userId: string,
+  target: ContributionTarget,
+  today: string,
+): Promise<StoredContribution> {
+  const factsBefore = await loadFacts(tx, userId);
+  const found = await findContributionInTx(tx, userId, target);
+  if (!found) throw notFound("Contribution");
+  await tx
+    .delete(pillar3aContributions)
+    .where(
+      and(
+        eq(pillar3aContributions.userId, userId),
+        eq(pillar3aContributions.id, found.row.id),
+      ),
+    );
+  assertNoNewBuyInErrors(
+    buyInErrors(factsBefore, today),
+    buyInErrors(await loadFacts(tx, userId), today),
+    null,
+    "This cannot be deleted.",
+  );
+  return found;
+}
+
 /**
  * Deletes a manual contribution, an annotation (which resets the payment to a
  * plain ordinary contribution) or an orphaned annotation. Gap years of a
@@ -868,25 +994,17 @@ export async function deleteContribution(
 ): Promise<void> {
   await transaction(
     async (tx) => {
-      const factsBefore = await loadFacts(tx, userId);
-      const deleted = await tx
-        .delete(pillar3aContributions)
-        .where(
-          and(
-            eq(pillar3aContributions.userId, userId),
-            "id" in target
-              ? eq(pillar3aContributions.id, target.id)
-              : eq(pillar3aContributions.transactionId, target.transactionId),
-          ),
-        )
-        .returning({ id: pillar3aContributions.id });
-      if (deleted.length === 0) throw notFound("Contribution");
-      assertNoNewBuyInErrors(
-        buyInErrors(factsBefore, today),
-        buyInErrors(await loadFacts(tx, userId), today),
-        null,
-        "This cannot be deleted.",
-      );
+      const deleted = await deleteContributionInTx(tx, userId, target, today);
+      await recordChange({
+        userId,
+        action: "pillar3a_contribution.delete",
+        entityId: deleted.row.id,
+        summary: datedSummary(deleted.portfolioName, deleted.row.date),
+        before: {
+          ...contributionFields(deleted.row, deleted.gapYears),
+          createdAt: deleted.row.createdAt.getTime(),
+        },
+      });
     },
     { lock: ledgerLock(userId) },
   );

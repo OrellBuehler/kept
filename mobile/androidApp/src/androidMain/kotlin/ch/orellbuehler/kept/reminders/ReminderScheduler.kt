@@ -28,6 +28,7 @@ import ch.orellbuehler.kept.MainActivity
 import ch.orellbuehler.kept.R
 import ch.orellbuehler.kept.ScheduledReminder
 import ch.orellbuehler.kept.ui.common.Formats
+import kotlinx.coroutines.flow.first
 import java.util.Locale
 import java.util.TimeZone
 import java.util.concurrent.TimeUnit
@@ -78,6 +79,7 @@ object ReminderScheduler {
             work.cancelUniqueWork(PERIODIC)
             work.cancelUniqueWork(NOW)
             work.cancelAllWorkByTag(SCHEDULED_TAG)
+            (context.applicationContext as KeptApplication).sdk.reminders.forgetPending(System.currentTimeMillis() / 1000)
         }
     }
 
@@ -92,34 +94,48 @@ object ReminderScheduler {
         )
     }
 
-    internal fun schedule(
+    private fun idTag(id: String) = "kept-reminder:$id"
+
+    internal suspend fun schedule(
         context: Context,
         reminders: List<ScheduledReminder>,
+        due: List<String>,
         nowEpochSeconds: Long,
     ) {
         val work = WorkManager.getInstance(context)
-        work.cancelAllWorkByTag(SCHEDULED_TAG)
+        // A reminder whose time has come may still wait for the system to run it: cancelling it would lose it.
+        val keep = due.map(::idTag).toSet()
+        work
+            .getWorkInfosByTagFlow(SCHEDULED_TAG)
+            .first()
+            .filter { !it.state.isFinished && it.tags.none(keep::contains) }
+            .forEach { work.cancelWorkById(it.id) }
         val formats = Formats(Locale.getDefault().toLanguageTag())
         reminders.forEach { reminder ->
             val bill = reminder.bill
             val who = bill.creditorName ?: bill.invoiceNumber ?: context.getString(R.string.reminder_bill_fallback)
             val label = bill.remaining?.let { "$who (${formats.money(it, bill.currency)})" } ?: who
             val today = reminder.daysBefore == 0
+
+            fun body(label: String) =
+                if (today) {
+                    context.getString(R.string.reminder_due_today_body, label)
+                } else {
+                    context.getString(R.string.reminder_due_in_body, label, formats.date(bill.dueDate))
+                }
             work.enqueue(
                 OneTimeWorkRequestBuilder<ReminderNotifyWorker>()
                     .setInitialDelay((reminder.fireAtEpochSeconds - nowEpochSeconds).coerceAtLeast(0), TimeUnit.SECONDS)
                     .addTag(SCHEDULED_TAG)
+                    .addTag(idTag(reminder.id))
                     .setInputData(
                         workDataOf(
                             KEY_ID to reminder.id,
                             KEY_TITLE to
                                 context.getString(if (today) R.string.reminder_due_today_title else R.string.reminder_due_soon_title),
-                            KEY_BODY to
-                                if (today) {
-                                    context.getString(R.string.reminder_due_today_body, label)
-                                } else {
-                                    context.getString(R.string.reminder_due_in_body, label, formats.date(bill.dueDate))
-                                },
+                            KEY_BODY to body(label),
+                            // Shown instead when amounts were hidden after this was scheduled.
+                            KEY_PLAIN_BODY to body(who),
                             KEY_BILL to bill.id,
                         ),
                     ).build(),
@@ -127,14 +143,15 @@ object ReminderScheduler {
         }
     }
 
+    /** False when the system does not let the app show it. */
     internal fun post(
         context: Context,
         id: String,
         title: String,
         body: String,
         billId: String?,
-    ) {
-        if (!canNotify(context)) return
+    ): Boolean {
+        if (!canNotify(context)) return false
         val intent =
             Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -153,16 +170,19 @@ object ReminderScheduler {
                 .setContentIntent(pending)
                 .setAutoCancel(true)
                 .build()
-        try {
+        return try {
             NotificationManagerCompat.from(context).notify(id.hashCode(), notification)
+            true
         } catch (e: SecurityException) {
             // The permission was withdrawn between the check and the call: nothing to show.
+            false
         }
     }
 
     internal const val KEY_ID = "id"
     internal const val KEY_TITLE = "title"
     internal const val KEY_BODY = "body"
+    internal const val KEY_PLAIN_BODY = "plainBody"
     internal const val KEY_BILL = "bill"
 }
 
@@ -174,17 +194,19 @@ class ReminderSyncWorker(
     override suspend fun doWork(): Result {
         val sdk = (applicationContext as KeptApplication).sdk
         val now = System.currentTimeMillis() / 1000
+        if (!ReminderScheduler.canNotify(applicationContext)) {
+            sdk.reminders.forgetPending(now)
+            return Result.success()
+        }
         val plan =
             try {
                 sdk.reminders.plan(now, TimeZone.getDefault().id)
             } catch (e: KeptException) {
                 return if (e.kind == KeptErrorKind.NETWORK || e.kind == KeptErrorKind.SERVER) Result.retry() else Result.success()
             }
-        if (ReminderScheduler.canNotify(applicationContext)) {
-            plan.now.forEach { ReminderScheduler.post(applicationContext, it.key, it.title, it.body, it.billId) }
-            sdk.reminders.markShown(plan.now.map { it.key })
-        }
-        ReminderScheduler.schedule(applicationContext, plan.scheduled, now)
+        plan.now.forEach { ReminderScheduler.post(applicationContext, it.key, it.title, it.body, it.billId) }
+        sdk.reminders.markShown(plan.now.map { it.key })
+        ReminderScheduler.schedule(applicationContext, plan.scheduled, plan.due, now)
         return Result.success()
     }
 }
@@ -196,13 +218,17 @@ class ReminderNotifyWorker(
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val id = inputData.getString(ReminderScheduler.KEY_ID) ?: return Result.success()
-        ReminderScheduler.post(
-            applicationContext,
-            id,
-            inputData.getString(ReminderScheduler.KEY_TITLE).orEmpty(),
-            inputData.getString(ReminderScheduler.KEY_BODY).orEmpty(),
-            inputData.getString(ReminderScheduler.KEY_BILL),
-        )
+        val sdk = (applicationContext as KeptApplication).sdk
+        val body = if (sdk.hideAmounts) ReminderScheduler.KEY_PLAIN_BODY else ReminderScheduler.KEY_BODY
+        val posted =
+            ReminderScheduler.post(
+                applicationContext,
+                id,
+                inputData.getString(ReminderScheduler.KEY_TITLE).orEmpty(),
+                inputData.getString(body).orEmpty(),
+                inputData.getString(ReminderScheduler.KEY_BILL),
+            )
+        if (!posted) sdk.reminders.missed(id)
         return Result.success()
     }
 }

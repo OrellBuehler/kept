@@ -1,9 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { minor } from "$lib/money";
-import { dashboard } from "$lib/server/dashboard";
+import { dashboard, monthSummary } from "$lib/server/dashboard";
+import { getDB, transfers } from "$lib/server/db";
 import { createTestUser } from "$lib/testing/auth";
 import { useTestDB } from "$lib/testing/db";
+import { EXAMPLE_IBAN } from "$lib/testing/fixtures/bill-identifiers";
 import { seedAccount, seedImportedTransaction } from "$lib/testing/ledger";
+import {
+  makeQrr,
+  seedPillar3aAccount,
+  seedPortfolio,
+} from "$lib/testing/pillar3a";
 import {
   budgetReport,
   createBudget,
@@ -335,5 +342,97 @@ describe("budget writes check and write in one transaction", () => {
       expect.objectContaining({ categoryId: food.id, amount: 50000 }),
     ]);
     expect(await listBudgets(b.id)).toEqual([]);
+  });
+});
+
+describe("unlinked transfers to the user's own accounts", () => {
+  async function seed() {
+    const { user, chf } = await setup();
+    const savings = await seedAccount(user.id, {
+      name: "Savings",
+      iban: EXAMPLE_IBAN,
+    });
+    const food = await createCategory(user.id, cat("Food"));
+    await createBudget(user.id, budget(food.id, 10000));
+    const pay = async (
+      amount: number,
+      over: Parameters<typeof seedImportedTransaction>[2] = {},
+    ) =>
+      await seedImportedTransaction(user.id, chf.id, {
+        amount: minor(amount),
+        bookingDate: "2026-10-05",
+        ...over,
+      });
+    return { user, chf, savings, food, pay };
+  }
+
+  const figures = async (userId: string) => {
+    const report = await budgetReport(userId, "2026-10");
+    const spending = await spendingByCategory(userId, "2026-10");
+    return {
+      budgetSpent: report.currencies[0]?.rows[0]?.spent ?? 0,
+      categorised: spending.currencies[0]?.total ?? 0,
+      uncategorised: spending.uncategorizedCount,
+      monthExpenses: (await monthSummary(userId, { month: "2026-10" }))
+        .totals[0]?.expenses,
+    };
+  };
+
+  it("counts neither against a budget, the breakdown nor the uncategorised count", async () => {
+    const { user, food, pay } = await seed();
+    await pay(-500, { categoryId: food.id });
+    await pay(-300);
+    const own = { counterpartyIban: EXAMPLE_IBAN };
+    await pay(-4000, { ...own, categoryId: food.id });
+    await pay(-2000, own);
+    expect(await figures(user.id)).toEqual({
+      budgetSpent: 500,
+      categorised: 500,
+      uncategorised: 1,
+      monthExpenses: 800,
+    });
+    const share = await budgetReport(user.id, "2026-10", "share");
+    expect(share.currencies[0]!.rows[0]!.spent).toBe(500);
+  });
+
+  it("leaves a 3a deposit out, recognised by the portfolio's reference", async () => {
+    const { user, food, pay } = await seed();
+    const threeA = await seedPillar3aAccount(user.id);
+    const reference = makeQrr(7);
+    await seedPortfolio(user.id, threeA.id, { depositReference: reference });
+    await pay(-500, { categoryId: food.id });
+    await pay(-700, { reference, categoryId: food.id });
+    await pay(-900, { reference });
+    expect(await figures(user.id)).toEqual({
+      budgetSpent: 500,
+      categorised: 500,
+      uncategorised: 0,
+      monthExpenses: 500,
+    });
+  });
+
+  it("counts a payment the user said is no transfer, and another user's IBAN changes nothing", async () => {
+    const { user, chf, savings, food, pay } = await seed();
+    const own = { counterpartyIban: EXAMPLE_IBAN, categoryId: food.id };
+    const unlinked = await pay(-4000, own);
+    await getDB().insert(transfers).values({
+      userId: user.id,
+      outTransactionId: unlinked.id,
+      inTransactionId: null,
+      status: "dismissed",
+      method: "manual",
+      fromAccountId: chf.id,
+      toAccountId: savings.id,
+    });
+    expect((await figures(user.id)).budgetSpent).toBe(4000);
+
+    const other = await createTestUser();
+    const theirs = await seedAccount(other.id);
+    await seedImportedTransaction(other.id, theirs.id, {
+      amount: minor(-1500),
+      bookingDate: "2026-10-05",
+      counterpartyIban: EXAMPLE_IBAN,
+    });
+    expect((await figures(other.id)).uncategorised).toBe(1);
   });
 });

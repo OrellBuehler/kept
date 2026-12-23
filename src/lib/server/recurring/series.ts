@@ -2,6 +2,7 @@ import { and, eq, inArray, max, ne, sql } from "drizzle-orm";
 import { minor, type Minor } from "$lib/money";
 import type { Cadence, SeriesStatus } from "$lib/recurring-types";
 import {
+  accounts,
   type DB,
   getDB,
   recurringSeries,
@@ -21,6 +22,7 @@ import {
   monthlyCost,
   occurrenceAfter,
   priceChange,
+  seriesKey,
   type DetectInput,
   type PriceChange,
 } from "./detect";
@@ -46,6 +48,11 @@ export interface RecurringView {
   nextExpected: string;
   /** The next payment is more than a week late. */
   overdue: boolean;
+  /**
+   * The latest payment is on an archived account: not overdue, not in the
+   * totals and not projected.
+   */
+  accountClosed: boolean;
   /** Set when the latest amount differs from the previous one by more than 1%. */
   priceChange: PriceChange | null;
 }
@@ -75,7 +82,7 @@ type Row = typeof recurringSeries.$inferSelect;
 
 const OVERDUE_GRACE_DAYS = 7;
 
-function toView(row: Row, today: string): RecurringView {
+function toView(row: Row, today: string, closed: boolean): RecurringView {
   const nextExpected = occurrenceAfter(row.lastDate, row.cadence, 1);
   return {
     id: row.id,
@@ -92,7 +99,8 @@ function toView(row: Row, today: string): RecurringView {
     lastAmount: row.lastAmount,
     occurrences: row.occurrences,
     nextExpected,
-    overdue: addDays(nextExpected, OVERDUE_GRACE_DAYS) < today,
+    overdue: !closed && addDays(nextExpected, OVERDUE_GRACE_DAYS) < today,
+    accountClosed: closed,
     priceChange: priceChange(row.lastAmount, row.previousAmount),
   };
 }
@@ -252,22 +260,71 @@ async function applyDetected(
   }
 }
 
-/** Stored series for the user, newest payment first. Does not run detection. */
+/**
+ * Ids of the series whose latest payment sits on an archived account. Read from
+ * the payments each time, so restoring the account, or paying the same payee
+ * from another one, brings a series back.
+ */
+async function closedSeries(userId: string, rows: Row[]): Promise<Set<string>> {
+  if (rows.length === 0) return new Set();
+  const payments = await getDB()
+    .select({
+      bookingDate: transactions.bookingDate,
+      amount: transactions.amount,
+      currency: transactions.currency,
+      counterpartyName: transactions.counterpartyName,
+      counterpartyIban: transactions.counterpartyIban,
+      description: transactions.description,
+      archived: accounts.archived,
+    })
+    .from(transactions)
+    .innerJoin(accounts, eq(accounts.id, transactions.accountId))
+    .where(
+      and(
+        eq(transactions.userId, userId),
+        ne(transactions.source, "mirror"),
+        inArray(transactions.bookingDate, [
+          ...new Set(rows.map((r) => r.lastDate)),
+        ]),
+      ),
+    );
+  const open = new Set<string>();
+  const archived = new Set<string>();
+  for (const p of payments) {
+    const found = `${seriesKey(p)}|${p.bookingDate}|${p.amount}`;
+    (p.archived ? archived : open).add(found);
+  }
+  return new Set(
+    rows
+      .filter((r) => {
+        const latest = `${r.key}|${r.lastDate}|${r.lastAmount}`;
+        return archived.has(latest) && !open.has(latest);
+      })
+      .map((r) => r.id),
+  );
+}
+
+/**
+ * Stored series for the user by next expected date, those on archived accounts
+ * last. Does not run detection.
+ */
 export async function listRecurring(
   userId: string,
   today: string = localToday(),
 ): Promise<RecurringView[]> {
-  return (
-    await getDB()
-      .select()
-      .from(recurringSeries)
-      .where(eq(recurringSeries.userId, userId))
-  )
-    .map((r) => toView(r, today))
+  const rows = await getDB()
+    .select()
+    .from(recurringSeries)
+    .where(eq(recurringSeries.userId, userId));
+  const closed = await closedSeries(userId, rows);
+  return rows
+    .map((r) => toView(r, today, closed.has(r.id)))
     .sort(
       (a, b) =>
+        Number(a.accountClosed) - Number(b.accountClosed) ||
         a.nextExpected.localeCompare(b.nextExpected) ||
-        a.name.localeCompare(b.name),
+        a.name.localeCompare(b.name) ||
+        a.id.localeCompare(b.id),
     );
 }
 
@@ -275,7 +332,7 @@ export async function listRecurring(
 export function recurringTotals(series: RecurringView[]): RecurringTotals[] {
   const by = new Map<string, RecurringTotals>();
   for (const s of series) {
-    if (s.status !== "confirmed") continue;
+    if (s.status !== "confirmed" || s.accountClosed) continue;
     const t = by.get(s.currency) ?? {
       currency: s.currency,
       outflowMonthly: minor(0),
@@ -373,8 +430,9 @@ export async function editSeries(
         entityId: id,
         summary: edit.name,
       },
-      pick(row, ["name", "cadence", "amount"] as const),
-      edit,
+      pick(row, ["name", "cadence", "amount", "currency"] as const),
+      { ...edit, currency: row.currency },
+      ["currency"],
     );
   });
 }
@@ -390,7 +448,7 @@ export async function editSeries(
  *   currency; nothing is converted between currencies.
  * - Suggested and dismissed series are never projected.
  * - A series is projected until the user dismisses it, even when a payment
- *   is overdue.
+ *   is overdue, except while its latest payment is on an archived account.
  */
 export async function projectRecurring(
   userId: string,
@@ -411,7 +469,9 @@ export async function projectRecurring(
         eq(recurringSeries.status, "confirmed"),
       ),
     );
+  const closed = await closedSeries(userId, rows);
   return rows
+    .filter((r) => !closed.has(r.id))
     .flatMap((r) =>
       expectedDates(r.lastDate, r.cadence, from, to).map((date) => ({
         seriesId: r.id,

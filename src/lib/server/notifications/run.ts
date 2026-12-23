@@ -35,24 +35,18 @@ async function accountFacts(userId: string): Promise<AccountFact[]> {
       .select({
         id: accounts.id,
         name: accounts.name,
-        createdAt: accounts.createdAt,
         checkedAt: accounts.checkedAt,
       })
       .from(accounts)
       .where(and(eq(accounts.userId, userId), eq(accounts.archived, false)))
-  ).map((a) => {
-    const imported = lastImports.get(a.id) ?? null;
-    // "Nothing new to import", confirmed by the user, counts like an import
-    // for an account that is imported at all.
+  ).flatMap((a) => {
+    // An account that was never imported has no import to be late with.
+    const imported = lastImports.get(a.id);
+    if (!imported) return [];
+    // "Nothing new to import", confirmed by the user, counts like an import.
     const last =
-      imported !== null && a.checkedAt !== null && a.checkedAt > imported
-        ? a.checkedAt
-        : imported;
-    return {
-      id: a.id,
-      name: a.name,
-      lastImportDate: todayLocal(last ?? a.createdAt),
-    };
+      a.checkedAt !== null && a.checkedAt > imported ? a.checkedAt : imported;
+    return [{ id: a.id, name: a.name, lastImportDate: todayLocal(last) }];
   });
 }
 
@@ -65,7 +59,7 @@ export async function gatherFacts(
   const month = today.slice(0, 7);
   const needBills = settings.billDueEnabled || settings.billOverdueEnabled;
   const budgets: BudgetFact[] = settings.budgetEnabled
-    ? (await budgetReport(userId, month)).currencies.flatMap((c) =>
+    ? (await budgetReport(userId, month, "share")).currencies.flatMap((c) =>
         c.rows.map((r) => ({ ...r, currency: c.currency })),
       )
     : [];

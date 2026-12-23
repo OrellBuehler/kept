@@ -19,6 +19,17 @@ final class ForecastContractTests: XCTestCase {
         XCTAssertTrue(page.planned.contains { $0.accountId == nil })
         XCTAssertFalse(page.settings.isEmpty)
         XCTAssertEqual(page.forecast.unprojectedBills.noDueDate, 0)
+        XCTAssertTrue(page.planned.allSatisfy { $0.over == false })
+    }
+
+    func testPastPlannedItemsComeLast() throws {
+        let json = """
+        [{"id":"a","accountId":null,"date":"2026-01-01","amount":-1,"currency":"CHF","label":"Past","over":true},
+        {"id":"b","accountId":null,"date":"2026-02-01","amount":-1,"currency":"CHF","label":"Next","over":false},
+        {"id":"c","accountId":null,"date":"2026-03-01","amount":-1,"currency":"CHF","label":"Older server"}]
+        """
+        let planned = try JSONDecoder().decode([ForecastPage.Planned].self, from: Data(json.utf8))
+        XCTAssertEqual(ForecastLogic.plannedInOrder(planned).map(\.id), ["b", "c", "a"])
     }
 
     func testLogic() throws {

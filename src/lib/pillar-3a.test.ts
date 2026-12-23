@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { minor } from "$lib/money";
+import { formatAmount, minor } from "$lib/money";
 import {
   gapsFor,
   lateDecemberWarning,
@@ -23,12 +23,19 @@ describe("limitFor", () => {
     expect(limitFor(2025).small).toBe(725_800);
     expect(limitFor(2026).largeCap).toBe(3_628_800);
     expect(limitFor(2026).bvgUpperLimit).toBe(9_072_000);
+    expect(limitFor(2027)).toEqual({
+      year: 2027,
+      bvgUpperLimit: 9_216_000,
+      small: 737_300,
+      largeCap: 3_686_400,
+      unconfirmed: false,
+    });
   });
 
   it("falls back to the latest known year and flags it", () => {
     const l = limitFor(2031);
     expect(l.unconfirmed).toBe(true);
-    expect(l.small).toBe(725_800);
+    expect(l.small).toBe(737_300);
     expect(l.year).toBe(2031);
   });
 
@@ -163,6 +170,7 @@ describe("gapsFor", () => {
 });
 
 describe("validateBuyIn", () => {
+  const chf = (value: number) => formatAmount(minor(value), "CHF");
   const gap = (year: number, over: Partial<GapYear> = {}): GapYear => ({
     year,
     limit: minor(725_800),
@@ -174,7 +182,7 @@ describe("validateBuyIn", () => {
   });
   const base = {
     year: 2027,
-    amount: minor(400_000),
+    amount: minor(725_800),
     gapYears: [2025],
     gaps: [gap(2025), gap(2026)],
     ageBenefitDrawn: false,
@@ -232,7 +240,7 @@ describe("validateBuyIn", () => {
   it("rejects an amount above the small limit of the buy-in year", () => {
     const r = validateBuyIn({
       ...base,
-      amount: minor(725_801),
+      amount: minor(737_301),
       gapYears: [2025, 2026],
     });
     expect(r.errors.join(" ")).toMatch(/small deduction of 2027/);
@@ -307,7 +315,7 @@ describe("validateBuyIn", () => {
         ...base,
         gaps,
         gapYears: [2026],
-        amount: minor(100_001),
+        amount: minor(111_501),
         otherBuyInsInYear: minor(625_800),
       }).errors.join(" "),
     ).toMatch(/small deduction of 2027/);
@@ -323,6 +331,35 @@ describe("validateBuyIn", () => {
       amount: minor(1_000_000),
     });
     expect(r.errors.join(" ")).toMatch(/small deduction of 2027/);
+  });
+
+  it("warns that a chosen year closes for good when its gap is not filled", () => {
+    const r = validateBuyIn({ ...base, amount: minor(10_000) });
+    expect(r.errors).toEqual([]);
+    expect(r.warnings).toEqual([
+      `2025 can be bought in only once: the ${chf(715_800)} of its gap that this buy-in leaves open cannot be paid later.`,
+    ]);
+  });
+
+  it("names every chosen year of a partial buy-in", () => {
+    const r = validateBuyIn({
+      ...base,
+      gapYears: [2026, 2025],
+      amount: minor(10_000),
+    });
+    expect(r.errors).toEqual([]);
+    expect(r.warnings).toEqual([
+      `2025 and 2026 can each be bought in only once: the ${chf(1_441_600)} of their gaps that this buy-in leaves open cannot be paid later.`,
+    ]);
+  });
+
+  it("does not add the partial buy-in warning to a rejected buy-in", () => {
+    const r = validateBuyIn({
+      ...base,
+      amount: minor(10_000),
+      ageBenefitDrawn: true,
+    });
+    expect(r.warnings).toEqual([]);
   });
 
   it("does not warn when the year has no limit", () => {

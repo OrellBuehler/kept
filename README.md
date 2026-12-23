@@ -336,8 +336,9 @@ write access to the directory.
   import shows up in history and can be undone. A file is imported automatically only when the
   account is unambiguous and the preview has no warnings (for example a balance gap). Otherwise
   it waits in `review/`; open the Import page and press **Review** to continue as a normal upload.
-- A file is never processed twice: files are identified by SHA-256. A repeat is moved to
-  `processed/`. A file from `failed/` is retried when you drop it in again, and so is a file
+- A file is never imported twice into the same account: files are identified by SHA-256. A repeat is
+  moved to `processed/`. A file that covers several accounts can be dropped into the folder of each
+  of them. A file from `failed/` is retried when you drop it in again, and so is a file
   whose import you have undone or that is waiting in `review/` (it is imported if nothing holds it
   back any more, otherwise it waits for review again; the older copy moves to `processed/`).
 - Files modified in the last 10 seconds, hidden files and other extensions (`.part`, `.pdf`) are

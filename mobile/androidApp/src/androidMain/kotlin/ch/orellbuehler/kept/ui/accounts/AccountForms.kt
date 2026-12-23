@@ -433,6 +433,8 @@ data class TxQuery(
     val min: String = "",
     val max: String = "",
     val page: Int = 1,
+    /** A transaction to include wherever it sits in the list. */
+    val tx: String = "",
 ) {
     val hasFilters: Boolean get() = from.isNotBlank() || to.isNotBlank() || q.isNotBlank() || min.isNotBlank() || max.isNotBlank()
 
@@ -445,6 +447,7 @@ data class TxQuery(
             if (min.isNotBlank()) put("min", min.trim())
             if (max.isNotBlank()) put("max", max.trim())
             if (page > 1) put("page", page.toString())
+            if (tx.isNotBlank()) put("tx", tx)
         }
 }
 

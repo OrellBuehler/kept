@@ -1,14 +1,23 @@
 import type { FetchFn } from "./channels/http";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { minor } from "$lib/money";
+import { reminders } from "$lib/server/app-api/reminders";
+import { createBudget, createCategory } from "$lib/server/categories";
 import { decryptSecret } from "$lib/server/crypto";
 import { getDB, notificationChannels, notificationsSent } from "$lib/server/db";
 import { createTestUser } from "$lib/testing/auth";
 import { seedBill } from "$lib/testing/bills";
 import { useTestDB } from "$lib/testing/db";
+import { createSnapshot } from "$lib/server/ledger";
 import { markAccountChecked } from "$lib/server/ledger/accounts";
-import { seedAccount, seedImport } from "$lib/testing/ledger";
+import {
+  archiveAccountOn,
+  seedAccount,
+  seedImport,
+  seedImportedTransaction,
+} from "$lib/testing/ledger";
 import { deliver, sendTest } from "./dispatch";
-import { runNotifications } from "./run";
+import { gatherFacts, runNotifications } from "./run";
 import {
   getChannelConfig,
   listChannels,
@@ -133,13 +142,47 @@ describe("runNotifications", () => {
     await saveChannel(user.id, "webhook", {
       url: "https://hooks.example.org/k",
     });
-    await seedAccount(user.id, { name: "Main" });
+    const account = await seedAccount(user.id, { name: "Main" });
+    await seedImport(user.id, account.id, { createdAt: new Date(2026, 9, 1) });
     const fetchFn = okFetch();
     await runNotifications(
       { fetch: fetchFn, smtp: null },
       new Date(2026 + 1, 0, 1),
     );
     expect(fetchFn).toHaveBeenCalledTimes(1);
+    const [sent] = await getDB().select().from(notificationsSent);
+    expect(sent!.eventKey).toBe(`stale-import:${account.id}:2026-10-01`);
+  });
+
+  it("does not report an account that was never imported", async () => {
+    const user = await createTestUser();
+    const cash = await seedAccount(user.id, { name: "Cash", type: "cash" });
+    await createSnapshot(user.id, cash.id, {
+      date: "2026-12-31",
+      amount: minor(5000),
+      note: null,
+    });
+    const now = new Date(2027, 0, 1);
+    const r = await reminders(user.id, { staleImportDays: 1 }, now);
+    expect(r.events).toEqual([]);
+  });
+
+  it("reports no archived and no other user's account as stale", async () => {
+    const user = await createTestUser();
+    const other = await createTestUser();
+    const old = await seedAccount(user.id, { name: "Old" });
+    await seedImport(user.id, old.id, { createdAt: new Date(2026, 9, 1) });
+    await archiveAccountOn(user.id, old.id, "2026-10-02");
+    const foreign = await seedAccount(other.id);
+    await seedImport(other.id, foreign.id, {
+      createdAt: new Date(2026, 9, 1),
+    });
+    const r = await reminders(
+      user.id,
+      { staleImportDays: 1 },
+      new Date(2027, 0, 1),
+    );
+    expect(r.events).toEqual([]);
   });
 
   it("does not notify an account the user confirmed has no new transactions", async () => {
@@ -324,5 +367,68 @@ describe("channels encrypted with another KEPT_SECRET_KEY", () => {
     expect((await listChannels(user.id))[0]).toMatchObject({
       needsReentry: false,
     });
+  });
+});
+
+describe("budget alerts on a shared account", () => {
+  async function seed() {
+    const user = await createTestUser();
+    const shared = await seedAccount(user.id, {
+      name: "Joint",
+      shareBps: 5000,
+    });
+    const food = await createCategory(user.id, {
+      name: "Food",
+      kind: "expense",
+      parentId: null,
+      color: null,
+      icon: null,
+    });
+    await createBudget(user.id, {
+      categoryId: food.id,
+      currency: "CHF",
+      amount: minor(50000),
+    });
+    await seedImportedTransaction(user.id, shared.id, {
+      categoryId: food.id,
+      amount: minor(-60000),
+      bookingDate: "2026-10-02",
+    });
+    return user;
+  }
+
+  it("counts the user's share, like the budgets page", async () => {
+    const user = await seed();
+    const facts = await gatherFacts(
+      user.id,
+      { ...DEFAULT_SETTINGS, budgetEnabled: true },
+      NOW,
+    );
+    expect(facts.budgets).toMatchObject([{ spent: 30000, budget: 50000 }]);
+    expect(
+      (await reminders(user.id, { budgetPercent: 100 }, NOW)).events,
+    ).toEqual([]);
+    expect(
+      (await reminders(user.id, { budgetPercent: 50 }, NOW)).events,
+    ).toMatchObject([
+      {
+        title: "Budget nearly used",
+        body: expect.stringMatching(/300\.00 of \S+\s500\.00 spent/),
+      },
+    ]);
+  });
+
+  it("sends no alert for a budget only the other owner's half exceeds", async () => {
+    const user = await seed();
+    await saveSettings(user.id, {
+      ...DEFAULT_SETTINGS,
+      budgetEnabled: true,
+    });
+    await saveChannel(user.id, "webhook", {
+      url: "https://hooks.example.org/k",
+    });
+    const fetchFn = okFetch();
+    await runNotifications({ fetch: fetchFn, smtp: null }, NOW);
+    expect(fetchFn).not.toHaveBeenCalled();
   });
 });

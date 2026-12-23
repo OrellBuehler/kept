@@ -46,6 +46,11 @@ export const PILLAR_3A_LIMITS: Readonly<Record<number, Pillar3aLimits>> = {
     small: minor(725_800),
     largeCap: minor(3_628_800),
   },
+  2027: {
+    bvgUpperLimit: minor(9_216_000),
+    small: minor(737_300),
+    largeCap: minor(3_686_400),
+  },
 };
 
 export interface YearLimits extends Pillar3aLimits {
@@ -316,6 +321,15 @@ export function validateBuyIn(input: {
         `The ordinary contribution of ${year} is not fully paid yet. It must be paid in full for the buy-in to count.`,
       );
     }
+  }
+  if (errors.length === 0 && input.amount < gapSum) {
+    const years = new Intl.ListFormat("en-GB").format(
+      [...unique].sort((a, b) => a - b).map(String),
+    );
+    const one = unique.size === 1;
+    warnings.push(
+      `${years} can ${one ? "" : "each "}be bought in only once: the ${formatAmount(minor(gapSum - input.amount), "CHF")} of ${one ? "its gap" : "their gaps"} that this buy-in leaves open cannot be paid later.`,
+    );
   }
   return { errors, codes, warnings };
 }

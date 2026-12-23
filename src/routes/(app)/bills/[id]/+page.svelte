@@ -198,7 +198,7 @@
 <ConfirmActionDialog
   bind:open={deleteOpen}
   title="Delete this bill?"
-  description="The bill and its links to payments are removed. The payments stay in your accounts. An uploaded PDF is deleted with it."
+  description="The bill and its links to payments are removed. The payments stay in your accounts. An uploaded PDF is deleted with it unless another bill uses it."
   action="?/delete"
   successMessage="Bill deleted"
 />

@@ -164,6 +164,9 @@ export function matchLines<M extends MineLine, O extends OfficeLine>(
 
 export type BalanceOutcome = "due" | "refund" | "settled" | "unknown";
 
+/** `payments` while no line of the tax office's statement is entered. */
+export type BalanceBasis = "statement" | "payments";
+
 export interface TaxBalance {
   paidByMe: Minor;
   creditedByOffice: Minor;
@@ -177,8 +180,12 @@ export interface TaxBalance {
   remaining: Minor | null;
   /** The same figure by your own payments, for when the office's list is incomplete. */
   remainingByMe: Minor | null;
+  /**
+   * Where `outcome`, `amountDue` and `refundExpected` come from: `remaining`, or
+   * `remainingByMe` while there is no statement to go by.
+   */
+  basis: BalanceBasis;
   outcome: BalanceOutcome;
-  /** Absolute value of `remaining`. */
   amountDue: Minor;
   refundExpected: Minor;
 }
@@ -197,12 +204,14 @@ export function computeBalance(
     assessedTotal === null ? null : minor(assessedTotal - creditedByOffice);
   const remainingByMe =
     assessedTotal === null ? null : minor(assessedTotal - paidByMe);
+  const basis: BalanceBasis = office.length === 0 ? "payments" : "statement";
+  const open = basis === "payments" ? remainingByMe : remaining;
   const outcome: BalanceOutcome =
-    remaining === null
+    open === null
       ? "unknown"
-      : remaining > 0
+      : open > 0
         ? "due"
-        : remaining < 0
+        : open < 0
           ? "refund"
           : "settled";
   return {
@@ -212,8 +221,9 @@ export function computeBalance(
     assessedTotal,
     remaining,
     remainingByMe,
+    basis,
     outcome,
-    amountDue: minor(remaining !== null && remaining > 0 ? remaining : 0),
-    refundExpected: minor(remaining !== null && remaining < 0 ? -remaining : 0),
+    amountDue: minor(open !== null && open > 0 ? open : 0),
+    refundExpected: minor(open !== null && open < 0 ? -open : 0),
   };
 }

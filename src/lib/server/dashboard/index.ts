@@ -20,7 +20,7 @@ import {
 } from "$lib/server/categories/budgets";
 import { investedTotals, type InvestedTotal } from "./invested";
 import { liquidity, type CurrencyLiquidity } from "./liquidity";
-import { monthSummary, type MonthSummary } from "./month";
+import { hasSharedPayments, monthSummary, type MonthSummary } from "./month";
 import {
   earliestDataDate,
   netWorthSeries,
@@ -40,7 +40,10 @@ export { addDays, addMonths, monthBounds, type NetWorthStep } from "./dates";
 export interface Dashboard {
   today: string;
   range: DashboardRange;
-  /** True when at least one active account has an ownership share below 100%. */
+  /**
+   * True when an account with an ownership share below 100% is active, or has
+   * payments this or last month.
+   */
   hasShared: boolean;
   netWorth: {
     from: string;
@@ -100,8 +103,10 @@ async function dashboardSnapshot(
   );
   const accounts = await accountBalances(userId, today);
   const bills = await billsSummary(userId, today);
-  const hasShared = accounts.some((a) => a.shareBps < FULL_SHARE_BPS);
   const month = today.slice(0, 7);
+  const hasShared =
+    accounts.some((a) => a.shareBps < FULL_SHARE_BPS) ||
+    (await hasSharedPayments(userId, month));
   return {
     today,
     range,

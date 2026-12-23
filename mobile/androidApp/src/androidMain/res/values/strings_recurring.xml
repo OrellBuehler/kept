@@ -19,6 +19,8 @@
     <string name="recurring_price_changed">Price changed %1$s to %2$s</string>
     <string name="recurring_overdue">Overdue</string>
     <string name="recurring_details">Last seen %1$s, next expected %2$s</string>
+    <string name="recurring_details_archived">Last seen %1$s, account archived</string>
+    <string name="recurring_details_archived_not_counted">Last seen %1$s, account archived, not counted</string>
     <plurals name="recurring_payments">
         <item quantity="one">%1$d payment</item>
         <item quantity="other">%1$d payments</item>

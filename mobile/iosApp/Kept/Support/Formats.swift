@@ -25,8 +25,9 @@ struct Formats: Sendable, Equatable {
         return 2
     }
 
-    /// "CHF 1’234.50" for 123450 minor units. Shows the amount even when amounts are hidden; use `AmountText` in views.
+    /// "CHF 1’234.50" for 123450 minor units, "CHF •••" when amounts are hidden.
     func money(_ minor: Int64, _ currency: String, showPlus: Bool = false) -> String {
+        if hideAmounts { return "\(currency.uppercased()) •••" }
         let exponent = Self.exponent(currency)
         let value = Decimal(minor) / pow(10, exponent)
         let formatter = NumberFormatter()

@@ -80,6 +80,7 @@ import ch.orellbuehler.kept.ui.components.RowDivider
 import ch.orellbuehler.kept.ui.components.ScrollColumn
 import ch.orellbuehler.kept.ui.components.SectionCard
 import ch.orellbuehler.kept.ui.nav.Navigator
+import ch.orellbuehler.kept.ui.nav.Routes
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -263,7 +264,7 @@ fun BillScreen(
         },
     ) { data, padding ->
         ScrollColumn(padding) {
-            BillDetail(data, vm, busy, errors, onAllocate = { allocatingId = it })
+            BillDetail(data, vm, busy, errors, onAllocate = { allocatingId = it }, onAddSlip = { nav.open(Routes.billNewFromDocument(it)) })
         }
     }
 
@@ -352,11 +353,13 @@ private fun BillDetail(
     busy: Boolean,
     errors: Map<String, String>,
     onAllocate: (String) -> Unit,
+    onAddSlip: (String) -> Unit,
 ) {
     val bill = data.bill
     Summary(bill)
     PaymentSlip(bill, vm)
     Details(data)
+    FromThePdf(data, onAddSlip)
     DocumentCard(data, vm, busy)
     PaymentsCard(data, vm, busy)
     MatchCard(data, vm, onAllocate)
@@ -526,6 +529,23 @@ private fun Details(data: BillDetailPage) {
                 Icon(Icons.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
                 Text(link.label.ifBlank { link.url }, modifier = Modifier.padding(start = 6.dp), maxLines = 1)
             }
+        }
+    }
+}
+
+/** What the PDF reader noticed, and the way to a bill for each payment slip that has none yet. */
+@Composable
+private fun FromThePdf(
+    data: BillDetailPage,
+    onAddSlip: (String) -> Unit,
+) {
+    val warnings = billWarnings(data.bill)
+    val moreSlips = data.bill.documentId?.takeIf { data.slipsWithoutBill > 0 && data.bill.status != "cancelled" }
+    if (warnings.isEmpty() && moreSlips == null) return
+    SectionCard(title = stringResource(R.string.bills_from_pdf)) {
+        warnings.forEach { HintText(it) }
+        if (moreSlips != null) {
+            TextButton(onClick = { onAddSlip(moreSlips) }) { Text(stringResource(R.string.bills_add_slip)) }
         }
     }
 }

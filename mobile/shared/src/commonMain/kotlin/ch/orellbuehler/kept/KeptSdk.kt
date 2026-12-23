@@ -49,6 +49,12 @@ class KeptSdk(
 
     val reminders: Reminders = Reminders(this, prefs)
 
+    /** "Blur amounts" as the server last said it: for what is on screen before the session answered. */
+    val hideAmounts: Boolean get() = prefs.get(KEY_HIDE_AMOUNTS) == "true"
+
+    /** [Amounts.mask], for Swift. */
+    fun maskAmounts(text: String): String = Amounts.mask(text)
+
     private fun restore(): SessionState {
         val server = prefs.get(KEY_SERVER) ?: return SessionState.NoServer
         val user =
@@ -225,12 +231,18 @@ class KeptSdk(
     suspend fun session(): SessionInfo {
         val info = decode<SessionInfo>(text(authorized(HttpMethod.Get, "session")))
         remember(info.user)
+        prefs.set(KEY_HIDE_AMOUNTS, info.preferences.blurAmounts.toString())
         return info
     }
 
     /** `GET /session` as JSON text, for UIs that decode it themselves. */
     @Throws(KeptException::class, CancellationException::class)
-    suspend fun sessionJson(): String = text(authorized(HttpMethod.Get, "session"))
+    suspend fun sessionJson(): String {
+        val json = text(authorized(HttpMethod.Get, "session"))
+        val preferences = parseObject(json)?.get("preferences") as? JsonObject
+        preferences?.string("blurAmounts")?.let { prefs.set(KEY_HIDE_AMOUNTS, it) }
+        return json
+    }
 
     /** A page's data: `path` as in the registry ("bills", "accounts/<id>"), `query` as the web page reads it. */
     @Throws(KeptException::class, CancellationException::class)
@@ -276,6 +288,16 @@ class KeptSdk(
             json = data.toString(),
             redirect = json.string("redirect"),
         )
+    }
+
+    /** Hides amounts on screen or shows them again: the preference the web's header button sets. */
+    @Throws(KeptException::class, CancellationException::class)
+    suspend fun setBlurAmounts(blur: Boolean) {
+        val result = action("settings/preferences", "setBlur", FormBody().set("blurAmounts", blur.toString()))
+        if (!result.ok) {
+            throw KeptException(KeptErrorKind.REJECTED, result.message ?: "Could not save your preference. Please try again.")
+        }
+        prefs.set(KEY_HIDE_AMOUNTS, blur.toString())
     }
 
     /** A file the web serves: "bills/<id>/document", "reports/<kind>", "institutions/<id>/logo". */
@@ -374,6 +396,7 @@ class KeptSdk(
         secure.set(KEY_BROWSER, null)
         secure.set(KEY_TOKEN, null)
         prefs.set(KEY_USER, null)
+        prefs.set(KEY_HIDE_AMOUNTS, null)
     }
 
     private suspend fun text(response: HttpResponse): String = transport.text(response)
@@ -402,6 +425,7 @@ class KeptSdk(
         private const val KEY_USER = "session.user"
         private const val KEY_TOKEN = "session.token"
         private const val KEY_BROWSER = "signin.browser"
+        private const val KEY_HIDE_AMOUNTS = "amounts.hidden"
     }
 }
 

@@ -6,6 +6,8 @@ import {
   changeLog,
   getDB,
   institutions,
+  portfolios,
+  securities,
   transactions,
   type ActorKind,
 } from "$lib/server/db";
@@ -20,6 +22,8 @@ export const REFERENCE_FIELDS = {
   billId: "bill",
   institutionId: "institution",
   transactionId: "transaction",
+  securityId: "security",
+  portfolioId: "portfolio",
 } as const;
 
 export type ReferenceKind =
@@ -35,6 +39,8 @@ export interface ChangeReferences {
     string,
     { name: string | null; bookingDate: string; currency: string }
   >;
+  securities: Record<string, string>;
+  portfolios: Record<string, string>;
 }
 
 const KIND_OF_ENTITY: Record<string, ReferenceKind | undefined> = {
@@ -57,6 +63,8 @@ export function collectReferenceIds(
     bill: new Set(),
     institution: new Set(),
     transaction: new Set(),
+    security: new Set(),
+    portfolio: new Set(),
   };
   for (const e of entries) {
     const own = KIND_OF_ENTITY[e.entityType];
@@ -97,7 +105,7 @@ export async function resolveReferences(
 ): Promise<ChangeReferences> {
   const ids = collectReferenceIds(entries);
   const db = getDB();
-  const [cats, accs, bls, insts, txs] = await Promise.all([
+  const [cats, accs, bls, insts, txs, secs, ports] = await Promise.all([
     byIds(ids.category, (c) =>
       db
         .select({ id: categories.id, name: categories.name })
@@ -146,6 +154,18 @@ export async function resolveReferences(
           and(eq(transactions.userId, userId), inArray(transactions.id, c)),
         ),
     ),
+    byIds(ids.security, (c) =>
+      db
+        .select({ id: securities.id, name: securities.name })
+        .from(securities)
+        .where(and(eq(securities.userId, userId), inArray(securities.id, c))),
+    ),
+    byIds(ids.portfolio, (c) =>
+      db
+        .select({ id: portfolios.id, name: portfolios.name })
+        .from(portfolios)
+        .where(and(eq(portfolios.userId, userId), inArray(portfolios.id, c))),
+    ),
   ]);
   return {
     categories: Object.fromEntries(cats.map((r) => [r.id, r.name])),
@@ -169,6 +189,8 @@ export async function resolveReferences(
         },
       ]),
     ),
+    securities: Object.fromEntries(secs.map((r) => [r.id, r.name])),
+    portfolios: Object.fromEntries(ports.map((r) => [r.id, r.name])),
   };
 }
 

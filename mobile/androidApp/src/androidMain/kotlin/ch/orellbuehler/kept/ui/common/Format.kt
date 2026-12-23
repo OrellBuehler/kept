@@ -11,9 +11,13 @@ import java.time.format.FormatStyle
 import java.util.Currency
 import java.util.Locale
 
-/** Amounts, dates and numbers in the format the user chose in Kept's preferences (a BCP 47 tag such as "de-CH"). */
+/**
+ * Amounts, dates and numbers in the format the user chose in Kept's preferences (a BCP 47 tag such as "de-CH").
+ * With [hideAmounts] ("blur amounts") every amount comes out as dots, so no screen can show one by mistake.
+ */
 class Formats(
     localeTag: String,
+    val hideAmounts: Boolean = false,
 ) {
     val locale: Locale = Locale.forLanguageTag(localeTag)
 
@@ -21,11 +25,12 @@ class Formats(
     private val shortDate = DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(locale)
     private val monthYear = DateTimeFormatter.ofPattern("LLLL yyyy", locale)
 
-    /** "CHF 1’234.50" for 123450 minor units. */
+    /** "CHF 1’234.50" for 123450 minor units, "CHF •••" when amounts are hidden. */
     fun money(
         minor: Long,
         currency: String,
     ): String {
+        if (hideAmounts) return "${currency.uppercase()} •••"
         val exponent = Amounts.exponent(currency)
         val value = BigDecimal.valueOf(minor, exponent)
         val format = NumberFormat.getCurrencyInstance(locale)
@@ -43,7 +48,7 @@ class Formats(
     fun signedMoney(
         minor: Long,
         currency: String,
-    ): String = (if (minor > 0) "+" else "") + money(minor, currency)
+    ): String = (if (minor > 0 && !hideAmounts) "+" else "") + money(minor, currency)
 
     private fun plain(
         value: BigDecimal,

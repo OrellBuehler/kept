@@ -5,6 +5,7 @@ import {
   EXAMPLE_IBAN,
   EXAMPLE_SCOR,
 } from "$lib/testing/fixtures/bill-identifiers";
+import { slipsWarning } from "$lib/bill-slips";
 import { formatIban } from "$lib/iban";
 import { formatReference } from "$lib/references";
 import { buildBillPdf } from "$lib/testing/fixtures/bills/pdf";
@@ -286,5 +287,85 @@ describe("extractBillFromPdf errors", () => {
     const result = await extractBillFromPdf(pdf);
     expect(result.fields.amount).toBe(0);
     expect(result.warnings.join(" ")).toMatch(/notification only/);
+  });
+});
+
+/** One full payment or three instalments, as tax bills come. */
+const slip = (amount: string, message: string) =>
+  buildPayload({ amount, message, billInformation: "" });
+const FULL = slip("3000.00", "Full amount");
+const RATES = [1, 2, 3].map((n) => slip("1000.00", `Instalment ${n}`));
+
+describe("extractBillFromPdf with several payment slips", () => {
+  it("reads every slip and keeps prefilling from the same one", async () => {
+    const pdf = await buildBillPdf({
+      qrPayload: FULL,
+      slipPages: RATES.map((r) => [r]),
+    });
+    const result = await extractBillFromPdf(pdf);
+    expect(result.source).toBe("qr");
+    expect(result.fields.amount).toBe(100000);
+    expect(result.qr?.message).toBe("Instalment 3");
+    expect(
+      result.slips.map((s) => [s.page, s.qr.amount, s.qr.message, s.primary]),
+    ).toEqual([
+      [1, 300000, "Full amount", false],
+      [2, 100000, "Instalment 1", false],
+      [3, 100000, "Instalment 2", false],
+      [4, 100000, "Instalment 3", true],
+    ]);
+    expect(result.slips[0]!.fields).toMatchObject({
+      amount: 300000,
+      currency: "CHF",
+      reference: QRR,
+      creditorName: "Example Energy Ltd",
+    });
+    expect(result.warnings).toEqual([slipsWarning(4)]);
+  });
+
+  it("reads several slips on one page", async () => {
+    const pdf = await buildBillPdf({ slipPages: [[RATES[0]!, RATES[1]!]] });
+    const result = await extractBillFromPdf(pdf);
+    expect(result.slips.map((s) => [s.page, s.qr.message])).toEqual([
+      [2, "Instalment 1"],
+      [2, "Instalment 2"],
+    ]);
+    expect(result.slips.filter((s) => s.primary)).toHaveLength(1);
+    expect(result.warnings).toEqual([slipsWarning(2)]);
+  });
+
+  it("counts a slip printed twice once", async () => {
+    const pdf = await buildBillPdf({
+      qrPayload: FULL,
+      slipPages: [[FULL]],
+    });
+    const result = await extractBillFromPdf(pdf);
+    expect(result.slips).toHaveLength(1);
+    expect(result.warnings).toEqual([]);
+  });
+
+  it("applies the due date of the text only to the slip it prefills from", async () => {
+    const pdf = await buildBillPdf({
+      bodyLines: ["Zahlbar bis 31.12.2030", "Rechnung Nr. 2030-5"],
+      qrPayload: FULL,
+      slipPages: [[RATES[0]!]],
+    });
+    const result = await extractBillFromPdf(pdf);
+    expect(result.fields.dueDate).toBe("2030-12-31");
+    expect(result.slips[0]!.fields.dueDate).toBeNull();
+    expect(result.slips[0]!.fields.invoiceNumber).toBe("2030-5");
+  });
+
+  it("keeps the first slip when there is no time to look for more", async () => {
+    const pdf = await buildBillPdf({
+      qrPayload: FULL,
+      slipPages: [[RATES[0]!]],
+    });
+    const result = await extractBillFromPdf(pdf, { moreSlipsBudgetMs: -1 });
+    expect(result.fields.amount).toBe(100000);
+    expect(result.slips).toHaveLength(1);
+    expect(result.warnings).toEqual([
+      "Not every page could be checked for further payment slips",
+    ]);
   });
 });

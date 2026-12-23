@@ -227,6 +227,51 @@ describe("computeBalance", () => {
     expect(b.outcome).toBe("settled");
   });
 
+  it("goes by your payments while no line of the statement is entered", () => {
+    expect(computeBalance(lines(500000), [], minor(500000))).toMatchObject({
+      basis: "payments",
+      outcome: "settled",
+      amountDue: 0,
+      refundExpected: 0,
+      remaining: 500000,
+      remainingByMe: 0,
+    });
+    expect(computeBalance(lines(200000), [], minor(500000))).toMatchObject({
+      basis: "payments",
+      outcome: "due",
+      amountDue: 300000,
+      refundExpected: 0,
+    });
+    expect(computeBalance(lines(600000), [], minor(500000))).toMatchObject({
+      basis: "payments",
+      outcome: "refund",
+      amountDue: 0,
+      refundExpected: 100000,
+    });
+    expect(computeBalance([], [], minor(500000))).toMatchObject({
+      basis: "payments",
+      outcome: "due",
+      amountDue: 500000,
+    });
+    expect(computeBalance(lines(1000), [], null)).toMatchObject({
+      basis: "payments",
+      outcome: "unknown",
+    });
+  });
+
+  it("goes by the statement as soon as one line is entered", () => {
+    expect(
+      computeBalance(lines(500000), lines(100), minor(500000)),
+    ).toMatchObject({
+      basis: "statement",
+      outcome: "due",
+      amountDue: 499900,
+    });
+    expect(
+      computeBalance(lines(500000), lines(100, -100), minor(500000)),
+    ).toMatchObject({ basis: "statement", amountDue: 500000 });
+  });
+
   it("is unknown without an assessment", () => {
     const b = computeBalance(lines(1000), lines(1000), null);
     expect(b).toMatchObject({

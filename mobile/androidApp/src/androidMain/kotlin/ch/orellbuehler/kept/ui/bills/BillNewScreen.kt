@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.EditNote
@@ -19,6 +20,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,35 +29,44 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ch.orellbuehler.kept.FormBody
 import ch.orellbuehler.kept.KeptSdk
 import ch.orellbuehler.kept.R
 import ch.orellbuehler.kept.model.BillNewPage
+import ch.orellbuehler.kept.model.BillSlipOption
 import ch.orellbuehler.kept.model.load
 import ch.orellbuehler.kept.ui.common.LocalSession
 import ch.orellbuehler.kept.ui.common.PageViewModel
 import ch.orellbuehler.kept.ui.common.UiEvent
 import ch.orellbuehler.kept.ui.common.keptViewModel
+import ch.orellbuehler.kept.ui.components.AmountText
 import ch.orellbuehler.kept.ui.components.PageScaffold
+import ch.orellbuehler.kept.ui.components.RowDivider
 import ch.orellbuehler.kept.ui.components.ScrollColumn
 import ch.orellbuehler.kept.ui.components.SectionCard
 import ch.orellbuehler.kept.ui.nav.Navigator
 import ch.orellbuehler.kept.ui.theme.kept
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 
 class BillNewViewModel(
     sdk: KeptSdk,
     private val document: MutableStateFlow<String?> = MutableStateFlow(null),
-) : PageViewModel<BillNewPage>(sdk, { it.load("bills/new", document.value?.let { id -> mapOf("document" to id) }.orEmpty()) }) {
-    val documentId: StateFlow<String?> = document.asStateFlow()
-
+    private val slip: MutableStateFlow<Int?> = MutableStateFlow(null),
+) : PageViewModel<BillNewPage>(sdk, { it.load("bills/new", newBillQuery(document.value, slip.value)) }) {
     fun openDocument(id: String) {
         document.value = id
+        slip.value = null
+        refresh()
+    }
+
+    fun selectSlip(number: Int) {
+        slip.value = number
         refresh()
     }
 
@@ -81,10 +92,16 @@ class BillNewViewModel(
     fun notify(text: String) = message(text)
 }
 
-/** Adds a bill: first an optional document that pre-fills the form, then the form itself. */
+/**
+ * Adds a bill: first an optional document that pre-fills the form, then the form itself.
+ * With [documentId] it starts from a document the server already has.
+ */
 @Composable
-fun BillNewScreen(nav: Navigator) {
-    val vm = keptViewModel { BillNewViewModel(it) }
+fun BillNewScreen(
+    nav: Navigator,
+    documentId: String? = null,
+) {
+    val vm = keptViewModel { BillNewViewModel(it, MutableStateFlow(documentId)) }
     val state by vm.state.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     val errors by vm.formErrors.collectAsStateWithLifecycle()
@@ -120,7 +137,8 @@ private fun NewBillContent(
         return
     }
     val currency = LocalSession.current?.preferences?.defaultCurrency ?: "CHF"
-    val form = rememberBillFormState(page.documentId) { draftToFormValues(page.draft, currency) }
+    val selected = page.slips.firstOrNull { it.selected }?.number
+    val form = rememberBillFormState("${page.documentId}:$selected") { draftToFormValues(page.draft, currency) }
     when (page.extraction?.source) {
         "qr" ->
             Banner(
@@ -138,12 +156,13 @@ private fun NewBillContent(
             )
         "none" -> Banner(stringResource(R.string.bills_new_nothing), stringResource(R.string.bills_new_nothing_text), null, null)
     }
-    page.extraction?.warnings.orEmpty().forEach { warning ->
+    warningsBesidesSlips(page.extraction?.warnings.orEmpty(), page.slips.size).forEach { warning ->
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = MaterialTheme.kept.warning, modifier = Modifier.size(18.dp))
             HintText(warning)
         }
     }
+    if (page.slips.size > 1) SlipPicker(page.slips, vm::selectSlip)
     SectionCard {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             BillFormFields(form, page.accounts, errors)
@@ -205,6 +224,54 @@ private fun UploadStep(
             OutlinedButton(onClick = onManual, enabled = !working, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Outlined.EditNote, contentDescription = null, modifier = Modifier.size(18.dp))
                 Text(stringResource(R.string.bills_enter_manually), modifier = Modifier.padding(start = 8.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun SlipPicker(
+    slips: List<BillSlipOption>,
+    onSelect: (Int) -> Unit,
+) {
+    SectionCard(
+        title = pluralStringResource(R.plurals.bills_slips_title, slips.size, slips.size),
+        subtitle = stringResource(R.string.bills_slips_text),
+        contentPadding = false,
+    ) {
+        slips.forEachIndexed { index, slip ->
+            if (index > 0) RowDivider()
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .selectable(selected = slip.selected, role = Role.RadioButton) { onSelect(slip.number) }
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                RadioButton(selected = slip.selected, onClick = null)
+                Column(Modifier.weight(1f)) {
+                    if (slip.amount == null) {
+                        Text(stringResource(R.string.bills_slip_no_amount), style = MaterialTheme.typography.titleSmall)
+                    } else {
+                        AmountText(slip.amount, slip.currency, style = MaterialTheme.typography.titleSmall)
+                    }
+                    HintText(
+                        listOfNotNull(
+                            stringResource(R.string.bills_slip_page, slip.page),
+                            slip.creditorName,
+                            slip.message,
+                        ).joinToString(" · "),
+                    )
+                    slip.reference?.let {
+                        Text(
+                            formatReference(it),
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = FontFamily.Monospace,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                if (slip.billId != null) HintText(stringResource(R.string.bills_slip_added))
             }
         }
     }

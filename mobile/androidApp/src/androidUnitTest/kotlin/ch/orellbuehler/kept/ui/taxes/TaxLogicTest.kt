@@ -1,6 +1,8 @@
 package ch.orellbuehler.kept.ui.taxes
 
+import ch.orellbuehler.kept.R
 import ch.orellbuehler.kept.model.Contract
+import ch.orellbuehler.kept.model.TaxCredit
 import ch.orellbuehler.kept.model.TaxYearPage
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -47,6 +49,22 @@ class TaxLogicTest {
         assertEquals(setOf("bookingDate", "amount", "reference", "description"), fields.keys)
         assertEquals("-50.00", fields["amount"])
         assertEquals("REF", fields["reference"])
+    }
+
+    @Test
+    fun neverCallsAYearSettledWithoutAStatement() {
+        val balance = page.reconciliation.balance
+        assertEquals(R.string.taxes_outcome_settled, outcomeText(balance.copy(outcome = "settled")))
+        val byPayments = balance.copy(basis = "payments")
+        assertEquals(R.string.taxes_outcome_covered, outcomeText(byPayments.copy(outcome = "settled")))
+        assertEquals(R.string.taxes_outcome_left_by_payments, outcomeText(byPayments.copy(outcome = "due")))
+        assertEquals(R.string.taxes_outcome_over_by_payments, outcomeText(byPayments.copy(outcome = "refund")))
+    }
+
+    @Test
+    fun aStatementLineIsEditedFromItsOwnValues() {
+        val line = TaxCredit("c1", "2025-03-01", -5000, null, "Repaid")
+        assertEquals(CreditFormValues("2025-03-01", "-50.00", "", "Repaid"), CreditFormValues.of(line, "CHF"))
     }
 
     @Test

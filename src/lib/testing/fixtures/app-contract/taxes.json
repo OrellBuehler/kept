@@ -12,6 +12,7 @@
           "assessedTotal": 550000,
           "remaining": 21000,
           "remainingByMe": -160000,
+          "basis": "statement",
           "outcome": "due",
           "amountDue": 21000,
           "refundExpected": 0

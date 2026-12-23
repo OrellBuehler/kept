@@ -49,7 +49,6 @@
   } = $props();
 
   let showAll = $state(false);
-  let laterOpen = $state(false);
 
   const byId = $derived(new Map(planned.map((p) => [p.id, p])));
 
@@ -73,21 +72,21 @@
       })
       .toSorted((a, b) => a.date.localeCompare(b.date)),
   );
+  const plannedRow = (p: Planned): Row => ({
+    key: p.id,
+    date: p.date,
+    label: p.label,
+    accountId: p.accountId,
+    amount: p.amount,
+    currency: p.currency,
+    billId: null,
+    planned: p,
+  });
   const later = $derived.by(() => {
     const shown = new Set(rows.map((r) => r.planned?.id));
-    return planned
-      .filter((p) => !shown.has(p.id))
-      .map((p): Row => ({
-        key: p.id,
-        date: p.date,
-        label: p.label,
-        accountId: p.accountId,
-        amount: p.amount,
-        currency: p.currency,
-        billId: null,
-        planned: p,
-      }));
+    return planned.filter((p) => !p.over && !shown.has(p.id)).map(plannedRow);
   });
+  const past = $derived(planned.filter((p) => p.over).map(plannedRow));
   const visible = $derived(showAll ? rows : rows.slice(0, PREVIEW));
 </script>
 
@@ -109,10 +108,19 @@
         {row.accountId
           ? (accountNames.get(row.accountId) ?? "Account")
           : "No account"}
-        · {row.billId ? "Bill" : "Planned"}
+        · {row.billId
+          ? "Bill"
+          : row.planned?.over
+            ? "Past, not counted"
+            : "Planned"}
       </p>
     </div>
-    <Amount value={row.amount} currency={row.currency} flow />
+    <Amount
+      value={row.amount}
+      currency={row.currency}
+      flow
+      class={row.planned?.over ? "text-muted-foreground" : undefined}
+    />
     <div class="size-9 shrink-0">
       {#if row.planned}
         {@const item = row.planned}
@@ -146,6 +154,22 @@
   </li>
 {/snippet}
 
+{#snippet folded(list: Row[], title: string)}
+  <Collapsible.Root>
+    <Collapsible.Trigger
+      class="text-muted-foreground hover:bg-muted/50 focus-visible:ring-ring/50 -mx-2 flex min-h-10 w-[calc(100%+1rem)] items-center gap-2 rounded-md px-2 text-start text-sm outline-none focus-visible:ring-[3px]"
+    >
+      <FoldChevron />
+      <span>{title}</span>
+    </Collapsible.Trigger>
+    <Collapsible.Content>
+      <ul class="divide-y">
+        {#each list as row (row.key)}{@render line(row)}{/each}
+      </ul>
+    </Collapsible.Content>
+  </Collapsible.Root>
+{/snippet}
+
 <Card.Root>
   <Card.Header>
     <Card.Title>Coming up</Card.Title>
@@ -177,22 +201,16 @@
     {/if}
 
     {#if later.length > 0}
-      <Collapsible.Root bind:open={laterOpen}>
-        <Collapsible.Trigger
-          class="text-muted-foreground hover:bg-muted/50 focus-visible:ring-ring/50 -mx-2 flex min-h-10 w-[calc(100%+1rem)] items-center gap-2 rounded-md px-2 text-start text-sm outline-none focus-visible:ring-[3px]"
-        >
-          <FoldChevron />
-          <span>
-            {later.length} planned
-            {later.length === 1 ? "payment" : "payments"} after {prefs.date(to)}
-          </span>
-        </Collapsible.Trigger>
-        <Collapsible.Content>
-          <ul class="divide-y">
-            {#each later as row (row.key)}{@render line(row)}{/each}
-          </ul>
-        </Collapsible.Content>
-      </Collapsible.Root>
+      {@render folded(
+        later,
+        `${later.length} planned ${later.length === 1 ? "payment" : "payments"} after ${prefs.date(to)}`,
+      )}
+    {/if}
+    {#if past.length > 0}
+      {@render folded(
+        past,
+        `${past.length} past planned ${past.length === 1 ? "payment" : "payments"}, not counted`,
+      )}
     {/if}
   </Card.Content>
 </Card.Root>

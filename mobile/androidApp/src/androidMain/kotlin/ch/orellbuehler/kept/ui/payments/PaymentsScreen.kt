@@ -73,6 +73,9 @@ class PaymentsViewModel(
         query.value = query.value.copy(page = page.coerceAtLeast(1))
         refresh()
     }
+
+    /** A message of the payment opened over the list. */
+    fun show(text: String) = message(text)
 }
 
 /** Every payment of every account, newest first, with what is still expected on top. */
@@ -82,6 +85,8 @@ fun PaymentsScreen(nav: Navigator) {
     val state by vm.state.collectAsStateWithLifecycle()
     val query by vm.paymentsQuery.collectAsStateWithLifecycle()
     var filtersOpen by remember { mutableStateOf(false) }
+    // Account and transaction id of the payment shown over the list.
+    var opened by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
 
     PageScaffold(
         title = stringResource(R.string.payments_title),
@@ -99,7 +104,7 @@ fun PaymentsScreen(nav: Navigator) {
             }
             UpcomingCard(page, nav)
             TotalsCard(page)
-            PaymentsCard(page, query, vm, nav)
+            PaymentsCard(page, query, vm, nav) { opened = it.accountId to it.id }
         }
         if (filtersOpen) {
             FiltersSheet(
@@ -111,6 +116,13 @@ fun PaymentsScreen(nav: Navigator) {
                     vm.apply(it)
                 },
             )
+        }
+    }
+
+    opened?.let { (accountId, transactionId) ->
+        PaymentSheet(accountId, transactionId, nav, onMessage = vm::show) { changed ->
+            opened = null
+            if (changed) vm.refresh()
         }
     }
 }
@@ -228,6 +240,7 @@ private fun PaymentsCard(
     query: PaymentsQuery,
     vm: PaymentsViewModel,
     nav: Navigator,
+    onOpen: (PaymentsTx) -> Unit,
 ) {
     val list = page.transactions
     SectionCard(contentPadding = false) {
@@ -237,7 +250,7 @@ private fun PaymentsCard(
         }
         list.items.forEachIndexed { index, tx ->
             if (index > 0) RowDivider()
-            PaymentRow(tx) { nav.open(Routes.account(tx.accountId)) }
+            PaymentRow(tx) { onOpen(tx) }
         }
         if (list.pageCount > 1) {
             RowDivider()

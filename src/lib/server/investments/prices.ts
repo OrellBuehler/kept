@@ -2,6 +2,8 @@ import { ledgerLock } from "$lib/server/ledger/lock";
 import { and, count, desc, eq, sql } from "drizzle-orm";
 import type { PriceSource } from "$lib/investment-types";
 import type { Fixed8 } from "$lib/quantity";
+import { recordChange, recordUpdate } from "$lib/server/audit/record";
+import { datedSummary, pick, PRICE_FIELDS } from "$lib/server/audit/snapshots";
 import {
   type DB,
   first,
@@ -50,12 +52,35 @@ type Tx = Pick<DB, "select" | "insert" | "update" | "delete">;
 async function assertSecurityInTx(tx: Tx, userId: string, securityId: string) {
   const found = await first(
     tx
-      .select({ id: securities.id })
+      .select({ name: securities.name, currency: securities.currency })
       .from(securities)
       .where(and(eq(securities.userId, userId), eq(securities.id, securityId)))
       .limit(1),
   );
   if (!found) throw notFound("Security");
+  return found;
+}
+
+/** A price entered by hand with its security's name and currency. */
+export async function findManualPriceInTx(tx: Tx, userId: string, id: string) {
+  return await first(
+    tx
+      .select({
+        row: securityPrices,
+        securityName: securities.name,
+        currency: securities.currency,
+      })
+      .from(securityPrices)
+      .innerJoin(securities, eq(securities.id, securityPrices.securityId))
+      .where(
+        and(
+          eq(securityPrices.userId, userId),
+          eq(securityPrices.id, id),
+          eq(securityPrices.source, "manual"),
+        ),
+      )
+      .limit(1),
+  );
 }
 
 async function assertSecurity(userId: string, securityId: string) {
@@ -130,8 +155,22 @@ export async function setManualPrice(
 ): Promise<PriceView> {
   const row = await transaction(
     async (tx) => {
-      await assertSecurityInTx(tx, userId, securityId);
-      return (await first(
+      const security = await assertSecurityInTx(tx, userId, securityId);
+      const previous = await first(
+        tx
+          .select(columns)
+          .from(securityPrices)
+          .where(
+            and(
+              eq(securityPrices.userId, userId),
+              eq(securityPrices.securityId, securityId),
+              eq(securityPrices.date, input.date),
+              eq(securityPrices.source, "manual"),
+            ),
+          )
+          .limit(1),
+      );
+      const saved = (await first(
         tx
           .insert(securityPrices)
           .values({ userId, securityId, ...input, source: "manual" })
@@ -143,8 +182,30 @@ export async function setManualPrice(
             ],
             set: { price: input.price, updatedAt: new Date() },
           })
-          .returning({ id: securityPrices.id }),
+          .returning(columns),
       ))!;
+      const entry = {
+        userId,
+        entityId: saved.id,
+        summary: datedSummary(security.name, saved.date),
+      };
+      if (previous) {
+        await recordUpdate(
+          { ...entry, action: "security_price.update" },
+          pick(previous, PRICE_FIELDS),
+          pick(saved, PRICE_FIELDS),
+        );
+      } else {
+        await recordChange({
+          ...entry,
+          action: "security_price.create",
+          after: {
+            ...pick(saved, PRICE_FIELDS),
+            currency: security.currency,
+          },
+        });
+      }
+      return saved;
     },
     // Changing the security's currency checks for manual prices under this lock.
     { lock: ledgerLock(userId) },
@@ -154,15 +215,33 @@ export async function setManualPrice(
 
 /** Manual prices only; fetched ones are managed by the market data refresh. */
 export async function deletePrice(userId: string, id: string): Promise<void> {
-  const current = await getPrice(userId, id);
-  if (current.source !== "manual") {
-    throw new LedgerError("conflict", "Fetched prices cannot be deleted.");
-  }
-  const deleted = await getDB()
-    .delete(securityPrices)
-    .where(and(eq(securityPrices.userId, userId), eq(securityPrices.id, id)))
-    .returning({ id: securityPrices.id });
-  if (deleted.length === 0) throw notFound("Price");
+  await transaction(
+    async (tx) => {
+      const found = await findManualPriceInTx(tx, userId, id);
+      if (!found) {
+        // Tells a fetched price from one that is not there at all.
+        await getPrice(userId, id);
+        throw new LedgerError("conflict", "Fetched prices cannot be deleted.");
+      }
+      await tx
+        .delete(securityPrices)
+        .where(
+          and(eq(securityPrices.userId, userId), eq(securityPrices.id, id)),
+        );
+      await recordChange({
+        userId,
+        action: "security_price.delete",
+        entityId: id,
+        summary: datedSummary(found.securityName, found.row.date),
+        before: {
+          ...pick(found.row, PRICE_FIELDS),
+          currency: found.currency,
+          createdAt: found.row.createdAt.getTime(),
+        },
+      });
+    },
+    { lock: ledgerLock(userId) },
+  );
 }
 
 /**

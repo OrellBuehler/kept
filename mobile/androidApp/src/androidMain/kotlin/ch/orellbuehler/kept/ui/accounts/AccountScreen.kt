@@ -344,7 +344,7 @@ fun AccountScreen(
     }
 
     if (page != null) {
-        val detail = detailId?.let { wanted -> page.transactions.items.firstOrNull { it.id == wanted } }
+        val detail = detailId?.let(page::transaction)
         if (detail != null) {
             TransactionSheet(
                 page = page,

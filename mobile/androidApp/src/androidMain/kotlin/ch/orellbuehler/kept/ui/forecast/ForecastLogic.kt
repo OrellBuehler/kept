@@ -2,6 +2,7 @@ package ch.orellbuehler.kept.ui.forecast
 
 import ch.orellbuehler.kept.FormBody
 import ch.orellbuehler.kept.model.ForecastAccount
+import ch.orellbuehler.kept.model.ForecastPlanned
 import ch.orellbuehler.kept.model.ForecastPoint
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -34,6 +35,9 @@ fun dailyBalances(points: List<ForecastPoint>): List<Long> {
 
 /** The accounts whose projection warns, in the order of the page. */
 fun warnings(accounts: List<ForecastAccount>): List<ForecastAccount> = accounts.filter { it.warning != null }
+
+/** The items still counted first, the past ones below; each group keeps the server's order. */
+fun plannedInOrder(planned: List<ForecastPlanned>): List<ForecastPlanned> = planned.sortedBy { it.over }
 
 /** Planned items are signed: negative is an expense. */
 fun plannedDirection(amount: Long): String = if (amount > 0) "income" else "expense"

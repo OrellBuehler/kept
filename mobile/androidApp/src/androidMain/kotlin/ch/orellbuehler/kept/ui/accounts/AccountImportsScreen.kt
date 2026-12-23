@@ -33,6 +33,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ch.orellbuehler.kept.Amounts
 import ch.orellbuehler.kept.KeptSdk
 import ch.orellbuehler.kept.R
 import ch.orellbuehler.kept.model.AccountImportImpact
@@ -220,9 +221,10 @@ private fun ImportCard(
                 )
             }
             if (expanded) {
+                val hideAmounts = LocalFormats.current.hideAmounts
                 row.warnings.forEach {
                     Text(
-                        "• $it",
+                        "• " + if (hideAmounts) Amounts.mask(it) else it,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

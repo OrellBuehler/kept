@@ -31,6 +31,7 @@
     <string name="forecast_source_planned">Planned</string>
     <string name="forecast_account_fallback">Account</string>
     <string name="forecast_no_account">No account</string>
+    <string name="forecast_past">Past, not counted</string>
     <string name="forecast_planned_title">Planned items</string>
     <string name="forecast_planned_text">One-off income and expenses you add yourself.</string>
     <string name="forecast_planned_empty">None yet. Add a salary or a tax installment to see its effect.</string>
