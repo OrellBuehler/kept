@@ -670,7 +670,7 @@ describe("buy-ins", () => {
     expect(await add({ gapYears: [2024] })).toBe("invalid:gapYears");
     expect(await add({ gapYears: [] })).toBe("invalid:gapYears");
     expect(await add({ gapYears: [2027] })).toBe("invalid:gapYears");
-    expect(await add({ amount: minor(725_801), gapYears: [2025, 2026] })).toBe(
+    expect(await add({ amount: minor(737_301), gapYears: [2025, 2026] })).toBe(
       "invalid:gapYears",
     );
     expect(await add({ amount: minor(800_000), gapYears: [2025] })).toBe(
@@ -929,7 +929,11 @@ describe("buy-ins", () => {
     ).toBe("invalid:gapYears");
     expect(
       await errorCode(() =>
-        addManualContribution(user.id, buyIn(2026, 1, "2027-02-01"), TODAY),
+        addManualContribution(
+          user.id,
+          buyIn(2026, 11_501, "2027-02-01"),
+          TODAY,
+        ),
       ),
     ).toBe("invalid:gapYears");
     // a buy-in of another year has its own cap
@@ -1013,7 +1017,7 @@ describe("buy-ins", () => {
       date: "2026-12-31",
       kind: "buy_in",
       gapYears: [2025],
-      amount: minor(100_000),
+      amount: minor(725_800),
     });
     const lastDay = await checkBuyIn(
       user.id,
@@ -1220,7 +1224,7 @@ describe("buy-ins", () => {
     const { user, a } = await setup();
     await addManualContribution(
       user.id,
-      manual(a.id, { date: "2027-01-05", amount: minor(725_800) }),
+      manual(a.id, { date: "2027-01-05", amount: minor(737_300) }),
       TODAY,
     );
     const saved = await addManualContribution(
@@ -1229,7 +1233,7 @@ describe("buy-ins", () => {
         date: "2027-01-10",
         kind: "buy_in",
         gapYears: [2025],
-        amount: minor(100_000),
+        amount: minor(725_800),
       }),
       TODAY,
     );
