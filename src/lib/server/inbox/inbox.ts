@@ -135,6 +135,8 @@ interface Candidate {
   account: AccountView | null;
   /** Set when the subfolder matches no (or several) accounts. */
   problem: string | null;
+  /** The file's entry waits for review for another account and stays as it is. */
+  keepEntry?: boolean;
 }
 
 const stamp = (ms: number) =>
@@ -202,6 +204,27 @@ function accountForStatement(
   throw new Rejected(
     `No account of yours has the statement's IBAN (${ibans}). Add the IBAN to the account or put the file in the account's folder.`,
   );
+}
+
+/** Whether a statement in the file names the account by its IBAN. */
+function namesAccount(bytes: Uint8Array, account: AccountView): boolean {
+  if (!account.iban) return false;
+  const iban = normalizeIban(account.iban);
+  try {
+    const format = detectFormat(bytes);
+    return (
+      isStatementFormat(format) &&
+      parseStatementFile(format, bytes).some(
+        (s) => s.accountIban !== null && normalizeIban(s.accountIban) === iban,
+      )
+    );
+  } catch (err) {
+    // The import itself reports what is wrong with the file.
+    if (err instanceof LedgerError || err instanceof ImportFormatError) {
+      return false;
+    }
+    throw err;
+  }
 }
 
 function listCandidates(userDir: string, list: AccountView[]): Candidate[] {
@@ -272,6 +295,36 @@ interface ScanContext {
   now: number;
 }
 
+async function recordEntry(
+  ctx: ScanContext,
+  c: Candidate,
+  sha: string,
+  values: Parameters<typeof saveEntry>[3],
+) {
+  if (!c.keepEntry) await saveEntry(ctx.userId, c.name, sha, values);
+}
+
+/** An import of this file into the account, or into any account when it is null. */
+async function findImport(
+  userId: string,
+  sha: string,
+  accountId: string | null,
+) {
+  return await first(
+    getDB()
+      .select({ id: imports.id })
+      .from(imports)
+      .where(
+        and(
+          eq(imports.userId, userId),
+          eq(imports.fileSha256, sha),
+          accountId === null ? undefined : eq(imports.accountId, accountId),
+        ),
+      )
+      .limit(1),
+  );
+}
+
 /** Removes the pending upload; confirmImport has already removed it on success. */
 async function dropPending(userId: string, pendingId: string) {
   try {
@@ -311,6 +364,8 @@ async function importCandidate(
   try {
     const preview = await buildPreview(userId, meta.id);
     const review = async (reason: string): Promise<Outcome> => {
+      // Without an entry nobody could open it; it waits for the other review.
+      if (c.keepEntry) return "skipped";
       const reviewFile = moveInto(userDir, "review", c.path, c.name, sha, now);
       await saveEntry(userId, c.name, sha, {
         status: "review",
@@ -328,7 +383,7 @@ async function importCandidate(
     if (preview.errors.length > 0) throw new Rejected(preview.errors.join(" "));
     if (preview.alreadyImportedAt !== null) {
       moveInto(userDir, "processed", c.path, c.name, sha, now);
-      await saveEntry(userId, c.name, sha, {
+      await recordEntry(ctx, c, sha, {
         status: "duplicate",
         reason: "This exact file was already imported into the account.",
         accountId: account.id,
@@ -344,7 +399,7 @@ async function importCandidate(
     const result = await confirmImport(userId, meta.id);
     await autoMatchQuietly(userId);
     moveInto(userDir, "processed", c.path, c.name, sha, now);
-    await saveEntry(userId, c.name, sha, {
+    await recordEntry(ctx, c, sha, {
       status: "imported",
       accountId: account.id,
       importId: result.importId,
@@ -386,31 +441,51 @@ async function processFile(ctx: ScanContext, c: Candidate): Promise<Outcome> {
       .select({
         status: inboxFiles.status,
         reviewFile: inboxFiles.reviewFile,
-        importId: imports.id,
+        accountId: inboxFiles.accountId,
       })
       .from(inboxFiles)
-      .leftJoin(
-        imports,
-        and(
-          eq(imports.userId, inboxFiles.userId),
-          eq(imports.fileSha256, inboxFiles.sha256),
-        ),
-      )
       .where(and(eq(inboxFiles.userId, ctx.userId), eq(inboxFiles.sha256, sha)))
       .limit(1),
   );
+  // One file can cover several accounts: when it names the account whose folder
+  // it is in, "already imported" is asked for that account, else for any.
   // A file whose import was undone (or went with its account) is imported
   // again, and so is one dropped again while an earlier copy waits for review.
-  if (known && known.status !== "failed" && known.importId !== null) {
+  const own = known && c.account && namesAccount(bytes, c.account);
+  if (
+    known &&
+    known.status !== "failed" &&
+    c.problem === null &&
+    (await findImport(ctx.userId, sha, own ? c.account!.id : null))
+  ) {
     moveInto(ctx.userDir, "processed", c.path, c.name, sha, ctx.now);
     return "duplicate";
   }
 
-  const outcome = await importOrFail(ctx, c, bytes, sha);
+  // The inbox has one entry per file. While it waits for review for one account,
+  // a copy for another account it names may be imported but not replace the entry.
+  const keepEntry =
+    (own || c.problem !== null) &&
+    known?.status === "review" &&
+    known.accountId !== c.account?.id &&
+    canStillReview(ctx, known);
+
+  const outcome = await importOrFail(ctx, { ...c, keepEntry }, bytes, sha);
   if (outcome !== "skipped" && known?.status === "review" && known.reviewFile) {
     await retireStaleReviewCopy(ctx, sha, known.reviewFile);
   }
   return outcome;
+}
+
+function canStillReview(
+  ctx: ScanContext,
+  entry: { accountId: string | null; reviewFile: string | null },
+): boolean {
+  return (
+    entry.reviewFile !== null &&
+    ctx.accounts.some((a) => a.id === entry.accountId) &&
+    existsSync(join(ctx.userDir, "review", basename(entry.reviewFile)))
+  );
 }
 
 /** The earlier copy in review/ moves to processed/ unless the new outcome still points at it. */
@@ -479,7 +554,7 @@ async function fail(
   sha: string,
   reason: string,
 ): Promise<Outcome> {
-  await saveEntry(ctx.userId, c.name, sha, {
+  await recordEntry(ctx, c, sha, {
     status: "failed",
     reason,
     accountId: c.account?.id ?? null,
@@ -500,15 +575,7 @@ async function reconcileReviews(userId: string, userDir: string) {
     .from(inboxFiles)
     .where(and(eq(inboxFiles.userId, userId), eq(inboxFiles.status, "review")));
   for (const row of rows) {
-    const imported = await first(
-      db
-        .select({ id: imports.id })
-        .from(imports)
-        .where(
-          and(eq(imports.userId, userId), eq(imports.fileSha256, row.sha256)),
-        )
-        .limit(1),
-    );
+    const imported = await findImport(userId, row.sha256, row.accountId);
     if (!imported) continue;
     if (row.reviewFile) moveReviewToProcessed(userDir, row.reviewFile);
     // Only a row still in review is promoted: a scan that meanwhile recorded a

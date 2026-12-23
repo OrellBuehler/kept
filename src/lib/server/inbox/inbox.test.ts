@@ -28,9 +28,10 @@ import { useTestDB } from "$lib/testing/db";
 import {
   EXAMPLE_IBAN,
   EXAMPLE_IBAN_OTHER,
+  EXAMPLE_IBAN_THIRD,
 } from "$lib/testing/fixtures/bill-identifiers";
 import { IBAN_DE } from "$lib/testing/fixtures/values";
-import { buildCamt } from "$lib/testing/fixtures/camt053/build";
+import { buildCamt, buildCamtMulti } from "$lib/testing/fixtures/camt053/build";
 import { fixture } from "$lib/testing/fixtures";
 import { SIMPLE_CSV_PROFILE, uploadFixture } from "$lib/testing/imports";
 import { seedAccount } from "$lib/testing/ledger";
@@ -530,5 +531,177 @@ describe("scanInbox", () => {
     await scan();
     expect(await count(bobAccount.id)).toBe(5);
     expect(names("alice", "processed")).toHaveLength(0);
+  });
+});
+
+describe("one file for several accounts", () => {
+  const entry = (ref: string) => ({
+    date: "2024-07-02",
+    amount: "10.00",
+    sign: "CRDT" as const,
+    ref,
+  });
+  const both = () =>
+    buildCamtMulti([
+      { iban: EXAMPLE_IBAN, entries: [entry("A1")] },
+      { iban: EXAMPLE_IBAN_THIRD, entries: [entry("B1"), entry("B2")] },
+    ]);
+
+  async function twoAccounts() {
+    const { user, account: main } = await setup();
+    const savings = await seedAccount(user.id, {
+      name: "Savings",
+      iban: EXAMPLE_IBAN_THIRD,
+    });
+    return { user, main, savings };
+  }
+
+  async function saveCsvProfiles(userId: string, ...accountIds: string[]) {
+    for (const id of accountIds) {
+      await saveCsvProfile(userId, id, "Simple", SIMPLE_CSV_PROFILE);
+    }
+  }
+
+  const reviewEntry = async (userId: string) => {
+    const [entry, ...others] = await listInboxEntries(userId);
+    expect(others).toEqual([]);
+    return entry!;
+  };
+
+  it("imports it into each account whose folder it is dropped into", async () => {
+    const { main, savings } = await twoAccounts();
+    drop("alice", "all.xml", both(), "Main");
+    expect(await scan()).toMatchObject({ imported: 1 });
+    drop("alice", "all.xml", both(), "Savings");
+    expect(await scan()).toMatchObject({ imported: 1, duplicate: 0 });
+    expect(await count(main.id)).toBe(1);
+    expect(await count(savings.id)).toBe(2);
+
+    drop("alice", "all.xml", both(), "Main");
+    drop("alice", "all.xml", both(), "Savings");
+    expect(await scan()).toMatchObject({ duplicate: 2, imported: 0 });
+    expect(await count(main.id)).toBe(1);
+    expect(await count(savings.id)).toBe(2);
+  });
+
+  it("imports into one account again after that import was undone", async () => {
+    const { user, main, savings } = await twoAccounts();
+    drop("alice", "all.xml", both(), "Main");
+    await scan();
+    drop("alice", "all.xml", both(), "Savings");
+    await scan();
+    const mine = (await listRecentImports(user.id)).find(
+      (i) => i.accountId === main.id,
+    )!;
+    await undoImport(user.id, mine.id);
+    drop("alice", "all.xml", both(), "Main");
+    expect(await scan()).toMatchObject({ imported: 1, duplicate: 0 });
+    expect(await count(main.id)).toBe(1);
+    expect(await count(savings.id)).toBe(2);
+  });
+
+  it("says so when the folder of a repeat matches no account", async () => {
+    const { main } = await twoAccounts();
+    drop("alice", "all.xml", both(), "Main");
+    await scan();
+    drop("alice", "all.xml", both(), "Savngs");
+    expect(await scan()).toMatchObject({ failed: 1, duplicate: 0 });
+    expect(await count(main.id)).toBe(1);
+  });
+
+  /** The statement for Savings does not follow on from its last known balance. */
+  const withGap = () =>
+    buildCamtMulti([
+      { iban: EXAMPLE_IBAN, entries: [entry("A1")] },
+      {
+        iban: EXAMPLE_IBAN_THIRD,
+        opening: { amount: "500.00", date: "2024-07-01" },
+        closing: { amount: "510.00", date: "2024-07-05" },
+        entries: [entry("B1")],
+      },
+    ]);
+
+  const importSavingsBefore = async () => {
+    drop(
+      "alice",
+      "first.xml",
+      buildCamt({
+        iban: EXAMPLE_IBAN_THIRD,
+        opening: { amount: "100.00", date: "2024-06-01" },
+        closing: { amount: "110.00", date: "2024-06-05" },
+        entries: [{ ...entry("B0"), date: "2024-06-02" }],
+      }),
+    );
+    expect(await scan()).toMatchObject({ imported: 1 });
+    await getDB().delete(inboxFiles);
+  };
+
+  it("imports for one account without losing the other's pending review", async () => {
+    const { user, main, savings } = await twoAccounts();
+    await importSavingsBefore();
+    drop("alice", "a.xml", withGap(), "Savings");
+    expect(await scan()).toMatchObject({ review: 1 });
+    drop("alice", "a.xml", withGap(), "Main");
+    expect(await scan()).toMatchObject({ imported: 1, duplicate: 0 });
+    expect(await count(main.id)).toBe(1);
+    await scan();
+    expect(await reviewEntry(user.id)).toMatchObject({
+      status: "review",
+      accountName: "Savings",
+    });
+    expect(names("alice", "review")).toHaveLength(1);
+
+    drop("alice", "a.xml", withGap(), "Main");
+    expect(await scan()).toMatchObject({ duplicate: 1 });
+    expect((await reviewEntry(user.id)).status).toBe("review");
+
+    const target = await startInboxReview(
+      config,
+      user,
+      (await reviewEntry(user.id)).id,
+    );
+    await confirmImport(user.id, target.split("/")[2]!);
+    await scan();
+    expect((await reviewEntry(user.id)).status).toBe("imported");
+    expect(names("alice", "review")).toEqual([]);
+    expect(await count(savings.id)).toBe(2);
+  });
+
+  it("does not import a file that names no account into a second one", async () => {
+    const { user, main, savings } = await twoAccounts();
+    await saveCsvProfiles(user.id, main.id, savings.id);
+    drop("alice", "a.csv", fixture("csv/overlap-a.csv"), "Main");
+    expect(await scan()).toMatchObject({ imported: 1 });
+    drop("alice", "a.csv", fixture("csv/overlap-a.csv"), "Savings");
+    expect(await scan()).toMatchObject({ duplicate: 1, imported: 0 });
+    expect(await count(savings.id)).toBe(0);
+  });
+
+  it("moves the review of a file that names no account to the folder it is dropped into next", async () => {
+    const { user } = await twoAccounts();
+    drop("alice", "a.csv", fixture("csv/overlap-a.csv"), "Savings");
+    await scan();
+    const second = drop("alice", "a.csv", fixture("csv/overlap-a.csv"), "Main");
+    expect(await scan()).toMatchObject({ review: 1, skipped: 0 });
+    expect(existsSync(second)).toBe(false);
+    expect((await reviewEntry(user.id)).accountName).toBe("Main");
+    expect(names("alice", "review")).toHaveLength(1);
+  });
+
+  it("does not wait for a review that can no longer be done", async () => {
+    const { user, main } = await twoAccounts();
+    await importSavingsBefore();
+    drop("alice", "a.xml", withGap(), "Savings");
+    await scan();
+    for (const file of names("alice", "review")) {
+      rmSync(join(config.dir, "alice", "review", file));
+    }
+    drop("alice", "a.xml", withGap(), "Main");
+    expect(await scan()).toMatchObject({ imported: 1, skipped: 0 });
+    expect(await reviewEntry(user.id)).toMatchObject({
+      status: "imported",
+      accountName: "Main",
+    });
+    expect(await count(main.id)).toBe(1);
   });
 });
