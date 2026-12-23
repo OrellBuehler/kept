@@ -280,16 +280,19 @@ struct AmountField: View {
     let title: String
     @Binding var text: String
     var currency: String?
+    /// The placeholder, where it says something else than the title.
+    var prompt: String?
 
-    init(_ title: String, text: Binding<String>, currency: String? = nil) {
+    init(_ title: String, text: Binding<String>, currency: String? = nil, prompt: String? = nil) {
         self.title = title
         _text = text
         self.currency = currency
+        self.prompt = prompt
     }
 
     var body: some View {
         HStack {
-            TextField(title, text: $text)
+            TextField(title, text: $text, prompt: prompt.map { Text($0) })
                 .keyboardType(.numbersAndPunctuation)
                 .autocorrectionDisabled()
                 .monospacedDigit()

@@ -52,6 +52,7 @@ import ch.orellbuehler.kept.ui.investments.InvestmentsScreen
 import ch.orellbuehler.kept.ui.more.MoreScreen
 import ch.orellbuehler.kept.ui.payments.PaymentsScreen
 import ch.orellbuehler.kept.ui.payments.linkedQuery
+import ch.orellbuehler.kept.ui.pension.PensionScreen
 import ch.orellbuehler.kept.ui.pillar3a.Pillar3aScreen
 import ch.orellbuehler.kept.ui.recurring.RecurringScreen
 import ch.orellbuehler.kept.ui.reports.ReportsScreen
@@ -178,6 +179,7 @@ private fun NavGraphBuilder.destinations(
     composable(Routes.REPORTS) { ReportsScreen(nav) }
     composable(Routes.INVESTMENTS) { InvestmentsScreen(nav) }
     composable(Routes.PILLAR_3A) { Pillar3aScreen(nav) }
+    composable(Routes.PENSION) { PensionScreen(nav) }
     composable(Routes.TAXES) { TaxesScreen(nav) }
     composable(Routes.TAX_YEAR) { TaxYearScreen(arg(it, "year"), nav) }
     composable(Routes.IMPORT) { ImportScreen(nav) }

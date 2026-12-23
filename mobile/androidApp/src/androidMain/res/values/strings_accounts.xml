@@ -130,6 +130,7 @@
     <string name="accounts_copy_top_up_iban">Copy top-up IBAN</string>
     <string name="accounts_top_up_iban_copied">Top-up IBAN copied</string>
     <string name="accounts_website">Website</string>
+    <string name="accounts_pension_plan">Pension plan</string>
     <string name="accounts_no_new_transactions">No new transactions</string>
     <string name="accounts_marked_checked">Marked as up to date</string>
     <string name="accounts_total_label">Total</string>
@@ -139,7 +140,7 @@
     <string name="accounts_portfolios">Portfolios</string>
     <string name="accounts_estimated">Estimated: no exchange rate for some holdings.</string>
     <string name="accounts_delete_account">Delete %1$s?</string>
-    <string name="accounts_delete_account_text">All transactions, balance snapshots and portfolios of this account are deleted permanently, including imported ones. This cannot be undone. Archive the account instead to hide it and keep its history.</string>
+    <string name="accounts_delete_account_text">All transactions, balance snapshots, portfolios and pension certificates of this account are deleted permanently, including imported ones. This cannot be undone. Archive the account instead to hide it and keep its history.</string>
     <string name="accounts_delete_account_action">Delete account</string>
     <string name="accounts_type_to_confirm">Type %1$s to confirm</string>
 

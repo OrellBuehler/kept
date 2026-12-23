@@ -37,6 +37,7 @@ import ch.orellbuehler.kept.ui.components.AmountText
 import ch.orellbuehler.kept.ui.components.AmountTone
 import ch.orellbuehler.kept.ui.components.SectionCard
 import ch.orellbuehler.kept.ui.nav.Navigator
+import ch.orellbuehler.kept.ui.nav.Routes
 
 /** The cards of the account page, top to bottom: each is shown only where the web shows it. */
 internal fun LazyListScope.accountSections(
@@ -47,7 +48,8 @@ internal fun LazyListScope.accountSections(
     onOpenTransaction: (String) -> Unit,
 ) {
     val account = page.account
-    item(key = "header") { AccountHeader(page) }
+    val plansPension = account.type == "pension" && account.currency == "CHF"
+    item(key = "header") { AccountHeader(page, onPension = if (plansPension) ({ nav.open(Routes.PENSION) }) else null) }
     val suggestion = page.transfers.fillSuggestion
     if (suggestion != null && !account.fillFromTransfers && !account.archived) {
         item(key = "fill") { FillSuggestionBanner(suggestion.count, vm) }
@@ -68,7 +70,10 @@ internal fun LazyListScope.accountSections(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun AccountHeader(page: AccountDetailPage) {
+internal fun AccountHeader(
+    page: AccountDetailPage,
+    onPension: (() -> Unit)?,
+) {
     val account = page.account
     val value = page.value
     val ibanMode = LocalSession.current?.preferences?.ibanDisplay ?: "full"
@@ -103,6 +108,11 @@ internal fun AccountHeader(page: AccountDetailPage) {
                     stringResource(R.string.accounts_top_up_via, shown),
                     stringResource(R.string.accounts_copy_top_up_iban),
                 ) { copyToClipboard(context, formatIban(topUpIban), topUpCopied) }
+            }
+        }
+        if (onPension != null) {
+            TextButton(onClick = onPension, contentPadding = PaddingValues(0.dp)) {
+                Text(stringResource(R.string.accounts_pension_plan))
             }
         }
         Spacer(Modifier.height(8.dp))

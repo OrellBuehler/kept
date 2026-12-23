@@ -25,6 +25,7 @@ enum Route: Hashable {
     case reports
     case investments
     case pillar3a
+    case pension
     case taxes
     case taxYear(String)
     case importFiles
@@ -52,6 +53,7 @@ enum Route: Hashable {
             case "reports": self = .reports
             case "investments": self = .investments
             case "pillar-3a": self = .pillar3a
+            case "pension": self = .pension
             case "taxes": self = .taxes
             case "import": self = .importFiles
             default: return nil

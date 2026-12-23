@@ -2,6 +2,7 @@ package ch.orellbuehler.kept.ui.common
 
 import ch.orellbuehler.kept.Amounts
 import java.math.BigDecimal
+import java.math.RoundingMode
 import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.YearMonth
@@ -25,22 +26,28 @@ class Formats(
     private val shortDate = DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(locale)
     private val monthYear = DateTimeFormatter.ofPattern("LLLL yyyy", locale)
 
-    /** "CHF 1’234.50" for 123450 minor units, "CHF •••" when amounts are hidden. */
+    /**
+     * "CHF 1’234.50" for 123450 minor units, "CHF •••" when amounts are hidden.
+     * [whole] leaves out the decimals, for rounded figures.
+     */
     fun money(
         minor: Long,
         currency: String,
+        whole: Boolean = false,
     ): String {
         if (hideAmounts) return "${currency.uppercase()} •••"
         val exponent = Amounts.exponent(currency)
         val value = BigDecimal.valueOf(minor, exponent)
+        val digits = if (whole) 0 else exponent
         val format = NumberFormat.getCurrencyInstance(locale)
         try {
             format.currency = Currency.getInstance(currency.uppercase())
         } catch (e: IllegalArgumentException) {
-            return "${currency.uppercase()} ${plain(value, exponent)}"
+            return "${currency.uppercase()} ${plain(value, digits)}"
         }
-        format.minimumFractionDigits = exponent
-        format.maximumFractionDigits = exponent
+        format.minimumFractionDigits = digits
+        format.maximumFractionDigits = digits
+        format.roundingMode = RoundingMode.HALF_UP
         return format.format(value)
     }
 

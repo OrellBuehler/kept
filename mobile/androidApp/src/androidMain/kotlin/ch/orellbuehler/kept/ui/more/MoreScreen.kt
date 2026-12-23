@@ -4,6 +4,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ShowChart
 import androidx.compose.material.icons.automirrored.outlined.TrendingUp
 import androidx.compose.material.icons.outlined.Balance
+import androidx.compose.material.icons.outlined.Chair
 import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.FileUpload
@@ -48,6 +49,7 @@ private val wealth =
     listOf(
         Entry(Routes.INVESTMENTS, R.string.more_investments, Icons.AutoMirrored.Outlined.ShowChart),
         Entry(Routes.PILLAR_3A, R.string.more_pillar3a, Icons.Outlined.Lock),
+        Entry(Routes.PENSION, R.string.more_pension, Icons.Outlined.Chair),
         Entry(Routes.TAXES, R.string.more_taxes, Icons.Outlined.Balance),
     )
 

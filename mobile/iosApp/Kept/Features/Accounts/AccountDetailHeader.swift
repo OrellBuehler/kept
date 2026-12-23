@@ -15,6 +15,7 @@ struct AccountDetailHeader: View {
     var body: some View {
         Section {
             identity
+            pensionRow
             websiteRow
             balanceRows
         }
@@ -93,6 +94,15 @@ struct AccountDetailHeader: View {
                 }
                 .buttonStyle(.borderless)
                 .accessibilityLabel(topUpCopied ? "Top-up IBAN copied" : "Copy top-up IBAN")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var pensionRow: some View {
+        if PensionLogic.plansPension(type: account.type, currency: account.currency) {
+            NavigationLink(value: Route.pension) {
+                Label("Pension plan", systemImage: "chair.lounge")
             }
         }
     }

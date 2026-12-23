@@ -32,6 +32,7 @@ object Routes {
     const val REPORTS = "reports"
     const val INVESTMENTS = "investments"
     const val PILLAR_3A = "pillar-3a"
+    const val PENSION = "pension"
     const val TAXES = "taxes"
     const val TAX_YEAR = "taxes/{year}"
     const val IMPORT = "import"
@@ -90,6 +91,7 @@ object Routes {
                 REPORTS,
                 INVESTMENTS,
                 PILLAR_3A,
+                PENSION,
                 TAXES,
                 TAX_YEAR,
                 IMPORT,

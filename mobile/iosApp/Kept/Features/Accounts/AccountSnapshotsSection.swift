@@ -127,7 +127,7 @@ struct AccountDeleteSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    Text("All transactions, balance snapshots and portfolios of this account are deleted permanently, including imported ones. This cannot be undone. Archive the account instead to hide it and keep its history.")
+                    Text("All transactions, balance snapshots, portfolios and pension certificates of this account are deleted permanently, including imported ones. This cannot be undone. Archive the account instead to hide it and keep its history.")
                 } footer: {
                     Text("Type the account name to confirm: \(account.name)")
                 }
