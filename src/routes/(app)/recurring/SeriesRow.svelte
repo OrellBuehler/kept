@@ -51,7 +51,10 @@
   );
 </script>
 
-<li class="grid grid-cols-[minmax(0,1fr)] gap-2 py-3">
+<li
+  id="series-{s.id}"
+  class="grid scroll-mt-20 grid-cols-[minmax(0,1fr)] gap-2 py-3"
+>
   <div class="flex items-center gap-2">
     <div class="min-w-0 flex-1">
       <p class="font-medium break-words">{s.name}</p>

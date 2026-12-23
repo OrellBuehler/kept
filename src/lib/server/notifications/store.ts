@@ -1,5 +1,8 @@
-import { and, asc, eq } from "drizzle-orm";
-import type { ChannelKind } from "$lib/notification-types";
+import { isDeepStrictEqual } from "node:util";
+import { and, asc, eq, ne } from "drizzle-orm";
+import { CHANNEL_LABELS, type ChannelKind } from "$lib/notification-types";
+import { recordChange, recordUpdate } from "$lib/server/audit/record";
+import { pick } from "$lib/server/audit/snapshots";
 import {
   SecretUnreadableError,
   decryptSecret,
@@ -33,6 +36,8 @@ function toSettings(row: SettingsRow | undefined): TriggerSettings {
     budgetPercent: row.budgetPercent,
     staleImportEnabled: row.staleImportEnabled,
     staleImportDays: row.staleImportDays,
+    lowBalanceEnabled: row.lowBalanceEnabled,
+    pillar3aEnabled: row.pillar3aEnabled,
   };
 }
 
@@ -48,17 +53,61 @@ export async function getSettings(userId: string): Promise<TriggerSettings> {
   );
 }
 
+export const SETTING_FIELDS = [
+  "billDueEnabled",
+  "billDueDays",
+  "billOverdueEnabled",
+  "budgetEnabled",
+  "budgetPercent",
+  "staleImportEnabled",
+  "staleImportDays",
+  "lowBalanceEnabled",
+  "pillar3aEnabled",
+] as const satisfies readonly (keyof TriggerSettings)[];
+
+export const settingsLock = (userId: string) =>
+  `notification-settings:${userId}`;
+
+type NewerSetting = "lowBalanceEnabled" | "pillar3aEnabled";
+
+/** A newer switch that is left out keeps what is stored. */
+export type SettingsInput = Omit<TriggerSettings, NewerSetting> & {
+  [K in NewerSetting]?: boolean;
+};
+
 export async function saveSettings(
   userId: string,
-  settings: TriggerSettings,
+  input: SettingsInput,
 ): Promise<void> {
-  await getDB()
-    .insert(notificationSettings)
-    .values({ userId, ...settings })
-    .onConflictDoUpdate({
-      target: notificationSettings.userId,
-      set: settings,
-    });
+  await transaction(
+    async (tx) => {
+      const previous = await getSettings(userId);
+      const settings: TriggerSettings = {
+        ...input,
+        lowBalanceEnabled:
+          input.lowBalanceEnabled ?? previous.lowBalanceEnabled,
+        pillar3aEnabled: input.pillar3aEnabled ?? previous.pillar3aEnabled,
+      };
+      await tx
+        .insert(notificationSettings)
+        .values({ userId, ...settings })
+        .onConflictDoUpdate({
+          target: notificationSettings.userId,
+          set: settings,
+        });
+      await recordUpdate(
+        {
+          userId,
+          action: "notification_setting.update",
+          entityId: userId,
+          summary: "Notifications",
+        },
+        pick(previous, SETTING_FIELDS),
+        pick(settings, SETTING_FIELDS),
+      );
+    },
+    { lock: settingsLock(userId) },
+  );
 }
 
 export function anyTriggerEnabled(s: TriggerSettings): boolean {
@@ -66,7 +115,9 @@ export function anyTriggerEnabled(s: TriggerSettings): boolean {
     s.billDueEnabled ||
     s.billOverdueEnabled ||
     s.budgetEnabled ||
-    s.staleImportEnabled
+    s.staleImportEnabled ||
+    s.lowBalanceEnabled ||
+    s.pillar3aEnabled
   );
 }
 
@@ -169,10 +220,30 @@ export type SaveChannelResult =
   /** Nothing was written: the stored secret cannot be decrypted, and the caller neither supplied one nor allowed dropping it. */
   | { ok: false; reason: "secret_unreadable" };
 
+const channelLock = (userId: string, kind: ChannelKind) =>
+  `notification-channel:${userId}:${kind}`;
+
+const ofChannel = (userId: string, kind: ChannelKind) =>
+  and(
+    eq(notificationChannels.userId, userId),
+    eq(notificationChannels.kind, kind),
+  );
+
+/** The stored settings, or null when they cannot be decrypted. */
+function readConfig(row: ChannelRow): Record<string, string> | null {
+  try {
+    return JSON.parse(decryptSecret(row.configEncrypted));
+  } catch (err) {
+    if (!(err instanceof SecretUnreadableError)) throw err;
+    return null;
+  }
+}
+
 /**
  * Stores the channel settings. Keeping the stored secret and the write happen
  * in one transaction, so a concurrent save cannot be overwritten by a stale
- * copy of its secret.
+ * copy of its secret. The change log gets the channel's kind only, never an
+ * address, a topic or a secret.
  */
 export async function saveChannel(
   userId: string,
@@ -186,29 +257,16 @@ export async function saveChannel(
       const next: ChannelConfig & { token?: string; secret?: string } = {
         ...config,
       };
+      const row = await first(
+        tx
+          .select()
+          .from(notificationChannels)
+          .where(ofChannel(userId, kind))
+          .limit(1),
+      );
+      const previous = row ? readConfig(row) : null;
+      const unreadable = row !== undefined && previous === null;
       if (field && next[field] === undefined) {
-        const row = await first(
-          tx
-            .select()
-            .from(notificationChannels)
-            .where(
-              and(
-                eq(notificationChannels.userId, userId),
-                eq(notificationChannels.kind, kind),
-              ),
-            )
-            .limit(1),
-        );
-        let previous: Record<string, string | undefined> | null = null;
-        let unreadable = false;
-        if (row) {
-          try {
-            previous = JSON.parse(decryptSecret(row.configEncrypted));
-          } catch (err) {
-            if (!(err instanceof SecretUnreadableError)) throw err;
-            unreadable = true;
-          }
-        }
         const urlField = options.secretSentTo;
         const movedOrigin =
           previous?.[field] &&
@@ -229,16 +287,28 @@ export async function saveChannel(
         }
       }
       const configEncrypted = encryptSecret(JSON.stringify(next));
-      await tx
+      const [saved] = await tx
         .insert(notificationChannels)
         .values({ userId, kind, configEncrypted })
         .onConflictDoUpdate({
           target: [notificationChannels.userId, notificationChannels.kind],
           set: { configEncrypted, lastError: null, lastErrorAt: null },
+        })
+        .returning({ id: notificationChannels.id });
+      // Compared as they would be stored, without the fields that are left out.
+      if (!isDeepStrictEqual(previous, JSON.parse(JSON.stringify(next)))) {
+        await recordChange({
+          userId,
+          action: row
+            ? "notification_channel.update"
+            : "notification_channel.create",
+          entityId: saved!.id,
+          summary: CHANNEL_LABELS[kind],
         });
+      }
       return { ok: true } as const;
     },
-    { lock: `notification-channel:${userId}:${kind}` },
+    { lock: channelLock(userId, kind) },
   );
 }
 
@@ -247,29 +317,52 @@ export async function setChannelEnabled(
   kind: ChannelKind,
   enabled: boolean,
 ): Promise<void> {
-  await getDB()
-    .update(notificationChannels)
-    .set({ enabled })
-    .where(
-      and(
-        eq(notificationChannels.userId, userId),
-        eq(notificationChannels.kind, kind),
-      ),
-    );
+  await transaction(
+    async (tx) => {
+      const [changed] = await tx
+        .update(notificationChannels)
+        .set({ enabled })
+        .where(
+          and(
+            ofChannel(userId, kind),
+            ne(notificationChannels.enabled, enabled),
+          ),
+        )
+        .returning({ id: notificationChannels.id });
+      if (!changed) return;
+      await recordChange({
+        userId,
+        action: "notification_channel.update",
+        entityId: changed.id,
+        summary: CHANNEL_LABELS[kind],
+        before: { sendsMessages: !enabled },
+        after: { sendsMessages: enabled },
+      });
+    },
+    { lock: channelLock(userId, kind) },
+  );
 }
 
 export async function deleteChannel(
   userId: string,
   kind: ChannelKind,
 ): Promise<void> {
-  await getDB()
-    .delete(notificationChannels)
-    .where(
-      and(
-        eq(notificationChannels.userId, userId),
-        eq(notificationChannels.kind, kind),
-      ),
-    );
+  await transaction(
+    async (tx) => {
+      const [deleted] = await tx
+        .delete(notificationChannels)
+        .where(ofChannel(userId, kind))
+        .returning({ id: notificationChannels.id });
+      if (!deleted) return;
+      await recordChange({
+        userId,
+        action: "notification_channel.delete",
+        entityId: deleted.id,
+        summary: CHANNEL_LABELS[kind],
+      });
+    },
+    { lock: channelLock(userId, kind) },
+  );
 }
 
 export async function recordChannelResult(

@@ -8,6 +8,7 @@ import {
 import {
   currencySchema,
   idSchema,
+  MAX_PAGE_SIZE,
   optionalOf,
   optionalText,
   parseMoneyInput,
@@ -64,6 +65,24 @@ export type RuleInput = z.output<typeof ruleInputSchema>;
 
 export const assignCategorySchema = z.object({
   transactionId: idSchema,
+  categoryId: optionalOf(idSchema),
+});
+
+/** Several payments at once; no category clears theirs. */
+export const assignCategoriesSchema = z.object({
+  transactionId: z
+    .array(idSchema)
+    .min(1, "Select at least one payment.")
+    .max(MAX_PAGE_SIZE, `Select at most ${MAX_PAGE_SIZE} payments.`),
+  categoryId: optionalOf(idSchema),
+});
+
+export const payeeRuleSchema = z.object({
+  transactionId: idSchema,
+  categoryId: idSchema,
+});
+
+export const categoryChoiceSchema = z.object({
   categoryId: optionalOf(idSchema),
 });
 

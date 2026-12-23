@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { minor } from "$lib/money";
-import { createCategory } from "$lib/server/categories";
+import { createCategory, spendingByCategory } from "$lib/server/categories";
 import { createTestUser } from "$lib/testing/auth";
 import { useTestDB } from "$lib/testing/db";
+import { EXAMPLE_IBAN_OTHER } from "$lib/testing/fixtures/bill-identifiers";
 import {
   archiveAccountOn,
   seedAccount,
@@ -434,7 +435,37 @@ describe("parsePaymentsQuery", () => {
       min: "",
       max: "",
       direction: "all",
+      currency: "",
+      direct: false,
+      transfers: true,
     });
+  });
+
+  it("reads the parameters the links from other pages add", () => {
+    const r = parse("category=c1&direct=true&currency=chf&transfers=false");
+    expect(r.errors).toEqual({});
+    expect(r.filters).toEqual({
+      categoryId: "c1",
+      direct: true,
+      currency: "CHF",
+      transfers: false,
+    });
+    expect(r.raw).toMatchObject({
+      direct: true,
+      currency: "CHF",
+      transfers: false,
+    });
+    // Without a category `direct` says nothing, and transfers are in by default.
+    expect(parse("direct=true&transfers=true").filters).toEqual({});
+    const bad = parse(
+      "category=c1&direct=maybe&currency=francs&transfers=some",
+    );
+    expect(Object.keys(bad.errors).sort()).toEqual([
+      "currency",
+      "direct",
+      "transfers",
+    ]);
+    expect(bad.filters).toEqual({ categoryId: "c1" });
   });
 
   it("reads every parameter", () => {
@@ -502,5 +533,81 @@ describe("parsePaymentsQuery", () => {
     expect(r.filters).toEqual({ categoryId: "c1" });
     expect(r.raw.uncategorized).toBe(false);
     expect(parse("uncategorized=1").filters.uncategorized).toBe(true);
+  });
+});
+
+describe("the uncategorized payments", () => {
+  useTestDB();
+
+  async function transfers() {
+    const u = await createTestUser();
+    const daily = await seedAccount(u.id, { name: "Daily" });
+    await seedAccount(u.id, { name: "Buffer", iban: EXAMPLE_IBAN_OTHER });
+    const tx = async (
+      amount: number,
+      over: Parameters<typeof seedImportedTransaction>[2] = {},
+    ) =>
+      (
+        await seedImportedTransaction(u.id, daily.id, {
+          bookingDate: "2026-03-10",
+          amount: minor(amount),
+          ...over,
+        })
+      ).id;
+    const shop = await tx(-1000);
+    await tx(-50000, { counterpartyIban: EXAMPLE_IBAN_OTHER });
+    const pay = await tx(2000);
+    await tx(700, { counterpartyIban: EXAMPLE_IBAN_OTHER });
+    const rent = await tx(-3000);
+    return { u, shop, pay, rent };
+  }
+
+  it("leaves out transfers between own accounts, in the list, its pages and its totals", async () => {
+    const { u, shop, pay, rent } = await transfers();
+    const filters = { uncategorized: true };
+    const all = await listAllTransactions(u.id, { filters });
+    expect(all.items.map((t) => t.id)).toEqual([rent, pay, shop]);
+    expect(all).toMatchObject({ total: 3, pageCount: 1 });
+    const second = await listAllTransactions(u.id, {
+      filters,
+      pageSize: 2,
+      page: 2,
+    });
+    expect(second.items.map((t) => t.id)).toEqual([shop]);
+    expect(second).toMatchObject({ total: 3, page: 2, pageCount: 2 });
+    const byAmount = await listAllTransactions(u.id, {
+      filters,
+      sort: "amount",
+      order: "asc",
+      pageSize: 2,
+    });
+    expect(byAmount.items.map((t) => t.id)).toEqual([rent, shop]);
+    expect(await paymentTotals(u.id, filters)).toEqual([
+      { currency: "CHF", count: 3, inflow: 2000, outflow: -4000 },
+    ]);
+    // The other filters show them as before.
+    expect((await listAllTransactions(u.id)).total).toBe(5);
+    expect((await paymentTotals(u.id))[0]!.count).toBe(5);
+  });
+
+  it("agrees with the dashboard's count and handles an empty result", async () => {
+    const { u } = await transfers();
+    const filters = {
+      uncategorized: true,
+      direction: "out" as const,
+      from: "2026-03-01",
+      to: "2026-03-31",
+    };
+    expect((await listAllTransactions(u.id, { filters })).total).toBe(
+      (await spendingByCategory(u.id, "2026-03")).uncategorizedCount,
+    );
+    const none = { uncategorized: true, q: "no such payment" };
+    expect(await listAllTransactions(u.id, { filters: none })).toMatchObject({
+      items: [],
+      total: 0,
+      page: 1,
+      pageCount: 1,
+    });
+    expect(await paymentTotals(u.id, none)).toEqual([]);
   });
 });

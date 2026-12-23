@@ -2,6 +2,7 @@ import { fail } from "@sveltejs/kit";
 import type { z } from "zod";
 import { requireUser } from "$lib/server/auth/guards";
 import {
+  addCommonCategories,
   applyRulesToUncategorized,
   categoryInputSchema,
   createCategory,
@@ -112,6 +113,19 @@ export const actions = {
       return { id };
     },
   ),
+  addCommonCategories: async ({ locals }: RequestEvent) => {
+    const user = requireUser(locals);
+    const action = "addCommonCategories";
+    try {
+      return {
+        success: true as const,
+        action,
+        created: await addCommonCategories(user.id),
+      };
+    } catch (err) {
+      return ledgerFailure(action, err, {});
+    }
+  },
   applyRules: async ({ locals }: RequestEvent) => {
     const user = requireUser(locals);
     return {

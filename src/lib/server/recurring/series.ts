@@ -76,6 +76,18 @@ export interface ProjectedOccurrence {
   amount: Minor;
   currency: string;
   cadence: Cadence;
+  /** The series' last payment, and the IBAN it went to or came from. */
+  lastDate: string;
+  counterpartyIban: string | null;
+  /** The booked transaction of the last payment; null when it is gone. */
+  latest: LatestPayment | null;
+}
+
+export interface LatestPayment {
+  transactionId: string;
+  accountId: string;
+  counterpartyName: string | null;
+  reference: string | null;
 }
 
 type Row = typeof recurringSeries.$inferSelect;
@@ -106,6 +118,9 @@ function toView(row: Row, today: string, closed: boolean): RecurringView {
 }
 
 const MAX_SYNC_ATTEMPTS = 3;
+
+/** Per user, the transaction rows detection last ran over. */
+const detectedOver = new Map<string, string>();
 
 async function loadTransactions(userId: string): Promise<DetectInput[]> {
   return getDB()
@@ -186,8 +201,17 @@ export async function syncRecurring(userId: string): Promise<void> {
       },
       { lock: `recurring:${userId}` },
     );
-    if (applied) return;
+    if (applied) {
+      detectedOver.set(userId, fingerprint);
+      return;
+    }
   }
+}
+
+/** Detection over unchanged rows finds what it found before, so readers skip it. */
+async function syncIfChanged(userId: string): Promise<void> {
+  const fingerprint = await sourceFingerprint(getDB(), userId);
+  if (detectedOver.get(userId) !== fingerprint) await syncRecurring(userId);
 }
 
 async function applyDetected(
@@ -260,21 +284,33 @@ async function applyDetected(
   }
 }
 
+interface LatestOf {
+  /** Every account the latest payment is on is archived. */
+  closed: boolean;
+  payment: LatestPayment;
+}
+
 /**
- * Ids of the series whose latest payment sits on an archived account. Read from
- * the payments each time, so restoring the account, or paying the same payee
- * from another one, brings a series back.
+ * The latest payment of each series, by series id. Read from the payments each
+ * time, so restoring an account, or paying the same payee from another one,
+ * brings a series back. Of several alike, one on an account in use wins.
  */
-async function closedSeries(userId: string, rows: Row[]): Promise<Set<string>> {
-  if (rows.length === 0) return new Set();
+async function latestPayments(
+  userId: string,
+  rows: Row[],
+): Promise<Map<string, LatestOf>> {
+  if (rows.length === 0) return new Map();
   const payments = await getDB()
     .select({
+      transactionId: transactions.id,
+      accountId: transactions.accountId,
       bookingDate: transactions.bookingDate,
       amount: transactions.amount,
       currency: transactions.currency,
       counterpartyName: transactions.counterpartyName,
       counterpartyIban: transactions.counterpartyIban,
       description: transactions.description,
+      reference: transactions.reference,
       archived: accounts.archived,
     })
     .from(transactions)
@@ -287,21 +323,20 @@ async function closedSeries(userId: string, rows: Row[]): Promise<Set<string>> {
           ...new Set(rows.map((r) => r.lastDate)),
         ]),
       ),
-    );
-  const open = new Set<string>();
-  const archived = new Set<string>();
+    )
+    .orderBy(transactions.id);
+  const found = new Map<string, (typeof payments)[number]>();
   for (const p of payments) {
-    const found = `${seriesKey(p)}|${p.bookingDate}|${p.amount}`;
-    (p.archived ? archived : open).add(found);
+    const key = `${seriesKey(p)}|${p.bookingDate}|${p.amount}`;
+    const taken = found.get(key);
+    if (!taken || (taken.archived && !p.archived)) found.set(key, p);
   }
-  return new Set(
-    rows
-      .filter((r) => {
-        const latest = `${r.key}|${r.lastDate}|${r.lastAmount}`;
-        return archived.has(latest) && !open.has(latest);
-      })
-      .map((r) => r.id),
-  );
+  const out = new Map<string, LatestOf>();
+  for (const r of rows) {
+    const p = found.get(`${r.key}|${r.lastDate}|${r.lastAmount}`);
+    if (p) out.set(r.id, { closed: p.archived, payment: p });
+  }
+  return out;
 }
 
 /**
@@ -316,9 +351,9 @@ export async function listRecurring(
     .select()
     .from(recurringSeries)
     .where(eq(recurringSeries.userId, userId));
-  const closed = await closedSeries(userId, rows);
+  const latest = await latestPayments(userId, rows);
   return rows
-    .map((r) => toView(r, today, closed.has(r.id)))
+    .map((r) => toView(r, today, latest.get(r.id)?.closed ?? false))
     .sort(
       (a, b) =>
         Number(a.accountClosed) - Number(b.accountClosed) ||
@@ -441,7 +476,8 @@ export async function editSeries(
  * Expected occurrences of the user's confirmed series with a date in
  * [from, to] (inclusive, YYYY-MM-DD), sorted by date, then name.
  *
- * - Refreshes detection first, so the last seen payment is current.
+ * - Refreshes detection first when the transactions changed, so the last seen
+ *   payment is current.
  * - Only occurrences after a series' last payment are returned; payments
  *   already booked are not repeated.
  * - Amounts are signed (payments negative, income positive) in the series'
@@ -459,7 +495,7 @@ export async function projectRecurring(
     throw new LedgerError("invalid", "Enter dates as YYYY-MM-DD.");
   }
   if (from > to) return [];
-  await syncRecurring(userId);
+  await syncIfChanged(userId);
   const rows = await getDB()
     .select()
     .from(recurringSeries)
@@ -469,9 +505,9 @@ export async function projectRecurring(
         eq(recurringSeries.status, "confirmed"),
       ),
     );
-  const closed = await closedSeries(userId, rows);
+  const latest = await latestPayments(userId, rows);
   return rows
-    .filter((r) => !closed.has(r.id))
+    .filter((r) => !latest.get(r.id)?.closed)
     .flatMap((r) =>
       expectedDates(r.lastDate, r.cadence, from, to).map((date) => ({
         seriesId: r.id,
@@ -480,6 +516,9 @@ export async function projectRecurring(
         amount: r.amount,
         currency: r.currency,
         cadence: r.cadence,
+        lastDate: r.lastDate,
+        counterpartyIban: r.counterpartyIban,
+        latest: latest.get(r.id)?.payment ?? null,
       })),
     )
     .sort(

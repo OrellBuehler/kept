@@ -2,9 +2,11 @@
   import { enhance } from "$app/forms";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
+  import * as NativeSelect from "$lib/components/ui/native-select";
   import { Textarea } from "$lib/components/ui/textarea";
   import { Spinner } from "$lib/components/ui/spinner";
   import FormField from "$lib/components/FormField.svelte";
+  import { categoryLabel, type CategoryOption } from "$lib/category-types";
   import { minorToInput } from "$lib/amount-input";
   import { todayIso } from "$lib/format";
   import type { FormErrors } from "$lib/form-errors";
@@ -19,6 +21,7 @@
     currency,
     transaction = null,
     noteOnly = false,
+    categories = [],
     submitLabel,
     successMessage,
     onSuccess,
@@ -29,6 +32,8 @@
     transaction?: Tx | null;
     /** Imported rows: only the note is editable. */
     noteOnly?: boolean;
+    /** Offered for a new payment; an existing one has its own category control. */
+    categories?: CategoryOption[];
     submitLabel: string;
     successMessage: string;
     onSuccess?: () => void;
@@ -87,6 +92,7 @@
           "description",
           "reference",
           "note",
+          "categoryId",
         ],
     successMessage,
     onSuccess: () => onSuccess?.(),
@@ -217,6 +223,27 @@
         aria-invalid={!!errors.reference}
       />
     </FormField>
+    {#if !transaction && categories.length > 0}
+      <FormField
+        label="Category (optional)"
+        for="{uid}-category"
+        errors={errors.categoryId}
+      >
+        <NativeSelect.Root
+          id="{uid}-category"
+          name="categoryId"
+          class="w-full"
+          aria-invalid={!!errors.categoryId}
+        >
+          <NativeSelect.Option value="">Automatic</NativeSelect.Option>
+          {#each categories as c (c.id)}
+            <NativeSelect.Option value={c.id}>
+              {categoryLabel(c, categories)}
+            </NativeSelect.Option>
+          {/each}
+        </NativeSelect.Root>
+      </FormField>
+    {/if}
   {/if}
 
   <FormField label="Note (optional)" for="{uid}-note" errors={errors.note}>

@@ -16,13 +16,15 @@
   import FormField from "$lib/components/FormField.svelte";
   import {
     ACCOUNT_TYPES,
+    isSpendingAccount,
+    LOAN_ACCOUNT_TYPES,
     NOTICE_ACCOUNT_TYPES,
     WITHDRAWAL_PERIODS,
     type AccountType,
     type WithdrawalPeriod,
   } from "$lib/ledger-types";
   import { ACCOUNT_TYPE_LABELS, COMMON_CURRENCIES } from "$lib/account-types";
-  import { minorToSignedInput } from "$lib/amount-input";
+  import { minorToInput, minorToSignedInput } from "$lib/amount-input";
   import type { FormErrors } from "$lib/form-errors";
   import { failureMessage, submitHandler } from "$lib/form-submit";
   import { FULL_SHARE_BPS, shareToInput, type Minor } from "$lib/money";
@@ -148,6 +150,26 @@
   const is3a = $derived(type === "pillar_3a");
   const hasNotice = $derived(NOTICE_ACCOUNT_TYPES.includes(type));
 
+  /** A mortgage or loan takes what is owed; the server stores it as negative. */
+  const debt = $derived(LOAN_ACCOUNT_TYPES.includes(type));
+  const openingValue = $derived(
+    !account || account.openingBalance === 0
+      ? ""
+      : (debt ? minorToInput : minorToSignedInput)(
+          account.openingBalance,
+          account.currency,
+        ),
+  );
+  const openingHint = $derived(
+    debt
+      ? account && account.openingBalance > 0
+        ? "This amount counts as money you have. Type it with a minus sign to count it as owed."
+        : "Optional. What you owed on that date."
+      : type === "property"
+        ? "Optional. What the property was worth on that date."
+        : "Optional. What the account held before your first statement; use a minus for debt.",
+  );
+
   const showFill = $derived(!is3a && !hasPortfolios);
   const showTradesCash = $derived(type === "investment" || hasTrades);
   const fillOn = $derived(showFill && fill);
@@ -206,7 +228,7 @@
     toast.success("Account added", {
       duration: 10_000,
       action:
-        typeof id === "string"
+        typeof id === "string" && isSpendingAccount(type)
           ? {
               label: "Import statement",
               onClick: () => goto(resolve(`/(app)/import?account=${id}`)),
@@ -406,7 +428,7 @@
           </datalist>
         </FormField>
         <FormField
-          label="Starting balance"
+          label={debt ? "Amount owed" : "Starting balance"}
           for="{uid}-opening-balance"
           errors={errors.openingBalance}
         >
@@ -417,9 +439,7 @@
             autocomplete="off"
             class="tabular-nums"
             placeholder="0.00"
-            value={account && account.openingBalance !== 0
-              ? minorToSignedInput(account.openingBalance, account.currency)
-              : ""}
+            value={openingValue}
             aria-invalid={!!errors.openingBalance}
           />
         </FormField>
@@ -438,8 +458,7 @@
           />
         </FormField>
         <p class="text-muted-foreground col-span-full -mt-2 text-xs">
-          Optional. What the account held before your first statement; use a
-          minus for debt.{currencyLocked
+          {openingHint}{currencyLocked
             ? " The currency is fixed because the account already has data."
             : ""}
         </p>

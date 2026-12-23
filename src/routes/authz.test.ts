@@ -298,6 +298,18 @@ const matrix: Record<string, Entry> = {
       GET: (m, e) => (m as never as { GET: (e: never) => unknown }).GET(e),
     },
   },
+  "/src/routes/(app)/reports/year-end/+server.ts": {
+    access: "user",
+    handlers: {
+      GET: (m, e) => (m as never as { GET: (e: never) => unknown }).GET(e),
+    },
+  },
+  "/src/routes/(app)/payments/export/+server.ts": {
+    access: "user",
+    handlers: {
+      GET: (m, e) => (m as never as { GET: (e: never) => unknown }).GET(e),
+    },
+  },
   "/src/routes/(app)/settings/+page.server.ts": {
     access: "user",
     handlers: { load: (m, e) => m.load(e) },
@@ -395,6 +407,7 @@ const matrix: Record<string, Entry> = {
       "actions.updateTrade": (m, e) => m.actions.updateTrade(e),
       "actions.deleteTrade": (m, e) => m.actions.deleteTrade(e),
       "actions.setCategory": (m, e) => m.actions.setCategory(e),
+      "actions.alwaysCategorize": (m, e) => m.actions.alwaysCategorize(e),
       "actions.unlinkTransfer": (m, e) => m.actions.unlinkTransfer(e),
       "actions.linkTransfer": (m, e) => m.actions.linkTransfer(e),
       "actions.transferCandidates": (m, e) => m.actions.transferCandidates(e),
@@ -459,6 +472,7 @@ const matrix: Record<string, Entry> = {
       "actions.updateRule": (m, e) => m.actions.updateRule(e),
       "actions.deleteRule": (m, e) => m.actions.deleteRule(e),
       "actions.applyRules": (m, e) => m.actions.applyRules(e),
+      "actions.addCommonCategories": (m, e) => m.actions.addCommonCategories(e),
     },
   },
   "/src/routes/(app)/budgets/+page.server.ts": {
@@ -484,6 +498,7 @@ const matrix: Record<string, Entry> = {
     access: "user",
     handlers: {
       load: (m, e) => m.load(e),
+      "actions.categorize": (m, e) => m.actions.categorize(e),
     },
   },
   "/src/routes/(app)/recurring/+page.server.ts": {
@@ -630,6 +645,7 @@ const matrix: Record<string, Entry> = {
       "actions.create": (m, e) => m.actions.create(e),
       "actions.delete": (m, e) => m.actions.delete(e),
       "actions.resetTwoFactor": (m, e) => m.actions.resetTwoFactor(e),
+      "actions.resetPassword": (m, e) => m.actions.resetPassword(e),
     },
   },
 };

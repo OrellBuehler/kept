@@ -7,7 +7,9 @@
       "budgetEnabled": true,
       "budgetPercent": 90,
       "staleImportEnabled": false,
-      "staleImportDays": 21
+      "staleImportDays": 21,
+      "lowBalanceEnabled": false,
+      "pillar3aEnabled": false
     },
     "channels": [
       {
@@ -19,7 +21,7 @@
         },
         "hasSecret": true,
         "needsReentry": false,
-        "lastSuccessAt": 1795372853375,
+        "lastSuccessAt": 1798005357219,
         "lastError": null,
         "lastErrorAt": null
       },
@@ -33,7 +35,7 @@
         "needsReentry": false,
         "lastSuccessAt": null,
         "lastError": "http_500",
-        "lastErrorAt": 1795372853376
+        "lastErrorAt": 1798005357220
       }
     ],
     "emailBlocked": "smtp",

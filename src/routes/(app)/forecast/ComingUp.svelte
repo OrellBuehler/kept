@@ -23,6 +23,7 @@
     amount: Item["amount"];
     currency: string;
     billId: string | null;
+    seriesId: string | null;
     planned: Planned | null;
   }
 
@@ -60,13 +61,15 @@
             ? (byId.get(item.ref) ?? null)
             : null;
         return {
-          key: `${item.source}-${item.ref ?? i}`,
+          // A recurring series has several items with the same ref.
+          key: `${item.source}-${item.ref ?? ""}-${i}`,
           date: own?.date ?? item.date,
           label: item.label,
           accountId: item.accountId,
           amount: item.amount,
           currency: item.currency,
           billId: item.source === "bill" ? (item.ref ?? null) : null,
+          seriesId: item.source === "recurring" ? (item.ref ?? null) : null,
           planned: own,
         };
       })
@@ -80,6 +83,7 @@
     amount: p.amount,
     currency: p.currency,
     billId: null,
+    seriesId: null,
     planned: p,
   });
   const later = $derived.by(() => {
@@ -100,6 +104,13 @@
         >
           {row.label}
         </a>
+      {:else if row.seriesId}
+        <a
+          href="{resolve('/(app)/recurring')}#series-{row.seriesId}"
+          class="focus-visible:ring-ring/50 block rounded-sm font-medium wrap-anywhere underline-offset-2 outline-none hover:underline focus-visible:ring-[3px]"
+        >
+          {row.label}
+        </a>
       {:else}
         <p class="font-medium wrap-anywhere">{row.label}</p>
       {/if}
@@ -110,9 +121,11 @@
           : "No account"}
         · {row.billId
           ? "Bill"
-          : row.planned?.over
-            ? "Past, not counted"
-            : "Planned"}
+          : row.seriesId
+            ? "Recurring"
+            : row.planned?.over
+              ? "Past, not counted"
+              : "Planned"}
       </p>
     </div>
     <Amount
@@ -174,7 +187,8 @@
   <Card.Header>
     <Card.Title>Coming up</Card.Title>
     <Card.Description>
-      Unpaid bills and planned payments, next {days} days. Overdue bills count today.
+      Unpaid bills, planned and recurring payments, next {days} days. Overdue bills
+      count today.
     </Card.Description>
   </Card.Header>
   <Card.Content class="grid grid-cols-[minmax(0,1fr)] gap-2">

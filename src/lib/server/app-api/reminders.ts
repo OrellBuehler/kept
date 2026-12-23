@@ -23,6 +23,10 @@ export const reminderQuerySchema = z.object({
   budgetPercent: days(500).pipe(z.number().min(1)).optional(),
   /** Remind when an account saw no import for this many days. */
   staleImportDays: days(365).pipe(z.number().min(1)).optional(),
+  /** Remind when the forecast takes an account below zero or its limit. */
+  lowBalance: z.enum(["true", "false"]).optional(),
+  /** Remind in December when the pillar 3a limit is not used up. */
+  pillar3a: z.enum(["true", "false"]).optional(),
 });
 
 export type ReminderQuery = z.output<typeof reminderQuerySchema>;
@@ -59,6 +63,8 @@ export async function reminders(
     budgetPercent: query.budgetPercent ?? 100,
     staleImportEnabled: query.staleImportDays !== undefined,
     staleImportDays: query.staleImportDays ?? 14,
+    lowBalanceEnabled: query.lowBalance === "true",
+    pillar3aEnabled: query.pillar3a === "true",
   };
   // Bills are always read: the device schedules its own "due" notifications from them.
   const facts = await gatherFacts(

@@ -17,6 +17,7 @@ const account = (over: Partial<ForecastAccount> = {}): ForecastAccount => ({
   threshold: null,
   defaultPayment: false,
   dataUntil: null,
+  transactionsUntil: null,
   ...over,
 });
 

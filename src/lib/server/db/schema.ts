@@ -231,6 +231,7 @@ export const AUTH_EVENT_TYPES = [
   "passkey_added",
   "passkey_removed",
   "two_factor_reset",
+  "password_reset",
   "api_token_created",
   "api_token_revoked",
   "mcp_connection_granted",
@@ -259,6 +260,7 @@ export const ADMIN_ACTIONS = [
   "user_create",
   "user_delete",
   "user_reset_two_factor",
+  "user_reset_password",
   "backup_download",
   "backup_link_issued",
   "admin_confirm_failed",
@@ -1140,6 +1142,8 @@ export const notificationSettings = table("notification_settings", {
   budgetPercent: int("budget_percent").notNull().default(100),
   staleImportEnabled: bool("stale_import_enabled").notNull().default(false),
   staleImportDays: int("stale_import_days").notNull().default(14),
+  lowBalanceEnabled: bool("low_balance_enabled").notNull().default(false),
+  pillar3aEnabled: bool("pillar3a_enabled").notNull().default(false),
   ...timestamps(),
 });
 

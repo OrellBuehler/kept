@@ -49,6 +49,11 @@ const RULES: Record<Cadence, CadenceRule> = {
   yearly: { days: 365.25, tolerance: 12, minOccurrences: 2 },
 };
 
+/** Days a payment can be early or late and still be the expected one. */
+export function cadenceTolerance(cadence: Cadence): number {
+  return RULES[cadence].tolerance;
+}
+
 /** A gap of up to this many cadence steps still fits (MAX_STEPS - 1 skipped payments). */
 const MAX_STEPS = 3;
 /** Share of gaps that must match the cadence (a missed payment still matches). */

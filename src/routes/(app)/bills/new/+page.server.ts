@@ -1,4 +1,5 @@
 import { fail, redirect } from "@sveltejs/kit";
+import { isSpendingAccount } from "$lib/ledger-types";
 import { requireUser } from "$lib/server/auth/guards";
 import {
   createBill,
@@ -30,7 +31,7 @@ import type { Actions, PageServerLoad } from "./$types";
 export const load: PageServerLoad = async ({ locals, url }) => {
   const user = requireUser(locals);
   const accounts = (await listAccounts(user.id))
-    .filter((a) => !a.archived)
+    .filter((a) => !a.archived && isSpendingAccount(a.type))
     .map((a) => ({ id: a.id, name: a.name, currency: a.currency }));
   const documentId = url.searchParams.get("document");
   if (!documentId) {

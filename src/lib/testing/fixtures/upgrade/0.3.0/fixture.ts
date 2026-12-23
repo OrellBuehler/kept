@@ -163,6 +163,7 @@ export const expected: Expected = {
     category_rules: ["seq"],
     documents: ["held_until"],
     institutions: ["website_url"],
+    notification_settings: ["low_balance_enabled", "pillar3a_enabled"],
     paperless_connections: ["instance_key"],
     paperless_documents: ["source_unverified", "stale_flagged_at"],
     tax_credits: ["seq"],
@@ -194,6 +195,8 @@ export const expected: Expected = {
         return { seq: rowid(before) };
       case "documents":
         return { held_until: none };
+      case "notification_settings":
+        return { low_balance_enabled: int(0), pillar3a_enabled: int(0) };
       case "paperless_connections":
         return { instance_key: none };
       case "paperless_documents":

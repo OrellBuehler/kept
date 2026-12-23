@@ -40,6 +40,7 @@ import type { CategoryInput, RuleInput } from "$lib/server/categories/schemas";
 import { emitBillChanged } from "$lib/server/events";
 import { LedgerError } from "$lib/server/ledger/errors";
 import { ledgerLock } from "$lib/server/ledger/lock";
+import { lockTransactionRowsInTx } from "$lib/server/ledger/transactions";
 import {
   allocationSnapshot,
   billFields,
@@ -62,6 +63,8 @@ import {
   type Tx,
 } from "./handler";
 import { investmentHandlers } from "./handlers-investments";
+import { ledgerHandlers } from "./handlers-ledger";
+import { notificationHandlers } from "./handlers-notifications";
 import { pillar3aHandlers } from "./handlers-pillar3a";
 import { opOf, RevertError, type ChangeEntry, type Snapshot } from "./types";
 
@@ -572,7 +575,55 @@ async function categoryExists(
   return row !== undefined;
 }
 
+/** Gives every payment of a bulk categorisation the category it had before. */
+async function revertCategorize({
+  tx,
+  userId,
+  entry,
+}: RevertContext): Promise<Inverse> {
+  const saved = snapshotOf(entry.after, "state") as {
+    categoryId: string | null;
+    byCategory: Record<string, string[]>;
+  };
+  const ids = Object.values(saved.byCategory).flat();
+  // Row locks first; see transactionHandler.
+  await lockTransactionRowsInTx(tx, userId, ids);
+  const rows = await tx
+    .select({ id: transactions.id, categoryId: transactions.categoryId })
+    .from(transactions)
+    .where(and(eq(transactions.userId, userId), inArray(transactions.id, ids)));
+  const changed = rows.filter((r) => r.categoryId !== saved.categoryId).length;
+  if (changed > 0) {
+    throw conflict(
+      `${plural(changed, "payment")} of ${ids.length} were filed differently since. Not undone, so that those edits are not lost.`,
+    );
+  }
+  const present = new Set(rows.map((r) => r.id));
+  let restored = 0;
+  for (const [previous, group] of Object.entries(saved.byCategory)) {
+    const still = group.filter((id) => present.has(id));
+    if (still.length === 0) continue;
+    if (previous !== "" && !(await categoryExists(tx, userId, previous))) {
+      throw conflict("A category these payments had no longer exists.");
+    }
+    await tx
+      .update(transactions)
+      .set({ categoryId: previous === "" ? null : previous })
+      .where(
+        and(eq(transactions.userId, userId), inArray(transactions.id, still)),
+      );
+    restored += still.length;
+  }
+  return {
+    action: "transaction.categorize",
+    entityId: "*",
+    summary: `Restored the category of ${plural(restored, "payment")}`,
+    after: { categorized: restored },
+  };
+}
+
 function transactionBlocker(entry: ChangeEntry): string | null {
+  if (entry.action === "transaction.categorize") return null;
   if (entry.action !== "transaction.update") {
     return "Adding or deleting a payment cannot be undone. Delete or re-enter it by hand.";
   }
@@ -587,7 +638,11 @@ function transactionBlocker(entry: ChangeEntry): string | null {
 const transactionHandler: RevertHandler = {
   lock: (userId) => ledgerLock(userId),
   blocker: transactionBlocker,
-  async revert({ tx, userId, entry }) {
+  async revert(ctx) {
+    const { tx, userId, entry } = ctx;
+    if (entry.action === "transaction.categorize") {
+      return await revertCategorize(ctx);
+    }
     const before = snapshotOf(entry.before, "state");
     const after = snapshotOf(entry.after, "state");
     const where = and(
@@ -1112,4 +1167,6 @@ export const HANDLERS: Readonly<Record<string, RevertHandler>> = {
   category_rule: ruleHandler,
   ...investmentHandlers,
   ...pillar3aHandlers,
+  ...notificationHandlers,
+  ...ledgerHandlers,
 };

@@ -1,17 +1,21 @@
 <script lang="ts">
+  import { enhance } from "$app/forms";
   import { afterNavigate } from "$app/navigation";
   import { resolve } from "$app/paths";
   import { page } from "$app/state";
   import { tick, untrack } from "svelte";
-  import { SvelteURLSearchParams } from "svelte/reactivity";
+  import { SvelteSet, SvelteURLSearchParams } from "svelte/reactivity";
+  import { toast } from "svelte-sonner";
   import PageHeader from "$lib/components/app/page-header.svelte";
   import * as Empty from "$lib/components/ui/empty";
   import * as NativeSelect from "$lib/components/ui/native-select";
   import * as Popover from "$lib/components/ui/popover";
   import { Button, buttonVariants } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
+  import { Spinner } from "$lib/components/ui/spinner";
   import Amount from "$lib/components/Amount.svelte";
   import FormField from "$lib/components/FormField.svelte";
+  import { failureMessage } from "$lib/form-submit";
   import { usePreferences } from "$lib/preferences.svelte";
   import InfoIcon from "@lucide/svelte/icons/info";
   import ListIcon from "@lucide/svelte/icons/list";
@@ -39,6 +43,9 @@
     "min",
     "max",
     "direction",
+    "direct",
+    "currency",
+    "transfers",
   ];
 
   const SORT_CHOICES: { value: string; label: string }[] = [
@@ -71,15 +78,42 @@
       filters.q !== "" ||
       filters.min !== "" ||
       filters.max !== "" ||
-      filters.direction !== "all",
+      filters.direction !== "all" ||
+      filters.currency !== "" ||
+      !filters.transfers,
   );
   const nothingYet = $derived(transactions.total === 0 && !hasFilters);
 
   let form = $state<HTMLFormElement | null>(null);
   let filtersOpen = $state(untrack(() => hasErrors));
   let closeAfterLoad = false;
+  let selecting = $state(false);
+  const selected = new SvelteSet<string>();
+  let bulkChoice = $state("");
+  let applying = $state(false);
+  // Only what this page shows can be selected.
+  const selectedIds = $derived(
+    data.transactions.items.map((t) => t.id).filter((id) => selected.has(id)),
+  );
+  const allSelected = $derived(
+    selectedIds.length > 0 &&
+      selectedIds.length === data.transactions.items.length,
+  );
+
+  function stopSelecting() {
+    selecting = false;
+    selected.clear();
+    bulkChoice = "";
+  }
+
+  function selectAll(all: boolean) {
+    selected.clear();
+    if (all) for (const t of data.transactions.items) selected.add(t.id);
+  }
+
   // Every load that rejects a value shows it, also when it is the same value again.
   afterNavigate(() => {
+    selected.clear();
     if (hasErrors) filtersOpen = true;
     else if (closeAfterLoad) filtersOpen = false;
     closeAfterLoad = false;
@@ -197,8 +231,14 @@
         label:
           data.categories.find((c) => c.id === filters.category)?.name ??
           "Category",
-        href: without("category"),
+        href: without("category", "direct"),
       });
+    if (filters.direct)
+      out.push({ label: "Without subcategories", href: without("direct") });
+    if (filters.currency !== "")
+      out.push({ label: filters.currency, href: without("currency") });
+    if (!filters.transfers)
+      out.push({ label: "Without own transfers", href: without("transfers") });
     if (filters.from !== "" && !errors.from)
       out.push({
         label: `From ${prefs.date(filters.from)}`,
@@ -273,6 +313,16 @@
         <input type="hidden" name="uncategorized" value="true" />
       {:else if categoryChoice !== ""}
         <input type="hidden" name="category" value={categoryChoice} />
+      {/if}
+      <!-- Set by links, without a field of their own. -->
+      {#if filters.direct && categoryChoice === filters.category}
+        <input type="hidden" name="direct" value="true" />
+      {/if}
+      {#if filters.currency !== ""}
+        <input type="hidden" name="currency" value={filters.currency} />
+      {/if}
+      {#if !filters.transfers}
+        <input type="hidden" name="transfers" value="false" />
       {/if}
 
       <div class="relative min-w-0">
@@ -469,7 +519,7 @@
       </Empty.Content>
     </Empty.Root>
   {:else}
-    <div class="flex items-start justify-between gap-2">
+    <div class="flex flex-wrap items-start justify-between gap-2">
       <div
         class="text-muted-foreground grid gap-0.5 text-sm"
         role="group"
@@ -492,24 +542,49 @@
           </p>
         {/each}
       </div>
-      <Popover.Root>
-        <Popover.Trigger
-          class={buttonVariants({ variant: "ghost", size: "icon-sm" })}
-          aria-label="About these totals"
+      <div class="ms-auto flex shrink-0 items-center gap-1">
+        {#if data.categories.length > 0}
+          <Button
+            variant="ghost"
+            size="sm"
+            onclick={() => (selecting ? stopSelecting() : (selecting = true))}
+          >
+            {selecting ? "Cancel" : "Select"}
+          </Button>
+        {/if}
+        <Button
+          variant="ghost"
+          size="sm"
+          href="{resolve('/(app)/payments/export')}{page.url.search}"
+          data-sveltekit-reload
+          download
         >
-          <InfoIcon />
-        </Popover.Trigger>
-        <Popover.Content align="end" class="w-64 text-sm">
-          Totals cover everything that matches, on all pages. Transfers between
-          your own accounts count on both sides.
-        </Popover.Content>
-      </Popover.Root>
+          Export CSV
+        </Button>
+        <Popover.Root>
+          <Popover.Trigger
+            class={buttonVariants({ variant: "ghost", size: "icon-sm" })}
+            aria-label="About these totals"
+          >
+            <InfoIcon />
+          </Popover.Trigger>
+          <Popover.Content align="end" class="w-64 text-sm">
+            Totals cover everything that matches, on all pages.
+            {filters.uncategorized
+              ? "Transfers between your own accounts need no category and are left out."
+              : filters.transfers
+                ? "Transfers between your own accounts count on both sides."
+                : "Transfers between your own accounts are left out."}
+          </Popover.Content>
+        </Popover.Root>
+      </div>
     </div>
 
     <PaymentList
       {rows}
       groupByDay={data.sort.key === "date"}
       linkState={{ fromPayments: true }}
+      selection={selecting ? selected : undefined}
     />
 
     <Pager
@@ -519,5 +594,79 @@
       total={transactions.total}
       href={pageHref}
     />
+
+    {#if selecting}
+      <form
+        method="POST"
+        action="?/categorize"
+        class="bg-card sticky bottom-2 z-20 flex flex-wrap items-center gap-2 rounded-lg border p-2 shadow-lg"
+        aria-label="Categorize the selected payments"
+        use:enhance={() => {
+          applying = true;
+          return async ({ result, update }) => {
+            applying = false;
+            if (result.type === "success") {
+              const n = Number(result.data?.categorized ?? 0);
+              const what = `${n} ${n === 1 ? "payment" : "payments"}`;
+              toast.success(
+                bulkChoice === "none"
+                  ? `${what} left without a category`
+                  : `${what} categorized`,
+              );
+              stopSelecting();
+            } else {
+              toast.error(failureMessage(result));
+            }
+            await update({ reset: false, navigate: false });
+          };
+        }}
+      >
+        <label class="flex min-h-9 items-center gap-2 px-1 text-sm">
+          <input
+            type="checkbox"
+            class="accent-primary size-4"
+            checked={allSelected}
+            indeterminate={selectedIds.length > 0 && !allSelected}
+            onchange={(e) => selectAll(e.currentTarget.checked)}
+          />
+          Select all
+        </label>
+        <span class="text-muted-foreground text-sm tabular-nums" role="status">
+          {selectedIds.length} selected
+        </span>
+        {#each selectedIds as id (id)}
+          <input type="hidden" name="transactionId" value={id} />
+        {/each}
+        <input
+          type="hidden"
+          name="categoryId"
+          value={bulkChoice === "none" ? "" : bulkChoice}
+        />
+        <div class="ms-auto flex gap-2">
+          <NativeSelect.Root
+            aria-label="Category"
+            class="max-w-60 min-w-36"
+            bind:value={bulkChoice}
+          >
+            <NativeSelect.Option value="" disabled>
+              Category
+            </NativeSelect.Option>
+            {#each categoryOptions as option (option.id)}
+              <NativeSelect.Option value={option.id}>
+                {option.label}
+              </NativeSelect.Option>
+            {/each}
+            <NativeSelect.Option value="none">No category</NativeSelect.Option>
+          </NativeSelect.Root>
+          <Button
+            type="submit"
+            disabled={applying || selectedIds.length === 0 || bulkChoice === ""}
+          >
+            {#if applying}<Spinner />{/if}
+            Apply
+          </Button>
+        </div>
+      </form>
+    {/if}
   {/if}
 </div>

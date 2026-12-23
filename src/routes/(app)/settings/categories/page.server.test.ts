@@ -185,4 +185,18 @@ describe("settings/categories page", () => {
       (await listTransactions(b.id, accB.id)).items[0]!.categoryId,
     ).toBeNull();
   });
+
+  it("adds the common categories only while there are none", async () => {
+    const u = await createTestUser();
+    expect(await run("addCommonCategories", u, {})).toMatchObject({
+      type: "return",
+      value: { success: true, action: "addCommonCategories", created: 13 },
+    });
+    expect(await listCategories(u.id)).toHaveLength(13);
+    expect(await run("addCommonCategories", u, {})).toMatchObject({
+      type: "fail",
+      status: 400,
+    });
+    expect(await listCategories(u.id)).toHaveLength(13);
+  });
 });

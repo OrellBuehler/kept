@@ -17,10 +17,10 @@ export interface UpcomingPayment {
   /** The account the payment is expected on (see `assignAccounts`); null when none can be named. */
   accountId: string | null;
   accountName: string | null;
-  /** Where the item comes from: "bill" or "planned". */
+  /** Where the item comes from: "bill", "planned" or "recurring". */
   source: string;
   label: string;
-  /** The bill id (source "bill") or the planned item id (source "planned"). */
+  /** The id of the bill, planned item or recurring series, by `source`. */
   ref: string | null;
 }
 
@@ -33,7 +33,7 @@ export interface UpcomingOptions {
   accountIds?: readonly string[];
   /** What a restricted credential may see. A payment is only listed when its account is visible. */
   visibility?: Visibility;
-  /** Only items of these sources (a credential without bills:read sees no bill). */
+  /** Only items of these sources: a credential sees what it has a scope for. */
   sources?: readonly string[];
 }
 
@@ -50,8 +50,8 @@ function compareUpcoming(a: ProjectedItem, b: ProjectedItem): number {
 /**
  * Payments expected from today to today + `days`, soonest first, built from
  * the same item sources and account assignment as the forecast. Overdue bills
- * and past planned items that are still expected count as today (as in the
- * forecast). Items are not tied to a category, so a credential restricted to
+ * and past planned and recurring items that are still expected count as today
+ * (as in the forecast). Items are not tied to a category, so a credential restricted to
  * categories sees none.
  */
 export async function upcomingPayments(

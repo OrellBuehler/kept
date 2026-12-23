@@ -12,6 +12,7 @@ import { addMonths } from "./dates";
  * - debt: the balance is added as is, so outstanding debt reduces liquid cash.
  * - investment: only the cash part, and only when the user opts in; securities never.
  * - excluded: never liquid (pension and pillar 3a).
+ * - ignored: property and long-term debts, not money to spend; no footnote either.
  */
 const LIQUIDITY_CLASS = {
   current: "liquid",
@@ -22,6 +23,9 @@ const LIQUIDITY_CLASS = {
   investment: "investment",
   pension: "excluded",
   pillar_3a: "excluded",
+  property: "ignored",
+  mortgage: "ignored",
+  loan: "ignored",
 } as const satisfies Record<AccountType, string>;
 
 export type LiquidityAccount = Pick<
@@ -116,6 +120,8 @@ export function computeLiquidity(
   for (const a of accounts) {
     const b = bucketOf(a.currency);
     switch (LIQUIDITY_CLASS[a.type]) {
+      case "ignored":
+        break;
       case "excluded":
         exclude(b, "pension", a.balance, a.shareBps);
         break;

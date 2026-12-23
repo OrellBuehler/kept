@@ -25,6 +25,7 @@
     currency,
     holdings = false,
     portfolios = false,
+    debt = false,
     inline = false,
     open = $bindable(false),
   }: {
@@ -34,6 +35,8 @@
     holdings?: boolean;
     /** The account has portfolios: their values are tracked separately. */
     portfolios?: boolean;
+    /** A mortgage or loan: a balance is typed as what is owed. */
+    debt?: boolean;
     /** Part of the page instead of a side panel. */
     inline?: boolean;
     open?: boolean;
@@ -139,7 +142,9 @@
     <Dialog.Header>
       <Dialog.Title>Record balance</Dialog.Title>
       <Dialog.Description>
-        The balance at the end of the chosen day.
+        {debt
+          ? "What you owed at the end of the chosen day."
+          : "The balance at the end of the chosen day."}
       </Dialog.Description>
     </Dialog.Header>
     <form
@@ -165,10 +170,10 @@
         />
       </FormField>
       <FormField
-        label="Balance ({currency})"
+        label="{debt ? 'Amount owed' : 'Balance'} ({currency})"
         for="{uid}-amount"
         errors={errors.amount}
-        hint="Use a minus sign for a negative balance."
+        hint={debt ? undefined : "Use a minus sign for a negative balance."}
       >
         <Input
           id="{uid}-amount"

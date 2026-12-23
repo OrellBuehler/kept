@@ -130,6 +130,7 @@
     <ForecastAnswer
       forecast={f}
       days={data.days}
+      suggested={data.suggestedRecurring}
       onChoosePayer={(id) => openSettings(id, true)}
     />
     <AccountList forecast={f} onSettings={openSettings} />

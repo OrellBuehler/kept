@@ -1024,7 +1024,10 @@
       "q": "",
       "min": "",
       "max": "",
-      "direction": "all"
+      "direction": "all",
+      "currency": "",
+      "direct": false,
+      "transfers": true
     },
     "filterErrors": {},
     "sort": {

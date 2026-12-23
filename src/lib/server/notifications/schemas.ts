@@ -6,6 +6,17 @@ const checkbox = z
   .optional()
   .transform((v) => v === "on" || v === "true" || v === "1");
 
+/**
+ * A switch added after apps were released: they leave it out, which must keep
+ * what is stored, so the web form posts "off" for it.
+ */
+const newerCheckbox = z
+  .string()
+  .optional()
+  .transform((v) =>
+    v === undefined ? undefined : v === "on" || v === "true" || v === "1",
+  );
+
 const intInRange = (min: number, max: number, message: string) =>
   z
     .string()
@@ -22,6 +33,8 @@ export const settingsFormSchema = z.object({
   budgetPercent: intInRange(1, 200, "Enter a percentage from 1 to 200."),
   staleImportEnabled: checkbox,
   staleImportDays: intInRange(1, 365, "Enter 1 to 365 days."),
+  lowBalanceEnabled: newerCheckbox,
+  pillar3aEnabled: newerCheckbox,
 });
 
 const url = (message: string) =>

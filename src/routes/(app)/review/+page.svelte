@@ -8,7 +8,9 @@
   import SankeyChart from "$lib/components/review/SankeyChart.svelte";
   import YearDetails from "$lib/components/review/YearDetails.svelte";
   import YearSummary from "$lib/components/review/YearSummary.svelte";
+  import { nodeQuery } from "$lib/payment-links";
   import { usePreferences } from "$lib/preferences.svelte";
+  import type { SankeyNode } from "$lib/sankey";
   import { cn } from "$lib/utils";
   import CalendarRangeIcon from "@lucide/svelte/icons/calendar-range";
   import ChevronLeftIcon from "@lucide/svelte/icons/chevron-left";
@@ -20,6 +22,11 @@
 
   const prefs = usePreferences();
   const several = $derived(review.currencies.length > 1);
+
+  function nodeHref(node: SankeyNode, currency: string): string | null {
+    const query = nodeQuery(node, currency, review);
+    return query === null ? null : resolve("/(app)/payments") + query;
+  }
 </script>
 
 <svelte:head>
@@ -95,12 +102,16 @@
             <Card.Title><h3>Where the money went</h3></Card.Title>
           </Card.Header>
           <Card.Content>
-            <SankeyChart graph={c.sankey} currency={c.currency} />
+            <SankeyChart
+              graph={c.sankey}
+              currency={c.currency}
+              nodeHref={(node) => nodeHref(node, c.currency)}
+            />
           </Card.Content>
         </Card.Root>
         <div class="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
           <MonthBars review={c} />
-          <YearDetails review={c} year={data.year} />
+          <YearDetails review={c} year={data.year} period={review} />
         </div>
       </section>
     {/each}

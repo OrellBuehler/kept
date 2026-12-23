@@ -9,6 +9,7 @@ import {
   seedInstitution,
 } from "$lib/testing/ledger";
 import { createCategory } from "$lib/server/categories/categories";
+import { createRule, listRules } from "$lib/server/categories/rules";
 import { getAccount, listAccounts } from "$lib/server/ledger/accounts";
 import { seedSecurity, seedTrade } from "$lib/testing/investments";
 import { listTrades } from "$lib/server/investments";
@@ -1500,5 +1501,98 @@ describe("account detail page: external links and ?tx=", () => {
         .value;
       expect(v.focused, id).toBeNull();
     }
+  });
+});
+
+describe("categories of payments on the account page", () => {
+  useTestDB();
+
+  async function world() {
+    const u = await createTestUser();
+    const account = await seedAccount(u.id);
+    const category = (name: string) =>
+      createCategory(u.id, {
+        name,
+        kind: "expense",
+        parentId: null,
+        color: null,
+        icon: null,
+      });
+    const food = await category("Food");
+    const other = await category("Other");
+    await createRule(u.id, {
+      categoryId: food.id,
+      priority: 100,
+      counterpartyContains: "grocer",
+      descriptionContains: null,
+      counterpartyIban: null,
+      amountSign: null,
+    });
+    const add = async (form: Record<string, string>) => {
+      const r = await run("addTransaction", u, account.id, {
+        bookingDate: "2024-03-01",
+        amount: "-12.50",
+        ...form,
+      });
+      if (r.type !== "return") return r;
+      const { id } = r.value as { id: string };
+      return await getTransaction(u.id, id);
+    };
+    return { u, account, food, other, add };
+  }
+
+  it("files a payment added by hand by the rules, unless one was chosen", async () => {
+    const w = await world();
+    const grocer = { counterpartyName: "Example Grocer" };
+    expect(await w.add(grocer)).toMatchObject({ categoryId: w.food.id });
+    expect(await w.add({ ...grocer, categoryId: "" })).toMatchObject({
+      categoryId: w.food.id,
+    });
+    expect(await w.add({ ...grocer, categoryId: w.other.id })).toMatchObject({
+      categoryId: w.other.id,
+    });
+    expect(await w.add({ counterpartyName: "Unknown" })).toMatchObject({
+      categoryId: null,
+    });
+    expect(await w.add({ categoryId: "nope" })).toMatchObject({
+      type: "fail",
+      data: { errors: { categoryId: ["Choose a category."] } },
+    });
+  });
+
+  it("offers a rule after a choice and creates it when accepted", async () => {
+    const w = await world();
+    const first = await seedImportedTransaction(w.u.id, w.account.id, {
+      counterpartyName: "Example Utilities",
+    });
+    const second = await seedImportedTransaction(w.u.id, w.account.id, {
+      counterpartyName: "Example Utilities",
+    });
+    const chosen = { transactionId: first.id, categoryId: w.other.id };
+    expect(await run("setCategory", w.u, w.account.id, chosen)).toMatchObject({
+      type: "return",
+      value: {
+        offer: { categoryId: w.other.id, payee: "Example Utilities" },
+      },
+    });
+    expect(
+      await run("alwaysCategorize", w.u, w.account.id, chosen),
+    ).toMatchObject({
+      type: "return",
+      value: { action: "alwaysCategorize", categorized: 1 },
+    });
+    expect((await getTransaction(w.u.id, second.id)).categoryId).toBe(
+      w.other.id,
+    );
+    expect(await listRules(w.u.id)).toHaveLength(2);
+    expect(await run("setCategory", w.u, w.account.id, chosen)).toMatchObject({
+      type: "return",
+      value: { offer: null },
+    });
+
+    const stranger = await createTestUser();
+    expect(
+      await run("alwaysCategorize", stranger, w.account.id, chosen),
+    ).toEqual({ type: "error", status: 404 });
   });
 });

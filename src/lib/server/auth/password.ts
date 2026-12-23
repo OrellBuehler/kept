@@ -1,4 +1,17 @@
+import { randomInt } from "node:crypto";
 import { describeError } from "$lib/server/errors";
+
+// Without 0/o and 1/i/l: a temporary password is read out or typed by hand.
+const TEMPORARY_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
+
+export function generateTemporaryPassword(): string {
+  return Array.from({ length: 4 }, () =>
+    Array.from({ length: 4 }, () =>
+      TEMPORARY_ALPHABET.charAt(randomInt(TEMPORARY_ALPHABET.length)),
+    ).join(""),
+  ).join("-");
+}
+
 export function hashPassword(password: string): Promise<string> {
   return Bun.password.hash(password, { algorithm: "argon2id" });
 }

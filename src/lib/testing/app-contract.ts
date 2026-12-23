@@ -855,6 +855,15 @@ export async function seedContractData(userId: string): Promise<ContractIds> {
     accountId: null,
     currency: "CHF",
   });
+  // Larger than what comes in, so the fixtures keep a low-balance warning.
+  await createPlannedItem(userId, {
+    label: "Kitchen renovation",
+    date: addDays(today, 3),
+    direction: "expense",
+    amount: "25000.00",
+    accountId: checking.id,
+    currency: null,
+  });
   await createPlannedItem(userId, {
     label: "Holiday booking",
     date: addDays(today, 25),

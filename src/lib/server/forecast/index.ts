@@ -1,3 +1,4 @@
+import { isSpendingAccount } from "$lib/ledger-types";
 import type { Minor } from "$lib/money";
 import { accountBalances } from "$lib/server/dashboard/accounts";
 import { addDays } from "$lib/server/dashboard/dates";
@@ -15,6 +16,7 @@ import {
   type ForecastAccount,
   type ProjectedItem,
 } from "./projection";
+import { recurringItems } from "./recurring";
 import { listAccountSettings } from "./settings";
 import type { Horizon } from "./schemas";
 
@@ -23,6 +25,7 @@ export * from "./projection";
 export * from "./schemas";
 export * from "./settings";
 export { billsToItems, unprojectedBills } from "./bills";
+export { RECURRING_SOURCE } from "./recurring";
 
 /** Produces the expected movements in [from, to] for one user. */
 export type ItemSource = (
@@ -40,12 +43,12 @@ const plannedSource: ItemSource = async (userId, from, _to, accounts) =>
     isExpected(item, accounts, from),
   );
 
-/**
- * Every source of projected items. To add another one (e.g. detected
- * recurring payments), append a function with the `ItemSource` signature:
- *   (userId, from, to, accounts) => await projectRecurring(userId, from, to)
- */
-export const itemSources: readonly ItemSource[] = [billSource, plannedSource];
+/** Every source of projected items. */
+export const itemSources: readonly ItemSource[] = [
+  billSource,
+  plannedSource,
+  recurringItems,
+];
 
 export interface ForecastView extends Forecast {
   today: string;
@@ -59,7 +62,10 @@ export async function forecastAccounts(
   const settings = new Map(
     (await listAccountSettings(userId)).map((s) => [s.accountId, s]),
   );
-  return (await accountBalances(userId, today)).map((a) => ({
+  const spending = (await accountBalances(userId, today)).filter((a) =>
+    isSpendingAccount(a.type),
+  );
+  return spending.map((a) => ({
     id: a.id,
     name: a.name,
     currency: a.currency,
@@ -70,6 +76,14 @@ export async function forecastAccounts(
       [
         a.lastBookingDate,
         a.lastSnapshotDate,
+        a.lastCheckedAt === null ? null : localToday(new Date(a.lastCheckedAt)),
+      ]
+        .filter((d) => d !== null)
+        .sort()
+        .at(-1) ?? null,
+    transactionsUntil:
+      [
+        a.lastBookingDate,
         a.lastCheckedAt === null ? null : localToday(new Date(a.lastCheckedAt)),
       ]
         .filter((d) => d !== null)

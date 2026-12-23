@@ -184,7 +184,13 @@
 {:else}
   <div class="grid grid-cols-[minmax(0,1fr)] gap-4">
     {#each data.report.currencies as report (report.currency)}
-      <BudgetCard {report} onAdd={add} onEdit={edit} onDelete={askDelete} />
+      <BudgetCard
+        {report}
+        month={data.month}
+        onAdd={add}
+        onEdit={edit}
+        onDelete={askDelete}
+      />
     {/each}
   </div>
 {/if}

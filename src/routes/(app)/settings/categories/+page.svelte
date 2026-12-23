@@ -12,6 +12,7 @@
   import CategoryBadge from "$lib/components/CategoryBadge.svelte";
   import ConfirmActionDialog from "$lib/components/ConfirmActionDialog.svelte";
   import { categoryLabel, type CategoryKind } from "$lib/category-types";
+  import { failureMessage } from "$lib/form-submit";
   import { usePreferences } from "$lib/preferences.svelte";
   import { cn } from "$lib/utils";
   import MoreHorizontalIcon from "@lucide/svelte/icons/ellipsis";
@@ -44,6 +45,7 @@
   let deleteRuleOpen = $state(false);
   let deletingRule = $state<Rule | null>(null);
   let applying = $state(false);
+  let addingCommon = $state(false);
 
   const topLevel = $derived(data.categories.filter((c) => c.parentId === null));
 
@@ -143,9 +145,31 @@
           <Empty.Media variant="icon"><TagsIcon /></Empty.Media>
           <Empty.Title>No categories yet</Empty.Title>
           <Empty.Description>
-            Create your own, for example "Groceries" or "Salary".
+            Create your own, for example "Groceries" or "Salary", or start with
+            a common set you can change.
           </Empty.Description>
         </Empty.Header>
+        <Empty.Content>
+          <form
+            method="POST"
+            action="?/addCommonCategories"
+            use:enhance={() => {
+              addingCommon = true;
+              return async ({ result, update }) => {
+                addingCommon = false;
+                if (result.type !== "success") {
+                  toast.error(failureMessage(result));
+                }
+                await update({ reset: false, navigate: false });
+              };
+            }}
+          >
+            <Button type="submit" variant="outline" disabled={addingCommon}>
+              {#if addingCommon}<Spinner />{/if}
+              Add common categories
+            </Button>
+          </form>
+        </Empty.Content>
       </Empty.Root>
     {:else}
       <Card.Root>

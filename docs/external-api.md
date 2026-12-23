@@ -222,10 +222,10 @@ categories (anything else returns an empty list).
 ### `GET /payments/upcoming`
 
 Payments that are expected but not booked yet, soonest first: open bills with a due date and an
-amount (an overdue bill counts as today) and the planned items of the cash-flow forecast. Needs
-`forecast:read`; bills are only listed with `bills:read` too, account names only with
-`accounts:read`. Like the forecast it is not available to a token limited to accounts or
-categories (`403`).
+amount (an overdue bill counts as today), the planned items of the cash-flow forecast and confirmed
+recurring payments. Needs `forecast:read`; bills are only listed with `bills:read` too, recurring
+payments only with `recurring:read`, account names only with `accounts:read`. Like the forecast it is
+not available to a token limited to accounts or categories (`403`).
 
 Query: `days` (horizon from today, 1 to 365, default 90) and `accountId` (only payments expected on
 that account; payments with no account to name are then left out).
@@ -249,8 +249,9 @@ that account; payments with no account to name are then left out).
 }
 ```
 
-`amount` is signed minor units (outgoing is negative). `source` is `bill` (`ref` is the bill id)
-or `planned` (`ref` is the planned item id). An item without an account is assigned the default
+`amount` is signed minor units (outgoing is negative). `source` is `bill` (`ref` is the bill id),
+`planned` (`ref` is the planned item id) or `recurring` (`ref` is the series id; an occurrence an open
+bill or a planned item already stands for is left out). An item without an account is assigned the default
 payment account of its currency, as the forecast does; `accountId` is `null` when there is none.
 A planned item whose date has passed counts as today only while the data of its account (latest
 booked payment, latest balance or "nothing new" confirmation) does not reach that date; after that,
@@ -322,7 +323,7 @@ Query: `updatedSince`, `cursor`, `limit`. Names and types only: no IBANs and no 
 ```
 
 `type` is one of `current`, `savings`, `credit_card`, `investment`, `pension`, `pillar_3a`, `cash`,
-`other`.
+`property`, `mortgage`, `loan`, `other`.
 
 ## Links
 

@@ -236,3 +236,14 @@ export function contributionFields(
 export function datedSummary(name: string, date: string): string {
   return `${name}, ${date}`;
 }
+
+export const TRANSFER_FIELDS = [
+  "outTransactionId",
+  "inTransactionId",
+  "fromAccountId",
+  "toAccountId",
+  "status",
+  "method",
+] as const;
+
+export const CSV_PROFILE_FIELDS = ["accountId", "name", "profile"] as const;

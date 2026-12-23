@@ -7,6 +7,7 @@ import {
   it,
   vi,
 } from "vitest";
+import { listChanges, revertChange } from "$lib/server/audit";
 import {
   getChannelConfig,
   getSettings,
@@ -91,6 +92,82 @@ describe("settings/notifications", () => {
       billDueDays: "0",
     });
     expect(bad.type).toBe("fail");
+  });
+
+  it("keeps the newer switches when a released app saves without them", async () => {
+    const both = async () => {
+      const s = await getSettings(user.id);
+      return [s.lowBalanceEnabled, s.pillar3aEnabled];
+    };
+    expect(await both()).toEqual([false, false]);
+    await act("saveSettings", user, {
+      ...triggers,
+      lowBalanceEnabled: "on",
+      pillar3aEnabled: "on",
+    });
+    expect(await both()).toEqual([true, true]);
+    await act("saveSettings", user, triggers);
+    expect(await both()).toEqual([true, true]);
+    await act("saveSettings", user, {
+      ...triggers,
+      lowBalanceEnabled: "off",
+      pillar3aEnabled: "off",
+    });
+    expect(await both()).toEqual([false, false]);
+  });
+
+  it("records changes to the triggers, and undoes them", async () => {
+    await act("saveSettings", user, triggers);
+    await act("saveSettings", user, triggers);
+    await act("saveSettings", user, {
+      ...triggers,
+      lowBalanceEnabled: "on",
+    });
+    const { items: entries } = await listChanges(user.id);
+    expect(entries.map((e) => [e.action, e.after])).toEqual([
+      ["notification_setting.update", { lowBalanceEnabled: true }],
+      ["notification_setting.update", expect.any(Object)],
+    ]);
+    await revertChange(user.id, entries[0]!.id);
+    expect(await getSettings(user.id)).toMatchObject({
+      lowBalanceEnabled: false,
+      billDueDays: 5,
+    });
+  });
+
+  it("records channel changes without the secret or the address", async () => {
+    const save = (over: Form = {}) =>
+      act("saveChannel", user, {
+        kind: "ntfy",
+        serverUrl: "https://ntfy.example.org",
+        topic: "private-topic",
+        token: "tk_secret",
+        ...over,
+      });
+    await save();
+    await save();
+    await save({ topic: "other-topic" });
+    await act("toggleChannel", user, { kind: "ntfy", enabled: "false" });
+    await act("toggleChannel", user, { kind: "ntfy", enabled: "false" });
+    await act("deleteChannel", user, { kind: "ntfy" });
+    await act("deleteChannel", user, { kind: "ntfy" });
+
+    const { items: entries } = await listChanges(user.id);
+    expect(entries.map((e) => [e.action, e.summary]).reverse()).toEqual([
+      ["notification_channel.create", "ntfy"],
+      ["notification_channel.update", "ntfy"],
+      ["notification_channel.update", "ntfy"],
+      ["notification_channel.delete", "ntfy"],
+    ]);
+    const log = JSON.stringify(entries);
+    for (const secret of [
+      "tk_secret",
+      "example.org",
+      "private-topic",
+      "other-topic",
+    ]) {
+      expect(log).not.toContain(secret);
+    }
   });
 
   it("requires authentication", async () => {

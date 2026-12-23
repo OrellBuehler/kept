@@ -8,6 +8,9 @@ export const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
   pension: "Pension",
   pillar_3a: "Pillar 3a",
   cash: "Cash",
+  property: "Property",
+  mortgage: "Mortgage",
+  loan: "Loan",
   other: "Other",
 };
 

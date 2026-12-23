@@ -32,6 +32,8 @@ export interface TriggerSettings {
   budgetPercent: number;
   staleImportEnabled: boolean;
   staleImportDays: number;
+  lowBalanceEnabled: boolean;
+  pillar3aEnabled: boolean;
 }
 
 export const DEFAULT_SETTINGS: TriggerSettings = {
@@ -42,4 +44,6 @@ export const DEFAULT_SETTINGS: TriggerSettings = {
   budgetPercent: 100,
   staleImportEnabled: false,
   staleImportDays: 14,
+  lowBalanceEnabled: false,
+  pillar3aEnabled: false,
 };

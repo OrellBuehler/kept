@@ -61,22 +61,22 @@ iPhone, covering nearly everything the web app does.
 
 ## Features
 
-|                          |                                                                                                                                                                   |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Accounts**             | Grouped by institution: current, savings, credit card, investment, pension, cash. Manual balance snapshots for accounts you don't import. Archive closed ones.    |
-| **Shared accounts**      | Set "my share" (e.g. 50%) on an account you co-own; dashboard, net worth, budgets and reports can count it at your share. The co-owner needs no account.          |
-| **Payments**             | Every payment of every account in one list, with open bills and planned items coming up; filter, sort and total per currency.                                     |
-| **Bills**                | QR-bill and text extraction from PDFs and photos, automatic and suggested matching, part payments, credit notes, documents attached.                              |
-| **Categories & budgets** | Your own categories (one level of subcategories), rules applied on import and re-runnable, monthly budgets per category and currency.                             |
-| **Forecast & recurring** | Where each balance is heading with recurring payments and planned items, low-balance warnings, subscriptions and standing orders detected from your payments.     |
-| **Investments**          | Securities, trades (buy, sell, split), prices entered by hand or fetched, positions and gains. Pillar 3a contributions, limits, portfolios and returns.           |
-| **Taxes**                | Tag payments and bills with a tax year, enter the tax office's statement, and see what you paid against what they counted. Deductions by category.                |
-| **Insights**             | Net worth over time per currency, this month's income and spending, year in review, accounts whose last import is getting old.                                    |
-| **Reports**              | PDF account statement, open bills, net worth and tax reconciliation.                                                                                              |
-| **Notifications**        | Bills due or overdue, budgets used up, stale imports — by ntfy, signed webhook or (for administrators) email; on the phone as local reminders.                    |
-| **Integrations**         | Optional [Paperless-ngx](#paperless-ngx) sync, a token [REST API](docs/external-api.md) for companion apps, the [MCP server](docs/mcp.md), a watch-folder import. |
-| **Security**             | Local users, an administrator who creates the others, every user sees only their own data, TOTP and passkeys, a change log that can revert.                       |
-| **Your data**            | SQLite or PostgreSQL, local files or S3, scheduled SQLite backups, installable as a web app that caches nothing personal on the device.                           |
+|                          |                                                                                                                                                                                          |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Accounts**             | Grouped by institution: current, savings, credit card, investment, pension, cash, property, mortgage, loan. Manual balance snapshots for accounts you don't import. Archive closed ones. |
+| **Shared accounts**      | Set "my share" (e.g. 50%) on an account you co-own; dashboard, net worth, budgets and reports can count it at your share. The co-owner needs no account.                                 |
+| **Payments**             | Every payment of every account in one list, with open bills and planned items coming up; filter, sort and total per currency.                                                            |
+| **Bills**                | QR-bill and text extraction from PDFs and photos, automatic and suggested matching, part payments, credit notes, documents attached.                                                     |
+| **Categories & budgets** | Your own categories (one level of subcategories), rules applied on import and re-runnable, monthly budgets per category and currency.                                                    |
+| **Forecast & recurring** | Where each balance is heading with recurring payments and planned items, low-balance warnings, subscriptions and standing orders detected from your payments.                            |
+| **Investments**          | Securities, trades (buy, sell, split), prices entered by hand or fetched, positions and gains. Pillar 3a contributions, limits, portfolios and returns.                                  |
+| **Taxes**                | Tag payments and bills with a tax year, enter the tax office's statement, and see what you paid against what they counted. Deductions by category.                                       |
+| **Insights**             | Net worth over time per currency, this month's income and spending, year in review, accounts whose last import is getting old.                                                           |
+| **Reports**              | PDF account statement, open bills, net worth and tax reconciliation; a year-end folder for the tax return; payments as CSV.                                                              |
+| **Notifications**        | Bills due, budgets used up, low balances, stale imports, room in pillar 3a — by ntfy, signed webhook or (for administrators) email; on the phone as local reminders.                     |
+| **Integrations**         | Optional [Paperless-ngx](#paperless-ngx) sync, a token [REST API](docs/external-api.md) for companion apps, the [MCP server](docs/mcp.md), a watch-folder import.                        |
+| **Security**             | Local users, an administrator who creates the others, every user sees only their own data, TOTP and passkeys, a change log that can revert.                                              |
+| **Your data**            | SQLite or PostgreSQL, local files or S3, scheduled SQLite backups, installable as a web app that caches nothing personal on the device.                                                  |
 
 eBill invoices can't be received directly by a self-hosted app. Download the invoice PDF in your
 e-banking and upload it as a bill — the QR data is read from it.
@@ -405,6 +405,21 @@ same or an older version.
 **File storage.** With local files, `KEPT_STORAGE_DIR` is a plain directory to include in your file backups
 (`documents/` for bills, `pending-imports/` for unconfirmed uploads, which can be lost). With S3, Kept never
 copies the bucket: use versioning, replication or the provider's backup for it.
+
+### A forgotten password
+
+Another administrator can give a user a temporary password under **Users**. If the only
+administrator is locked out, set a new one on the server:
+
+```bash
+docker exec -it kept bun build/reset-password.js <username>
+```
+
+It asks for the new password twice (never pass it as an argument), signs that user out on every
+device and records the reset. It works on the same database as Kept (`DATABASE_PATH` or
+`DATABASE_URL`). API tokens, connected applications and two-factor authentication stay as they are.
+From a source checkout, run
+`bun --tsconfig-override='node_modules/$app/tsconfig.json' src/lib/server/auth/reset-password-cli.ts <username>`.
 
 ### Two-factor authentication
 

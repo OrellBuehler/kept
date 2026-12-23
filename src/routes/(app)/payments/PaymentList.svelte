@@ -13,6 +13,7 @@
     headingLevel = 2,
     onSelect,
     linkState,
+    selection,
   }: {
     rows: PaymentRow[];
     /** Rows come sorted by date; otherwise every row carries its own date. */
@@ -21,6 +22,8 @@
     onSelect?: (id: string) => void;
     /** Arrives as `page.state` on the page a row links to. */
     linkState?: Record<string, unknown>;
+    /** Rows get a checkbox and no longer link: the ids ticked so far. */
+    selection?: Set<string>;
   } = $props();
 
   function follow(event: MouseEvent, href: string) {
@@ -126,7 +129,22 @@
       <ul class="divide-y">
         {#each group.rows as row (row.id)}
           <li>
-            {#if row.href}
+            {#if selection}
+              <label class="hover:bg-muted/50 flex cursor-pointer items-center">
+                <input
+                  type="checkbox"
+                  class="accent-primary ms-3 size-4 shrink-0"
+                  checked={selection.has(row.id)}
+                  onchange={(e) => {
+                    if (e.currentTarget.checked) selection.add(row.id);
+                    else selection.delete(row.id);
+                  }}
+                />
+                <span class={cn(rowClass, "min-w-0 flex-1")}>
+                  {@render content(row)}
+                </span>
+              </label>
+            {:else if row.href}
               <!-- eslint-disable svelte/no-navigation-without-resolve -->
               <a
                 href={row.href}

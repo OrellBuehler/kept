@@ -1,3 +1,4 @@
+import { strFromU8, unzipSync } from "fflate";
 import { afterEach, describe, expect, it } from "vitest";
 import { minor } from "$lib/money";
 import {
@@ -19,7 +20,7 @@ import { createCategory } from "$lib/server/categories/categories";
 import { createTestUser, enableTotp, loginTestUser } from "$lib/testing/auth";
 import { EXAMPLE_IBAN } from "$lib/testing/fixtures/bill-identifiers";
 import { SIMPLE_CSV_PROFILE, uploadFixture } from "$lib/testing/imports";
-import { seedAccount } from "$lib/testing/ledger";
+import { seedAccount, seedImportedTransaction } from "$lib/testing/ledger";
 import { useTestStore } from "$lib/testing/store";
 import { seedBill } from "$lib/testing/bills";
 import { useTestDB } from "$lib/testing/db";
@@ -586,6 +587,80 @@ describe("app API: pages", () => {
     });
     expect(res.status).toBe(404);
     expect(res.body.message).toBe("This bill has no document.");
+  });
+
+  const exportEndpoint = (path: string, user?: User, query = "") =>
+    createTestEvent({
+      user,
+      params: { path },
+      url: `http://localhost/api/app/v1/endpoints/${path}${query}`,
+    }) as never;
+
+  async function twoOwners() {
+    const user = await createTestUser();
+    const other = await createTestUser();
+    const mine = await seedAccount(user.id, { name: "Own example account" });
+    const theirs = await seedAccount(other.id, {
+      name: "Foreign example account",
+    });
+    const day = { bookingDate: "2025-03-01" };
+    await seedImportedTransaction(user.id, mine.id, {
+      ...day,
+      description: "Own example payment",
+    });
+    await seedImportedTransaction(other.id, theirs.id, {
+      ...day,
+      description: "Foreign example payment",
+    });
+    return { user, theirs };
+  }
+
+  it("exports the caller's payments as CSV, and only to a session", async () => {
+    const { user, theirs } = await twoOwners();
+    await expect(
+      endpointGet(exportEndpoint("payments/export")),
+    ).rejects.toMatchObject({ status: 401 });
+
+    const res = await endpointGet(exportEndpoint("payments/export", user));
+    expect(res.headers.get("content-type")).toBe("text/csv; charset=utf-8");
+    expect(res.headers.get("content-disposition")).toMatch(
+      /^attachment; filename="kept-payments-\d{4}-\d{2}-\d{2}\.csv"$/,
+    );
+    const csv = await res.text();
+    expect(csv).toContain("Own example payment");
+    expect(csv).not.toContain("Foreign example");
+
+    const asked = await endpointGet(
+      exportEndpoint("payments/export", user, `?account=${theirs.id}`),
+    );
+    expect(await asked.text()).not.toContain("Foreign example");
+  });
+
+  it("builds the caller's year-end folder, and only for a session", async () => {
+    const { user } = await twoOwners();
+    const query = "?year=2025";
+    await expect(
+      endpointGet(exportEndpoint("reports/year-end", undefined, query)),
+    ).rejects.toMatchObject({ status: 401 });
+
+    const res = await endpointGet(
+      exportEndpoint("reports/year-end", user, query),
+    );
+    expect(res.headers.get("content-type")).toBe("application/zip");
+    expect(res.headers.get("content-disposition")).toContain(
+      "kept-year-end-2025-",
+    );
+    const files = unzipSync(new Uint8Array(await res.arrayBuffer()));
+    const text = Object.values(files)
+      .map((file) => strFromU8(file))
+      .join("\n");
+    expect(text).toContain("Own example account");
+    expect(text).not.toContain("Foreign example");
+
+    const refused = await endpointGet(
+      exportEndpoint("reports/year-end", user, "?year=25"),
+    );
+    expect(refused.status).toBe(400);
   });
 });
 
