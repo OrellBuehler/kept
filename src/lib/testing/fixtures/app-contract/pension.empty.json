@@ -1,0 +1,38 @@
+{
+  "data": {
+    "today": "2026-12-23",
+    "profile": {
+      "birthMonth": null,
+      "ahvSource": null,
+      "ahvMonthly": null,
+      "ahvIncome": null,
+      "ahvMissingYears": 0,
+      "monthlySpending": null
+    },
+    "accounts": [],
+    "certificates": [],
+    "current": [],
+    "uncounted": [],
+    "spending": null,
+    "pillar3a": {
+      "value": 0,
+      "yearly": 0
+    },
+    "ahv": null,
+    "ages": [],
+    "input": null,
+    "scenario": {
+      "age": 65,
+      "lumpBps": 0,
+      "buyIn": 0,
+      "maxBuyIn": null,
+      "buyInAccountId": null
+    },
+    "projection": null,
+    "missing": [
+      "certificate",
+      "birthMonth",
+      "ahv"
+    ]
+  }
+}

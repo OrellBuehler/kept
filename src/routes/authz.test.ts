@@ -494,6 +494,15 @@ const matrix: Record<string, Entry> = {
       "actions.saveSettings": (m, e) => m.actions.saveSettings(e),
     },
   },
+  "/src/routes/(app)/pension/+page.server.ts": {
+    access: "user",
+    handlers: {
+      load: (m, e) => m.load(e),
+      "actions.saveCertificate": (m, e) => m.actions.saveCertificate(e),
+      "actions.deleteCertificate": (m, e) => m.actions.deleteCertificate(e),
+      "actions.saveProfile": (m, e) => m.actions.saveProfile(e),
+    },
+  },
   "/src/routes/(app)/payments/+page.server.ts": {
     access: "user",
     handlers: {

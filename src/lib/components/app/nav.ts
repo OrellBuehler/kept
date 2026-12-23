@@ -6,6 +6,7 @@ export type NavHref =
   | "/(app)/payments"
   | "/(app)/investments"
   | "/(app)/pillar-3a"
+  | "/(app)/pension"
   | "/(app)/import"
   | "/(app)/bills"
   | "/(app)/budgets"

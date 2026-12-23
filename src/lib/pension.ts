@@ -172,10 +172,21 @@ export function certificateProblem(
   }
   if (impliedCredits(cert, birth) < -ROUNDING) return "projected_too_low";
   const points = pointsOf(cert);
-  return points.some((p, i) => i > 0 && points[i - 1]!.capital > p.capital)
+  return points.some((p, i) => {
+    const earlier = points[i - 1];
+    return (
+      earlier !== undefined &&
+      (earlier.capital > p.capital ||
+        (earlier.yearlyPension ?? 0) > (p.yearlyPension ?? 0))
+    );
+  })
     ? "early_too_high"
     : null;
 }
+
+/** Whether the pension could still start before 65. */
+export const earlierAgeAhead = (birthMonth: string, today: string): boolean =>
+  startAt(birthIndex(birthMonth), REFERENCE_AGE - 1) > dateIndex(today);
 
 /** The ages still ahead that all of the certificates give values for. */
 export function retirementAges(

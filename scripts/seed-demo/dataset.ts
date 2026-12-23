@@ -365,3 +365,24 @@ export const PORTFOLIO = {
   depositReference: PILLAR_3A_REFERENCE,
   openedOn: "2025-02-10",
 };
+
+/** One pension certificate, as of the end of last year, and what the pension page asks about. */
+export const PENSION = {
+  accountName: "Pension fund",
+  certificate: {
+    savings: "152300.00",
+    projected: "520000.00",
+    interest: "1.25",
+    yearlyPension: "27000.00",
+    maxBuyIn: "40000.00",
+    earlyAge: ["63"],
+    earlyCapital: ["480000.00"],
+    earlyPension: ["23500.00"],
+  },
+  profile: {
+    birthMonth: "1984-03",
+    ahvSource: "estimate",
+    ahvIncome: "88000.00",
+    ahvMissingYears: "0",
+  },
+};

@@ -37,8 +37,8 @@ export class PreferencesState {
     this.value.blurAmounts = blur;
   }
 
-  amount(value: Minor, currency: string) {
-    return formatAmount(value, currency, this.locale);
+  amount(value: Minor, currency: string, whole = false) {
+    return formatAmount(value, currency, this.locale, whole);
   }
 
   date(iso: string) {

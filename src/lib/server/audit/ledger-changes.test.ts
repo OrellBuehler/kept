@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { minor } from "$lib/money";
 import { revertChange } from "$lib/server/audit";
+import { eq } from "drizzle-orm";
 import {
+  accounts,
+  balanceSnapshots,
   csvProfiles,
   getDB,
   institutions,
@@ -13,6 +16,8 @@ import {
   removeInstitutionLogo,
   setInstitutionLogo,
 } from "$lib/server/ledger/logos";
+import { deleteAccount } from "$lib/server/ledger/accounts";
+import { createSnapshot, deleteSnapshot } from "$lib/server/ledger/snapshots";
 import { linkTransfers } from "$lib/server/transfers";
 import { linkManually, unlink } from "$lib/server/transfers/manual";
 import { createTestUser } from "$lib/testing/auth";
@@ -288,6 +293,87 @@ describe("undo", () => {
     expect(restored!.profile).not.toBe(first!.profile);
     await revertChange(user.id, created.id);
     expect(await stored()).toEqual([]);
+  });
+
+  describe("balances", () => {
+    const stored = async () =>
+      (await getDB().select().from(balanceSnapshots)).map((s) => [
+        s.id,
+        s.date,
+        s.amount,
+        s.note,
+      ]);
+
+    async function balance(currency = "CHF") {
+      const user = await createTestUser();
+      const account = await seedAccount(user.id, { currency });
+      const add = () =>
+        asWeb(user, () =>
+          createSnapshot(user.id, account.id, {
+            date: "2026-01-31",
+            amount: minor(1234),
+            note: "Counted",
+          }),
+        );
+      const snapshot = await add();
+      return { user, account, snapshot, add };
+    }
+
+    it("removes an undone one and restores a deleted one", async () => {
+      const { user, snapshot } = await balance();
+      const row = [snapshot.id, "2026-01-31", 1234, "Counted"];
+      await asWeb(user, () => deleteSnapshot(user.id, snapshot.id));
+      await revertChange(user.id, (await newest(user.id)).id);
+      expect(await stored()).toEqual([row]);
+
+      const created = (await entriesOf(user.id)).find(
+        (e) => e.action === "snapshot.create" && e.revertOfEntryId === null,
+      )!;
+      await revertChange(user.id, created.id);
+      expect(await stored()).toEqual([]);
+    });
+
+    it("refuses when the day has a balance again", async () => {
+      const { user, snapshot, add } = await balance();
+      await asWeb(user, () => deleteSnapshot(user.id, snapshot.id));
+      const removed = await newest(user.id);
+      await add();
+      await expect(revertChange(user.id, removed.id)).rejects.toMatchObject({
+        reason: "conflict",
+        message: "A balance is already recorded for this date.",
+      });
+      expect(await stored()).toHaveLength(1);
+    });
+
+    it("refuses to remove one that is gone", async () => {
+      const { user, snapshot } = await balance();
+      const created = await newest(user.id);
+      await deleteSnapshot(user.id, snapshot.id);
+      await expect(revertChange(user.id, created.id)).rejects.toMatchObject({
+        reason: "conflict",
+        message: "The balance no longer exists.",
+      });
+    });
+
+    it("refuses to restore into another currency or no account", async () => {
+      const { user, account, snapshot } = await balance("EUR");
+      await asWeb(user, () => deleteSnapshot(user.id, snapshot.id));
+      const removed = await newest(user.id);
+      expect(removed.before).toMatchObject({ currency: "EUR" });
+      await getDB()
+        .update(accounts)
+        .set({ currency: "CHF" })
+        .where(eq(accounts.id, account.id));
+      await expect(revertChange(user.id, removed.id)).rejects.toMatchObject({
+        reason: "conflict",
+        message: "The account has another currency now.",
+      });
+      await deleteAccount(user.id, account.id);
+      await expect(revertChange(user.id, removed.id)).rejects.toMatchObject({
+        reason: "conflict",
+        message: "The account of this balance no longer exists.",
+      });
+    });
   });
 
   it("is not offered for logos, and reads plainly", async () => {

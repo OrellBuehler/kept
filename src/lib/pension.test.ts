@@ -3,6 +3,7 @@ import { minor } from "$lib/money";
 import {
   ahvYear,
   certificateProblem,
+  earlierAgeAhead,
   estimateAhvMonthly,
   projectPension,
   retirementAges,
@@ -293,6 +294,29 @@ describe("certificateProblem", () => {
         BIRTH,
       ),
     ).toBe("early_too_high");
+    expect(
+      certificateProblem(
+        {
+          ...certificate,
+          early: [
+            {
+              age: 63,
+              capital: minor(certificate.projected - 1),
+              yearlyPension: minor(certificate.yearlyPension! + 1),
+            },
+          ],
+        },
+        BIRTH,
+      ),
+    ).toBe("early_too_high");
+  });
+});
+
+describe("earlierAgeAhead", () => {
+  it("is true until the pension could start at 64", () => {
+    expect(earlierAgeAhead("1962-06", "2026-06-10")).toBe(true);
+    expect(earlierAgeAhead("1962-06", "2026-07-01")).toBe(false);
+    expect(earlierAgeAhead("1962-06", "2026-12-23")).toBe(false);
   });
 });
 

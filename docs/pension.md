@@ -27,6 +27,11 @@ savings(r) = G*(1+r)^n + sum of c*w(t)*(1+r)^(n-t)
   taken as a lump sum for three years (BVG art. 79b).
 - Lump sums and pillar 3a are spread evenly to age 90, without a return. Pillar 3a is paid out from
   60 at the earliest (BVV 3 art. 3).
+- Until then pillar 3a grows by the average of the ordinary contributions of the last three years,
+  without a return.
+- The newest certificate of every pension account counts. Left out, and named on the page: an account
+  whose balance is zero since its certificate (the money has moved), and one with money but no
+  certificate. Archive the account of a fund you have left.
 
 ## AHV
 

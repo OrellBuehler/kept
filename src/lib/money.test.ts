@@ -55,6 +55,10 @@ describe("formatAmount", () => {
   it("formats minor units as currency", () => {
     expect(formatAmount(minor(123450), "EUR", "en")).toBe("€1,234.50");
   });
+
+  it("can leave out the decimals of a rounded figure", () => {
+    expect(formatAmount(minor(520000), "EUR", "en", true)).toBe("€5,200");
+  });
 });
 
 describe("currencyExponent", () => {

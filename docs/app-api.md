@@ -280,6 +280,50 @@ counterparty sorts last in both orders.
 - `filters` echoes what to put back into the form: text as typed, `direction` as the value in
   effect, `account` the ids kept. `filterErrors` is keyed by parameter name.
 
+## Pension
+
+`GET /pages/pension?age=63&lump=25&buyIn=5000` is the pension certificates, the AHV pension and
+pillar 3a, with the estimate for one choice. The types are in `src/lib/pension-types.ts`; every key
+is always there, `null` means not known, amounts are CHF. A value that does not parse, or an age
+that is not in `ages`, is the default.
+
+| Parameter | Values                                                                      |
+| --------- | --------------------------------------------------------------------------- |
+| `age`     | retirement age, one of `ages` (default 65)                                  |
+| `lump`    | share of the pension fund taken as a lump sum, percent `0` to `100`         |
+| `buyIn`   | one-off buy-in now, an amount such as `5000`; capped at `scenario.maxBuyIn` |
+
+- `missing` lists what to fill in, in this order: `certificate`, `birthMonth`, `ahv`. `projection`
+  is `null` while `birthMonth` or `ahv` is missing; without a certificate it shows AHV and 3a. It is
+  also `null`, with `missing` empty, once 65 is reached: there is nothing left to project.
+- `spending.own` is `true` for the amount the user typed (`monthlySpending`) and `false` for the
+  average of their payments. `spending` is `null` with neither.
+- `current` are the ids of the certificates that count: the newest of each account that is not
+  archived. `uncounted` names the accounts left out: `empty` has a certificate, but its balance is
+  zero since; `no_certificate` holds money and has none.
+- `projection.phases` are the monthly amounts from each start, with `low` and `high` for a fund
+  interest one point lower and higher.
+- `projection.warnings` are stable codes, ignore those you do not know: `buy_in_lump_sum`,
+  `home_withdrawal_first`, `lump_sum_consent`, `ahv_until_65`, `ahv_women_born_1961_1969`.
+- `certificates[].problem` is `null`, `projected_too_low`, `after_retirement` or `early_too_high`.
+- The 13th AHV pension is not in `ahv.monthly` or `profile.ahvMonthly`; `phases[].ahv` includes it,
+  spread over the year.
+
+Actions:
+
+- `?_action=saveCertificate`: `id` (empty for a new one), `accountId` or `accountName` (creates the
+  pension account), `asOf`, `savings`, `projected`, `interest` (percent, empty is 1.25),
+  `yearlyPension`, `maxBuyIn`, `homeWithdrawal`, and the rows of earlier ages as the lists
+  `earlyAge`, `earlyCapital`, `earlyPension`. An update replaces the whole certificate, so send
+  every field. It answers `certificateId`, `accountId` and `balanceKept`: the savings become the
+  account's balance of `asOf`, unless the account already has another one, which stays. Correcting
+  the savings, date or account moves the balance the certificate recorded; a balance the user
+  entered or changed stays.
+- `?_action=deleteCertificate`: `id`. The balance stays on the account.
+- `?_action=saveProfile`: `birthMonth` (`YYYY-MM`), `ahvSource` (`amount`, `estimate`, `none`),
+  `ahvMonthly` for `amount`, `ahvIncome` and `ahvMissingYears` for `estimate`, `monthlySpending`
+  (empty uses the user's own average). It replaces the whole profile.
+
 ## Reminders
 
 `GET /reminders?billDueDays=3&billOverdue=true&budgetPercent=100&staleImportDays=14&lowBalance=true&pillar3a=true`

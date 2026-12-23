@@ -14,6 +14,7 @@
   import AccountFormDialog from "$lib/components/AccountFormDialog.svelte";
   import { ACCOUNT_TYPE_LABELS } from "$lib/account-types";
   import { isSpendingAccount, LOAN_ACCOUNT_TYPES } from "$lib/ledger-types";
+  import { PENSION_CURRENCY } from "$lib/pension";
   import Amount from "$lib/components/Amount.svelte";
   import ConfirmActionDialog from "$lib/components/ConfirmActionDialog.svelte";
   import { FULL_SHARE_BPS, formatShare, shareOf } from "$lib/money";
@@ -348,6 +349,14 @@
           />{account.sharedWith ? ` · shared with ${account.sharedWith}` : ""}
         </div>
       {/if}
+      {#if account.type === "pension" && account.currency === PENSION_CURRENCY}
+        <a
+          href={resolve("/(app)/pension")}
+          class="focus-visible:ring-ring/50 w-fit rounded-sm py-1 text-sm underline underline-offset-4 outline-none focus-visible:ring-[3px]"
+        >
+          Pension plan
+        </a>
+      {/if}
       {#if account.noticeMonths !== null}
         <div class="text-muted-foreground text-sm">
           {account.noticeMonths}
@@ -512,7 +521,9 @@
 <ConfirmActionDialog
   bind:open={deleteAccountOpen}
   title="Delete {account.name}?"
-  description="All payments, recorded balances and portfolios of this account are deleted permanently, including imported ones. This cannot be undone. Archive the account instead to hide it and keep its history."
+  description="All payments, recorded balances and {account.type === 'pension'
+    ? 'pension certificates'
+    : 'portfolios'} of this account are deleted permanently, including imported ones. This cannot be undone. Archive the account instead to hide it and keep its history."
   action="?/deleteAccount"
   confirmText={account.name}
   confirmLabel="Delete account"

@@ -7,19 +7,22 @@
     value,
     currency,
     flow = false,
+    whole = false,
     class: className,
   }: {
     value: Minor;
     currency: string;
     /** Transaction-style: positive amounts get a plus sign and a positive colour. */
     flow?: boolean;
+    /** For rounded figures: no digits after the decimal point. */
+    whole?: boolean;
     class?: string;
   } = $props();
 
   const prefs = usePreferences();
 
   const text = $derived(
-    (flow && value > 0 ? "+" : "") + prefs.amount(value, currency),
+    (flow && value > 0 ? "+" : "") + prefs.amount(value, currency, whole),
   );
 
   // Inside a link or button the amount must not be a second tab stop: keyboard

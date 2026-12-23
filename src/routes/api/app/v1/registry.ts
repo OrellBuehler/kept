@@ -49,6 +49,7 @@ export const pages: readonly Route<PageModule>[] = [
   ),
   page("investments", () => import("../../../(app)/investments/+page.server")),
   page("payments", () => import("../../../(app)/payments/+page.server")),
+  page("pension", () => import("../../../(app)/pension/+page.server")),
   page("pillar-3a", () => import("../../../(app)/pillar-3a/+page.server")),
   page("recurring", () => import("../../../(app)/recurring/+page.server")),
   page("reports", () => import("../../../(app)/reports/+page.server")),

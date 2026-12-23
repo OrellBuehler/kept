@@ -336,3 +336,35 @@ describe("investments and pillar 3a entries", () => {
     expect(revertEffect("portfolio.close", "Portfolio")).toMatch(/set back/);
   });
 });
+
+describe("pension entries", () => {
+  it("formats amounts, the interest and the early values in francs", () => {
+    const f = (field: string, v: unknown) =>
+      formatChangeValue(field, v, ctx, "CHF");
+    expect(f("savings", 100)).toBe("CHF 1.00");
+    expect(f("interestBps", 125)).toBe("1.25%");
+    expect(f("ahvSource", "estimate")).toBe("Estimated");
+    expect(f("birthMonth", "1985-04")).toBe("1985-04");
+    expect(
+      f("early", [
+        { age: 60, capital: 200, yearlyPension: 100 },
+        { age: 63, capital: 300, yearlyPension: null },
+      ]),
+    ).toBe("At 60: CHF 2.00, CHF 1.00 a year; At 63: CHF 3.00");
+    expect(f("early", [])).toBe("–");
+    for (const type of ["pension_certificate", "pension_profile"]) {
+      expect(currencyOf([{ savings: 100 }], { type, id: "x" }, ctx.refs)).toBe(
+        "CHF",
+      );
+    }
+  });
+
+  it("says that undoing a new certificate leaves the balance", () => {
+    expect(
+      revertEffect("pension_certificate.create", "Pension certificate"),
+    ).toMatch(/balance it recorded stays/);
+    expect(
+      revertEffect("pension_certificate.delete", "Pension certificate"),
+    ).toMatch(/restored/);
+  });
+});

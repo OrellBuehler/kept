@@ -27,6 +27,7 @@ import {
 } from "$lib/pillar-3a-types";
 import { AMOUNT_SIGNS, CATEGORY_KINDS } from "$lib/category-types";
 import { DEDUCTION_TYPES } from "$lib/tax-deductions";
+import { PENSION_AHV_SOURCES } from "$lib/pension-types";
 import { CHANNEL_KINDS } from "$lib/notification-types";
 import { CADENCES, SERIES_STATUSES } from "$lib/recurring-types";
 import { API_SCOPES, EXTERNAL_LINK_ENTITY_TYPES } from "$lib/api-tokens";
@@ -1492,6 +1493,75 @@ export const pillar3aYears = table(
     uniqueIndex("pillar_3a_years_user_year_uq").on(t.userId, t.year),
     index("pillar_3a_years_user_id_idx").on(t.userId),
   ],
+);
+
+/** A yearly certificate of the pension fund; amounts in CHF. */
+export const pensionCertificates = table(
+  "pension_certificates",
+  {
+    id: id(),
+    userId: userId(),
+    accountId: text("account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "cascade" }),
+    asOf: text("as_of").notNull(),
+    savings: minor("savings").notNull(),
+    /** Savings at 65 including interest, as the certificate projects them. */
+    projected: minor("projected").notNull(),
+    interestBps: int("interest_bps").notNull(),
+    /** Null for a plan that pays capital only. */
+    yearlyPension: minor("yearly_pension"),
+    maxBuyIn: minor("max_buy_in"),
+    /** Withdrawn for a home and not repaid. */
+    homeWithdrawal: minor("home_withdrawal"),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex("pension_certificates_account_date_uq").on(t.accountId, t.asOf),
+    index("pension_certificates_user_id_idx").on(t.userId),
+  ],
+);
+
+/** What a certificate gives for retiring before 65. */
+export const pensionEarlyValues = table(
+  "pension_early_values",
+  {
+    id: id(),
+    userId: userId(),
+    certificateId: text("certificate_id")
+      .notNull()
+      .references(() => pensionCertificates.id, { onDelete: "cascade" }),
+    age: int("age").notNull(),
+    capital: minor("capital").notNull(),
+    yearlyPension: minor("yearly_pension"),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex("pension_early_values_certificate_age_uq").on(
+      t.certificateId,
+      t.age,
+    ),
+    index("pension_early_values_user_id_idx").on(t.userId),
+  ],
+);
+
+export const pensionProfiles = table(
+  "pension_profiles",
+  {
+    id: id(),
+    userId: userId(),
+    /** YYYY-MM */
+    birthMonth: text("birth_month"),
+    /** Null until the user has said where the AHV pension comes from. */
+    ahvSource: text("ahv_source", { enum: PENSION_AHV_SOURCES }),
+    ahvMonthly: minor("ahv_monthly"),
+    ahvIncome: minor("ahv_income"),
+    ahvMissingYears: int("ahv_missing_years").notNull().default(0),
+    /** Null: the user's own average spending. */
+    monthlySpending: minor("monthly_spending"),
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex("pension_profiles_user_id_uq").on(t.userId)],
 );
 
 /**

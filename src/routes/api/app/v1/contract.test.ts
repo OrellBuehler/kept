@@ -22,7 +22,9 @@ import {
 import { useTestDB } from "$lib/testing/db";
 import { createTestEvent } from "$lib/testing/event";
 import { fixture } from "$lib/testing/fixtures";
-import { localToday } from "$lib/server/ledger";
+import { minor } from "$lib/money";
+import { createSnapshot, localToday } from "$lib/server/ledger";
+import { seedPensionAccount } from "$lib/testing/pension";
 import { buildCamt } from "$lib/testing/fixtures/camt053/build";
 import { FOREIGN_IBANS } from "$lib/testing/fixtures/bill-identifiers";
 import { scanInbox, setLastScan } from "$lib/server/inbox";
@@ -635,6 +637,11 @@ describe("contract: every bridged page, against the committed fixtures", () => {
     await page(`import/${ids.pending.csv}/mapping`, "import.pendingId.mapping");
     await page("investments", "investments", `prices=${ids.securities.etf}`);
     await page("payments", "payments");
+    const fresh = await createTestUser({ username: "carol" });
+    await page("pension", "pension.empty", "", {
+      user: fresh,
+      session: (await loginTestUser(fresh)).session,
+    });
     await page("pillar-3a", "pillar-3a");
     await page("recurring", "recurring");
     await page("reports", "reports");
@@ -677,6 +684,17 @@ describe("contract: every bridged page, against the committed fixtures", () => {
         "/api/app/v1/reminders?billDueDays=30&billOverdue=true&budgetPercent=50&staleImportDays=1",
       ),
     });
+
+    // Last, so that the extra account is on no other page.
+    const vested = await seedPensionAccount(user.id, {
+      name: "Example Vested Benefits",
+    });
+    await createSnapshot(user.id, vested.id, {
+      date: localToday(),
+      amount: minor(1_250_000),
+      note: null,
+    });
+    await page("pension", "pension", "age=63&lump=25&buyIn=5000");
 
     const names = captured.map((c) => c.file);
     expect(new Set(names).size, "capture names are unique").toBe(names.length);
