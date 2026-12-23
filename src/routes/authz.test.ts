@@ -561,6 +561,7 @@ const matrix: Record<string, Entry> = {
       "actions.saveDetails": (m, e) => m.actions.saveDetails(e),
       "actions.deleteYear": (m, e) => m.actions.deleteYear(e),
       "actions.addCredit": (m, e) => m.actions.addCredit(e),
+      "actions.updateCredit": (m, e) => m.actions.updateCredit(e),
       "actions.deleteCredit": (m, e) => m.actions.deleteCredit(e),
       "actions.tag": (m, e) => m.actions.tag(e),
       "actions.untag": (m, e) => m.actions.untag(e),

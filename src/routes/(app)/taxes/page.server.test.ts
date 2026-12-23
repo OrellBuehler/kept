@@ -15,6 +15,7 @@ import {
   seedPillar3aAccount,
   seedPortfolio,
 } from "$lib/testing/pillar3a";
+import { listChanges } from "$lib/server/audit";
 import { createTestUser } from "$lib/testing/auth";
 import { useTestDB } from "$lib/testing/db";
 import { createTestEvent, outcome } from "$lib/testing/event";
@@ -152,6 +153,85 @@ describe("taxes routes", () => {
     ).toMatchObject({
       type: "return",
     });
+  });
+
+  it("edits a statement line and records the change", async () => {
+    const u = await createTestUser();
+    await runList(u, yearForm());
+    const line = await addTaxCredit(
+      u.id,
+      2025,
+      taxCreditInputSchema("CHF").parse({
+        bookingDate: "2025-03-11",
+        amount: "10.00",
+        reference: "OLD",
+      }),
+    );
+    const form = {
+      creditId: line.id,
+      bookingDate: "2025-04-02",
+      amount: "-25.50",
+      reference: "",
+      description: "Repaid",
+    };
+
+    const bad = await runDetail("updateCredit", u, "2025", {
+      ...form,
+      amount: "0",
+    });
+    expect(bad).toMatchObject({
+      type: "fail",
+      status: 400,
+      data: {
+        action: "updateCredit",
+        errors: { amount: [expect.any(String)] },
+      },
+    });
+
+    const other = await createTestUser();
+    await runList(other, yearForm());
+    expect(await runDetail("updateCredit", other, "2025", form)).toMatchObject({
+      type: "error",
+      status: 404,
+    });
+    await runList(u, yearForm({ year: "2024" }));
+    expect(await runDetail("updateCredit", u, "2024", form)).toMatchObject({
+      type: "error",
+      status: 404,
+    });
+
+    expect(await runDetail("updateCredit", u, "2025", form)).toEqual({
+      type: "return",
+      value: { success: true, action: "updateCredit" },
+    });
+    const loaded = await loadDetail(u, "2025");
+    expect(
+      (loaded as { value: { reconciliation: { rows: unknown[] } } }).value
+        .reconciliation.rows,
+    ).toEqual([
+      expect.objectContaining({
+        office: {
+          id: line.id,
+          date: "2025-04-02",
+          amount: -2550,
+          reference: null,
+          description: "Repaid",
+        },
+      }),
+    ]);
+
+    const changes = (await listChanges(u.id, { entityId: line.id })).items;
+    expect(changes.map((c) => c.action).sort()).toEqual([
+      "tax_credit.create",
+      "tax_credit.update",
+    ]);
+    expect(changes.find((c) => c.action === "tax_credit.update")).toMatchObject(
+      {
+        summary: "Tax year 2025",
+        before: { amount: 1000, bookingDate: "2025-03-11", reference: "OLD" },
+        after: { amount: -2550, bookingDate: "2025-04-02", reference: null },
+      },
+    );
   });
 
   it("answers 404 for an unknown year or a malformed one", async () => {

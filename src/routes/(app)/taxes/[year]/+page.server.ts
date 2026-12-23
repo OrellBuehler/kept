@@ -34,6 +34,7 @@ import {
   deleteTaxYear,
   reconcileYear,
   setTransactionTaxYear,
+  updateTaxCredit,
   upsertTaxYear,
 } from "$lib/server/tax/tax";
 import type { Actions, PageServerLoad } from "./$types";
@@ -127,6 +128,33 @@ export const actions: Actions = {
       return { success: true as const, action: "addCredit" as const };
     } catch (err) {
       return ledgerFailure("addCredit", err, values);
+    }
+  },
+
+  updateCredit: async ({ locals, params, request }) => {
+    const user = requireUser(locals);
+    const year = yearOf(params);
+    const current = await reconcileYear(user.id, year);
+    if (!current) error(404, "Tax year not found.");
+    const form = await request.formData();
+    const values = safeValues(form, ["creditId", ...TAX_CREDIT_FORM_FIELDS]);
+    const id = parseForm(taxCreditIdSchema, form);
+    const parsed = parseForm(taxCreditInputSchema(current.year.currency), form);
+    if (!id.ok || !parsed.ok) {
+      return fail(400, {
+        action: "updateCredit",
+        errors: {
+          ...(id.ok ? {} : id.errors),
+          ...(parsed.ok ? {} : parsed.errors),
+        },
+        values,
+      });
+    }
+    try {
+      await updateTaxCredit(user.id, year, id.data.creditId, parsed.data);
+      return { success: true as const, action: "updateCredit" as const };
+    } catch (err) {
+      return ledgerFailure("updateCredit", err, values);
     }
   },
 

@@ -378,8 +378,31 @@ describe("tax reconciliation", () => {
 
     const list = await listTaxYears(user.id);
     expect(list.map((y) => y.year)).toEqual([2025, 2024, 2023]);
-    expect(list[0]).toMatchObject({ discrepancies: 1, reconciled: false });
+    expect(list[0]).toMatchObject({ discrepancies: 0, reconciled: false });
     expect(list[1]!.balance.outcome).toBe("due");
+  });
+
+  it("reports no differences while the statement is not entered", async () => {
+    const { user, account } = await setup();
+    const tx = await pay(user.id, account.id, 500000, "2025-03-10");
+    await setTransactionTaxYear(user.id, tx.id, 2025);
+    await upsertTaxYear(user.id, yearInput({ assessedTotal: "5000.00" }));
+
+    const [before] = await listTaxYears(user.id);
+    expect(before).toMatchObject({
+      discrepancies: 0,
+      hasStatement: false,
+      reconciled: false,
+      balance: { basis: "payments", outcome: "settled", amountDue: 0 },
+    });
+
+    await addTaxCredit(user.id, 2025, credit("2025-08-01", "10.00"));
+    const [after] = await listTaxYears(user.id);
+    expect(after).toMatchObject({
+      discrepancies: 2,
+      hasStatement: true,
+      balance: { basis: "statement", outcome: "due", amountDue: 499000 },
+    });
   });
 
   it("deletes a year's details and statement but keeps tags", async () => {

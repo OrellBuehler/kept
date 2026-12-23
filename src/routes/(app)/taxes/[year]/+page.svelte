@@ -17,6 +17,7 @@
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
   import * as Tabs from "$lib/components/ui/tabs";
   import { Button } from "$lib/components/ui/button";
+  import type { CreditLine } from "$lib/server/tax/tax";
   import type { PageProps } from "./$types";
 
   let { data }: PageProps = $props();
@@ -29,6 +30,7 @@
 
   let tab = $state("payments");
   let lineOpen = $state(false);
+  let editedLine = $state<CreditLine | null>(null);
   let editOpen = $state(false);
   let deleteOpen = $state(false);
 </script>
@@ -117,7 +119,17 @@
       value="payments"
       class="grid grid-cols-[minmax(0,1fr)] gap-6 pt-2"
     >
-      <TaxPayments reconciliation={rec} onAddLine={() => (lineOpen = true)} />
+      <TaxPayments
+        reconciliation={rec}
+        onAddLine={() => {
+          editedLine = null;
+          lineOpen = true;
+        }}
+        onEditLine={(line) => {
+          editedLine = line;
+          lineOpen = true;
+        }}
+      />
     </Tabs.Content>
     <Tabs.Content
       value="deductions"
@@ -132,7 +144,11 @@
   </Tabs.Root>
 </div>
 
-<StatementLineDialog bind:open={lineOpen} />
+<StatementLineDialog
+  bind:open={lineOpen}
+  line={editedLine}
+  currency={year.currency}
+/>
 
 <Dialog.Root bind:open={editOpen}>
   <Dialog.Content class="max-h-[90dvh] overflow-y-auto">

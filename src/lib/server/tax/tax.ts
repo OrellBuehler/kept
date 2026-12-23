@@ -238,6 +238,7 @@ export async function upsertTaxYear(
         { userId, action: "tax_year.update", entityId: row!.id, summary },
         pick(previous, TAX_YEAR_AUDIT_FIELDS),
         pick(values, TAX_YEAR_AUDIT_FIELDS),
+        ["currency"],
       );
     }
   });
@@ -309,11 +310,70 @@ export async function addTaxCredit(
       action: "tax_credit.create",
       entityId: inserted.id,
       summary: `Tax year ${year}`,
-      after: { year, ...pick(inserted, TAX_CREDIT_AUDIT_FIELDS) },
+      after: {
+        year,
+        ...pick(inserted, TAX_CREDIT_AUDIT_FIELDS),
+        currency: row.currency,
+      },
     });
     return inserted;
   });
   return toCredit(created);
+}
+
+/** Changes a statement line of `year`; a line of another year is not found. */
+export async function updateTaxCredit(
+  userId: string,
+  year: number,
+  creditId: string,
+  input: TaxCreditInput,
+): Promise<CreditLine> {
+  return await transaction(async (tx) => {
+    const previous = await first(
+      tx
+        .select({
+          bookingDate: taxCredits.bookingDate,
+          amount: taxCredits.amount,
+          reference: taxCredits.reference,
+          description: taxCredits.description,
+          currency: taxYears.currency,
+        })
+        .from(taxCredits)
+        .innerJoin(taxYears, eq(taxYears.id, taxCredits.taxYearId))
+        .where(
+          and(
+            eq(taxCredits.userId, userId),
+            eq(taxCredits.id, creditId),
+            eq(taxYears.year, year),
+          ),
+        )
+        .limit(1),
+    );
+    if (!previous) throw notFound("Statement line");
+    const [updated] = await tx
+      .update(taxCredits)
+      .set(input)
+      .where(and(eq(taxCredits.userId, userId), eq(taxCredits.id, creditId)))
+      .returning();
+    await recordUpdate(
+      {
+        userId,
+        action: "tax_credit.update",
+        entityId: creditId,
+        summary: `Tax year ${year}`,
+      },
+      {
+        ...pick(previous, TAX_CREDIT_AUDIT_FIELDS),
+        currency: previous.currency,
+      },
+      {
+        ...pick(input, TAX_CREDIT_AUDIT_FIELDS),
+        currency: previous.currency,
+      },
+      ["currency"],
+    );
+    return toCredit(updated!);
+  });
 }
 
 export async function deleteTaxCredit(
@@ -330,6 +390,7 @@ export async function deleteTaxCredit(
           amount: taxCredits.amount,
           reference: taxCredits.reference,
           description: taxCredits.description,
+          currency: taxYears.currency,
         })
         .from(taxCredits)
         .innerJoin(taxYears, eq(taxYears.id, taxCredits.taxYearId))
@@ -348,6 +409,7 @@ export async function deleteTaxCredit(
       before: {
         year: credit.year,
         ...pick(credit, TAX_CREDIT_AUDIT_FIELDS),
+        currency: credit.currency,
       },
     });
     return credit.year;
@@ -650,10 +712,13 @@ async function listTaxYearsSnapshot(userId: string): Promise<TaxYearSummary[]> {
   for (const year of [...years].sort((a, b) => b - a)) {
     const rec = await reconcileYear(userId, year);
     if (!rec) continue;
-    const discrepancies =
-      rec.counts.amount_mismatch +
-      rec.counts.missing_office +
-      rec.counts.missing_mine;
+    const hasStatement = rec.balance.basis === "statement";
+    // Without a statement every payment is "missing", which is no difference.
+    const discrepancies = hasStatement
+      ? rec.counts.amount_mismatch +
+        rec.counts.missing_office +
+        rec.counts.missing_mine
+      : 0;
     out.push({
       year,
       authority: rec.year.authority,
@@ -661,7 +726,7 @@ async function listTaxYearsSnapshot(userId: string): Promise<TaxYearSummary[]> {
       balance: rec.balance,
       discrepancies,
       reconciled: rec.reconciled,
-      hasStatement: rec.rows.some((r) => r.office !== null),
+      hasStatement,
     });
   }
   return out;

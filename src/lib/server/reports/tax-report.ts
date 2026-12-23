@@ -26,15 +26,24 @@ const STATUS: Record<RowKind, { text: string; color: string }> = {
   missing_mine: { text: "Not in your payments", color: "#b91c1c" },
 };
 
+const BY_PAYMENTS_NOTE =
+  "Based on your payments. The tax office's statement is not entered yet.";
+
 function outcomeText(r: Reconciliation): string {
   const { balance } = r;
   const c = r.year.currency;
+  const byPayments = balance.basis === "payments";
   if (balance.outcome === "unknown") return "No assessment entered yet.";
-  if (balance.outcome === "settled") return "Settled: nothing is open.";
-  if (balance.outcome === "due") {
-    return `Still due: ${money(balance.amountDue, c)}`;
+  if (balance.outcome === "settled") {
+    return byPayments
+      ? "Your payments cover the assessed total."
+      : "Settled: nothing is open.";
   }
-  return `Refund to expect: ${money(balance.refundExpected, c)}`;
+  const by = byPayments ? " by your payments" : "";
+  if (balance.outcome === "due") {
+    return `Still due${by}: ${money(balance.amountDue, c)}`;
+  }
+  return `Refund to expect${by}: ${money(balance.refundExpected, c)}`;
 }
 
 function summary(r: Reconciliation): Content {
@@ -44,27 +53,33 @@ function summary(r: Reconciliation): Content {
     { text: label },
     { text: value, alignment: "right", bold },
   ];
+  const optional = (value: Minor | null) =>
+    value === null ? "-" : money(value, c);
+  const paid = row("Paid by you", money(balance.paidByMe, c));
+  const assessed = row("Assessed total", optional(balance.assessedTotal));
+  const byMe = optional(balance.remainingByMe);
+  const rows =
+    balance.basis === "payments"
+      ? [paid, assessed, row("Remaining by your payments", byMe, true)]
+      : [
+          paid,
+          row("Counted by the tax office", money(balance.creditedByOffice, c)),
+          row(
+            "Difference",
+            money(balance.difference, c),
+            balance.difference !== 0,
+          ),
+          assessed,
+          row(
+            "Remaining by the tax office's figures",
+            optional(balance.remaining),
+            true,
+          ),
+          row("Remaining by your payments", byMe),
+        ];
   return table(
     ["*", "auto"],
-    [
-      [headerCell("Summary"), headerCell("", "right")],
-      row("Paid by you", money(balance.paidByMe, c)),
-      row("Counted by the tax office", money(balance.creditedByOffice, c)),
-      row("Difference", money(balance.difference, c), balance.difference !== 0),
-      row(
-        "Assessed total",
-        balance.assessedTotal === null ? "-" : money(balance.assessedTotal, c),
-      ),
-      row(
-        "Remaining by the tax office's figures",
-        balance.remaining === null ? "-" : money(balance.remaining, c),
-        true,
-      ),
-      row(
-        "Remaining by your payments",
-        balance.remainingByMe === null ? "-" : money(balance.remainingByMe, c),
-      ),
-    ],
+    [[headerCell("Summary"), headerCell("", "right")], ...rows],
   );
 }
 
@@ -102,18 +117,43 @@ export async function taxReport(input: TaxReportInput): Promise<Uint8Array> {
     .filter(Boolean)
     .join(" - ");
 
+  const byPayments = r.balance.basis === "payments";
   const content: Content[] = [
     ...heading(`Tax ${r.year.year}`, subtitle),
-    { text: outcomeText(r), bold: true, margin: [0, 10, 0, 10] },
+    {
+      text: outcomeText(r),
+      bold: true,
+      margin: [0, 10, 0, byPayments ? 2 : 10],
+    },
+    ...(byPayments
+      ? [
+          {
+            text: BY_PAYMENTS_NOTE,
+            margin: [0, 0, 0, 10] as [number, number, number, number],
+          },
+        ]
+      : []),
     summary(r),
-    sectionTitle("Reconciliation"),
+    sectionTitle(byPayments ? "Your payments" : "Reconciliation"),
   ];
 
   if (r.rows.length === 0) {
     content.push({
-      text: "No payments or statement lines yet.",
+      text: byPayments
+        ? "No payments yet."
+        : "No payments or statement lines yet.",
       italics: true,
     });
+  } else if (byPayments) {
+    content.push(
+      table(
+        ["*", "auto"],
+        [
+          [headerCell("Your payment"), headerCell("Amount", "right")],
+          ...r.rows.map((row) => side(row.mine, c)),
+        ],
+      ),
+    );
   } else {
     content.push(
       table(
