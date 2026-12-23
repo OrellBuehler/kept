@@ -1,0 +1,84 @@
+import { render } from "svelte/server";
+import { describe, expect, it } from "vitest";
+import { minor } from "$lib/money";
+import { QRR, QR_IBAN } from "$lib/testing/fixtures/bills/payloads";
+import BillDetails from "./BillDetails.svelte";
+
+const bill = {
+  id: "b1",
+  status: "open",
+  amount: minor(194975),
+  remaining: minor(194975),
+  currency: "CHF",
+  creditorIban: QR_IBAN,
+  reference: QRR,
+  message: "Invoice 2024-0815",
+  documentId: "doc1",
+  issueDate: null,
+  expectedAccountId: null,
+  taxYear: null,
+  notes: null,
+  externalUrl: null,
+  extraction: { source: "qr", warnings: ["Example warning"] },
+};
+
+const html = (over = {}, slipsWithoutBill = 0) =>
+  render(BillDetails, {
+    props: {
+      data: {
+        bill: { ...bill, ...over },
+        accounts: [],
+        links: [],
+        slipsWithoutBill,
+      } as never,
+    },
+  }).body;
+
+const COPY = ["IBAN", "reference", "amount", "message"].map(
+  (what) => `aria-label="Copy ${what}"`,
+);
+
+describe("bill details", () => {
+  it.each(["open", "partially_paid"])(
+    "offers to copy what a banking app asks for while %s",
+    (status) => {
+      const out = html({ status });
+      for (const label of COPY) expect(out).toContain(label);
+      expect(out).toContain("Amount to pay");
+    },
+  );
+
+  it.each(["paid", "cancelled", "credit_due", "overpaid"])(
+    "has no copy buttons once there is nothing to pay (%s)",
+    (status) => {
+      const out = html({ status });
+      expect(out).not.toContain('aria-label="Copy');
+      expect(out).not.toContain("Amount to pay");
+    },
+  );
+
+  it("shows the amount to copy even when it is all there is", () => {
+    const out = html({
+      creditorIban: null,
+      reference: null,
+      message: null,
+      extraction: null,
+    });
+    expect(out).toContain('aria-label="Copy amount"');
+  });
+
+  it("keeps the warnings of the PDF in view while the bill is unpaid", () => {
+    expect(html()).toContain("Example warning");
+    expect(html({ status: "partially_paid" })).toContain("Example warning");
+    expect(html({ status: "paid" })).not.toContain("Example warning");
+    expect(html({ status: "cancelled" })).not.toContain("Example warning");
+  });
+
+  it("links to the payment slips that have no bill yet", () => {
+    const link = "Add a bill for another slip";
+    expect(html()).not.toContain(link);
+    expect(html({}, 2)).toContain("/bills/new?document=doc1");
+    expect(html({ status: "paid" }, 2)).toContain(link);
+    expect(html({ status: "cancelled" }, 2)).not.toContain(link);
+  });
+});

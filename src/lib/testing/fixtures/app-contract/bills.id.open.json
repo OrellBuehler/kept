@@ -414,6 +414,7 @@
       "sha256": "04d80e897083533e04ed9059de0a5d247445dad4f60ab487c4d9a23775fce2bd",
       "source": "upload",
       "createdAt": 1795372853263
-    }
+    },
+    "slipsWithoutBill": 0
   }
 }

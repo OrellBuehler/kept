@@ -179,6 +179,14 @@ export const billInputSchema = billFormSchema.transform((v, ctx): BillInput => {
   };
 });
 
+/** `?slip=` of the new bill page; anything but a slip number means none was chosen. */
+export const slipQuerySchema = z.coerce
+  .number()
+  .int()
+  .min(1)
+  .optional()
+  .catch(undefined);
+
 /** Optional attachment reference accepted by the create form. */
 export const optionalDocumentIdSchema = z.object({
   documentId: optionalOf(idSchema),

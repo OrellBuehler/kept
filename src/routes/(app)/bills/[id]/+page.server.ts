@@ -1,4 +1,5 @@
 import { fail, redirect } from "@sveltejs/kit";
+import { slipCount } from "$lib/bill-slips";
 import { requireUser } from "$lib/server/auth/guards";
 import {
   allocateFromInput,
@@ -12,6 +13,7 @@ import {
   deleteBill,
   uncancelBill,
   updateBill,
+  type BillView,
 } from "$lib/server/bills/bills";
 import { autoMatchQuietly } from "$lib/server/bills/auto-match";
 import { candidateTransactions } from "$lib/server/bills/candidates";
@@ -27,6 +29,7 @@ import {
   dismissForBillFormSchema,
   removeAllocationFormSchema,
 } from "$lib/server/bills/schemas";
+import { billsOfDocument } from "$lib/server/bills/slips";
 import { billView } from "$lib/server/bills/status";
 import {
   dismissSuggestion,
@@ -45,6 +48,26 @@ function positiveInt(value: string | null): number {
   return value !== null && /^\d{1,6}$/.test(value)
     ? Math.max(1, Number(value))
     : 1;
+}
+
+/** How many payment slips of the bill's PDF no bill was made from yet. */
+async function slipsWithoutBill(userId: string, bill: BillView) {
+  const slips = slipCount(bill.extraction?.warnings ?? []);
+  if (!bill.documentId || slips < 2) return 0;
+  const made = await billsOfDocument(userId, bill.documentId);
+  // Two bills for the same payment were made from one slip.
+  const billed = new Set(
+    made.map((b) =>
+      JSON.stringify([
+        b.creditorIban,
+        b.reference,
+        b.amount,
+        b.currency,
+        b.message,
+      ]),
+    ),
+  );
+  return Math.max(0, slips - billed.size);
 }
 
 export const load: PageServerLoad = async ({ locals, params, url }) => {
@@ -77,6 +100,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
     document: bill.documentId
       ? await orNotFoundAsync(() => getDocumentMeta(user.id, bill.documentId!))
       : null,
+    slipsWithoutBill: await slipsWithoutBill(user.id, bill),
   };
 };
 
@@ -264,7 +288,7 @@ export const actions: Actions = {
     const { draft, extraction } = await draftForDocument(
       user.id,
       bill.documentId,
-      { refresh: true },
+      { refresh: true, like: bill },
     );
     if (!draft) {
       return fail(400, {

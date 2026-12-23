@@ -64,6 +64,7 @@
     "extraction": {
       "source": "qr",
       "warnings": []
-    }
+    },
+    "slips": []
   }
 }

@@ -1,6 +1,7 @@
 import { createRequire } from "node:module";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { slipsWarning } from "$lib/bill-slips";
 import { QrBillParseError, parseQrBillPayload, type QrBill } from "./qr-bill";
 import { extractFromText, type BillFields } from "./text-extract";
 import { describeError } from "$lib/server/errors";
@@ -17,14 +18,29 @@ const PASSES = [
   { dpi: 300, maxPixels: 12_000_000, hard: false },
   { dpi: 200, maxPixels: 4_000_000, hard: true },
 ] as const;
+type Pass = (typeof PASSES)[number];
 export const EXTRACTION_BUDGET_MS = 20_000;
 const MAX_TEXT_CHARS = 2_000_000;
+/** Codes this close in height (in pixels of the render) are one row. */
+const SAME_ROW_PX = 100;
+
+/** One of the distinct payment slips of a PDF. */
+export interface PaymentSlip {
+  page: number;
+  qr: QrBill;
+  /** What a bill for this slip is prefilled with. */
+  fields: BillFields;
+  /** The slip that `qr` and `fields` of the extraction come from. */
+  primary: boolean;
+}
 
 export interface BillExtraction {
   /** qr: a valid Swiss QR-bill was decoded. text: heuristics only. none: nothing found. */
   source: "qr" | "text" | "none";
   qr: QrBill | null;
   fields: BillFields;
+  /** Every distinct QR-bill slip in reading order; empty unless source is qr. */
+  slips: PaymentSlip[];
   warnings: string[];
 }
 
@@ -151,16 +167,24 @@ function checkBudget(deadline: number) {
   }
 }
 
+interface SpcCode {
+  text: string;
+  top: number;
+  left: number;
+}
+
+/** The SPC codes of a page, and the pass that read them. */
 async function decodeSpcFromPage(
   engine: Engine,
   doc: PdfDocument,
   pageNumber: number,
   deadline: number,
-): Promise<string[]> {
+  passes: readonly Pass[],
+): Promise<{ codes: SpcCode[]; pass: Pass | null }> {
   const page = await doc.getPage(pageNumber);
   try {
     const base = page.getViewport({ scale: 1 });
-    for (const pass of PASSES) {
+    for (const pass of passes) {
       checkBudget(deadline);
       const scale = Math.min(
         pass.dpi / 72,
@@ -188,26 +212,39 @@ async function decodeSpcFromPage(
         checkBudget(deadline);
         const results = await engine.zxing.readBarcodes(imageData, {
           formats: ["QRCode"],
-          maxNumberOfSymbols: 4,
+          maxNumberOfSymbols: 8,
           ...(pass.hard
             ? { tryHarder: true, tryRotate: true, tryInvert: true }
             : { tryHarder: false }),
         });
-        const texts = results
-          .map((r) => r.text)
-          .filter((t) => t.startsWith("SPC"));
-        if (texts.length > 0) return texts;
+        const codes = results
+          .filter((r) => r.text.startsWith("SPC"))
+          .map((r) => ({
+            text: r.text,
+            top: r.position.topLeft.y,
+            left: r.position.topLeft.x,
+          }));
+        if (codes.length > 0) return { codes, pass };
       } finally {
         // Releases the pixel buffer now instead of at the next GC.
         canvas.width = 0;
         canvas.height = 0;
       }
     }
-    return [];
+    return { codes: [], pass: null };
   } finally {
     page.cleanup();
   }
 }
+
+interface FoundSlip extends SpcCode {
+  page: number;
+  qr: QrBill;
+}
+
+const inReadingOrder = (a: FoundSlip, b: FoundSlip) =>
+  a.page - b.page ||
+  (Math.abs(a.top - b.top) > SAME_ROW_PX ? a.top - b.top : a.left - b.left);
 
 /** Page texts joined by newlines; a text item that ends a line gets a newline. */
 async function readText(doc: PdfDocument): Promise<string> {
@@ -256,6 +293,12 @@ function fieldsFromQr(qr: QrBill): BillFields {
   };
 }
 
+export interface ExtractOptions {
+  budgetMs?: number;
+  /** How long into the budget further slips are still looked for. */
+  moreSlipsBudgetMs?: number;
+}
+
 /**
  * Extracts bill data from a PDF: Swiss QR-bill first (pages rendered in-process and
  * scanned), then text heuristics. Never throws because nothing was found; throws
@@ -264,11 +307,9 @@ function fieldsFromQr(qr: QrBill): BillFields {
  */
 export function extractBillFromPdf(
   bytes: Uint8Array,
-  options: { budgetMs?: number } = {},
+  options: ExtractOptions = {},
 ): Promise<BillExtraction> {
-  return exclusive(() =>
-    extractUnlocked(bytes, options.budgetMs ?? EXTRACTION_BUDGET_MS),
-  );
+  return exclusive(() => extractUnlocked(bytes, options));
 }
 
 let queueTail: Promise<void> = Promise.resolve();
@@ -289,9 +330,14 @@ function exclusive<T>(task: () => Promise<T>): Promise<T> {
 
 async function extractUnlocked(
   bytes: Uint8Array,
-  budgetMs: number,
+  options: ExtractOptions,
 ): Promise<BillExtraction> {
-  const deadline = Date.now() + budgetMs;
+  const budgetMs = options.budgetMs ?? EXTRACTION_BUDGET_MS;
+  const started = Date.now();
+  const deadline = started + budgetMs;
+  // Leaves time to read the text once a slip is found.
+  const moreSlipsDeadline =
+    started + (options.moreSlipsBudgetMs ?? budgetMs * 0.75);
   if (bytes.byteLength > MAX_PDF_BYTES) {
     throw new PdfExtractError(
       "too_large",
@@ -318,34 +364,53 @@ async function extractUnlocked(
       );
     }
 
-    let qr: QrBill | null = null;
+    // The first one found is the one the form is prefilled from.
+    const found: FoundSlip[] = [];
+    const seen = new Set<string>();
+    let passes: readonly Pass[] = PASSES;
     for (const pageNumber of pageOrder(doc.numPages)) {
-      let payloads: string[];
+      let decoded: Awaited<ReturnType<typeof decodeSpcFromPage>>;
       try {
-        payloads = await decodeSpcFromPage(engine, doc, pageNumber, deadline);
+        decoded = await decodeSpcFromPage(
+          engine,
+          doc,
+          pageNumber,
+          found.length === 0 ? deadline : moreSlipsDeadline,
+          passes,
+        );
       } catch (error) {
-        if (error instanceof PdfExtractError) throw error;
+        if (error instanceof PdfExtractError) {
+          if (found.length === 0) throw error;
+          warnings.push(
+            "Not every page could be checked for further payment slips",
+          );
+          break;
+        }
         warnings.push(
           `Page ${pageNumber} could not be rendered for QR detection`,
         );
         console.warn("pdf page render failed", describeError(error));
         continue;
       }
-      for (const payload of payloads) {
+      for (const code of decoded.codes) {
+        if (seen.has(code.text)) continue;
+        seen.add(code.text);
         try {
-          qr = parseQrBillPayload(payload);
-          break;
+          const qr = parseQrBillPayload(code.text);
+          found.push({ ...code, page: pageNumber, qr });
         } catch (error) {
           if (!(error instanceof QrBillParseError)) throw error;
-          warnings.push(
-            `A QR-bill code was found on page ${pageNumber} but is invalid (${error.field})`,
-          );
+          const warning = `A QR-bill code was found on page ${pageNumber} but is invalid (${error.field})`;
+          if (!warnings.includes(warning)) warnings.push(warning);
         }
       }
-      if (qr) break;
+      // Further slips are printed like the first: its pass is enough for them.
+      if (found.length > 0 && passes === PASSES && decoded.pass) {
+        passes = [decoded.pass];
+      }
     }
 
-    checkBudget(deadline);
+    if (found.length === 0) checkBudget(deadline);
     let text = "";
     try {
       text = (await readText(doc)).slice(0, MAX_TEXT_CHARS);
@@ -355,21 +420,50 @@ async function extractUnlocked(
     }
     const fromText = extractFromText(text);
 
-    if (qr) {
-      warnings.push(...qr.warnings);
-      const fields = fieldsFromQr(qr);
-      fields.dueDate ??= fromText.fields.dueDate;
-      fields.invoiceNumber ??= fromText.fields.invoiceNumber;
-      return { source: "qr", qr, fields, warnings };
+    const primary = found[0];
+    if (primary) {
+      const slips = [...found].sort(inReadingOrder).map((slip): PaymentSlip => {
+        const fields = fieldsFromQr(slip.qr);
+        fields.invoiceNumber ??= fromText.fields.invoiceNumber;
+        // The text has one due date, which is not that of every instalment.
+        if (slip === primary) fields.dueDate ??= fromText.fields.dueDate;
+        return {
+          page: slip.page,
+          qr: slip.qr,
+          fields,
+          primary: slip === primary,
+        };
+      });
+      warnings.push(...primary.qr.warnings);
+      if (slips.length > 1) warnings.push(slipsWarning(slips.length));
+      return {
+        source: "qr",
+        qr: primary.qr,
+        fields: slips.find((slip) => slip.primary)!.fields,
+        slips,
+        warnings,
+      };
     }
     if (fromText.confidence === "none") {
       warnings.push("No QR-bill and no bill data were found in the PDF");
-      return { source: "none", qr: null, fields: emptyFields(), warnings };
+      return {
+        source: "none",
+        qr: null,
+        fields: emptyFields(),
+        slips: [],
+        warnings,
+      };
     }
     warnings.push(
       "No QR-bill was found; values were guessed from the text and need checking",
     );
-    return { source: "text", qr: null, fields: fromText.fields, warnings };
+    return {
+      source: "text",
+      qr: null,
+      fields: fromText.fields,
+      slips: [],
+      warnings,
+    };
   } finally {
     await doc.loadingTask.destroy();
   }

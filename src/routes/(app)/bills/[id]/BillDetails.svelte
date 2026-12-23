@@ -1,7 +1,11 @@
 <script lang="ts">
+  import { resolve } from "$app/paths";
   import ExternalLinkIcon from "@lucide/svelte/icons/external-link";
+  import Amount from "$lib/components/Amount.svelte";
   import ExternalLinks from "$lib/components/ExternalLinks.svelte";
+  import CopyButton from "$lib/components/app/copy-button.svelte";
   import * as Card from "$lib/components/ui/card";
+  import { minorToInput } from "$lib/amount-input";
   import { formatIban } from "$lib/iban";
   import { formatReference } from "$lib/references";
   import { usePreferences } from "$lib/preferences.svelte";
@@ -20,8 +24,28 @@
   const expectedAccount = $derived(
     data.accounts.find((a) => a.id === bill.expectedAccountId)?.name ?? null,
   );
+  const toPay = $derived(
+    bill.status === "open" || bill.status === "partially_paid",
+  );
+  const payable = $derived.by(() => {
+    const open = bill.remaining ?? bill.amount;
+    return toPay && open !== null && open > 0 ? open : null;
+  });
+  const warnings = $derived(
+    toPay || bill.status === "credit_due"
+      ? (bill.extraction?.warnings ?? [])
+      : [],
+  );
+  const moreSlips = $derived(
+    data.slipsWithoutBill > 0 && bill.status !== "cancelled"
+      ? bill.documentId
+      : null,
+  );
   const hasDetails = $derived(
     !!(
+      payable !== null ||
+      warnings.length > 0 ||
+      moreSlips ||
       (bill.creditorIban && prefs.ibanDisplay !== "hidden") ||
       bill.reference ||
       bill.message ||
@@ -37,6 +61,19 @@
   let showIban = $state(false);
 </script>
 
+{#snippet copy(value: string, what: string, copiedMessage: string)}
+  {#if toPay}
+    <CopyButton
+      {value}
+      label="Copy {what}"
+      {copiedMessage}
+      iconOnly
+      variant="ghost"
+      class="-my-1.5 ms-auto size-8 shrink-0"
+    />
+  {/if}
+{/snippet}
+
 {#if hasDetails}
   <Card.Root>
     <Card.Header>
@@ -44,36 +81,56 @@
     </Card.Header>
     <Card.Content>
       <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
+        {#if payable !== null}
+          <dt class="text-muted-foreground">Amount to pay</dt>
+          <dd class="flex items-center gap-2">
+            <Amount value={payable} currency={bill.currency} />
+            {@render copy(
+              minorToInput(payable, bill.currency),
+              "amount",
+              "Amount copied",
+            )}
+          </dd>
+        {/if}
         {#if bill.creditorIban && prefs.ibanDisplay !== "hidden"}
           <dt class="text-muted-foreground">IBAN</dt>
-          <dd class="flex flex-wrap items-center gap-2">
-            <span class="font-mono break-all">
-              {showIban
-                ? formatIban(bill.creditorIban)
-                : prefs.iban(bill.creditorIban)}
+          <dd class="flex items-center gap-2">
+            <span class="flex min-w-0 flex-wrap items-center gap-2">
+              <span class="min-w-0 font-mono break-all">
+                {showIban
+                  ? formatIban(bill.creditorIban)
+                  : prefs.iban(bill.creditorIban)}
+              </span>
+              {#if prefs.ibanDisplay === "masked"}
+                <button
+                  type="button"
+                  class="text-muted-foreground text-xs underline"
+                  aria-pressed={showIban}
+                  aria-label={showIban ? "Hide full IBAN" : "Show full IBAN"}
+                  onclick={() => (showIban = !showIban)}
+                >
+                  {showIban ? "hide" : "show"}
+                </button>
+              {/if}
             </span>
-            {#if prefs.ibanDisplay === "masked"}
-              <button
-                type="button"
-                class="text-muted-foreground text-xs underline"
-                aria-pressed={showIban}
-                aria-label={showIban ? "Hide full IBAN" : "Show full IBAN"}
-                onclick={() => (showIban = !showIban)}
-              >
-                {showIban ? "hide" : "show"}
-              </button>
-            {/if}
+            {@render copy(bill.creditorIban, "IBAN", "IBAN copied")}
           </dd>
         {/if}
         {#if bill.reference}
           <dt class="text-muted-foreground">Reference</dt>
-          <dd class="font-mono break-all">
-            {formatReference(bill.reference)}
+          <dd class="flex items-center gap-2">
+            <span class="min-w-0 font-mono break-all">
+              {formatReference(bill.reference)}
+            </span>
+            {@render copy(bill.reference, "reference", "Reference copied")}
           </dd>
         {/if}
         {#if bill.message}
           <dt class="text-muted-foreground">Message</dt>
-          <dd class="break-words">{bill.message}</dd>
+          <dd class="flex items-center gap-2">
+            <span class="min-w-0 break-words">{bill.message}</span>
+            {@render copy(bill.message, "message", "Message copied")}
+          </dd>
         {/if}
         {#if bill.issueDate}
           <dt class="text-muted-foreground">Issued</dt>
@@ -108,6 +165,24 @@
           <dt class="text-muted-foreground">Links</dt>
           <dd class="min-w-0">
             <ExternalLinks links={data.links} prefix={false} />
+          </dd>
+        {/if}
+        {#if warnings.length > 0 || moreSlips}
+          <dt class="text-muted-foreground">From the PDF</dt>
+          <dd class="grid min-w-0 gap-1">
+            {#each warnings as warning, i (i)}
+              <p class="text-muted-foreground break-words">{warning}</p>
+            {/each}
+            {#if moreSlips}
+              <a
+                class="w-fit underline underline-offset-2"
+                href="{resolve(
+                  '/(app)/bills/new',
+                )}?document={encodeURIComponent(moreSlips)}"
+              >
+                Add a bill for another slip
+              </a>
+            {/if}
           </dd>
         {/if}
       </dl>

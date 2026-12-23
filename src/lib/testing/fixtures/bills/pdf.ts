@@ -41,6 +41,8 @@ export interface BillPdfOptions {
   };
   /** Scale factor for the QR code edge (default 130pt = 46mm). */
   qrSize?: number;
+  /** Pages appended at the end, each carrying these QR payloads side by side. */
+  slipPages?: string[][];
   /** Encrypts the PDF with this user password. */
   password?: string;
 }
@@ -86,6 +88,19 @@ export async function buildBillPdf(
       stack: labels,
       absolutePosition: { x: 190, y: 480 },
     });
+  }
+
+  for (const payloads of options.slipPages ?? []) {
+    content.push({
+      pageBreak: "before",
+      columnGap: 100,
+      columns: payloads.map((qr) => ({
+        width: "auto",
+        qr,
+        eccLevel: "M",
+        fit: 130,
+      })),
+    } as Content);
   }
 
   const doc: TDocumentDefinitions = {

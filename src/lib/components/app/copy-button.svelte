@@ -9,11 +9,15 @@
     label = "Copy",
     copiedMessage = "Copied",
     iconOnly = false,
+    variant = "outline",
+    class: className,
   }: {
     value: string;
     label?: string;
     copiedMessage?: string;
     iconOnly?: boolean;
+    variant?: "outline" | "ghost";
+    class?: string;
   } = $props();
 
   import { onDestroy } from "svelte";
@@ -38,7 +42,8 @@
 
 <Button
   type="button"
-  variant="outline"
+  {variant}
+  class={className}
   size={iconOnly ? "icon" : "sm"}
   onclick={copy}
   aria-label={iconOnly ? label : undefined}
