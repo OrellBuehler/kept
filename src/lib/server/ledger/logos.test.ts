@@ -60,6 +60,15 @@ describe("logo sniffing and validation", () => {
     expect(sniffLogo(enc("<html><body>hi</body></html>"))).toBeNull();
   });
 
+  it("looks past comments before an svg, however many there are", () => {
+    const comments = "<!-- a --> \n<!-- <svg> -->";
+    expect(sniffLogo(enc(`${comments}${SAFE_SVG}`))).toBe("image/svg+xml");
+    expect(sniffLogo(enc(comments))).toBeNull();
+    const started = performance.now();
+    expect(sniffLogo(enc(`<!--${"--><!--".repeat(30)}`))).toBeNull();
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+
   it("rejects empty, oversized and unknown files", async () => {
     expect(await code(() => prepareLogo(new Uint8Array()))).toBe(
       "invalid:logo",
@@ -120,6 +129,15 @@ describe("svg sanitizing", () => {
       "invalid:logo",
     );
   });
+
+  it.each(["<!--", "<?", "<a", "<!DOCTYPE", "<![CDATA["])(
+    "rejects a file full of unclosed %s quickly",
+    (part) => {
+      const started = performance.now();
+      expect(() => sanitizeSvg(`<svg>${part.repeat(20_000)}`)).toThrow();
+      expect(performance.now() - started).toBeLessThan(500);
+    },
+  );
 
   it("stores the sanitized markup, not the upload", async () => {
     const u = await createTestUser();

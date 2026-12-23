@@ -41,14 +41,18 @@ export function sniffLogo(bytes: Uint8Array): LogoMime | null {
     return "image/webp";
   }
   const head = new TextDecoder("utf-8").decode(bytes.subarray(0, 2048));
-  if (
-    /^\ufeff?\s*(<\?xml[^>]*\?>\s*)?(<!--[\s\S]*?-->\s*)*(<!DOCTYPE[^>]*>\s*)?<svg[\s>]/i.test(
-      head,
-    )
-  ) {
-    return "image/svg+xml";
+  return isSvg(head) ? "image/svg+xml" : null;
+}
+
+/** Skips the comments one by one: a repeated group in the pattern takes exponential time on crafted files. */
+function isSvg(head: string): boolean {
+  let rest = head.replace(/^\ufeff?\s*(<\?xml[^>]*\?>)?/i, "").trimStart();
+  while (rest.startsWith("<!--")) {
+    const end = rest.indexOf("-->", 4);
+    if (end === -1) return false;
+    rest = rest.slice(end + 3).trimStart();
   }
-  return null;
+  return /^(<!DOCTYPE[^>]*>\s*)?<svg[\s>]/i.test(rest);
 }
 
 export interface StoredLogo {

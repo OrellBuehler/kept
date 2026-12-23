@@ -85,15 +85,19 @@ function parseAttributes(raw: string): [string, string][] {
  */
 export function sanitizeSvg(input: string): string {
   const src = input.replace(/^\ufeff/, "");
-  if (/<!ENTITY|<!DOCTYPE[^>]*\[/i.test(src)) {
+  if (/<!ENTITY|<!DOCTYPE[^<>]*\[/i.test(src)) {
     throw new UnsafeSvgError("The SVG uses entity declarations.");
   }
+  // An unclosed part runs to the end of the file and a tag ends before the next
+  // "<"; searching on from every start takes minutes on a crafted file.
   const tokens = src
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/<\?[\s\S]*?\?>/g, "")
-    .replace(/<!DOCTYPE[^>]*>/gi, "")
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, (_, t: string) => escapeText(t))
-    .split(/(<\/?[a-zA-Z][^>]*>)/);
+    .replace(/<!--[\s\S]*?(?:-->|$)/g, "")
+    .replace(/<\?[\s\S]*?(?:\?>|$)/g, "")
+    .replace(/<!DOCTYPE[^>]*(?:>|$)/gi, "")
+    .replace(/<!\[CDATA\[([\s\S]*?)(?:\]\]>|$)/g, (_, t: string) =>
+      escapeText(t),
+    )
+    .split(/(<\/?[a-zA-Z][^<>]*>)/);
 
   let out = "";
   const stack: string[] = [];
