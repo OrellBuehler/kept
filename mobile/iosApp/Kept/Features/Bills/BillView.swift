@@ -250,10 +250,15 @@ private struct BillDetailContent: View {
         showsIban || !(bill.reference ?? "").isEmpty || !(bill.message ?? "").isEmpty || showsAmountCopy
     }
 
+    private var sharesPDF: Bool {
+        bill.documentId != nil && BillText.isToPay(bill)
+    }
+
     @ViewBuilder
     private var paySection: some View {
-        if hasSlip {
+        if hasSlip || sharesPDF {
             Section {
+                if sharesPDF { BillSharePDFButton(billId: bill.id) { store.message = $0 } }
                 slipRows
             } header: {
                 Text("Payment slip")

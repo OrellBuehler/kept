@@ -406,8 +406,12 @@ private fun BillDetail(
     FromThePdf(data, onAddSlip)
     if (isToPay(bill)) {
         BillReminderOffer()
-        if (hasSlip(bill, LocalSession.current?.preferences?.ibanDisplay)) {
-            SectionCard(title = stringResource(R.string.bills_slip_title), contentPadding = false) { PaymentSlip(bill, vm) }
+        val sharesPdf = canSharePdf(bill.status, bill.documentId)
+        if (sharesPdf || hasSlip(bill, LocalSession.current?.preferences?.ibanDisplay)) {
+            SectionCard(title = stringResource(R.string.bills_slip_title), contentPadding = false) {
+                if (sharesPdf) BillSharePdfButton(bill.id, vm::notify)
+                PaymentSlip(bill, vm)
+            }
         }
     }
     PaymentsCard(data, vm)
