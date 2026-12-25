@@ -409,6 +409,7 @@
     categories={data.categories}
     filters={data.filters}
     filterErrors={data.filterErrors}
+    today={data.today}
     onSelect={(tx) => {
       selectedId = tx.id;
       sheetOpen = true;

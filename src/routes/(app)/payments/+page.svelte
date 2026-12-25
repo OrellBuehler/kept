@@ -15,6 +15,7 @@
   import { Spinner } from "$lib/components/ui/spinner";
   import Amount from "$lib/components/Amount.svelte";
   import FormField from "$lib/components/FormField.svelte";
+  import DateAmountFields from "$lib/components/payments/DateAmountFields.svelte";
   import { failureMessage } from "$lib/form-submit";
   import { minor } from "$lib/money";
   import { usePreferences } from "$lib/preferences.svelte";
@@ -43,6 +44,8 @@
     "q",
     "min",
     "max",
+    "atLeast",
+    "atMost",
     "direction",
     "direct",
     "currency",
@@ -79,6 +82,8 @@
       filters.q !== "" ||
       filters.min !== "" ||
       filters.max !== "" ||
+      filters.atLeast !== "" ||
+      filters.atMost !== "" ||
       filters.direction !== "all" ||
       filters.currency !== "" ||
       !filters.transfers,
@@ -250,6 +255,10 @@
         label: `Until ${prefs.date(filters.to)}`,
         href: without("to"),
       });
+    if (filters.atLeast !== "" && !errors.atLeast)
+      out.push({ label: `From ${filters.atLeast}`, href: without("atLeast") });
+    if (filters.atMost !== "" && !errors.atMost)
+      out.push({ label: `Up to ${filters.atMost}`, href: without("atMost") });
     if (filters.min !== "" && !errors.min)
       out.push({ label: `Min ${filters.min}`, href: without("min") });
     if (filters.max !== "" && !errors.max)
@@ -449,49 +458,7 @@
           </NativeSelect.Root>
         </FormField>
 
-        <div class="grid grid-cols-2 items-start gap-3">
-          <FormField label="From" for="f-from" errors={errors.from}>
-            <Input
-              id="f-from"
-              name="from"
-              type="date"
-              value={filters.from}
-              aria-invalid={!!errors.from}
-            />
-          </FormField>
-          <FormField label="To" for="f-to" errors={errors.to}>
-            <Input
-              id="f-to"
-              name="to"
-              type="date"
-              value={filters.to}
-              aria-invalid={!!errors.to}
-            />
-          </FormField>
-          <FormField label="Min amount" for="f-min" errors={errors.min}>
-            <Input
-              id="f-min"
-              name="min"
-              inputmode="decimal"
-              class="tabular-nums"
-              value={filters.min}
-              aria-invalid={!!errors.min}
-            />
-          </FormField>
-          <FormField label="Max amount" for="f-max" errors={errors.max}>
-            <Input
-              id="f-max"
-              name="max"
-              inputmode="decimal"
-              class="tabular-nums"
-              value={filters.max}
-              aria-invalid={!!errors.max}
-            />
-          </FormField>
-          <p class="text-muted-foreground col-span-2 text-xs">
-            Money out counts as negative, for example -100.
-          </p>
-        </div>
+        <DateAmountFields {filters} {errors} today={data.today} />
 
         <FormField label="Sort by" for="f-sort">
           <NativeSelect.Root

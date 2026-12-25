@@ -184,6 +184,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
     portfolioValues[p.id] = await listValues(user.id, p.id);
   }
   return {
+    today: localToday(),
     account,
     balance: account.balance,
     // Cash, holdings and portfolios are only broken out where they are in play.
