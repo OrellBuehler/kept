@@ -9,6 +9,7 @@
   import { formatIban } from "$lib/iban";
   import { formatReference } from "$lib/references";
   import { usePreferences } from "$lib/preferences.svelte";
+  import PaymentCodeDialog from "./PaymentCodeDialog.svelte";
   import type { PageProps } from "./$types";
 
   const prefs = usePreferences();
@@ -41,8 +42,12 @@
       ? bill.documentId
       : null,
   );
+  const hasCode = $derived(
+    toPay && !!bill.documentId && bill.extraction?.source === "qr",
+  );
   const hasDetails = $derived(
     !!(
+      hasCode ||
       payable !== null ||
       warnings.length > 0 ||
       moreSlips ||
@@ -76,8 +81,11 @@
 
 {#if hasDetails}
   <Card.Root>
-    <Card.Header>
+    <Card.Header class="flex flex-row items-center justify-between gap-2">
       <h2 class="text-base leading-none font-semibold">Details</h2>
+      {#if hasCode}
+        <PaymentCodeDialog billId={bill.id} />
+      {/if}
     </Card.Header>
     <Card.Content>
       <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">

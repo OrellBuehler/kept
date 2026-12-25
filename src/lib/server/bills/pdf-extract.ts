@@ -28,6 +28,8 @@ const SAME_ROW_PX = 100;
 export interface PaymentSlip {
   page: number;
   qr: QrBill;
+  /** The payload of the code as printed. Server only. */
+  text: string;
   /** What a bill for this slip is prefilled with. */
   fields: BillFields;
   /** The slip that `qr` and `fields` of the extraction come from. */
@@ -430,6 +432,7 @@ async function extractUnlocked(
         return {
           page: slip.page,
           qr: slip.qr,
+          text: slip.text,
           fields,
           primary: slip === primary,
         };
