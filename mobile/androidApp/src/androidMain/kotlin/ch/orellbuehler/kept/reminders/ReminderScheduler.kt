@@ -17,6 +17,7 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.Operation
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -47,6 +48,14 @@ fun reminderRoute(kind: String?): String? =
         else -> null
     }
 
+/** The snoozes of bills that are not open any more, from the tags of the waiting jobs. */
+internal fun isStaleSnooze(
+    tags: Set<String>,
+    openBillIds: List<String>,
+): Boolean = openBillIds.none { snoozeTag(it) in tags }
+
+internal fun snoozeTag(billId: String) = "snooze:$billId"
+
 /**
  * Reminders without a push service: a periodic job asks the server what is due, shows what is
  * new, and schedules one delayed job per upcoming due date so those fire even when the server
@@ -59,6 +68,7 @@ object ReminderScheduler {
     private const val PERIODIC = "kept-reminders"
     private const val NOW = "kept-reminders-now"
     private const val SCHEDULED_TAG = "kept-reminder-scheduled"
+    private const val SNOOZED_TAG = "kept-reminder-snoozed"
     private const val SYNC_HOURS = 6L
 
     fun ensureChannel(context: Context) {
@@ -94,6 +104,7 @@ object ReminderScheduler {
             work.cancelUniqueWork(PERIODIC)
             work.cancelUniqueWork(NOW)
             work.cancelAllWorkByTag(SCHEDULED_TAG)
+            work.cancelAllWorkByTag(SNOOZED_TAG)
             (context.applicationContext as KeptApplication).sdk.reminders.forgetPending(System.currentTimeMillis() / 1000)
         }
     }
@@ -152,10 +163,57 @@ object ReminderScheduler {
                             // Shown instead when amounts were hidden after this was scheduled.
                             KEY_PLAIN_BODY to body(who),
                             KEY_BILL to bill.id,
+                            KEY_NAME to (bill.creditorName ?: bill.invoiceNumber),
+                            KEY_IBAN to bill.creditorIban,
                         ),
                     ).build(),
             )
         }
+    }
+
+    /** Shows the bill again at [fireAtEpochSeconds]; doing it again replaces it. */
+    internal fun snooze(
+        context: Context,
+        billId: String,
+        billName: String?,
+        iban: String?,
+        fireAtEpochSeconds: Long,
+    ): Operation {
+        val id = snoozeTag(billId)
+        val who = billName ?: context.getString(R.string.reminder_bill_fallback_lower)
+        val body = context.getString(R.string.reminder_snoozed_body, who)
+        val delay = (fireAtEpochSeconds - System.currentTimeMillis() / 1000).coerceAtLeast(0)
+        return WorkManager.getInstance(context).enqueueUniqueWork(
+            id,
+            ExistingWorkPolicy.REPLACE,
+            OneTimeWorkRequestBuilder<ReminderNotifyWorker>()
+                .setInitialDelay(delay, TimeUnit.SECONDS)
+                .addTag(SNOOZED_TAG)
+                .addTag(id)
+                .setInputData(
+                    workDataOf(
+                        KEY_ID to id,
+                        KEY_TITLE to context.getString(R.string.reminder_snoozed_title),
+                        KEY_BODY to body,
+                        KEY_PLAIN_BODY to body,
+                        KEY_BILL to billId,
+                        KEY_NAME to billName,
+                        KEY_IBAN to iban,
+                    ),
+                ).build(),
+        )
+    }
+
+    internal suspend fun dropSnoozes(
+        context: Context,
+        openBillIds: List<String>,
+    ) {
+        val work = WorkManager.getInstance(context)
+        work
+            .getWorkInfosByTagFlow(SNOOZED_TAG)
+            .first()
+            .filter { !it.state.isFinished && isStaleSnooze(it.tags, openBillIds) }
+            .forEach { work.cancelWorkById(it.id) }
     }
 
     /** False when the system does not let the app show it. */
@@ -166,6 +224,8 @@ object ReminderScheduler {
         body: String,
         billId: String?,
         kind: String? = null,
+        billName: String? = null,
+        iban: String? = null,
     ): Boolean {
         if (!canNotify(context)) return false
         val intent =
@@ -176,7 +236,7 @@ object ReminderScheduler {
             }
         val pending =
             PendingIntent.getActivity(context, id.hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val notification =
+        val builder =
             NotificationCompat
                 .Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_notification)
@@ -186,7 +246,25 @@ object ReminderScheduler {
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))
                 .setContentIntent(pending)
                 .setAutoCancel(true)
-                .build()
+        if (billId != null) {
+            if (iban != null) {
+                builder.addAction(
+                    NotificationCompat.Action
+                        .Builder(
+                            0,
+                            context.getString(R.string.reminder_copy_iban),
+                            ReminderActionReceiver.copyIban(context, id, iban),
+                        ).setAuthenticationRequired(true)
+                        .build(),
+                )
+            }
+            builder.addAction(
+                0,
+                context.getString(R.string.reminder_tomorrow),
+                ReminderActionReceiver.tomorrow(context, id, billId, billName, iban),
+            )
+        }
+        val notification = builder.build()
         return try {
             NotificationManagerCompat.from(context).notify(id.hashCode(), notification)
             true
@@ -201,6 +279,8 @@ object ReminderScheduler {
     internal const val KEY_BODY = "body"
     internal const val KEY_PLAIN_BODY = "plainBody"
     internal const val KEY_BILL = "bill"
+    internal const val KEY_NAME = "name"
+    internal const val KEY_IBAN = "iban"
 }
 
 /** Asks the server what is due, shows what was not shown before and schedules the due-date reminders. */
@@ -221,7 +301,10 @@ class ReminderSyncWorker(
             } catch (e: KeptException) {
                 return if (e.kind == KeptErrorKind.NETWORK || e.kind == KeptErrorKind.SERVER) Result.retry() else Result.success()
             }
-        plan.now.forEach { ReminderScheduler.post(applicationContext, it.key, it.title, it.body, it.billId, it.kind) }
+        plan.openBillIds?.let { ReminderScheduler.dropSnoozes(applicationContext, it) }
+        plan.now.forEach {
+            ReminderScheduler.post(applicationContext, it.key, it.title, it.body, it.billId, it.kind, it.billName, it.creditorIban)
+        }
         sdk.reminders.markShown(plan.now.map { it.key })
         ReminderScheduler.schedule(applicationContext, plan.scheduled, plan.due, now)
         return Result.success()
@@ -244,6 +327,8 @@ class ReminderNotifyWorker(
                 inputData.getString(ReminderScheduler.KEY_TITLE).orEmpty(),
                 inputData.getString(body).orEmpty(),
                 inputData.getString(ReminderScheduler.KEY_BILL),
+                billName = inputData.getString(ReminderScheduler.KEY_NAME),
+                iban = inputData.getString(ReminderScheduler.KEY_IBAN),
             )
         if (!posted) sdk.reminders.missed(id)
         return Result.success()
