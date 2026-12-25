@@ -15,7 +15,8 @@ enum LoadState<T: Sendable>: Sendable {
 }
 
 /// The model of a screen: loads one page of `/api/app/v1/pages/`, keeps the last data while it
-/// reloads, and runs the page's form actions.
+/// reloads, and runs the page's form actions. While the server is slow or out of reach it shows the
+/// copy this device kept, if there is one, and `asOf` says from when.
 ///
 ///     @State private var store = PageStore<BillsPage>(path: "bills")
 ///
@@ -25,6 +26,9 @@ enum LoadState<T: Sendable>: Sendable {
 @Observable
 final class PageStore<T: Decodable & Sendable> {
     private(set) var state: LoadState<T> = .loading
+    /// When the page on screen was loaded, for a copy; nil when it came straight from the server.
+    private(set) var asOf: Date?
+    private(set) var loading = false
     /// True while an action runs: disable the buttons that would start another.
     private(set) var busy = false
     var formErrors: [String: String] = [:]
@@ -57,21 +61,58 @@ final class PageStore<T: Decodable & Sendable> {
         loaded = true
         latest += 1
         let request = latest
+        let query = self.query
+        loading = true
+        let early = Task { await showCopyEarly(request, query: query) }
+        defer {
+            early.cancel()
+            if request == latest { loading = false }
+        }
         do {
             let value = try await client.page(path, query: query, as: T.self)
-            if request == latest || state.value == nil { state = .ready(value) }
+            if request == latest || state.value == nil {
+                state = .ready(value)
+                asOf = nil
+            }
         } catch let error as KeptError {
             if request != latest, state.value != nil { return }
             if error.kind == .redirect {
                 redirect = error.redirect
-            } else if state.value != nil {
+                return
+            }
+            if error.isOffline, await showCopy(request, query: query) { return }
+            guard request == latest else { return }
+            // A copy of something that is gone by now, or closed to the user, does not stay on screen.
+            let gone = error.kind == .notFound || error.kind == .forbidden
+            if state.value != nil, asOf == nil || !gone {
                 message = error.message
             } else {
+                asOf = nil
                 state = .failed(message: error.message, offline: error.isOffline)
             }
         } catch {
             // Cancelled (the view went away, or a newer refresh replaced this one): keep what is there.
         }
+    }
+
+    /// With nothing on screen yet the copy steps in after a second; without a server there is no point in waiting.
+    private func showCopyEarly(_ request: Int, query: [String: String]) async {
+        if client.reachable {
+            guard state.value == nil else { return }
+            try? await Task.sleep(for: .seconds(1))
+            guard state.value == nil else { return }
+        }
+        await showCopy(request, query: query)
+    }
+
+    /// Shows what this device kept of the page as `request` asks for it; false when that is nothing.
+    @discardableResult
+    private func showCopy(_ request: Int, query: [String: String]) async -> Bool {
+        let copy = await client.pageCopy(path, query: query, as: T.self)
+        guard let copy, request == latest, !Task.isCancelled else { return false }
+        state = .ready(copy.value)
+        asOf = copy.loadedAt
+        return true
     }
 
     /// Runs a form action of this page (or of `path`, for an action that lives on another page).

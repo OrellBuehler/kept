@@ -16,6 +16,10 @@
 ### Fixed
 
 - **Apps**: a reminder about a budget opens Budgets, one about an old statement opens Import.
+- **Apps**: pages you opened before stay readable when the server cannot be reached. They are kept
+  encrypted on the phone and say from when they are.
+- **iPhone**: widgets for the next bills, what is left of the budget and the money available now, on
+  the Home and Lock Screen. Amounts are hidden while the phone is locked.
 
 ## 0.9.0
 

@@ -25,6 +25,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
+import kotlin.concurrent.Volatile
 
 internal const val API_PREFIX = "api/app/v1"
 
@@ -50,6 +51,15 @@ internal class Transport(
             }
         }
 
+    @Volatile
+    var reachable = true
+        private set
+
+    fun unreachable(): KeptException {
+        reachable = false
+        return KeptException(KeptErrorKind.NETWORK, UNREACHABLE)
+    }
+
     /** Sends a request and returns the response whatever its status; only transport failures throw. */
     suspend fun send(
         method: HttpMethod,
@@ -61,17 +71,20 @@ internal class Transport(
     ): HttpResponse {
         val url = url(baseUrl, path, query)
         try {
-            return client.request(url) {
-                describe(method, token)
-                if (jsonBody != null) {
-                    contentType(ContentType.Application.Json)
-                    setBody(jsonBody)
+            val response =
+                client.request(url) {
+                    describe(method, token)
+                    if (jsonBody != null) {
+                        contentType(ContentType.Application.Json)
+                        setBody(jsonBody)
+                    }
                 }
-            }
+            reachable = !fromAProxy(response.status.value)
+            return response
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            throw KeptException(KeptErrorKind.NETWORK, "The server could not be reached.")
+            throw unreachable()
         }
     }
 
@@ -100,7 +113,7 @@ internal class Transport(
         } catch (e: KeptException) {
             throw e
         } catch (e: Exception) {
-            val message = if (answered) "The connection was interrupted." else "The server could not be reached."
+            val message = if (answered) "The connection was interrupted." else UNREACHABLE
             throw KeptException(KeptErrorKind.NETWORK, message)
         }
     }
@@ -145,6 +158,11 @@ internal class Transport(
         }
 }
 
+private const val UNREACHABLE = "The server could not be reached."
+
+/** What a proxy or tunnel in front of the server answers while the server itself is off. */
+private fun fromAProxy(status: Int): Boolean = status in 502..504 || status in 520..530
+
 internal fun parseObject(text: String): JsonObject? =
     try {
         KeptJson.parseToJsonElement(text) as? JsonObject
@@ -168,6 +186,7 @@ internal fun errorFor(
             status == 404 -> KeptErrorKind.NOT_FOUND
             status == 429 -> KeptErrorKind.RATE_LIMITED
             status in 400..499 -> KeptErrorKind.REJECTED
+            fromAProxy(status) && message == null -> KeptErrorKind.NETWORK
             else -> KeptErrorKind.SERVER
         }
     val fallback =
@@ -177,6 +196,7 @@ internal fun errorFor(
             KeptErrorKind.NOT_FOUND -> "Not found."
             KeptErrorKind.RATE_LIMITED -> "Too many attempts. Try again later."
             KeptErrorKind.REJECTED -> "The request could not be completed."
+            KeptErrorKind.NETWORK -> UNREACHABLE
             else -> "The server reported an error ($status)."
         }
     return KeptException(kind, message ?: fallback, status, retryAfter?.toIntOrNull())

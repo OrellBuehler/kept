@@ -27,10 +27,14 @@ targets:
     platform: iOS
     sources:
       - path: Kept
+      - path: WidgetShared
     settings:
       base:
         TARGETED_DEVICE_FAMILY: '1'
         PRODUCT_BUNDLE_IDENTIFIER: ch.orellbuehler.kept
+        # Two keychain groups. The app's own stays first: items without a group go there, such as
+        # the session token, and the widgets cannot read it. The second is shared with them.
+        CODE_SIGN_ENTITLEMENTS: Kept/Kept.entitlements
         # Link the KMP shared framework. Gradle builds it and stages it under
         # shared/build/xcode-frameworks/<configuration>/<sdk>/ (see the shared
         # iOS framework steps in mobile-ios.yml / mobile-release.yml).
@@ -42,8 +46,9 @@ targets:
     info:
       path: Kept/Info.plist
       properties:
-        # Only standard (exempt) encryption is used (TLS), so declare no non-exempt
-        # encryption: TestFlight then skips the per-build export-compliance prompt.
+        # Only encryption of the system is used (TLS, and CryptoKit for the copies of
+        # loaded pages), which is exempt, so declare no non-exempt encryption:
+        # TestFlight then skips the per-build export-compliance prompt.
         ITSAppUsesNonExemptEncryption: false
         CFBundleLocalizations:
           - en
@@ -66,9 +71,46 @@ targets:
           - fetch
         BGTaskSchedulerPermittedIdentifiers:
           - ch.orellbuehler.kept.reminders
+        KeptWidgetKeychainGroup: $(AppIdentifierPrefix)ch.orellbuehler.kept.shared
     dependencies:
       - framework: '../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)/shared.framework'
         embed: false
+      - target: KeptWidgets
+
+  # The Home and Lock Screen widgets. They only read the snapshot the app leaves in the
+  # keychain (WidgetShared/), so they neither link the shared framework nor use the network.
+  KeptWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: KeptWidgets
+      - path: WidgetShared
+      # Of the app, compiled into the extension as well: keep them free of app-only code.
+      - path: Kept/SDK/Models.swift
+      - path: Kept/Support/AsOf.swift
+      - path: Kept/Support/Formats.swift
+      - path: Kept/Support/Theme.swift
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: '1'
+        PRODUCT_BUNDLE_IDENTIFIER: ch.orellbuehler.kept.widgets
+        # Complete data protection makes the system hide the widgets' content whenever the phone is
+        # locked, whatever the user allows on the Lock Screen. KeptWidgets/WidgetParts.swift lets
+        # names and dates through.
+        CODE_SIGN_ENTITLEMENTS: KeptWidgets/KeptWidgets.entitlements
+        APPLICATION_EXTENSION_API_ONLY: 'YES'
+        SKIP_INSTALL: 'YES'
+        GENERATE_INFOPLIST_FILE: 'NO'
+    info:
+      path: KeptWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Kept
+        # App Store Connect wants the versions of the app.
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        KeptWidgetKeychainGroup: $(AppIdentifierPrefix)ch.orellbuehler.kept.shared
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
 
   KeptTests:
     type: bundle.unit-test

@@ -42,6 +42,11 @@ struct PageView<T: Decodable & Sendable, Content: View>: View {
             case let .ready(value):
                 content(value)
                     .refreshable { await store.load() }
+                    .safeAreaInset(edge: .top, spacing: 0) {
+                        if let asOf = store.asOf {
+                            AsOfBanner(date: asOf, refreshing: store.loading)
+                        }
+                    }
             }
         }
         .navigationTitle(title)
