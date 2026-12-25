@@ -18,9 +18,10 @@ struct WhatIsDueIntent: AppIntent {
         } catch let error as KeptError {
             throw KeptIntentError.reading(error)
         }
+        let focusHides = await HideAmountsFocusFilter.active()
         let formats = Formats(
             localeTag: session?.preferences.locale ?? "en-GB",
-            hideAmounts: client.hideAmounts || session?.preferences.blurAmounts == true
+            hideAmounts: focusHides || client.hideAmounts || session?.preferences.blurAmounts == true
         )
         let overdue = page.groups.overdue.map { IntentDueBill.from($0, formats: formats) }
         let dueSoon = page.groups.dueSoon.map { IntentDueBill.from($0, formats: formats) }
