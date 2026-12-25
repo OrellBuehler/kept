@@ -864,6 +864,29 @@ describe("mcp tools: reports", () => {
     expect(forecast).toHaveProperty("unprojectedBills");
   });
 
+  it("lists savings goals as decimal strings", async () => {
+    const { w, ok } = await setup();
+    const { createGoal } = await import("$lib/server/goals");
+    await createGoal(w.a.id, {
+      accountId: w.checking.id,
+      name: "Holiday",
+      target: "100.00",
+      targetDate: null,
+    });
+    expect((await ok("list_savings_goals")).items).toEqual([
+      expect.objectContaining({
+        name: "Holiday",
+        accountName: "Checking",
+        target: "100.00",
+        saved: "0.00",
+        remaining: "100.00",
+        percent: 0,
+        status: "open",
+        monthly: null,
+      }),
+    ]);
+  });
+
   it("reports investments, pillar 3a and taxes", async () => {
     const { ok, call } = await setup();
     expect(await ok("get_investments")).toMatchObject({

@@ -62,6 +62,7 @@ import {
   type RevertHandler,
   type Tx,
 } from "./handler";
+import { goalHandlers } from "./handlers-goals";
 import { investmentHandlers } from "./handlers-investments";
 import { ledgerHandlers } from "./handlers-ledger";
 import { notificationHandlers } from "./handlers-notifications";
@@ -1171,4 +1172,5 @@ export const HANDLERS: Readonly<Record<string, RevertHandler>> = {
   ...notificationHandlers,
   ...pensionHandlers,
   ...ledgerHandlers,
+  ...goalHandlers,
 };

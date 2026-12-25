@@ -484,6 +484,15 @@ const matrix: Record<string, Entry> = {
       "actions.deleteBudget": (m, e) => m.actions.deleteBudget(e),
     },
   },
+  "/src/routes/(app)/goals/+page.server.ts": {
+    access: "user",
+    handlers: {
+      load: (m, e) => m.load(e),
+      "actions.create": (m, e) => m.actions.create(e),
+      "actions.update": (m, e) => m.actions.update(e),
+      "actions.delete": (m, e) => m.actions.delete(e),
+    },
+  },
   "/src/routes/(app)/forecast/+page.server.ts": {
     access: "user",
     handlers: {

@@ -287,3 +287,22 @@ export const PENSION_PROFILE_FIELDS = [
   "ahvMissingYears",
   "monthlySpending",
 ] as const;
+
+/** `currency` is the account's: it says what `target` is in. */
+export function savingsGoalState(
+  goal: {
+    accountId: string;
+    name: string;
+    target: number;
+    targetDate: string | null;
+  },
+  currency: string,
+): Snapshot {
+  return {
+    accountId: goal.accountId,
+    name: goal.name,
+    currency,
+    target: goal.target,
+    targetDate: goal.targetDate,
+  };
+}

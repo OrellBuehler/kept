@@ -69,6 +69,7 @@ iPhone, covering nearly everything the web app does.
 | **Bills**                | QR-bill and text extraction from PDFs and photos, automatic and suggested matching, part payments, credit notes, documents attached.                                                     |
 | **Categories & budgets** | Your own categories (one level of subcategories), rules applied on import and re-runnable, monthly budgets per category and currency.                                                    |
 | **Forecast & recurring** | Where each balance is heading with recurring payments and planned items, low-balance warnings, subscriptions and standing orders detected from your payments.                            |
+| **Savings goals**        | A target amount and date on an account, with the progress from its balance and what to put aside each month.                                                                             |
 | **Investments**          | Securities, trades (buy, sell, split), prices entered by hand or fetched, positions and gains. Pillar 3a contributions, limits, portfolios and returns.                                  |
 | **Pension**              | What AHV, your pension fund and pillar 3a pay a month in retirement, from the yearly pension certificate ([how](docs/pension.md)).                                                       |
 | **Taxes**                | Tag payments and bills with a tax year, enter the tax office's statement, and see what you paid against what they counted. Deductions by category.                                       |

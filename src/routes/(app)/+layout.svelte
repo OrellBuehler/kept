@@ -13,6 +13,7 @@
   import PiggyBankIcon from "@lucide/svelte/icons/piggy-bank";
   import VaultIcon from "@lucide/svelte/icons/vault";
   import ArmchairIcon from "@lucide/svelte/icons/armchair";
+  import TargetIcon from "@lucide/svelte/icons/target";
   import RepeatIcon from "@lucide/svelte/icons/repeat";
   import ReceiptIcon from "@lucide/svelte/icons/receipt";
   import TrendingUpIcon from "@lucide/svelte/icons/trending-up";
@@ -92,6 +93,7 @@
       items: [
         { href: "/(app)/forecast", label: "Forecast", icon: TrendingUpIcon },
         { href: "/(app)/recurring", label: "Recurring", icon: RepeatIcon },
+        { href: "/(app)/goals", label: "Savings goals", icon: TargetIcon },
       ],
     },
     {

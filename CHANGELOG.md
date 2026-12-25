@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Savings goals**: set a target on an account, see how far you are and how much to put aside each
+  month. Goals on the same account share its balance.
+
 ## 0.9.0
 
 ### Added

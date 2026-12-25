@@ -30,6 +30,7 @@ import {
   unarchiveAccount,
   updateAccount,
 } from "$lib/server/ledger/accounts";
+import { accountHasGoals } from "$lib/server/goals";
 import { LedgerError } from "$lib/server/ledger/errors";
 import { ledgerFailure, orNotFoundAsync } from "$lib/server/ledger/http";
 import { listInstitutions } from "$lib/server/ledger/institutions";
@@ -193,6 +194,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
         : null,
     hasHoldings,
     showPortfolios,
+    hasGoals: await accountHasGoals(user.id, account.id),
     portfolios,
     portfolioValues,
     trades,
