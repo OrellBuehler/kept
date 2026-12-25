@@ -422,6 +422,49 @@ describe("/import/[pendingId] wrong account", () => {
     expect(d.matchingAccount).toBeNull();
   });
 
+  it("names it too when the chosen account has no IBAN to check", async () => {
+    const { user, account } = await setup();
+    const wrong = await seedAccount(user.id, { name: "Wrong", iban: null });
+    const id = await uploadFixture(user.id, wrong.id, "camt053/overlap-a.xml");
+    expect(data(await loadAs(user, id))).toMatchObject({
+      canConfirm: true,
+      matchingAccount: { id: account.id, name: account.name },
+    });
+  });
+
+  it("suggests no account in another currency for an account without an IBAN", async () => {
+    const user = await createTestUser();
+    await seedAccount(user.id, { iban: EXAMPLE_IBAN, currency: "EUR" });
+    const own = await seedAccount(user.id, { name: "Second", iban: null });
+    const id = await uploadFixture(user.id, own.id, "camt053/overlap-a.xml");
+    expect(data(await loadAs(user, id))).toMatchObject({
+      canConfirm: true,
+      matchingAccount: null,
+    });
+  });
+
+  it("does not confirm a preview of another account than the upload's", async () => {
+    const { user, account, wrong, id } = await wrongChoice();
+    await change(user, id, account.id);
+    const confirm = (accountId: string) =>
+      outcome(() =>
+        actions.confirm!(
+          createTestEvent({
+            user,
+            params: { pendingId: id },
+            form: { accountId },
+          }) as never,
+        ),
+      );
+    expect(await confirm(wrong.id)).toMatchObject({
+      type: "fail",
+      status: 400,
+      data: { action: "confirm" },
+    });
+    expect(await getDB().select().from(transactions)).toHaveLength(0);
+    expect(await confirm(account.id)).toMatchObject({ type: "redirect" });
+  });
+
   it("suggests nothing when the file cannot be parsed", async () => {
     const { user, account } = await setup();
     const id = await uploadBytes(

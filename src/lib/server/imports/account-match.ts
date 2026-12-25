@@ -23,7 +23,7 @@ export const SEVERAL_ACCOUNTS_MESSAGE =
 /** The accounts whose IBAN one of the statements names. */
 export function matchStatementAccounts<
   A extends { id: string; iban: string | null },
->(statements: NormalizedStatement[], list: A[]): A[] {
+>(statements: Pick<NormalizedStatement, "accountIban">[], list: A[]): A[] {
   const byIban = new Map<string, A>();
   for (const a of list) if (a.iban) byIban.set(normalizeIban(a.iban), a);
   const matched = new Map<string, A>();
@@ -114,21 +114,33 @@ export async function findUploadAccount(
 }
 
 /**
- * For a preview blocked because the statement is for another IBAN: the one other account
- * of the user that has it, or null.
+ * For a statement of another IBAN than the chosen account's: the one other account of the
+ * user that has it, or null. A chosen account without an IBAN does not block the import, so
+ * there only an account in the statement's currency is named (one IBAN can cover several).
  */
 export async function findMatchingAccount(
   userId: string,
   preview: ImportPreview,
 ): Promise<{ id: string; name: string } | null> {
-  const { pendingId, format, account } = preview;
-  if (
-    preview.statement !== null ||
-    preview.errors.length === 0 ||
-    !isStatementFormat(format)
-  ) {
-    return null;
+  const { pendingId, format, account, statement } = preview;
+  if (!isStatementFormat(format)) return null;
+  const named = (matched: AccountView[]) =>
+    matched.length === 1
+      ? { id: matched[0]!.id, name: matched[0]!.name }
+      : null;
+  const others = (await activeAccounts(userId)).filter(
+    (a) => a.id !== account.id,
+  );
+  if (statement !== null) {
+    if (account.iban) return null;
+    return named(
+      matchStatementAccounts(
+        [statement],
+        others.filter((a) => a.currency === statement.currency),
+      ),
+    );
   }
+  if (preview.errors.length === 0) return null;
   const meta = await getPendingMeta(userId, pendingId);
   let statements: NormalizedStatement[];
   try {
@@ -143,11 +155,5 @@ export async function findMatchingAccount(
   if (matchStatementAccounts(statements, [account]).length > 0) {
     return null;
   }
-  const others = matchStatementAccounts(
-    statements,
-    (await activeAccounts(userId)).filter((a) => a.id !== account.id),
-  );
-  return others.length === 1
-    ? { id: others[0]!.id, name: others[0]!.name }
-    : null;
+  return named(matchStatementAccounts(statements, others));
 }

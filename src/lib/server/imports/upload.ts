@@ -1,5 +1,5 @@
 import { and, eq, gte } from "drizzle-orm";
-import { getDB, pendingImports } from "$lib/server/db";
+import { inboxFiles, pendingImports, transaction } from "$lib/server/db";
 import { getAccount } from "$lib/server/ledger/accounts";
 import { LedgerError, notFound } from "$lib/server/ledger/errors";
 import {
@@ -63,7 +63,10 @@ export async function startUpload(
   return await continuation(userId, meta);
 }
 
-/** Moves a pending upload to another account of the user; continues like `startUpload`. */
+/**
+ * Moves a pending upload to another account of the user; continues like `startUpload`.
+ * A file of the watch folder that waits for review follows it.
+ */
 export async function changePendingAccount(
   userId: string,
   pendingId: string,
@@ -71,17 +74,33 @@ export async function changePendingAccount(
 ): Promise<{ meta: PendingMeta; needsMapping: boolean }> {
   const meta = await getPendingMeta(userId, pendingId);
   const account = await importableAccount(userId, accountId);
-  const moved = await getDB()
-    .update(pendingImports)
-    .set({ accountId: account.id })
-    .where(
-      and(
-        eq(pendingImports.userId, userId),
-        eq(pendingImports.id, meta.id),
-        gte(pendingImports.expiresAt, new Date()),
-      ),
-    )
-    .returning({ id: pendingImports.id });
-  if (moved.length === 0) throw notFound("Upload");
+  await transaction(async (tx) => {
+    const moved = await tx
+      .update(pendingImports)
+      .set({ accountId: account.id })
+      .where(
+        and(
+          eq(pendingImports.userId, userId),
+          eq(pendingImports.id, meta.id),
+          gte(pendingImports.expiresAt, new Date()),
+        ),
+      )
+      .returning({ id: pendingImports.id });
+    if (moved.length === 0) throw notFound("Upload");
+    await tx
+      .update(inboxFiles)
+      .set({
+        accountId: account.id,
+        reason: "Moved to this account. Check it before importing.",
+      })
+      .where(
+        and(
+          eq(inboxFiles.userId, userId),
+          eq(inboxFiles.sha256, meta.sha256),
+          eq(inboxFiles.accountId, meta.accountId),
+          eq(inboxFiles.status, "review"),
+        ),
+      );
+  });
   return await continuation(userId, { ...meta, accountId: account.id });
 }

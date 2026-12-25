@@ -112,9 +112,11 @@ CSV or Excel file, or because there is only one account. When it cannot tell, it
 `accountId`.
 
 `GET /pages/import/<pendingId>` has `matchingAccount` (`{ "id", "name" }` or `null`): the other
-account a statement belongs to when its IBAN is not the chosen account's.
+account a statement belongs to when its IBAN is not the chosen account's. When the chosen account has
+no IBAN this is only a hint: `canConfirm` stays `true`, so offer both.
 `?_action=changeAccount` with `accountId` moves the upload there and redirects to the preview or the
-column mapping.
+column mapping. `?_action=confirm` takes an optional `accountId`, the account of the preview on screen:
+the import is refused when the upload has moved to another one since.
 
 ## The contract
 

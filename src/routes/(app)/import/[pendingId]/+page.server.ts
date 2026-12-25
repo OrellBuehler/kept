@@ -53,11 +53,14 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 };
 
 export const actions: Actions = {
-  confirm: async ({ locals, params }) => {
+  confirm: async ({ locals, params, request }) => {
     const user = requireUser(locals);
+    const shown = (await request.formData()).get("accountId");
     let target: string;
     try {
-      const done = await confirmImport(user.id, params.pendingId);
+      const done = await confirmImport(user.id, params.pendingId, {
+        accountId: typeof shown === "string" ? shown : undefined,
+      });
       const { paired, replaced, mirrored, needsAmount } = done.transfers;
       const linked = paired + replaced;
       const query = new URLSearchParams({ imported: done.importId });
