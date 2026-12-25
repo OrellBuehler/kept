@@ -153,10 +153,10 @@ describe("extension provisioning profile", () => {
     expect(writes).toEqual(["POST /v1/profiles"]);
   });
 
-  it("names an unknown distribution certificate", async () => {
+  it("explains an unknown distribution certificate", async () => {
     const { result, writes } = run({ serial: "FFFF" });
     await expect(result).rejects.toThrow(
-      "no distribution certificate with serial FFFF",
+      "does not have the distribution certificate the export signs with",
     );
     expect(writes).toEqual([]);
   });

@@ -99,7 +99,7 @@ async function findCertificate(asc, serial) {
   const found = data.find((c) => normalizeSerial(c.attributes.serialNumber) === normalizeSerial(serial));
   if (!found) {
     throw new Error(
-      `The App Store Connect account has no distribution certificate with serial ${normalizeSerial(serial)}. ` +
+      'The App Store Connect account does not have the distribution certificate the export signs with. ' +
         'IOS_DIST_CERT_P12_BASE64 holds a revoked certificate or one of another team: export the current Apple ' +
         'Distribution certificate as .p12 and update that secret and IOS_DIST_CERT_PASSWORD.'
     );
