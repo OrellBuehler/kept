@@ -136,6 +136,11 @@ describe("runtime caching", () => {
     expect(matchingRoutes("/accounts", "navigate")).toHaveLength(1);
   });
 
+  it("leaves calendar addresses to the browser", () => {
+    expect(matchingRoutes("/calendar/abc.ics", "navigate")).toHaveLength(0);
+    expect(matchingRoutes("/settings/calendar", "navigate")).toHaveLength(1);
+  });
+
   it("has no navigation fallback to a cached app shell", () => {
     expect("navigateFallback" in workbox).toBe(true);
     expect(workbox.navigateFallback).toBeUndefined();

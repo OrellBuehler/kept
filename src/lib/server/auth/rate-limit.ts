@@ -397,3 +397,15 @@ export const apiTokenConfirmLimiter = new LoginRateLimiter(
   Infinity,
   Infinity,
 );
+
+/** Unknown calendar link tokens per client address before that address is told to back off. */
+export const CALENDAR_FAILURES_PER_IP = 20;
+
+/** Refused calendar link tokens; a request with a valid link gives its attempt back. */
+export const calendarLinkLimiter = new LoginRateLimiter(
+  Date.now,
+  WINDOW_MS,
+  CALENDAR_FAILURES_PER_IP,
+  CALENDAR_FAILURES_PER_IP,
+  Infinity,
+);

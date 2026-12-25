@@ -241,6 +241,9 @@ export const AUTH_EVENT_TYPES = [
   "mcp_connection_revoked",
   "api_token_updated",
   "mcp_connection_updated",
+  "calendar_link_created",
+  "calendar_link_updated",
+  "calendar_link_revoked",
 ] as const;
 export type AuthEventType = (typeof AUTH_EVENT_TYPES)[number];
 
@@ -1620,6 +1623,24 @@ export const apiTokens = table(
   (t) => [
     uniqueIndex("api_tokens_token_hash_uq").on(t.tokenHash),
     index("api_tokens_user_id_idx").on(t.userId),
+  ],
+);
+
+/** A private calendar subscription address; only the hash of its token is stored. */
+export const calendarLinks = table(
+  "calendar_links",
+  {
+    id: id(),
+    userId: userId(),
+    name: text("name").notNull(),
+    tokenHash: text("token_hash").notNull(),
+    showAmounts: bool("show_amounts").notNull().default(false),
+    lastUsedAt: instant("last_used_at"),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex("calendar_links_token_hash_uq").on(t.tokenHash),
+    index("calendar_links_user_id_idx").on(t.userId),
   ],
 );
 

@@ -16,6 +16,8 @@
 - **Payments**: add a payment by hand from the payments page. Filter by this month, last month or
   this year, and by amount without a minus sign.
 - **Bills**: add a bill from a photo in the browser, too.
+- **Bills**: due dates of open bills in your calendar. Create a private link under Settings, Calendar
+  and subscribe to it on the iPhone, in Google Calendar or on the computer ([how](docs/calendar.md)).
 
 ### Changed
 
@@ -32,9 +34,6 @@
   lists what it recognised, and you can keep both when they are different payments. The payment keeps
   its category, note and bill, gets the bank's date and text, and undoing the import brings back what
   you typed.
-
-### Fixed
-
 - **Two-factor sign-in**: entering an authenticator or recovery code on the web ended in an error
   page, so did "Back to log in". Since 0.3.0 only a passkey, or the apps' own form, got past the
   second step.
