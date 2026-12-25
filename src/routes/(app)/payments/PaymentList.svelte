@@ -1,5 +1,6 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
+  import PaperclipIcon from "@lucide/svelte/icons/paperclip";
   import StickyNoteIcon from "@lucide/svelte/icons/sticky-note";
   import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert";
   import Amount from "$lib/components/Amount.svelte";
@@ -79,6 +80,12 @@
           <StickyNoteIcon
             class="text-muted-foreground size-3.5 shrink-0"
             aria-label="Has a note"
+          />
+        {/if}
+        {#if row.receipt}
+          <PaperclipIcon
+            class="text-muted-foreground size-3.5 shrink-0"
+            aria-label="Has a receipt"
           />
         {/if}
       </span>

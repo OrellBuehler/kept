@@ -21,6 +21,7 @@ import {
   getDB,
   imports,
   pillar3aContributions,
+  transactionDocuments,
   transactions,
   transfers,
   first,
@@ -137,6 +138,7 @@ const emptyImpact = (): ImportImpact => ({
   transferLinks: 0,
   mirrors: 0,
   restored: 0,
+  withReceipts: 0,
 });
 
 /**
@@ -214,6 +216,20 @@ export async function getImportImpacts(
     .where(and(eq(pillar3aContributions.userId, userId), mine))
     .groupBy(transactions.importId);
   for (const r of contributions) result.get(r.importId!)!.pillar3a = r.n;
+
+  const receipts = await db
+    .select({
+      importId: transactions.importId,
+      n: countDistinct(transactionDocuments.transactionId),
+    })
+    .from(transactionDocuments)
+    .innerJoin(
+      transactions,
+      eq(transactions.id, transactionDocuments.transactionId),
+    )
+    .where(and(eq(transactionDocuments.userId, userId), mine))
+    .groupBy(transactions.importId);
+  for (const r of receipts) result.get(r.importId!)!.withReceipts = r.n;
 
   const links = await db
     .select({ importId: transactions.importId, n: countDistinct(transfers.id) })

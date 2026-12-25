@@ -73,6 +73,12 @@ import {
   type PortfolioValueView,
 } from "$lib/server/pillar3a";
 import { getPreferences } from "$lib/server/preferences";
+import { readReceiptFiles } from "$lib/server/receipts/http";
+import {
+  addReceipt,
+  receiptsByPayment,
+  removeReceipt,
+} from "$lib/server/receipts/receipts";
 import {
   countMirrors,
   enableFill,
@@ -207,6 +213,10 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
     transactions: transactionsPage,
     focused,
     transactionLinks,
+    receipts: await receiptsByPayment(
+      user.id,
+      shownTransactions.map((t) => t.id),
+    ),
     snapshots: await listSnapshots(user.id, account.id),
     transfers: {
       /** Mirrored transactions on this account (for the confirm dialog when filling is turned off). */
@@ -383,6 +393,73 @@ export const actions: Actions = {
       };
     } catch (err) {
       return ledgerFailure("updateTransaction", err, values);
+    }
+  },
+
+  addReceipt: async ({ locals, params, request }) => {
+    const user = requireUser(locals);
+    const account = await orNotFoundAsync(() => getAccount(user.id, params.id));
+    const form = await request.formData();
+    const values = safeValues(form, ["transactionId"]);
+    const parsed = parseForm(idFormSchema("transactionId"), form);
+    if (!parsed.ok) {
+      return fail(400, {
+        action: "addReceipt",
+        errors: parsed.errors,
+        values,
+      });
+    }
+    const existing = await ownedTransaction(
+      user.id,
+      account.id,
+      parsed.data.transactionId,
+    );
+    try {
+      const receiptIds: string[] = [];
+      for (const file of await readReceiptFiles(user.id, existing.id, form)) {
+        receiptIds.push((await addReceipt(user.id, existing.id, file)).id);
+      }
+      return {
+        success: true as const,
+        action: "addReceipt" as const,
+        id: existing.id,
+        receiptIds,
+      };
+    } catch (err) {
+      return ledgerFailure("addReceipt", err, values);
+    }
+  },
+
+  removeReceipt: async ({ locals, params, request }) => {
+    const user = requireUser(locals);
+    const account = await orNotFoundAsync(() => getAccount(user.id, params.id));
+    const form = await request.formData();
+    const values = safeValues(form, ["transactionId", "receiptId"]);
+    const parsed = parseForm(
+      idFormSchema("transactionId").and(idFormSchema("receiptId")),
+      form,
+    );
+    if (!parsed.ok) {
+      return fail(400, {
+        action: "removeReceipt",
+        errors: parsed.errors,
+        values,
+      });
+    }
+    const existing = await ownedTransaction(
+      user.id,
+      account.id,
+      parsed.data.transactionId,
+    );
+    try {
+      await removeReceipt(user.id, existing.id, parsed.data.receiptId);
+      return {
+        success: true as const,
+        action: "removeReceipt" as const,
+        id: existing.id,
+      };
+    } catch (err) {
+      return ledgerFailure("removeReceipt", err, values);
     }
   },
 

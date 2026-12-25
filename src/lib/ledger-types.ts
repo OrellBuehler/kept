@@ -77,6 +77,7 @@ export interface ImportImpact {
   mirrors: number;
   /** Payments added by hand that the import confirmed: they stay, as they were added. */
   restored: number;
+  withReceipts: number;
 }
 
 /** What a payment added by hand held before a statement row took its place (see `takeOverManual`). */

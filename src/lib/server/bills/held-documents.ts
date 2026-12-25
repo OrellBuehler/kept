@@ -1,7 +1,12 @@
-import { and, asc, eq, exists, lte, notExists, sql } from "drizzle-orm";
-import { bills, documents, getDB } from "$lib/server/db";
+import { and, asc, eq, isNull, lt, lte } from "drizzle-orm";
+import { documents, getDB } from "$lib/server/db";
 import { currentActor } from "$lib/server/audit/context";
 import { startTicker } from "$lib/server/scheduling";
+import {
+  DOCUMENT_SWEEP_AGE_MS,
+  documentReferenced,
+  documentUnreferenced,
+} from "./document-refs";
 import { deleteDocumentWhere } from "./documents";
 
 /**
@@ -21,21 +26,12 @@ export function holdsDocumentOnDelete(): boolean {
   return kind === "mcp" || kind === "api";
 }
 
-const referencing = () =>
-  getDB()
-    .select({ one: sql`1` })
-    .from(bills)
-    .where(eq(bills.documentId, documents.id));
-
-/** A document no bill references. */
-const unreferenced = () => notExists(referencing());
-
 const BATCH = 200;
 
 /**
- * Removes the held documents whose time is up and that no bill references.
- * A document a bill references again (reverted delete, or the same file
- * uploaded since) is never deleted: the reference check is part of the delete
+ * Removes the held documents whose time is up and that nothing references.
+ * A document referenced again (reverted delete, or the same file uploaded
+ * since) is never deleted: the reference check is part of the delete
  * statement, and its hold is lifted. Returns how many were removed.
  */
 export async function sweepHeldDocuments(
@@ -45,11 +41,11 @@ export async function sweepHeldDocuments(
   await getDB()
     .update(documents)
     .set({ heldUntil: null })
-    .where(and(due, exists(referencing())));
+    .where(and(due, documentReferenced()));
   const stale = await getDB()
     .select({ id: documents.id, userId: documents.userId })
     .from(documents)
-    .where(and(due, eq(documents.source, "upload"), unreferenced()))
+    .where(and(due, eq(documents.source, "upload"), documentUnreferenced()))
     .orderBy(asc(documents.heldUntil), asc(documents.id))
     .limit(BATCH);
   let removed = 0;
@@ -58,11 +54,39 @@ export async function sweepHeldDocuments(
       await deleteDocumentWhere(
         d.userId,
         d.id,
-        and(due, eq(documents.source, "upload"), unreferenced()),
+        and(due, eq(documents.source, "upload"), documentUnreferenced()),
       )
     ) {
       removed++;
     }
+  }
+  return removed;
+}
+
+/**
+ * Removes uploaded documents older than a day that nothing references: what a
+ * deleted payment, account or import left behind. Held documents wait for
+ * `sweepHeldDocuments`.
+ */
+export async function sweepAbandonedDocuments(
+  now: number = Date.now(),
+): Promise<number> {
+  const abandoned = () =>
+    and(
+      eq(documents.source, "upload"),
+      lt(documents.createdAt, new Date(now - DOCUMENT_SWEEP_AGE_MS)),
+      isNull(documents.heldUntil),
+      documentUnreferenced(),
+    );
+  const stale = await getDB()
+    .select({ id: documents.id, userId: documents.userId })
+    .from(documents)
+    .where(abandoned())
+    .orderBy(asc(documents.createdAt), asc(documents.id))
+    .limit(BATCH);
+  let removed = 0;
+  for (const d of stale) {
+    if (await deleteDocumentWhere(d.userId, d.id, abandoned())) removed++;
   }
   return removed;
 }
@@ -83,6 +107,7 @@ export function registerHeldDocumentSweep(
     firstRunDelayMs: options.firstRunDelayMs ?? FIRST_RUN_DELAY_MS,
     run: async () => {
       await sweepHeldDocuments();
+      await sweepAbandonedDocuments();
     },
   });
   stop = () => {

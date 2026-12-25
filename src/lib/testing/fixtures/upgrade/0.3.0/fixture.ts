@@ -141,6 +141,7 @@ export const newTables = [
   "securities",
   "security_prices",
   "trades",
+  "transaction_documents",
   "transfers",
 ];
 

@@ -15,6 +15,7 @@
   import TaxYearTag from "./TaxYearTag.svelte";
   import DeductionYearTag from "./DeductionYearTag.svelte";
   import TransferSection from "./TransferSection.svelte";
+  import ReceiptsSection from "./ReceiptsSection.svelte";
   import { paymentTitle } from "../../payments/payment-rows";
   import type { PageData } from "./$types";
   import { usePreferences } from "$lib/preferences.svelte";
@@ -27,6 +28,7 @@
     open = $bindable(false),
     transaction,
     links = [],
+    receipts = [],
     categories,
     accountId,
     currency,
@@ -36,6 +38,7 @@
     open?: boolean;
     transaction: Tx | null;
     links?: { id: string; label: string; url: string; source: string }[];
+    receipts?: PageData["receipts"][string];
     categories: PageData["categories"];
     accountId: string;
     currency: string;
@@ -112,6 +115,16 @@
             />
           {/key}
         </div>
+
+        {#if !mirror}
+          {#key transaction.id}
+            <ReceiptsSection
+              {accountId}
+              transactionId={transaction.id}
+              {receipts}
+            />
+          {/key}
+        {/if}
 
         {#if locked}
           <dl

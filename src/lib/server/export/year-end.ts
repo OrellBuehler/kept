@@ -24,8 +24,13 @@ import {
   deductionSummary,
   type DeductionSummary,
 } from "$lib/server/tax/deductions";
+import { paymentLines } from "$lib/server/tax/tax";
 import { csvAmount, toCsv } from "./csv";
-import { yearDocuments, type YearDocument } from "./year-end-documents";
+import {
+  yearDocuments,
+  yearReceipts,
+  type YearDocument,
+} from "./year-end-documents";
 import { zipStream, type ZipEntry } from "./zip";
 
 /** Documents beyond this stay out: the archive format ends at 4 GB. */
@@ -295,19 +300,26 @@ export async function yearEndFolder(
     notes.push(`${year} is not over: balances are as of ${balanceDate}.`);
   }
 
-  const found = await yearDocuments(
-    userId,
-    year,
-    new Set(
-      summary.totals.flatMap((t) =>
-        t.lines.flatMap((line) => line.transactionId ?? []),
-      ),
+  const deductible = new Set(
+    summary.totals.flatMap((t) =>
+      t.lines.flatMap((line) => line.transactionId ?? []),
     ),
+  );
+  const found = await yearDocuments(userId, year, deductible);
+  const receipts = await yearReceipts(
+    userId,
+    [
+      ...new Set([
+        ...deductible,
+        ...(await paymentLines(userId, year)).map((line) => line.id),
+      ]),
+    ],
+    new Set(found.documents.map((d) => d.documentId)),
   );
   const included: YearDocument[] = [];
   const tooMuch: string[] = [];
   let size = 0;
-  for (const document of found.documents) {
+  for (const document of [...found.documents, ...receipts]) {
     if (size + document.size > maxBytes) {
       tooMuch.push(document.path);
       continue;
@@ -333,13 +345,20 @@ export async function yearEndFolder(
       }
       yield { name: document.path, bytes, stored: true };
     }
-    const read = included.length - unreadable.length;
+    const read = (folder: string) =>
+      included.filter(
+        (d) => d.path.startsWith(folder) && !unreadable.includes(d.path),
+      ).length;
+    const receiptCount = read("receipts/");
     const readme = [
       `Year-end folder ${year}`,
       `Made by Kept on ${today}.`,
       ...section("In this folder", [
         ...contents,
-        `documents: ${read} from bills for tax payments or deductions`,
+        `documents: ${read("documents/")} from bills for tax payments or deductions`,
+        ...(receiptCount > 0
+          ? [`receipts: ${receiptCount} attached to those payments`]
+          : []),
       ]),
       ...section("Notes", notes),
       ...section("Missing: these documents could not be read", unreadable),

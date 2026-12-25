@@ -18,6 +18,8 @@
 - **Bills**: add a bill from a photo in the browser, too.
 - **Bills**: due dates of open bills in your calendar. Create a private link under Settings, Calendar
   and subscribe to it on the iPhone, in Google Calendar or on the computer ([how](docs/calendar.md)).
+- **Payments**: attach receipts and warranties to a payment, as photos or PDFs. The year-end folder
+  contains the ones of tax payments and deductions.
 
 ### Changed
 

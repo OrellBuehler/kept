@@ -18,6 +18,7 @@ import {
   hasPdfMagic,
   storeDocument,
 } from "$lib/server/bills/documents";
+import { documentUnreferenced } from "$lib/server/bills/document-refs";
 import {
   PdfExtractError,
   extractBillFromPdf,
@@ -553,14 +554,7 @@ async function releaseDocument(
     documentId,
     and(
       eq(documents.source, "integration"),
-      notExists(
-        db
-          .select({ one: sql`1` })
-          .from(bills)
-          .where(
-            and(eq(bills.userId, userId), eq(bills.documentId, documents.id)),
-          ),
-      ),
+      documentUnreferenced(),
       notExists(
         db
           .select({ one: sql`1` })
