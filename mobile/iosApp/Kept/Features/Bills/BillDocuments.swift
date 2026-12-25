@@ -8,6 +8,8 @@ import VisionKit
 struct BillPickedDocument: Sendable {
     let name: String
     let data: Data
+    /// What was recognised in a photo or scan.
+    var text: String? = nil
 }
 
 struct BillDocumentError: Error, LocalizedError, Sendable {
@@ -35,16 +37,16 @@ enum BillDocumentFile {
 
     /// A PDF goes as it is; a photo is wrapped into a PDF. Anything else, or anything over the limit, is refused.
     @MainActor
-    static func prepare(data: Data, name: String) throws -> BillPickedDocument {
+    static func prepare(data: Data, name: String) async throws -> BillPickedDocument {
         if data.count > maxBytes { throw tooLarge() }
         if data.isEmpty { throw BillDocumentError(message: "The file is empty.") }
         if isPDF(data) { return BillPickedDocument(name: name, data: data) }
         guard let image = UIImage(data: data) else {
             throw BillDocumentError(message: "Choose a PDF file or an image.")
         }
-        let pdf = BillDocumentPDF.make(from: [image])
-        if pdf.count > maxBytes { throw tooLarge() }
-        return BillPickedDocument(name: pdfName(name), data: pdf)
+        let pdf = await BillDocumentPDF.make(from: [image])
+        if pdf.data.count > maxBytes { throw tooLarge() }
+        return BillPickedDocument(name: pdfName(name), data: pdf.data, text: pdf.text)
     }
 }
 
@@ -64,7 +66,11 @@ enum BillDocumentPDF {
     private static func compressed(_ image: UIImage, size: CGSize) -> UIImage {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
-        let rendered = UIGraphicsImageRenderer(size: size, format: format).image { _ in
+        // Opaque on white: the image has to cover the text drawn under it.
+        format.opaque = true
+        let rendered = UIGraphicsImageRenderer(size: size, format: format).image { context in
+            UIColor.white.setFill()
+            context.fill(CGRect(origin: .zero, size: size))
             image.draw(in: CGRect(origin: .zero, size: size))
         }
         guard let jpeg = rendered.jpegData(compressionQuality: 0.7), let decoded = UIImage(data: jpeg) else {
@@ -73,23 +79,29 @@ enum BillDocumentPDF {
         return decoded
     }
 
-    /// One page per image, each as large as its image (scaled down), as a PDF.
+    /// One page per image, each as large as its image (scaled down), as a PDF with the recognised text under
+    /// the image. `text` is nil when nothing was recognised.
     @MainActor
-    static func make(from images: [UIImage]) -> Data {
-        let renderer = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 595, height: 842))
-        var pages: [UIImage] = []
+    static func make(from images: [UIImage]) async -> (data: Data, text: String?) {
+        var pages: [(image: UIImage, rows: [[BillTextLine]])] = []
         for image in images {
             let size = pageSize(width: image.size.width, height: image.size.height)
-            pages.append(compressed(image, size: size))
+            let page = compressed(image, size: size)
+            let lines = await BillTextLayer.lines(in: page)
+            pages.append((image: page, rows: BillTextLayer.rows(lines)))
         }
+        let renderer = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 595, height: 842))
         let finished = pages
-        return renderer.pdfData { context in
+        let data = renderer.pdfData { context in
             for page in finished {
-                let bounds = CGRect(origin: .zero, size: page.size)
+                let bounds = CGRect(origin: .zero, size: page.image.size)
                 context.beginPage(withBounds: bounds, pageInfo: [:])
-                page.draw(in: bounds)
+                BillTextLayer.draw(page.rows, page: bounds.size, in: context.cgContext)
+                page.image.draw(in: bounds)
             }
         }
+        let text = finished.map { BillTextLayer.text($0.rows) }.filter { !$0.isEmpty }.joined(separator: "\n")
+        return (data: data, text: text.isEmpty ? nil : text)
     }
 }
 
@@ -103,9 +115,14 @@ struct BillDocumentSources: ViewModifier {
     let onFailed: (String) -> Void
 
     @State private var photoItem: PhotosPickerItem?
+    @State private var reading = false
 
     func body(content: Content) -> some View {
         content
+            .disabled(reading)
+            .overlay {
+                if reading { BillReadingOverlay() }
+            }
             .fileImporter(isPresented: $showFiles, allowedContentTypes: [.pdf, .image]) { result in
                 handleFile(result)
             }
@@ -117,13 +134,9 @@ struct BillDocumentSources: ViewModifier {
             }
             .fullScreenCover(isPresented: $showScanner) {
                 BillScannerView(
-                    onFinish: { data in
+                    onFinish: { pages in
                         showScanner = false
-                        if data.count > BillDocumentFile.maxBytes {
-                            onFailed("The scan is larger than 20 MB.")
-                        } else {
-                            onPicked(BillPickedDocument(name: "scan.pdf", data: data))
-                        }
+                        Task { await useScan(pages) }
                     },
                     onCancel: { showScanner = false }
                 )
@@ -141,12 +154,35 @@ struct BillDocumentSources: ViewModifier {
             defer { if started { url.stopAccessingSecurityScopedResource() } }
             do {
                 let data = try Data(contentsOf: url)
-                onPicked(try BillDocumentFile.prepare(data: data, name: url.lastPathComponent))
-            } catch let error as BillDocumentError {
-                onFailed(error.message)
+                Task { await use(data, name: url.lastPathComponent) }
             } catch {
                 onFailed("The file could not be read.")
             }
+        }
+    }
+
+    @MainActor
+    private func use(_ data: Data, name: String) async {
+        reading = true
+        defer { reading = false }
+        do {
+            onPicked(try await BillDocumentFile.prepare(data: data, name: name))
+        } catch let error as BillDocumentError {
+            onFailed(error.message)
+        } catch {
+            onFailed("The file could not be read.")
+        }
+    }
+
+    @MainActor
+    private func useScan(_ pages: [UIImage]) async {
+        reading = true
+        defer { reading = false }
+        let pdf = await BillDocumentPDF.make(from: pages)
+        if pdf.data.count > BillDocumentFile.maxBytes {
+            onFailed("The scan is larger than 20 MB.")
+        } else {
+            onPicked(BillPickedDocument(name: "scan.pdf", data: pdf.data, text: pdf.text))
         }
     }
 
@@ -163,13 +199,15 @@ struct BillDocumentSources: ViewModifier {
             onFailed("The photo could not be loaded.")
             return
         }
-        do {
-            onPicked(try BillDocumentFile.prepare(data: data, name: "photo.jpg"))
-        } catch let error as BillDocumentError {
-            onFailed(error.message)
-        } catch {
-            onFailed("The photo could not be used.")
-        }
+        await use(data, name: "photo.jpg")
+    }
+}
+
+private struct BillReadingOverlay: View {
+    var body: some View {
+        ProgressView("Reading the text\u{2026}")
+            .padding()
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
     }
 }
 
@@ -224,9 +262,9 @@ struct BillDocumentButtons: View {
     }
 }
 
-/// The system document scanner. It hands back the scanned pages as one PDF.
+/// The system document scanner. It hands back the scanned pages.
 struct BillScannerView: UIViewControllerRepresentable {
-    let onFinish: (Data) -> Void
+    let onFinish: ([UIImage]) -> Void
     let onCancel: () -> Void
 
     func makeCoordinator() -> Coordinator {
@@ -244,10 +282,10 @@ struct BillScannerView: UIViewControllerRepresentable {
     /// The delegate is called on the main thread; the conformance says so to the compiler.
     @MainActor
     final class Coordinator: NSObject, @preconcurrency VNDocumentCameraViewControllerDelegate {
-        let onFinish: (Data) -> Void
+        let onFinish: ([UIImage]) -> Void
         let onCancel: () -> Void
 
-        init(onFinish: @escaping (Data) -> Void, onCancel: @escaping () -> Void) {
+        init(onFinish: @escaping ([UIImage]) -> Void, onCancel: @escaping () -> Void) {
             self.onFinish = onFinish
             self.onCancel = onCancel
         }
@@ -260,7 +298,7 @@ struct BillScannerView: UIViewControllerRepresentable {
             for index in 0 ..< scan.pageCount {
                 pages.append(scan.imageOfPage(at: index))
             }
-            onFinish(BillDocumentPDF.make(from: pages))
+            onFinish(pages)
         }
 
         func documentCameraViewControllerDidCancel(_ controller: VNDocumentCameraViewController) {
