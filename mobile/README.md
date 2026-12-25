@@ -30,6 +30,15 @@ asks your server in the background (roughly every six hours, when the system all
 notifies locally, and it schedules the due-date reminders ahead so they arrive even while the
 server cannot be reached.
 
+**Without a connection.** The apps keep a copy of the pages you opened last and show it, with the
+time it was loaded, when the server is slow or cannot be reached. The copies are encrypted with a
+key in the Android Keystore / iOS Keychain, left out of backups and deleted when you sign out.
+Saving something needs the server.
+
+**Widgets** (iPhone). Next bills, budget left and available money, on the Home and Lock Screen.
+They show what the app loaded last and are updated in the background like the reminders. Amounts
+are hidden while the phone is locked; names and due dates of bills stay visible.
+
 **Sign-in.** Password, plus an authenticator or recovery code when the account has two-step
 verification. Or **Sign in with the browser**: the app opens your server's own login page, where
 passkeys and password managers work as on the web, and takes over the session when you confirm
@@ -114,10 +123,11 @@ ios) only retries a platform of a release that already exists.
 - **Android job**: builds a signed AAB and APK, uploads both as workflow artifacts, attaches them
   to the GitHub release as `kept-<version>.apk` and `.aab`, and uploads the AAB to the Google
   Play internal testing track when `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` is set.
-- **iOS job**: checks the stored provisioning profile, builds the shared release framework,
+- **iOS job**: fetches the widget extension's provisioning profile, checks it and the stored
+  app profile, builds the shared release framework,
   archives with App Store Connect API key cloud signing, removes the development certificates
   that cloud signing created, exports with manual signing (Apple Distribution certificate and the
-  stored profile), verifies the signature and uploads to TestFlight. The IPA is kept as workflow
+  two profiles), verifies the signature and uploads to TestFlight. The IPA is kept as workflow
   artifact.
 
 A platform whose secrets are missing is skipped when a release is published (the run says which
@@ -148,6 +158,14 @@ One-time iOS setup: register the App ID `ch.orellbuehler.kept` (no capabilities 
 the app in App Store Connect, and create the App Store provisioning profile with the exact name
 `Kept App Store` (the name `iosApp/ExportOptions.plist` refers to). If the app gains capabilities
 later, regenerate the profile and update the secret.
+
+The widget extension (`ch.orellbuehler.kept.widgets`) needs no setup and no secret. Through the
+App Store Connect API the workflow registers its App ID, enables Data Protection (complete
+protection) on it and creates its App Store profile `Kept Widgets App Store`; it replaces the
+profile when it no longer fits. If the API refuses, check that the API key has the role Admin or
+App Manager and that no agreement is waiting in the developer account. You can also do the three
+steps in the Apple Developer portal yourself, with that exact profile name, then run the workflow
+again.
 
 The app allows plain http (`NSAllowsArbitraryLoads`, `usesCleartextTraffic`) because a
 self-hosted server is often reached inside the home network; App Review asks for that reason.
