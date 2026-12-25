@@ -20,6 +20,7 @@ import { seedAccount } from "$lib/testing/ledger";
 import { PreviewStaleError, confirmImport } from "./confirm";
 import { undoImport } from "./history";
 import { getPendingMeta } from "./pending";
+import { changePendingAccount } from "./upload";
 import { buildPreview } from "./preview";
 
 // Runs once between building a preview and writing it, where a concurrent change can land.
@@ -129,6 +130,19 @@ describe("confirmImport re-checks the preview under the ledger lock", () => {
     );
     expect(await rowsOf(b.id)).toEqual([]);
     expect((await getPendingMeta(user.id, pendingId)).id).toBe(pendingId);
+  });
+
+  it("refuses when the upload moved to another account after the preview", async () => {
+    const { user, a, b } = await setup();
+    const pendingId = await uploadBytes(user.id, b.id, statementB());
+    afterPreview = async () => {
+      await changePendingAccount(user.id, pendingId, a.id);
+    };
+    await expect(confirmImport(user.id, pendingId)).rejects.toThrow(
+      PreviewStaleError,
+    );
+    expect(await getDB().select().from(transactions)).toEqual([]);
+    expect((await getPendingMeta(user.id, pendingId)).accountId).toBe(a.id);
   });
 
   it("refuses to import into an account where trades move cash", async () => {

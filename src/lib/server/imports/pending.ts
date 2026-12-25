@@ -331,23 +331,18 @@ export async function deletePendingRow(
   return deleted.length > 0;
 }
 
-/** Runs inside the transaction of confirmImport. */
+/** Runs inside the transaction of confirmImport. Returns the upload's account, or null when it is gone. */
 export async function deletePendingRowInTx(
   tx: Pick<DB, "delete">,
   userId: string,
   pendingId: string,
-): Promise<boolean> {
+): Promise<string | null> {
   const id = checkId(pendingId);
-  return (
-    (
-      await tx
-        .delete(pendingImports)
-        .where(
-          and(eq(pendingImports.userId, userId), eq(pendingImports.id, id)),
-        )
-        .returning({ id: pendingImports.id })
-    ).length > 0
-  );
+  const [deleted] = await tx
+    .delete(pendingImports)
+    .where(and(eq(pendingImports.userId, userId), eq(pendingImports.id, id)))
+    .returning({ accountId: pendingImports.accountId });
+  return deleted?.accountId ?? null;
 }
 
 export async function deletePendingBlob(
