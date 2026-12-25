@@ -8,6 +8,24 @@
   encrypted on the phone and say from when they are.
 - **iPhone**: widgets for the next bills, what is left of the budget and the money available now, on
   the Home and Lock Screen. Amounts are hidden while the phone is locked.
+- **Web on the phone**: a bar at the bottom with Dashboard, Payments, Bills, Accounts and More.
+- **Search**: payments, bills and accounts in one place, by name, reference, IBAN or amount. Press
+  Ctrl+K, or ⌘K on a Mac.
+- **Payments**: add a payment by hand from the payments page. Filter by this month, last month or
+  this year, and by amount without a minus sign.
+- **Bills**: add a bill from a photo in the browser, too.
+
+### Changed
+
+- **Payments**: money moved between your own accounts no longer counts in the totals. It is shown
+  below them.
+- **Import**: choose the file first. Kept finds the account from the IBAN or the saved columns, and
+  offers the right account when you picked another one.
+- **Bills**: "Find the payment" lists the likely payments first and marks the same amount or creditor.
+
+### Fixed
+
+- Green amounts, account logos and the menu's group titles are easier to read.
 
 ## 0.9.0
 
