@@ -79,7 +79,10 @@ final class AppModel {
         self.status = status
         if isSignedIn {
             if !wasSignedIn {
-                Task { await refreshSession() }
+                Task {
+                    await startFromCopy()
+                    await refreshSession()
+                }
                 showSharedBill()
             }
         } else {
@@ -87,12 +90,17 @@ final class AppModel {
             router.paths = [:]
             router.tab = .overview
         }
+        Task { await WidgetFeed.shared.forgetOthers() }
     }
 
     // MARK: Sharing into the app
 
-    /// "Share" or "Open with" handed the app a file. Several arrive one after the other.
+    /// "Share" or "Open with" handed the app a file, or a widget was tapped. Several files arrive one after the other.
     func open(_ url: URL) {
+        if let link = WidgetLink(url: url) {
+            open(link)
+            return
+        }
         guard url.isFileURL else { return }
         opened.append(url)
         guard opened.count == 1 else { return }
@@ -101,6 +109,14 @@ final class AppModel {
             let urls = opened
             opened = []
             await take(urls)
+        }
+    }
+
+    private func open(_ link: WidgetLink) {
+        if case let .bill(id) = link {
+            router.openBill(id)
+        } else {
+            router.follow(webPath: link.webPath)
         }
     }
 
@@ -144,6 +160,12 @@ final class AppModel {
     var isSignedIn: Bool {
         if case .signedIn = status { return true }
         return false
+    }
+
+    /// The user's formats and what they hide, before the server answered or without it.
+    private func startFromCopy() async {
+        let copy = await client.sessionCopy()
+        if session == nil, isSignedIn { session = copy }
     }
 
     /// Fetches user, preferences and the overdue count again; a failure keeps what is there.

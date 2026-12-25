@@ -79,7 +79,12 @@ private const val PATH = "pension"
 class PensionViewModel(
     sdk: KeptSdk,
     private val request: PensionRequest = PensionRequest(),
-) : PageViewModel<PensionPage>(sdk, { sdk -> request.load { sdk.load<PensionPage>(PATH, it) } }) {
+) : PageViewModel<PensionPage>(
+        sdk,
+        { source -> request.load { source.load<PensionPage>(PATH, it) } },
+        // A copy neither waits for the typing to pause nor counts as loaded.
+        fetchCopy = { it.load(PATH, request.query) },
+    ) {
     var picked by mutableStateOf(PensionPicked())
         private set
 

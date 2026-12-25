@@ -10,7 +10,12 @@ final class SDKClient: @unchecked Sendable {
 
     private init() {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev"
-        sdk = KeptSdk(secure: KeychainStore(), prefs: DefaultsStore(), userAgent: "Kept-iOS/\(version)")
+        sdk = KeptSdk(
+            secure: KeychainStore(),
+            prefs: DefaultsStore(),
+            files: EncryptedFiles(),
+            userAgent: "Kept-iOS/\(version)"
+        )
     }
 
     // MARK: Session
@@ -19,6 +24,11 @@ final class SDKClient: @unchecked Sendable {
     var insecure: Bool { sdk.insecure }
     /// "Blur amounts" as the server last said it, for what shows before the session answered.
     var hideAmounts: Bool { sdk.hideAmounts }
+    /// False since a request found no server, until one gets an answer: a copy can then be shown right away.
+    var reachable: Bool { sdk.reachable }
+
+    /// The id of the user who is signed in right now.
+    var userId: String? { sdk.userId }
 
     /// Takes the amounts out of a sentence the server wrote.
     func maskAmounts(_ text: String) -> String {
@@ -111,8 +121,17 @@ final class SDKClient: @unchecked Sendable {
     }
 
     func session() async throws -> SessionDetails {
+        let owner = userId
         let json = try await call { try await self.sdk.sessionJson() }
-        return try Self.decode(SessionDetails.self, from: Data(json.utf8))
+        let session = try Self.decode(SessionDetails.self, from: Data(json.utf8))
+        await WidgetFeed.shared.take(session.preferences, of: owner)
+        return session
+    }
+
+    /// What `session()` last answered, for a start before the server did or without it. `today` is empty.
+    func sessionCopy() async -> SessionDetails? {
+        guard let json = try? await sdk.sessionCopyJson() else { return nil }
+        return try? Self.decode(SessionDetails.self, from: Data(json.utf8))
     }
 
     // MARK: Pages
@@ -124,12 +143,29 @@ final class SDKClient: @unchecked Sendable {
         query: [String: String] = [:],
         as type: T.Type = T.self
     ) async throws -> T {
+        let owner = userId
         let json: String = try await call {
             let response = try await self.sdk.page(path: path, query: query)
             if let json = response.json { return json }
             throw KeptError(kind: .redirect, message: "The page moved.", redirect: response.redirect ?? "/")
         }
-        return try Self.decode(T.self, from: Data(json.utf8))
+        let data = Data(json.utf8)
+        if WidgetFeed.reads(path) { await WidgetFeed.shared.take(path, json: data, of: owner) }
+        return try Self.decode(T.self, from: data)
+    }
+
+    /// What this device kept of a page that was asked for the same way before; nil when there is nothing, or
+    /// nothing this version of the app can read.
+    func pageCopy<T: Decodable & Sendable>(
+        _ path: String,
+        query: [String: String] = [:],
+        as type: T.Type = T.self
+    ) async -> SavedPage<T>? {
+        guard let copy = try? await sdk.copies.page(path: path, query: query),
+              let value = try? Self.decode(T.self, from: Data(copy.json.utf8))
+        else { return nil }
+        let loadedAt = Date(timeIntervalSince1970: TimeInterval(copy.loadedAtEpochMillis) / 1000)
+        return SavedPage(value: value, loadedAt: loadedAt)
     }
 
     /// Runs a page's form action. A refused form is a normal result with `ok == false`;
@@ -140,7 +176,7 @@ final class SDKClient: @unchecked Sendable {
         form: FormFields = FormFields(),
         query: [String: String] = [:]
     ) async throws -> ActionResult {
-        try await call {
+        let result: ActionResult = try await call {
             let body = FormBody()
             for field in form.fields {
                 _ = body.add(name: field.name, value: field.value)
@@ -162,11 +198,14 @@ final class SDKClient: @unchecked Sendable {
                 redirect: response.redirect
             )
         }
+        if result.ok { await WidgetFeed.shared.saved() }
+        return result
     }
 
     /// Hides amounts on screen or shows them again: the preference the web's header button sets.
     func setBlurAmounts(_ blur: Bool) async throws {
         try await call { try await self.sdk.setBlurAmounts(blur: blur) }
+        await WidgetFeed.shared.hideAmountsChanged()
     }
 
     /// A file the web serves: "bills/<id>/document", "reports/<kind>", "institutions/<id>/logo".

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -122,15 +123,18 @@ fun <T> PageScaffold(
                     onAction = onRefresh,
                 )
             is Load.Ready ->
-                PullToRefreshBox(
-                    isRefreshing = state.refreshing,
-                    onRefresh = onRefresh,
-                    modifier = Modifier.fillMaxSize().padding(top = inner.calculateTopPadding()),
-                ) {
-                    content(
-                        state.value,
-                        PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = inner.calculateBottomPadding() + 96.dp),
-                    )
+                Column(Modifier.fillMaxSize().padding(top = inner.calculateTopPadding())) {
+                    state.asOf?.let { AsOfBanner(it, state.refreshing) }
+                    PullToRefreshBox(
+                        isRefreshing = state.refreshing,
+                        onRefresh = onRefresh,
+                        modifier = Modifier.fillMaxWidth().weight(1f),
+                    ) {
+                        content(
+                            state.value,
+                            PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = inner.calculateBottomPadding() + 96.dp),
+                        )
+                    }
                 }
         }
     }

@@ -2,7 +2,7 @@ package ch.orellbuehler.kept.model
 
 import ch.orellbuehler.kept.KeptErrorKind
 import ch.orellbuehler.kept.KeptException
-import ch.orellbuehler.kept.KeptSdk
+import ch.orellbuehler.kept.PageResponse
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
@@ -20,8 +20,16 @@ class PageRedirect(
     val location: String,
 ) : Exception("The page moved to $location")
 
+/** Where [load] reads a page from: the server, or the copies this device keeps. */
+fun interface PageSource {
+    suspend fun page(
+        path: String,
+        query: Map<String, String>,
+    ): PageResponse
+}
+
 /** Loads a page of `/api/app/v1/pages/` and decodes its data. */
-suspend inline fun <reified T> KeptSdk.load(
+suspend inline fun <reified T> PageSource.load(
     path: String,
     query: Map<String, String> = emptyMap(),
 ): T {

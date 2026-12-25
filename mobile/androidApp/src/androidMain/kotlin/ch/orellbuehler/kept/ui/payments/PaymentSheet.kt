@@ -33,6 +33,7 @@ import ch.orellbuehler.kept.ui.accounts.TxQuery
 import ch.orellbuehler.kept.ui.common.Load
 import ch.orellbuehler.kept.ui.common.UiEvent
 import ch.orellbuehler.kept.ui.common.keptViewModel
+import ch.orellbuehler.kept.ui.components.AsOfBanner
 import ch.orellbuehler.kept.ui.nav.Navigator
 import ch.orellbuehler.kept.ui.nav.Routes
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -97,6 +98,7 @@ internal fun PaymentSheet(
 
     ModalBottomSheet(onDismissRequest = ::close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         val failed = state as? Load.Failed
+        (state as? Load.Ready)?.let { ready -> ready.asOf?.let { AsOfBanner(it, ready.refreshing) } }
         when {
             page != null && tx != null ->
                 TransactionContent(
