@@ -341,6 +341,7 @@ describe("listImports / undoImport", () => {
     expect(await undoImport(user.id, b.importId)).toEqual({
       accountId: account.id,
       removedTransactions: 2,
+      restoredManual: 0,
     });
     expect(await txCount(account.id)).toBe(5);
     const remaining = await getDB()

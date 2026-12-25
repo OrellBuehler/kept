@@ -85,6 +85,7 @@ describe("getImportImpact", () => {
       pillar3a: 0,
       transferLinks: 0,
       mirrors: 0,
+      restored: 0,
     });
     expect(hasImportImpact(impact)).toBe(false);
   });
@@ -175,6 +176,7 @@ describe("getImportImpact", () => {
       pillar3a: 1,
       transferLinks: 1,
       mirrors: 1,
+      restored: 0,
     });
     expect(hasImportImpact(impact)).toBe(true);
     expect(r1).toBeDefined();
@@ -254,11 +256,13 @@ describe("getImportImpact", () => {
       transactions: 1,
       transferLinks: 1,
       mirrors: 1,
+      restored: 0,
     });
     expect(impacts.get(second.importId)).toMatchObject({
       transactions: 1,
       transferLinks: 0,
       mirrors: 0,
+      restored: 0,
     });
   });
 

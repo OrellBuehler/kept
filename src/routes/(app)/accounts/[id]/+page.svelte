@@ -19,6 +19,7 @@
   import ConfirmActionDialog from "$lib/components/ConfirmActionDialog.svelte";
   import { FULL_SHARE_BPS, formatShare, shareOf } from "$lib/money";
   import { submitHandler } from "$lib/form-submit";
+  import { plural } from "$lib/import-ui";
   import { outcomeFromParams, transferSummary } from "$lib/transfer-ui";
   import ArchiveIcon from "@lucide/svelte/icons/archive";
   import ArchiveRestoreIcon from "@lucide/svelte/icons/archive-restore";
@@ -117,7 +118,15 @@
     // The import flow redirects here with ?imported=<id>; show it once, then
     // drop the param so a reload does not repeat the toast.
     if (page.url.searchParams.has("imported")) {
-      const summary = transferSummary(outcomeFromParams(page.url.searchParams));
+      const matched = Number(page.url.searchParams.get("matched"));
+      const summary = [
+        Number.isInteger(matched) && matched > 0
+          ? `${plural(matched, "payment")} you had added by hand updated`
+          : null,
+        transferSummary(outcomeFromParams(page.url.searchParams)),
+      ]
+        .filter((part) => part !== null)
+        .join(", ");
       toast.success(
         "Import complete",
         summary ? { description: summary } : undefined,

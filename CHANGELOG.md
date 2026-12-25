@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **Import**: a payment you had already added by hand is no longer imported a second time. The preview
+  lists what it recognised, and you can keep both when they are different payments. The payment keeps
+  its category, note and bill, gets the bank's date and text, and undoing the import brings back what
+  you typed.
+
 ## 0.9.0
 
 ### Added

@@ -16,6 +16,8 @@ import { IBAN_QR } from "$lib/testing/fixtures/camt053/examples";
 import { buildCamt } from "$lib/testing/fixtures/camt053/build";
 import { uploadBytes, uploadFixture } from "$lib/testing/imports";
 import { seedAccount } from "$lib/testing/ledger";
+import { minor } from "$lib/money";
+import { createManualTransaction } from "$lib/server/ledger";
 import { confirmImport, getPendingMeta } from "$lib/server/imports";
 import { getDB, transactions } from "$lib/server/db";
 import { actions, load } from "./+page.server";
@@ -67,10 +69,15 @@ const loadAs = async (user: User, pendingId: string, query = "") => {
 };
 const data = (r: Awaited<ReturnType<typeof loadAs>>) =>
   (r as { value: Data }).value;
-const act = (name: "confirm" | "cancel", user: User, pendingId: string) =>
+const act = (
+  name: "confirm" | "cancel",
+  user: User,
+  pendingId: string,
+  form: Record<string, string | string[]> = {},
+) =>
   outcome(() =>
     actions[name]!(
-      createTestEvent({ user, params: { pendingId }, form: {} }) as never,
+      createTestEvent({ user, params: { pendingId }, form }) as never,
     ),
   );
 
@@ -305,6 +312,76 @@ describe("/import/[pendingId] actions", () => {
       },
     });
     expect(await getDB().select().from(transactions)).toHaveLength(0);
+  });
+
+  describe("with a payment added by hand", () => {
+    const statement = () =>
+      buildCamt({
+        iban: EXAMPLE_IBAN,
+        entries: [
+          { date: "2024-02-10", amount: "19.90", sign: "DBIT", ref: "P1" },
+        ],
+      });
+
+    async function added() {
+      const { user, account } = await setup();
+      const mine = await createManualTransaction(user.id, account.id, {
+        bookingDate: "2024-02-09",
+        valueDate: null,
+        amount: minor(-1990),
+        counterpartyName: "Example Shop",
+        counterpartyIban: null,
+        description: null,
+        reference: null,
+        note: null,
+      });
+      const id = await uploadBytes(user.id, account.id, statement());
+      return { user, account, mine, id };
+    }
+
+    it("load lists the match, also among the new rows", async () => {
+      const { user, mine, id } = await added();
+      const d = data(await loadAs(user, id, "?filter=new"));
+      expect(d).toMatchObject({
+        counts: { new: 1, replacesManual: 1 },
+        rows: [{ index: 1, status: "replaces_manual", manualId: mine.id }],
+        manualMatches: [{ index: 1, manual: { id: mine.id } }],
+      });
+    });
+
+    it("confirm updates it and says so in the redirect", async () => {
+      const { user, account, id } = await added();
+      expect(await act("confirm", user, id)).toMatchObject({
+        type: "redirect",
+        location: expect.stringMatching(
+          new RegExp(
+            `^/accounts/${account.id}\\?imported=[0-9a-f-]{36}&matched=1$`,
+          ),
+        ),
+      });
+      expect(await getDB().select().from(transactions)).toHaveLength(1);
+    });
+
+    it("confirm keeps both when it is sent as a separate payment", async () => {
+      const { user, mine, id } = await added();
+      expect(
+        await act("confirm", user, id, { separate: [mine.id, "gone"] }),
+      ).toMatchObject({
+        type: "redirect",
+        location: expect.not.stringContaining("matched"),
+      });
+      expect(await getDB().select().from(transactions)).toHaveLength(2);
+    });
+
+    it("confirm refuses a malformed list", async () => {
+      const { user, id } = await added();
+      expect(await act("confirm", user, id, { separate: "" })).toMatchObject({
+        type: "fail",
+        status: 400,
+        data: { action: "confirm" },
+      });
+      expect(await getDB().select().from(transactions)).toHaveLength(1);
+    });
   });
 
   it("confirm twice never duplicates", async () => {

@@ -1,6 +1,12 @@
 import { useTestStore } from "$lib/testing/store";
 import { eq } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { minor } from "$lib/money";
+import {
+  createManualTransaction,
+  deleteTransaction,
+  updateTransaction,
+} from "$lib/server/ledger";
 import { accounts, getDB, transactions, transfers } from "$lib/server/db";
 import { createTestUser } from "$lib/testing/auth";
 import { useTestDB } from "$lib/testing/db";
@@ -113,6 +119,78 @@ describe("confirmImport re-checks the preview under the ledger lock", () => {
     expect(result.newCount).toBe(1);
     expect(result.transfers.replaced).toBe(0);
     expect((await rowsOf(b.id)).map((r) => r.source)).toEqual(["import"]);
+  });
+
+  const typed = {
+    bookingDate: "2024-03-11",
+    valueDate: null,
+    amount: minor(10000),
+    counterpartyName: "Example Party",
+    counterpartyIban: null,
+    description: null,
+    reference: null,
+    note: null,
+  };
+
+  it("updates a payment that was added by hand after the preview", async () => {
+    const { user, b } = await setup();
+    const pendingId = await uploadBytes(user.id, b.id, statementB());
+    afterPreview = async () => {
+      await createManualTransaction(user.id, b.id, typed);
+    };
+    const result = await confirmImport(user.id, pendingId);
+    expect(result).toMatchObject({ newCount: 1, replacedManual: 1 });
+    expect((await rowsOf(b.id)).map((r) => r.source)).toEqual(["import"]);
+  });
+
+  it("adds the payment when the one added by hand was deleted or changed after the preview", async () => {
+    const { user, b } = await setup();
+    const mine = await createManualTransaction(user.id, b.id, typed);
+    const first = await uploadBytes(user.id, b.id, statementB());
+    afterPreview = async () => {
+      await updateTransaction(user.id, mine.id, {
+        ...typed,
+        amount: minor(9999),
+      });
+    };
+    const kept = await confirmImport(user.id, first);
+    expect(kept).toMatchObject({ newCount: 1, replacedManual: 0 });
+    expect((await rowsOf(b.id)).map((r) => r.source).sort()).toEqual([
+      "import",
+      "manual",
+    ]);
+    await undoImport(user.id, kept.importId);
+    await updateTransaction(user.id, mine.id, typed);
+    const second = await uploadBytes(user.id, b.id, statementB());
+    afterPreview = async () => {
+      await deleteTransaction(user.id, mine.id);
+    };
+    expect(await confirmImport(user.id, second)).toMatchObject({
+      newCount: 1,
+      replacedManual: 0,
+    });
+    expect((await rowsOf(b.id)).map((r) => r.source)).toEqual(["import"]);
+  });
+
+  it("counts a row that another import added after the preview as a duplicate", async () => {
+    const { user, b } = await setup();
+    const pendingId = await uploadBytes(user.id, b.id, statementB());
+    afterPreview = async () => {
+      await confirmImport(
+        user.id,
+        await uploadBytes(user.id, b.id, statementB()),
+      );
+      await createManualTransaction(user.id, b.id, typed);
+    };
+    expect(await confirmImport(user.id, pendingId)).toMatchObject({
+      newCount: 0,
+      duplicateCount: 1,
+      replacedManual: 0,
+    });
+    expect((await rowsOf(b.id)).map((r) => r.source).sort()).toEqual([
+      "import",
+      "manual",
+    ]);
   });
 
   it("refuses when the account currency changed after the preview", async () => {

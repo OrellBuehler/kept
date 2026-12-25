@@ -3,6 +3,7 @@
   import { enhance } from "$app/forms";
   import { resolve } from "$app/paths";
   import { page } from "$app/state";
+  import { SvelteSet } from "svelte/reactivity";
   import CircleAlertIcon from "@lucide/svelte/icons/circle-alert";
   import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert";
   import * as Alert from "$lib/components/ui/alert";
@@ -21,6 +22,7 @@
   import Pager from "../../payments/Pager.svelte";
   import PaymentList from "../../payments/PaymentList.svelte";
   import { paymentTitle, type PaymentRow } from "../../payments/payment-rows";
+  import ManualMatches from "./ManualMatches.svelte";
   import type { PageProps } from "./$types";
 
   const SAMPLE_SIZE = 5;
@@ -33,6 +35,12 @@
   let cancelling = $state(false);
   let confirmErrors = $state<Record<string, string[]>>({});
   let cancelErrors = $state<Record<string, string[]>>({});
+
+  /** Payments added by hand that the user unticked: kept next to the one in the file. */
+  const separate = new SvelteSet<string>();
+  const alreadyAdded = $derived(
+    data.manualMatches.filter((m) => !separate.has(m.manual.id)).length,
+  );
 
   const busy = $derived(confirming || cancelling);
   const isTabular = $derived(data.format === "csv" || data.format === "xlsx");
@@ -70,7 +78,8 @@
     if (!data.canConfirm) return "This file cannot be imported";
     if (data.counts.total === 0) return "No payments found";
     if (data.counts.new === 0) return "Nothing new to import";
-    return plural(data.counts.new, "new payment");
+    if (data.counts.new === alreadyAdded) return "No new payments";
+    return plural(data.counts.new - alreadyAdded, "new payment");
   });
 
   const facts = $derived(
@@ -78,6 +87,7 @@
       data.counts.duplicate > 0
         ? `${data.counts.duplicate} already there`
         : null,
+      alreadyAdded > 0 ? `${alreadyAdded} you added by hand` : null,
       data.counts.replacesMirror > 0
         ? `${data.counts.replacesMirror} replacing ${data.counts.replacesMirror === 1 ? "a filled-in transfer" : "filled-in transfers"}`
         : null,
@@ -100,6 +110,7 @@
   const STATUS: Record<RowStatus, string> = {
     new: "New",
     replaces_mirror: "Replaces a transfer Kept filled in",
+    replaces_manual: "You added this by hand",
     duplicate: "Already there",
     duplicate_in_file: "Listed twice in the file",
   };
@@ -254,6 +265,10 @@
     </Alert.Root>
   {/if}
 
+  {#if data.canConfirm && data.manualMatches.length > 0}
+    <ManualMatches matches={data.manualMatches} {separate} />
+  {/if}
+
   {#if data.counts.total > 0}
     <section
       class="grid grid-cols-[minmax(0,1fr)] gap-3"
@@ -264,7 +279,7 @@
           <PaymentList rows={sample} groupByDay={false} />
         {/if}
         <div class="flex flex-wrap gap-x-5 gap-y-1 text-sm">
-          {#if sample.length === 0 && data.counts.new > 0}
+          {#if sample.length === 0 && data.counts.new > data.counts.replacesManual}
             <a
               class="py-2 font-medium underline underline-offset-4"
               href="{resolve('/(app)/import/[pendingId]', {
@@ -430,6 +445,9 @@
             setErrors: (e) => (confirmErrors = e),
           })}
         >
+          {#each separate as id (id)}
+            <input type="hidden" name="separate" value={id} />
+          {/each}
           <Button type="submit" class="h-10" disabled={busy}>
             {#if confirming}
               <Spinner />Importing…

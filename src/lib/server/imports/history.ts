@@ -7,6 +7,7 @@ import {
   eq,
   inArray,
   isNotNull,
+  isNull,
   or,
   sql,
 } from "drizzle-orm";
@@ -33,6 +34,8 @@ import {
 } from "$lib/server/ledger/allocated-bills";
 import { notFound } from "$lib/server/ledger/errors";
 import { linkTransfersInTx } from "$lib/server/transfers/link";
+import { resyncMoved } from "$lib/server/transfers/sync";
+import { restoreManual } from "./manual";
 
 export interface ImportView {
   id: string;
@@ -119,7 +122,7 @@ export type { ImportImpact };
 
 export function hasImportImpact(impact: ImportImpact): boolean {
   return Object.entries(impact).some(
-    ([key, n]) => key !== "transactions" && n > 0,
+    ([key, n]) => key !== "transactions" && key !== "restored" && n > 0,
   );
 }
 
@@ -133,6 +136,7 @@ const emptyImpact = (): ImportImpact => ({
   pillar3a: 0,
   transferLinks: 0,
   mirrors: 0,
+  restored: 0,
 });
 
 /**
@@ -154,10 +158,19 @@ export async function getImportImpacts(
   const ids = owned.map((o) => o.id);
   for (const id of ids) result.set(id, emptyImpact());
 
-  const mine = and(
+  const imported = and(
     eq(transactions.userId, userId),
     inArray(transactions.importId, ids),
   );
+  // Payments added by hand survive the undo with everything on them.
+  const mine = and(imported, isNull(transactions.manualOriginal));
+  const restored = await db
+    .select({ importId: transactions.importId, n: count() })
+    .from(transactions)
+    .where(and(imported, isNotNull(transactions.manualOriginal)))
+    .groupBy(transactions.importId);
+  for (const r of restored) result.get(r.importId!)!.restored = r.n;
+
   const own = await db
     .select({
       importId: transactions.importId,
@@ -248,14 +261,19 @@ export async function getImportImpact(
  * anchors survive. Bill allocations that reference the removed transactions
  * cascade as well, and their bills are announced. Mirrors created from the removed
  * rows go with them; mirrors that the removed rows had replaced come back
- * when the account is filled from transfers.
+ * when the account is filled from transfers. Payments the import had taken over
+ * from the user are added by hand again, with their links.
  * `accountId`, when given, must be the import's account.
  */
 export async function undoImport(
   userId: string,
   importId: string,
   accountId?: string,
-): Promise<{ accountId: string; removedTransactions: number }> {
+): Promise<{
+  accountId: string;
+  removedTransactions: number;
+  restoredManual: number;
+}> {
   return await transaction(
     async (tx) => {
       const found = await first(
@@ -275,6 +293,7 @@ export async function undoImport(
       ) {
         throw notFound("Import");
       }
+      const restored = await restoreManual(tx, userId, importId);
       // The removed rows take their bill allocations with them (cascade).
       const billIds = await billsAllocatedIn(
         tx,
@@ -332,8 +351,13 @@ export async function undoImport(
           }
         }
       }
+      await resyncMoved(tx, userId, restored);
       // Real rows that had replaced mirrors are gone: the transfers they stood for are mirrored again.
-      await linkTransfersInTx(tx, userId, { targetAccountId: found.accountId });
+      await linkTransfersInTx(tx, userId, {
+        targetAccountId: found.accountId,
+        transactionIds: restored.map((r) => r.id),
+      });
+      const removed = found.n - restored.length;
       await recordChange({
         userId,
         action: "import.undo",
@@ -341,10 +365,15 @@ export async function undoImport(
         summary: "Import undone",
         before: {
           accountId: found.accountId,
-          removedTransactions: found.n,
+          removedTransactions: removed,
+          ...(restored.length === 0 ? {} : { restoredManual: restored.length }),
         },
       });
-      return { accountId: found.accountId, removedTransactions: found.n };
+      return {
+        accountId: found.accountId,
+        removedTransactions: removed,
+        restoredManual: restored.length,
+      };
     },
     { lock: ledgerLock(userId) },
   );

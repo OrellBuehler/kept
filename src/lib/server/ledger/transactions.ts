@@ -426,6 +426,16 @@ async function assertCoversAllocationsInTx(
   }
 }
 
+/** An import may have taken the payment over between the caller's check and the lock. */
+function assertStillManual(row: Row): void {
+  if (row.source !== "manual") {
+    throw new LedgerError(
+      "conflict",
+      "A statement that contains this payment was imported meanwhile. Reload the page.",
+    );
+  }
+}
+
 /** Without `chosenCategoryId` the user's rules pick the category, as they do for imports. */
 export async function createManualTransaction(
   userId: string,
@@ -550,6 +560,7 @@ export async function updateTransaction(
         await lockTransactionRowInTx(tx, userId, id);
         // Read again inside the transaction: the previous IBAN decides which links survive.
         const previous = await getTransactionRowInTx(tx, userId, id);
+        assertStillManual(previous);
         // Only a changed amount can break an allocation; legacy over-allocated rows stay editable otherwise.
         if (input.amount !== previous.amount) {
           await assertCoversAllocationsInTx(tx, userId, previous, input.amount);
@@ -614,7 +625,7 @@ export async function deleteTransaction(
     if (current.transfer) {
       await unlink(userId, current.transfer.id);
     } else {
-      await removeRow(userId, id);
+      await removeRow(userId, id, current.source);
     }
     return;
   }
@@ -624,14 +635,19 @@ export async function deleteTransaction(
       "Imported payments cannot be deleted. Delete the import instead.",
     );
   }
-  await removeRow(userId, id);
+  await removeRow(userId, id, current.source);
 }
 
 /** Under the ledger lock: linking plans from rows it must still find, and a link needs both of its rows. */
-async function removeRow(userId: string, id: string): Promise<void> {
+async function removeRow(
+  userId: string,
+  id: string,
+  source: RowSource,
+): Promise<void> {
   await transaction(
     async (tx) => {
       const before = await getTransactionRowInTx(tx, userId, id);
+      if (source === "manual") assertStillManual(before);
       // The delete takes the payment's allocations along.
       const allocations = await tx
         .select({

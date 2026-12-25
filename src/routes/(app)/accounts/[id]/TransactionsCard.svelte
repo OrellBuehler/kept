@@ -72,7 +72,14 @@
 
   function hrefWith(change: (params: SvelteURLSearchParams) => void) {
     const params = new SvelteURLSearchParams(page.url.search);
-    for (const key of ["imported", "linked", "mirrored", "needsAmount", "tx"])
+    for (const key of [
+      "imported",
+      "matched",
+      "linked",
+      "mirrored",
+      "needsAmount",
+      "tx",
+    ])
       params.delete(key);
     change(params);
     const qs = params.toString();
