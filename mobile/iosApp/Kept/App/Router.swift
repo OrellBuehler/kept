@@ -13,6 +13,8 @@ enum Route: Hashable {
     case accountImports(String)
     case bill(String)
     case billNew
+    /// A new bill, starting with the QR code scanner.
+    case billScan
     case billFromDocument(String)
     /// A new bill for a file shared into the app (`AppModel.sharedBill`).
     case billShared(UUID)

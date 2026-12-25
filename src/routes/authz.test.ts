@@ -660,6 +660,13 @@ const matrix: Record<string, Entry> = {
         (m as unknown as { POST: (event: never) => unknown }).POST(e),
     },
   },
+  "/src/routes/api/bills/read-code/+server.ts": {
+    access: "user",
+    handlers: {
+      POST: (m, e) =>
+        (m as unknown as { POST: (event: never) => unknown }).POST(e),
+    },
+  },
   "/src/routes/(app)/admin/backup/+page.server.ts": {
     access: "admin",
     handlers: {
