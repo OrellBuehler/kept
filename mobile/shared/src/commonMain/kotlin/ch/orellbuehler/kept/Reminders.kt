@@ -7,6 +7,7 @@ import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atTime
 import kotlinx.datetime.minus
+import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.Serializable
@@ -48,6 +49,8 @@ data class ReminderBill(
     val remaining: Long? = null,
     val currency: String = "",
     val dueDate: String,
+    /** Electronic format. Only for "Copy IBAN", never for a notification's text. */
+    val creditorIban: String? = null,
 )
 
 @Serializable
@@ -66,6 +69,9 @@ data class ReminderNotice(
     val body: String,
     /** The bill the notice is about, to open it on tap. */
     val billId: String?,
+    /** Who the bill is from (or its invoice number), for a reminder put off to tomorrow. */
+    val billName: String? = null,
+    val creditorIban: String? = null,
 )
 
 /** A notification to schedule for a bill's due date. The UI words it from [bill] and [daysBefore]. */
@@ -87,6 +93,9 @@ data class ReminderPlan(
     val due: List<String> = emptyList(),
     /** What to remember as scheduled, see [planFrom]. */
     internal val records: Map<String, Long> = emptyMap(),
+    /** The bills still open, to drop snoozed reminders of the others. `null` when the server was not asked. */
+    val openBillIds: List<String>? = null,
+    val overdueBills: Int = 0,
 )
 
 class Reminders internal constructor(
@@ -127,7 +136,9 @@ class Reminders internal constructor(
             return ReminderPlan(emptyList(), emptyList())
         }
         // Asked every time: it may have been switched on in the web, and notifications show on a locked screen.
-        val hideAmounts = sdk.session().preferences.blurAmounts
+        val session = sdk.session()
+        val hideAmounts = session.preferences.blurAmounts
+        val hideIbans = session.preferences.ibanDisplay == "hidden"
         val query = LinkedHashMap<String, String>()
         if (current.billDue) query["billDueDays"] = current.billDueDays.toString()
         if (current.billOverdue) query["billOverdue"] = "true"
@@ -145,10 +156,21 @@ class Reminders internal constructor(
             } catch (e: Exception) {
                 throw KeptException(KeptErrorKind.SERVER, "The server answered something this app does not understand.")
             }
-        val plan = planFrom(snapshot, current, shownKeys(), records(), nowEpochSeconds, timeZoneId, hideAmounts)
+        val bills =
+            snapshot.bills.map { bill ->
+                bill.copy(creditorIban = if (hideIbans) null else electronicIban(bill.creditorIban))
+            }
+        val plan =
+            planFrom(snapshot.copy(bills = bills), current, shownKeys(), records(), nowEpochSeconds, timeZoneId, hideAmounts)
         save(plan.records)
-        return plan
+        return plan.copy(openBillIds = bills.map { it.id }, overdueBills = session.overdueBills)
     }
+
+    /** When a reminder put off until tomorrow fires: at the reminder hour of the settings. */
+    fun tomorrowEpochSeconds(
+        nowEpochSeconds: Long,
+        timeZoneId: String,
+    ): Long = tomorrowAt(nowEpochSeconds, settings.hour, timeZoneId)
 
     /** Remembers that these notices were posted, so the next [plan] leaves them out. */
     fun markShown(keys: List<String>) {
@@ -202,6 +224,27 @@ class Reminders internal constructor(
     }
 }
 
+/** [hour] o'clock on the day after [nowEpochSeconds] in the zone; an hour the clock skips moves on. */
+internal fun tomorrowAt(
+    nowEpochSeconds: Long,
+    hour: Int,
+    timeZoneId: String,
+): Long {
+    val zone = zoneOf(timeZoneId)
+    return Instant
+        .fromEpochSeconds(nowEpochSeconds)
+        .toLocalDateTime(zone)
+        .date
+        .plus(1, DateTimeUnit.DAY)
+        .atTime(LocalTime(hour.coerceIn(0, 23), 0))
+        .toInstant(zone)
+        .epochSeconds
+}
+
+private fun zoneOf(timeZoneId: String) = runCatching { TimeZone.of(timeZoneId) }.getOrDefault(TimeZone.UTC)
+
+private fun electronicIban(iban: String?) = iban?.filterNot { it.isWhitespace() }?.ifEmpty { null }
+
 /** iOS keeps at most 64 pending notifications per app; leave room for the ones shown right away. */
 internal const val MAX_SCHEDULED = 40
 
@@ -225,12 +268,13 @@ internal fun planFrom(
     hideAmounts: Boolean = false,
 ): ReminderPlan {
     val events = snapshot.events.filter { it.key !in shown }
+    val bills = snapshot.bills.associateBy { it.id }
     if (!settings.billDue) {
         val past = scheduledBefore.orEmpty().filterValues { it <= nowEpochSeconds }
-        return ReminderPlan(events.map { notice(it, hideAmounts) }, emptyList(), records = past)
+        return ReminderPlan(events.map { notice(it, hideAmounts, bills) }, emptyList(), records = past)
     }
 
-    val zone = runCatching { TimeZone.of(timeZoneId) }.getOrDefault(TimeZone.UTC)
+    val zone = zoneOf(timeZoneId)
     val time = LocalTime(settings.hour.coerceIn(0, 23), 0)
     val leads = if (settings.billDueDays > 0) listOf(settings.billDueDays, 0) else listOf(0)
     val slots =
@@ -296,7 +340,7 @@ internal fun planFrom(
                 .associate { "${it.key}:0" to nowEpochSeconds }
     val due = delivered.keys.filter { id -> snapshot.bills.any { id.startsWith("${dueKey(it)}:") } }
     return ReminderPlan(
-        announced.map { notice(it, hideAmounts) },
+        announced.map { notice(it, hideAmounts, bills) },
         if (hideAmounts) scheduled.map { it.copy(bill = it.bill.copy(remaining = null)) } else scheduled,
         due,
         records,
@@ -312,13 +356,18 @@ private fun withoutAmounts(body: String) = Amounts.mask(body).replace(Regex(""" 
 private fun notice(
     event: ReminderEvent,
     hideAmounts: Boolean,
+    bills: Map<String, ReminderBill>,
 ): ReminderNotice {
     val parts = event.key.split(":")
+    val billId = parts.getOrNull(1)?.takeIf { parts.first().startsWith("bill") }
+    val bill = bills[billId]
     return ReminderNotice(
         key = event.key,
         kind = event.kind.ifEmpty { parts.first() },
         title = event.title,
         body = if (hideAmounts) withoutAmounts(event.body) else event.body,
-        billId = parts.getOrNull(1)?.takeIf { parts.first().startsWith("bill") },
+        billId = billId,
+        billName = bill?.creditorName ?: bill?.invoiceNumber,
+        creditorIban = bill?.creditorIban,
     )
 }
