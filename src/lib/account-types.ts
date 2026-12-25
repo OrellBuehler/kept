@@ -19,7 +19,7 @@ export const COMMON_CURRENCIES = ["CHF", "EUR", "USD", "GBP"] as const;
 export const COLOR_PALETTE = [
   "#2563eb",
   "#0891b2",
-  "#059669",
+  "#047857",
   "#65a30d",
   "#d97706",
   "#dc2626",

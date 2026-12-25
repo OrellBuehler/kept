@@ -216,7 +216,7 @@
                       <span
                         class={cn(
                           "ms-1 inline-block text-xs tabular-nums",
-                          gain > 0 && "text-emerald-600 dark:text-emerald-400",
+                          gain > 0 && "text-emerald-700 dark:text-emerald-400",
                           gain < 0 && "text-destructive",
                         )}
                       >

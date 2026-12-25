@@ -26,3 +26,8 @@ export function avatarClass(name: string): string {
 export function logoUrl(id: string, version: string): string {
   return `/institutions/${encodeURIComponent(id)}/logo?v=${encodeURIComponent(version)}`;
 }
+
+/** White initials on the earlier palette green miss 4.5:1, so stored uses of it show darker. */
+export function logoBackground(color: string | null | undefined) {
+  return color?.toLowerCase() === "#059669" ? "#047857" : color;
+}
