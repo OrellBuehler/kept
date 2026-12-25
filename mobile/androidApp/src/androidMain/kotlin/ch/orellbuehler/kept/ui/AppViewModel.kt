@@ -12,6 +12,7 @@ import ch.orellbuehler.kept.ui.bills.SharedDocument
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** App-wide state: who is signed in ([KeptSdk.state]), their session details, and where a notification wants to go. */
@@ -46,6 +47,11 @@ class AppViewModel(
     fun refreshSession() {
         if (sdk.state.value !is SessionState.SignedIn) return
         viewModelScope.launch {
+            if (mutableSession.value == null) {
+                // The user's language and formats before the server answered, or without it.
+                val copy = sdk.sessionCopy()
+                if (sdk.state.value is SessionState.SignedIn) mutableSession.update { it ?: copy }
+            }
             try {
                 mutableSession.value = sdk.session()
             } catch (e: KeptException) {

@@ -20,6 +20,7 @@ captures/
 xcuserdata/
 iosApp/Kept/Info.plist
 iosApp/KeptTests/Info.plist
+iosApp/KeptWidgets/Info.plist
 iosApp/build/
 *.xcresult
 *.mobileprovision

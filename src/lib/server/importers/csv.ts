@@ -174,6 +174,27 @@ function layoutOf(rows: string[][], profile: CsvMappingProfile): Layout {
   return { columns, dataStart: headerRow, dataEnd };
 }
 
+/**
+ * Whether every column of the profile is named in the file's header line. Columns given by
+ * position would fit any file that is wide enough, so they never count.
+ */
+export function profileFitsHeader(
+  rows: string[][],
+  profile: CsvMappingProfile,
+): boolean {
+  const refs = Object.values(profile.columns).flat();
+  if (profile.headerRow === 0 || refs.some((r) => typeof r === "number")) {
+    return false;
+  }
+  try {
+    layoutOf(rows, profile);
+    return true;
+  } catch (err) {
+    if (err instanceof ImportFormatError) return false;
+    throw err;
+  }
+}
+
 function parseDate(text: string, profile: CsvMappingProfile): string {
   const time = String.raw`(?:[ T]\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?`;
   const patterns: Record<

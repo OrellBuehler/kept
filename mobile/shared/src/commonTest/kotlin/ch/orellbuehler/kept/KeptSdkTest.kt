@@ -275,6 +275,7 @@ class KeptSdkTest {
             assertIs<SessionState.SignedIn>(state)
             assertEquals("Alice", state.user.label)
             assertTrue(state.user.isAdmin)
+            assertEquals(state.user.id, sdk.userId)
 
             val restarted = KeptSdk(secure, prefs, engine = MockEngine { respond("") })
             assertEquals(state, restarted.state.value)
@@ -367,6 +368,7 @@ class KeptSdkTest {
             val error = assertFailsWith<KeptException> { sdk.page("bills") }
             assertEquals(KeptErrorKind.UNAUTHORIZED, error.kind)
             assertEquals(SessionState.SignedOut("https://kept.example.org", expired = true), sdk.state.value)
+            assertNull(sdk.userId)
             assertNull(secure.values["session.token"])
         }
 
