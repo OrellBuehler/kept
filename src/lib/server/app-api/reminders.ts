@@ -39,6 +39,8 @@ export interface ReminderBill {
   remaining: number | null;
   currency: string;
   dueDate: string;
+  /** For the device's "Copy IBAN"; never part of a notification's text. */
+  creditorIban: string | null;
 }
 
 export interface Reminders {
@@ -92,6 +94,7 @@ export async function reminders(
         remaining: b.remaining,
         currency: b.currency,
         dueDate: b.dueDate as string,
+        creditorIban: b.creditorIban,
       }))
       .sort((a, b) =>
         a.dueDate === b.dueDate
