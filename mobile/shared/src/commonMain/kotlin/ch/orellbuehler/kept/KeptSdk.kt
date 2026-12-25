@@ -7,10 +7,14 @@ import io.ktor.http.HttpMethod
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.io.files.Path
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.JsonArray
@@ -27,18 +31,30 @@ import kotlinx.serialization.json.put
  *
  * @param secure storage for the session token (keystore / keychain backed)
  * @param prefs storage for everything else (server address, the signed-in user, reminder settings)
- * @param engine only set in tests
+ * @param files encrypted storage for the copies of loaded pages
+ * @param engine only set in tests, like [probeAfterMillis] and [probeTimeoutMillis]
  */
 class KeptSdk(
     private val secure: KeyValueStore,
     private val prefs: KeyValueStore,
+    files: SecretFiles = KeepsNothing,
     userAgent: String = "Kept",
     engine: HttpClientEngine? = null,
+    private val probeAfterMillis: Long = 5_000,
+    private val probeTimeoutMillis: Long = 10_000,
 ) {
     /** For Swift, which has no default arguments. */
-    constructor(secure: KeyValueStore, prefs: KeyValueStore, userAgent: String) : this(secure, prefs, userAgent, null)
+    constructor(secure: KeyValueStore, prefs: KeyValueStore, files: SecretFiles, userAgent: String) :
+        this(secure, prefs, files, userAgent, null)
 
     private val transport = Transport(engine ?: defaultEngine(), userAgent)
+
+    /** The pages this device keeps for when the server is out of reach. */
+    val copies: PageCopies = PageCopies(files)
+
+    /** False since a request found no server, until one gets an answer: a copy can then be shown right away. */
+    val reachable: Boolean get() = transport.reachable
+
     private val mutableState = MutableStateFlow(restore())
 
     /** Short-lived: between the password and the second factor. Never stored. */
@@ -233,7 +249,7 @@ class KeptSdk(
 
     @Throws(KeptException::class, CancellationException::class)
     suspend fun session(): SessionInfo {
-        val info = decode<SessionInfo>(text(authorized(HttpMethod.Get, "session")))
+        val info = decode<SessionInfo>(sessionJson())
         remember(info.user)
         prefs.set(KEY_HIDE_AMOUNTS, info.preferences.blurAmounts.toString())
         return info
@@ -242,10 +258,31 @@ class KeptSdk(
     /** `GET /session` as JSON text, for UIs that decode it themselves. */
     @Throws(KeptException::class, CancellationException::class)
     suspend fun sessionJson(): String {
+        val token = secure.get(KEY_TOKEN)
         val json = text(authorized(HttpMethod.Get, "session"))
-        val preferences = parseObject(json)?.get("preferences") as? JsonObject
-        preferences?.string("blurAmounts")?.let { prefs.set(KEY_HIDE_AMOUNTS, it) }
+        val session = parseObject(json) ?: throw unexpected()
+        (session["preferences"] as? JsonObject)?.string("blurAmounts")?.let { prefs.set(KEY_HIDE_AMOUNTS, it) }
+        copies.keep(KEY_SESSION, json) { secure.get(KEY_TOKEN) == token }
         return json
+    }
+
+    /**
+     * What [session] last answered, so that the app starts with the user's own language and formats before the server
+     * answered or without it. `today` is empty: it was another day.
+     */
+    suspend fun sessionCopy(): SessionInfo? = sessionCopyJson()?.let { runCatching { decode<SessionInfo>(it) }.getOrNull() }
+
+    /** [sessionCopy] as JSON text, like [sessionJson]. */
+    suspend fun sessionCopyJson(): String? {
+        val session = copies.read(KEY_SESSION)?.let { parseObject(it.json) } ?: return null
+        val preferences = session["preferences"] as? JsonObject ?: JsonObject(emptyMap())
+        return JsonObject(
+            session +
+                mapOf(
+                    "today" to JsonPrimitive(""),
+                    "preferences" to JsonObject(preferences + ("blurAmounts" to JsonPrimitive(hideAmounts))),
+                ),
+        ).toString()
     }
 
     /** A page's data: `path` as in the registry ("bills", "accounts/<id>"), `query` as the web page reads it. */
@@ -254,12 +291,37 @@ class KeptSdk(
         path: String,
         query: Map<String, String> = emptyMap(),
     ): PageResponse {
-        val json = obj(text(authorized(HttpMethod.Get, "pages/$path", query)))
+        val token = secure.get(KEY_TOKEN)
+        val json =
+            try {
+                obj(text(whileReachable { authorized(HttpMethod.Get, "pages/$path", query) }))
+            } catch (e: KeptException) {
+                if (e.kind == KeptErrorKind.NOT_FOUND || e.kind == KeptErrorKind.FORBIDDEN) copies.dropPage(path, query)
+                throw e
+            }
         val redirect = json.string("redirect")
         if (redirect != null) return PageResponse(null, redirect)
-        val data = json["data"] as? JsonObject ?: throw unexpected()
-        return PageResponse(data.toString(), null)
+        val data = (json["data"] as? JsonObject ?: throw unexpected()).toString()
+        copies.keepPage(path, query, data) { secure.get(KEY_TOKEN) == token }
+        return PageResponse(data, null)
     }
+
+    /**
+     * Gives up on a slow [request] when the server does not answer the small `server` endpoint meanwhile either. iOS has
+     * no time limit of its own for connecting: away from the home network a request would hang for over a minute.
+     */
+    private suspend fun <T> whileReachable(request: suspend () -> T): T =
+        coroutineScope {
+            val server = serverUrl
+            val probe =
+                launch(Dispatchers.IO) {
+                    delay(probeAfterMillis)
+                    if (server == null) return@launch
+                    withTimeoutOrNull(probeTimeoutMillis) { transport.send(HttpMethod.Get, server, "server") }
+                        ?: throw transport.unreachable()
+                }
+            request().also { probe.cancel() }
+        }
 
     /**
      * Runs a page's form action. A refused form (validation, conflict) is a normal result with
@@ -448,6 +510,7 @@ class KeptSdk(
         secure.set(KEY_TOKEN, null)
         prefs.set(KEY_USER, null)
         prefs.set(KEY_HIDE_AMOUNTS, null)
+        copies.clear()
     }
 
     private suspend fun text(response: HttpResponse): String = transport.text(response)
@@ -477,6 +540,9 @@ class KeptSdk(
         private const val KEY_TOKEN = "session.token"
         private const val KEY_BROWSER = "signin.browser"
         private const val KEY_HIDE_AMOUNTS = "amounts.hidden"
+
+        /** Among the copies, where every page has a key that starts with a bracket. */
+        private const val KEY_SESSION = "session"
     }
 }
 
