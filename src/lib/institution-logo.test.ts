@@ -18,9 +18,14 @@ describe("institution avatar", () => {
 });
 
 describe("logo background", () => {
-  it("darkens only the old palette green", () => {
-    expect(logoBackground("#059669")).toBe("#047857");
+  it("darkens a colour that is too light for white initials", () => {
+    expect(logoBackground("#059669")).toBe("#03865e");
+    expect(logoBackground("#ffffff")).toMatch(/^#(7[0-6])\1\1$/);
+  });
+
+  it("keeps a dark enough colour and no colour", () => {
     expect(logoBackground("#2563eb")).toBe("#2563eb");
+    expect(logoBackground("#000000")).toBe("#000000");
     expect(logoBackground(null)).toBeNull();
   });
 });

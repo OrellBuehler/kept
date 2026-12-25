@@ -8,7 +8,7 @@
   import * as Kbd from "$lib/components/ui/kbd/index.js";
   import { isSearchShortcut } from "./search-shortcut";
 
-  const searchHref = resolve("/search" as "/(app)");
+  const searchHref = resolve("/(app)/search");
 
   // Known only in the browser, so the server's hint is replaced after hydration.
   let apple = $state(false);
