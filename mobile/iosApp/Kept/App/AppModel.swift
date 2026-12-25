@@ -116,6 +116,7 @@ final class AppModel {
     private func apply(_ status: SessionStatus) {
         let wasSignedIn = isSignedIn
         self.status = status
+        updateSpotlight(status)
         if isSignedIn {
             if !wasSignedIn {
                 Task {
@@ -133,6 +134,26 @@ final class AppModel {
             router.tab = .overview
         }
         Task { await WidgetFeed.shared.forgetOthers() }
+    }
+
+    // MARK: Spotlight
+
+    private func updateSpotlight(_ status: SessionStatus) {
+        switch status {
+        case let .signedIn(serverURL, user): SpotlightIndex.shared.signedIn(owner: "\(serverURL)|\(user.id)")
+        case .signedOut: SpotlightIndex.shared.sessionEnded()
+        case .noServer: SpotlightIndex.shared.reset()
+        }
+    }
+
+    /// A result of the phone's search was tapped. Before the session status arrived this works too:
+    /// only a signed-out status resets the router.
+    func openSpotlightResult(_ identifier: String) {
+        guard let target = SpotlightTarget(identifier: identifier) else { return }
+        switch target {
+        case let .bill(id): router.openBill(id)
+        case let .payee(name): router.openPayments(matching: name)
+        }
     }
 
     // MARK: Sharing into the app
@@ -282,12 +303,14 @@ final class AppModel {
     }
 
     func logout() async {
+        SpotlightIndex.shared.reset()
         forgetFiles()
         ReminderScheduler.cancelAll()
         await client.logout()
     }
 
     func disconnect() {
+        SpotlightIndex.shared.reset()
         forgetFiles()
         ReminderScheduler.cancelAll()
         client.disconnect()
