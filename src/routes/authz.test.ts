@@ -594,6 +594,12 @@ const matrix: Record<string, Entry> = {
       GET: (m, e) => (m as never as { GET: (e: never) => unknown }).GET(e),
     },
   },
+  "/src/routes/(app)/bills/[id]/payment-code/+server.ts": {
+    access: "user",
+    handlers: {
+      GET: (m, e) => (m as never as { GET: (e: never) => unknown }).GET(e),
+    },
+  },
   "/src/routes/(app)/payments/[id]/receipts/[receiptId]/+server.ts": {
     access: "user",
     handlers: {

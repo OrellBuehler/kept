@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { minor } from "$lib/money";
 import { QRR, QR_IBAN } from "$lib/testing/fixtures/bills/payloads";
 import BillDetails from "./BillDetails.svelte";
+import PaymentCodeBody from "./PaymentCodeBody.svelte";
 
 const bill = {
   id: "b1",
@@ -80,5 +81,43 @@ describe("bill details", () => {
     expect(html({}, 2)).toContain("/bills/new?document=doc1");
     expect(html({ status: "paid" }, 2)).toContain(link);
     expect(html({ status: "cancelled" }, 2)).not.toContain(link);
+  });
+});
+
+describe("payment QR code", () => {
+  const button = "Show QR code";
+
+  it("is offered for an unpaid bill read from a QR code", () => {
+    expect(html()).toContain(button);
+    expect(html({ status: "partially_paid" })).toContain(button);
+    expect(html({ status: "paid" })).not.toContain(button);
+    expect(html({ documentId: null })).not.toContain(button);
+    expect(
+      html({ extraction: { source: "text", warnings: [] } }),
+    ).not.toContain(button);
+  });
+
+  const body = (code: object) =>
+    render(PaymentCodeBody, {
+      props: { code: code as never },
+      context: new Map(),
+    }).body.replace(/<!--.*?-->|<[^>]+>|\s+/g, " ");
+  const ok = {
+    state: "ok",
+    svg: "<svg/>",
+    amount: minor(12000),
+    remaining: minor(12000),
+    currency: "CHF",
+  };
+
+  it("says what the code asks for and what is still open", () => {
+    expect(body(ok)).toContain("The code asks for");
+    expect(body(ok)).not.toContain("still open");
+    expect(body({ ...ok, remaining: minor(8000) })).toContain("still open");
+    expect(body({ ...ok, amount: null })).toContain("The code has no amount.");
+  });
+
+  it("shows no code for a bill that no longer fits it", () => {
+    expect(body({ state: "changed" })).toContain("no longer match");
   });
 });
