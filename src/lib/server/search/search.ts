@@ -14,8 +14,12 @@ import {
   likeContains,
   transactions,
 } from "$lib/server/db";
-import { paymentOrderBy, type PaymentView } from "$lib/server/ledger/payments";
-import { parseMoneyInput } from "$lib/server/ledger/schemas";
+import {
+  paymentAmountCondition,
+  paymentOrderBy,
+  type PaymentView,
+} from "$lib/server/ledger/payments";
+import { isAmountBound, parseMoneyInput } from "$lib/server/ledger/schemas";
 import {
   MIN_IDENTIFIER_SEARCH,
   decorate,
@@ -203,12 +207,20 @@ async function allPayments(
   amount: SQL | undefined,
 ): Promise<AllPayments> {
   if (!amount) return { q };
-  if ((await countPayments(userId, amount)) === total) {
-    const bound = q
-      .replace(/[\s'’]/g, "")
-      .replace(",", ".")
-      .replace(/^[+-]/, "");
-    return { atLeast: bound, atMost: bound };
+  const bound = q
+    .replace(/[\s'’]/g, "")
+    .replace(",", ".")
+    .replace(/^[+-]/, "");
+  if (isAmountBound(bound)) {
+    // The list compares amounts in its own way, so what it would show is counted.
+    const filters = { atLeast: bound, atMost: bound };
+    const listed = await paymentAmountCondition(userId, filters);
+    if (
+      (await countPayments(userId, amount)) === total &&
+      (await countPayments(userId, listed)) === total
+    ) {
+      return filters;
+    }
   }
   return (await countPayments(userId, text)) === total ? { q } : null;
 }

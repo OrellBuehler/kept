@@ -120,6 +120,22 @@ describe("searchEverything", () => {
     expect(r.bills.inList).toBe(false);
   });
 
+  it("offers no amount list that would add payments the search left out", async () => {
+    const { user, tx } = await world();
+    const yen = await seedAccount(user, { name: "Yen", currency: "JPY" });
+    await tx({ amount: minor(-1200) });
+    await seedImportedTransaction(user, yen.id, {
+      amount: minor(-12),
+      currency: "JPY",
+    });
+    const r = await searchEverything(user, "12.00");
+    expect(r.payments).toMatchObject({ total: 1, all: null });
+    expect((await searchEverything(user, "12")).payments).toMatchObject({
+      total: 2,
+      all: { atLeast: "12", atMost: "12" },
+    });
+  });
+
   it("offers no list of all payments when neither search finds the same set", async () => {
     const { user, tx } = await world();
     await tx({ amount: minor(-28500) });
