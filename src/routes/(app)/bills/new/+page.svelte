@@ -60,15 +60,11 @@
   />
 
   {#if !showForm}
-    <DocumentUpload
-      action="?/upload"
-      title="Upload the bill as a PDF"
-      hint="Drop it here or tap to choose, up to 20 MB"
-    />
+    <DocumentUpload action="?/upload" />
     <p class="text-muted-foreground text-sm">
-      Kept fills in the form from the PDF; a QR code reads best. Nothing is
-      saved until you check it. For eBill, download the PDF in your e-banking
-      first.
+      Kept fills in the form from the PDF or photo; a QR code reads best.
+      Nothing is saved until you check it. For eBill, download the PDF in your
+      e-banking first.
     </p>
     <Button variant="ghost" class="w-fit" onclick={() => (manual = true)}>
       <PencilLineIcon /> Add by hand
@@ -99,8 +95,8 @@
         <InfoIcon />
         <Alert.Title>Nothing could be read</Alert.Title>
         <Alert.Description>
-          The PDF has no QR code or readable text. Type in the details; the PDF
-          is kept with the bill.
+          No QR code or readable text was found. Type in the details; the PDF is
+          kept with the bill.
         </Alert.Description>
       </Alert.Root>
     {/if}
