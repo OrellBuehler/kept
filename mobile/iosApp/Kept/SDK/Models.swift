@@ -176,6 +176,9 @@ struct ReminderNotification: Sendable {
     let title: String
     let body: String
     let billId: String?
+    /// Who the bill is from, for a reminder put off to tomorrow.
+    let billName: String?
+    let creditorIban: String?
     /// nil: show now.
     let fireAt: Date?
 }
@@ -185,6 +188,9 @@ struct ReminderSchedule: Sendable {
     let now: [ReminderNotification]
     /// Replaces everything scheduled earlier.
     let scheduled: [ScheduledBillReminder]
+    /// The bills still open; nil when the server was not asked.
+    let openBillIds: [String]?
+    let overdueBills: Int
 }
 
 struct ScheduledBillReminder: Sendable {
@@ -195,6 +201,7 @@ struct ScheduledBillReminder: Sendable {
     let remaining: Int64?
     let currency: String
     let dueDate: String
+    let creditorIban: String?
     let daysBefore: Int
     let fireAt: Date
 }

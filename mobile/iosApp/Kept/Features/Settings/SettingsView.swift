@@ -133,7 +133,10 @@ private struct RemindersSection: View {
         } header: {
             Text("Reminders")
         } footer: {
-            Text("The app checks your server in the background and notifies you. Nothing is sent to a third party.")
+            Text(
+                "The app checks your server in the background and notifies you. Nothing is sent to a third party. "
+                    + "With Overdue bills on, the app icon shows how many there are."
+            )
         }
         .task {
             let allowed = await ReminderScheduler.authorized(request: false)
