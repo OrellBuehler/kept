@@ -171,7 +171,7 @@
       id="{uid}-file"
       type="file"
       name="file"
-      accept="application/pdf,.pdf,image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
+      accept="application/pdf,.pdf,image/jpeg,image/png,image/webp"
       class="sr-only"
       disabled={busy}
       onchange={submitIfValid}
