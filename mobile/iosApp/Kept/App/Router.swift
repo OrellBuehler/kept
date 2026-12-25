@@ -127,6 +127,12 @@ final class Router {
         paths[.bills] = [.bill(id)]
     }
 
+    /// Opens the payments of one name (a result of the phone's search).
+    func openPayments(matching name: String) {
+        tab = .payments
+        paths[.payments] = [.paymentsFiltered(["q": name])]
+    }
+
     /// Starts a new bill for a file shared into the app.
     func openSharedBill(_ id: UUID) {
         tab = .bills
