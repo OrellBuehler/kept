@@ -15,12 +15,14 @@
   import { Spinner } from "$lib/components/ui/spinner";
   import Amount from "$lib/components/Amount.svelte";
   import FormField from "$lib/components/FormField.svelte";
+  import AddPaymentDialog from "$lib/components/payments/AddPaymentDialog.svelte";
   import DateAmountFields from "$lib/components/payments/DateAmountFields.svelte";
   import { failureMessage } from "$lib/form-submit";
   import { minor } from "$lib/money";
   import { usePreferences } from "$lib/preferences.svelte";
   import InfoIcon from "@lucide/svelte/icons/info";
   import ListIcon from "@lucide/svelte/icons/list";
+  import PlusIcon from "@lucide/svelte/icons/plus";
   import SearchIcon from "@lucide/svelte/icons/search";
   import UploadIcon from "@lucide/svelte/icons/upload";
   import FilterChips from "./FilterChips.svelte";
@@ -89,6 +91,9 @@
       !filters.transfers,
   );
   const nothingYet = $derived(transactions.total === 0 && !hasFilters);
+
+  const openAccounts = $derived(data.accounts.filter((a) => !a.archived));
+  let addOpen = $state(false);
 
   let form = $state<HTMLFormElement | null>(null);
   let filtersOpen = $state(untrack(() => hasErrors));
@@ -322,7 +327,15 @@
 </svelte:head>
 
 <div class="grid grid-cols-[minmax(0,1fr)] gap-4">
-  <PageHeader title="Payments" />
+  {#snippet addPayment()}
+    <Button class="h-10" onclick={() => (addOpen = true)}>
+      <PlusIcon /> Add payment
+    </Button>
+  {/snippet}
+  <PageHeader
+    title="Payments"
+    actions={openAccounts.length > 0 ? addPayment : undefined}
+  />
 
   <UpcomingPayments items={data.upcoming} days={data.upcomingDays} />
 
@@ -702,3 +715,11 @@
     {/if}
   {/if}
 </div>
+
+<AddPaymentDialog
+  bind:open={addOpen}
+  accounts={openAccounts}
+  categories={data.categories}
+  preferred={filters.account.length === 1 ? filters.account[0] : null}
+  chooseAccount
+/>

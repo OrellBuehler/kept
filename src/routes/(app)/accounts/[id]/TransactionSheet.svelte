@@ -6,6 +6,7 @@
   import Amount from "$lib/components/Amount.svelte";
   import CategorySelect from "$lib/components/CategorySelect.svelte";
   import ExternalLinks from "$lib/components/ExternalLinks.svelte";
+  import TransactionForm from "$lib/components/payments/TransactionForm.svelte";
 
   import { formatIban } from "$lib/iban";
   import { resolve } from "$app/paths";
@@ -13,7 +14,6 @@
   import Trash2Icon from "@lucide/svelte/icons/trash-2";
   import TaxYearTag from "./TaxYearTag.svelte";
   import DeductionYearTag from "./DeductionYearTag.svelte";
-  import TransactionForm from "./TransactionForm.svelte";
   import TransferSection from "./TransferSection.svelte";
   import { paymentTitle } from "../../payments/payment-rows";
   import type { PageData } from "./$types";
