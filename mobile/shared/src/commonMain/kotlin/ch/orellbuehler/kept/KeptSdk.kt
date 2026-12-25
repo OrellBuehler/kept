@@ -62,6 +62,9 @@ class KeptSdk(
 
     val state: StateFlow<SessionState> = mutableState.asStateFlow()
 
+    /** Who is signed in right now, for work outside the screens; null when nobody is. */
+    val userId: String? get() = (state.value as? SessionState.SignedIn)?.user?.id
+
     val serverUrl: String? get() = prefs.get(KEY_SERVER)
 
     /** True when the configured server is reached without TLS; the UI warns about it. */
