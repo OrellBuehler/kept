@@ -13,10 +13,11 @@
   import PageHeader from "$lib/components/app/page-header.svelte";
   import LocalTime from "$lib/components/import/LocalTime.svelte";
   import { formError } from "$lib/form-errors";
-  import { submitHandler } from "$lib/form-submit";
+  import { foldErrors, submitHandler } from "$lib/form-submit";
   import { FORMAT_LABELS, formatPeriod, plural } from "$lib/import-ui";
   import { usePreferences } from "$lib/preferences.svelte";
   import { cn } from "$lib/utils";
+  import { untrack } from "svelte";
   import type { PreviewRowView, RowStatus } from "$lib/server/imports";
   import Pager from "../../payments/Pager.svelte";
   import PaymentList from "../../payments/PaymentList.svelte";
@@ -27,14 +28,21 @@
 
   const prefs = usePreferences();
 
-  let { data }: PageProps = $props();
+  let { data, form }: PageProps = $props();
 
   let confirming = $state(false);
   let cancelling = $state(false);
   let confirmErrors = $state<Record<string, string[]>>({});
   let cancelErrors = $state<Record<string, string[]>>({});
 
-  const busy = $derived(confirming || cancelling);
+  let moving = $state(false);
+  let moveErrors = $state<Record<string, string[]>>(
+    untrack(() =>
+      form?.action === "changeAccount" ? foldErrors(form.errors, []) : {},
+    ),
+  );
+
+  const busy = $derived(confirming || cancelling || moving);
   const isTabular = $derived(data.format === "csv" || data.format === "xlsx");
   const mappingHref = $derived(
     resolve("/(app)/import/[pendingId]/mapping", {
@@ -389,12 +397,25 @@
   <div
     class="bg-background/95 sticky bottom-(--bottom-bar-offset) z-10 -mx-4 grid gap-2 border-t px-4 py-3 backdrop-blur md:-mx-8 md:px-8"
   >
-    <FormAlert message={formError(confirmErrors) ?? formError(cancelErrors)} />
+    <FormAlert
+      message={formError(confirmErrors) ??
+        formError(cancelErrors) ??
+        formError(moveErrors)}
+    />
+    {#if data.matchingAccount}
+      <p class="text-sm break-words">
+        This statement is for <span class="font-medium">
+          {data.matchingAccount.name}
+        </span>.
+      </p>
+    {/if}
     <div class="flex flex-wrap items-center justify-between gap-3">
       <form
         method="POST"
         action="?/cancel"
-        class={cn((nothingNew || deadEnd) && "ms-auto")}
+        class={cn(
+          (nothingNew || deadEnd) && !data.matchingAccount && "ms-auto",
+        )}
         use:enhance={submitHandler({
           setPending: (v) => (cancelling = v),
           setErrors: (e) => (cancelErrors = e),
@@ -403,7 +424,9 @@
         <Button
           type="submit"
           class="h-10"
-          variant={nothingNew || deadEnd ? "default" : "outline"}
+          variant={(nothingNew || deadEnd) && !data.matchingAccount
+            ? "default"
+            : "outline"}
           disabled={busy}
         >
           {#if cancelling}
@@ -417,7 +440,35 @@
           {/if}
         </Button>
       </form>
-      {#if fixColumns}
+      {#if data.matchingAccount}
+        <form
+          method="POST"
+          action="?/changeAccount"
+          class="max-w-full"
+          use:enhance={submitHandler({
+            setPending: (v) => (moving = v),
+            setErrors: (e) => (moveErrors = e),
+            knownFields: [],
+          })}
+        >
+          <input
+            type="hidden"
+            name="accountId"
+            value={data.matchingAccount.id}
+          />
+          <Button
+            type="submit"
+            class="h-auto min-h-10 max-w-full break-words whitespace-normal"
+            disabled={busy}
+          >
+            {#if moving}
+              <Spinner />Moving…
+            {:else}
+              Import into {data.matchingAccount.name}
+            {/if}
+          </Button>
+        </form>
+      {:else if fixColumns}
         <Button href={mappingHref} class="h-10">
           {data.needsMapping ? "Set up columns" : "Check column setup"}
         </Button>
