@@ -175,6 +175,9 @@ describe("candidateTransactions ranking", () => {
     expect(await match("Ex_mple", "Example")).toBe(false);
     expect(await match("100% Fit", "1000 Fit")).toBe(false);
     expect(await match("Sample Shop", "Sam%Shop")).toBe(false);
+    expect(await match("Müller Beispiel", "MÜLLER BEISPIEL")).toBe(true);
+    expect(await match("MÜLLER BEISPIEL", "Müller Beispiel AG")).toBe(true);
+    expect(await match("Beispiel Käserei", "KÄSEREI")).toBe(true);
   });
 
   it("needs a structured reference type for a reference match", async () => {

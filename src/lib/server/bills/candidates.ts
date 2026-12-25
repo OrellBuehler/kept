@@ -65,6 +65,16 @@ function compact(column: SQLWrapper): SQL {
 }
 
 function nameMatches(creditorName: string): SQL {
+  // SQLite only folds the case of ASCII letters, so a name in capitals ("MÜLLER") is tried as such.
+  const spellings = new Set([
+    creditorName,
+    creditorName.toLowerCase(),
+    creditorName.toUpperCase(),
+  ]);
+  return or(...[...spellings].map(spellingMatches))!;
+}
+
+function spellingMatches(creditorName: string): SQL {
   const name = sql`lower(trim(${transactions.counterpartyName}))`;
   const creditor = sql`lower(${creditorName})`;
   const whole = sql`${name} = ${creditor}`;
