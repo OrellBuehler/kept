@@ -134,4 +134,9 @@ export const endpoints: readonly Route<EndpointModule>[] = [
     "/api/pillar-3a/buy-in-check",
     () => import("../../pillar-3a/buy-in-check/+server"),
   ),
+  endpoint(
+    "search-index",
+    "/api/search-index",
+    () => import("../../search-index/+server"),
+  ),
 ];

@@ -590,6 +590,24 @@ describe("app API: pages", () => {
     expect(res.body.message).toBe("This bill has no document.");
   });
 
+  it("answers the search index for the caller, and only to a session", async () => {
+    const user = await createTestUser();
+    await seedBill(user.id, { creditorName: "Example Supplier" });
+    const url = "http://localhost/api/app/v1/endpoints/search-index";
+    const params = { path: "search-index" };
+
+    const res = await call(endpointGet as Handler, { user, params, url });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({
+      payees: [],
+      bills: [{ creditorName: "Example Supplier", settled: false }],
+    });
+
+    await expect(
+      endpointGet(createTestEvent({ params, url }) as never),
+    ).rejects.toMatchObject({ status: 401 });
+  });
+
   const exportEndpoint = (path: string, user?: User, query = "") =>
     createTestEvent({
       user,

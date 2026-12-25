@@ -106,6 +106,13 @@ the file as the web does; `POST /endpoints/imports/<pendingId>/preview` and
 reads it, and answers `{ draft, extraction: { source: "qr", warnings } }` with the `draft` of
 `pages/bills/new`; `422` with a `message` when the text is not a valid QR-bill. Nothing is stored.
 
+`GET /endpoints/search-index` answers the names the iPhone app puts into the phone's search when the
+user switches that on: `{ payees: [{ name, count, lastDate }], bills: [{ id, creditorName,
+invoiceNumber, dueDate, settled }] }`. No amounts, IBANs, references or descriptions. `payees` are
+the counterparty names of the payments of the last 24 months (names that differ only in case or
+surrounding blanks are one), most recent first, at most 1000. `bills` are those not cancelled, newest
+first, at most 500; `settled` means nothing is left to pay.
+
 ## The contract
 
 Released apps depend on the shape of every page's data and on the fields of its actions, so
