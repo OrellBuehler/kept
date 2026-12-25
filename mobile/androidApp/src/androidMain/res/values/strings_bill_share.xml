@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bill_share_pdf">Share the PDF with your banking app</string>
+    <string name="bill_share_pdf_no_app">No app on this phone can take this PDF.</string>
+    <string name="bill_share_pdf_failed">The PDF could not be saved on this phone.</string>
+</resources>
