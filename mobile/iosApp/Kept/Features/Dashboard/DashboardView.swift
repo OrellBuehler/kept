@@ -49,7 +49,7 @@ struct DashboardView: View {
     }
 
     private var blurButton: some View {
-        let hidden = formats.hideAmounts
+        let hidden = model.amountsHidden
         return Button {
             Task {
                 if let message = await model.setBlurAmounts(!hidden) { store.message = message }
