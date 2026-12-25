@@ -510,6 +510,12 @@ const matrix: Record<string, Entry> = {
       "actions.categorize": (m, e) => m.actions.categorize(e),
     },
   },
+  "/src/routes/(app)/search/+page.server.ts": {
+    access: "user",
+    handlers: {
+      load: (m, e) => m.load(e),
+    },
+  },
   "/src/routes/(app)/recurring/+page.server.ts": {
     access: "user",
     handlers: {
