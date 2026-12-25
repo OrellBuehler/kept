@@ -1,10 +1,19 @@
+import AppIntents
 import SwiftUI
 
 @main
 struct KeptApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    @State private var model = AppModel()
+    @State private var model: AppModel
     @Environment(\.scenePhase) private var scenePhase
+
+    init() {
+        let model = AppModel()
+        _model = State(initialValue: model)
+        // Before any intent runs, also when it launched the app.
+        let router = model.router
+        AppDependencyManager.shared.add(dependency: router)
+    }
 
     var body: some Scene {
         WindowGroup {

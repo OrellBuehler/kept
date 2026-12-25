@@ -135,6 +135,12 @@ final class Router {
         paths[.more] = [.importShared(id)]
     }
 
+    /// Starts a new bill with the scanner.
+    func openBillScanner() {
+        tab = .bills
+        paths[.bills] = [.billScan]
+    }
+
     /// Opens a page a reminder is about. The pages it can name live under "More".
     func openFromReminder(webPath: String) {
         guard let route = Route(webPath: webPath) else { return }

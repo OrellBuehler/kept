@@ -30,6 +30,8 @@ struct SettingsView: View {
 
             RemindersSection()
 
+            ShortcutsSettingsSection()
+
             Section("Kept") {
                 NavigationLink("Categories and rules", value: Route.settingsCategories)
                 NavigationLink("Preferences", value: Route.settingsPreferences)

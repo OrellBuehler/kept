@@ -10,6 +10,8 @@
   into Kept. The import opens with the file picked; choose the account and review it.
 - **iPhone**: scan the QR code of a Swiss QR-bill with the camera and the new bill is filled in at
   once, without a photo or upload. It needs a server of this release.
+- **iPhone**: "Add a payment", "Scan a bill" and "What is due?" work from Siri, Spotlight, the
+  Shortcuts app and the Action button.
 
 ### Changed
 
