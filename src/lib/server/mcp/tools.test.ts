@@ -21,6 +21,7 @@ import {
 } from "$lib/testing/fixtures/bill-identifiers";
 import { seedImportedTransaction } from "$lib/testing/ledger";
 import { seedBill } from "$lib/testing/bills";
+import { getBill, setCreditorAddress } from "$lib/server/bills/bills";
 import { useTestDB } from "$lib/testing/db";
 import { seedToken } from "$lib/testing/external-api";
 import {
@@ -183,6 +184,22 @@ describe("mcp tools: bills", () => {
         label: "test token",
       });
     }
+  });
+
+  it("keeps the creditor address, which the tool cannot set, on an update", async () => {
+    const { w, ok } = await setup();
+    await setCreditorAddress(w.a.id, w.bill1.id, {
+      creditorStreet: "Sample Street",
+      creditorHouseNumber: "7",
+      creditorPostalCode: "8000",
+      creditorTown: "Sampletown",
+      creditorCountry: "CH",
+    });
+    await ok("update_bill", { billId: w.bill1.id, notes: "n" });
+    expect(await getBill(w.a.id, w.bill1.id)).toMatchObject({
+      creditorTown: "Sampletown",
+      notes: "n",
+    });
   });
 
   it("refuses an invalid bill with the field named", async () => {

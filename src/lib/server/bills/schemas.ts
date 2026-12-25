@@ -22,7 +22,32 @@ import { isValidQrr, isValidScor, normalizeReference } from "$lib/references";
 export const MAX_BILL_AMOUNT = 1_000_000_000_000;
 export const NOTES_MAX_LENGTH = 2000;
 
-export interface BillInput {
+export const CREDITOR_ADDRESS_FIELDS = [
+  "creditorStreet",
+  "creditorHouseNumber",
+  "creditorPostalCode",
+  "creditorTown",
+  "creditorCountry",
+] as const;
+
+/** Longest value of each address part a payment file can carry. */
+export const ADDRESS_LIMITS = {
+  street: 70,
+  houseNumber: 16,
+  postalCode: 16,
+  town: 35,
+} as const;
+
+export interface CreditorAddress {
+  creditorStreet: string | null;
+  creditorHouseNumber: string | null;
+  creditorPostalCode: string | null;
+  creditorTown: string | null;
+  creditorCountry: string | null;
+}
+
+/** An update leaves out address fields it does not know about; see `updateBill`. */
+export interface BillInput extends Partial<CreditorAddress> {
   kind: BillKind;
   creditorName: string | null;
   creditorIban: string | null;
@@ -44,6 +69,7 @@ export const BILL_FORM_FIELDS = [
   "kind",
   "creditorName",
   "creditorIban",
+  ...CREDITOR_ADDRESS_FIELDS,
   "amount",
   "currency",
   "issueDate",
@@ -62,10 +88,27 @@ const kindField = z.preprocess(
   z.enum(BILL_KINDS, "Choose invoice or credit note."),
 );
 
+const countryCode = optionalOf(
+  z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z]{2}$/, "Enter a two-letter country code, e.g. CH."),
+);
+
+export const creditorAddressShape = {
+  creditorStreet: optionalText(ADDRESS_LIMITS.street, "Street"),
+  creditorHouseNumber: optionalText(ADDRESS_LIMITS.houseNumber, "House number"),
+  creditorPostalCode: optionalText(ADDRESS_LIMITS.postalCode, "Postal code"),
+  creditorTown: optionalText(ADDRESS_LIMITS.town, "Town"),
+  creditorCountry: countryCode,
+};
+
 const billFormSchema = z.object({
   kind: kindField,
   creditorName: optionalText(140, "Creditor"),
   creditorIban: optionalIban,
+  ...creditorAddressShape,
   amount: z.string().optional(),
   currency: currencySchema,
   issueDate: optionalDate,
@@ -165,6 +208,11 @@ export const billInputSchema = billFormSchema.transform((v, ctx): BillInput => {
     creditorName: v.creditorName,
     creditorIban:
       v.creditorIban === null ? null : normalizeIban(v.creditorIban),
+    creditorStreet: v.creditorStreet,
+    creditorHouseNumber: v.creditorHouseNumber,
+    creditorPostalCode: v.creditorPostalCode,
+    creditorTown: v.creditorTown,
+    creditorCountry: v.creditorCountry,
     amount,
     currency: v.currency,
     issueDate: v.issueDate,
@@ -215,3 +263,15 @@ export const dismissForBillFormSchema = z.object({
 export const removeAllocationFormSchema = z.object({
   allocationId: idSchema,
 });
+
+/** Drops the address fields a form did not send, so that an update keeps them. */
+export function withoutAbsentAddress(
+  input: BillInput,
+  form: FormData,
+): BillInput {
+  const out = { ...input };
+  for (const field of CREDITOR_ADDRESS_FIELDS) {
+    if (!form.has(field)) delete out[field];
+  }
+  return out;
+}

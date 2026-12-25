@@ -17,6 +17,9 @@
 - **Web on the phone**: a bar at the bottom with Dashboard, Payments, Bills, Accounts and More.
 - **Search**: payments, bills and accounts in one place, by name, reference, IBAN or amount. Press
   Ctrl+K, or ⌘K on a Mac.
+- **Bills**: pay open bills with one file. Choose the bills under Bills, Pay bills, download the payment
+  file (pain.001) and upload it in your e-banking ([how](docs/payment-file.md)). Bills now keep the
+  creditor's address.
 - **Payments**: add a payment by hand from the payments page. Filter by this month, last month or
   this year, and by amount without a minus sign.
 - **Bills**: add a bill from a photo in the browser, too.

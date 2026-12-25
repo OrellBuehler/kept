@@ -5,7 +5,9 @@ import { createTestUser } from "$lib/testing/auth";
 import { billInput, seedBill } from "$lib/testing/bills";
 import { useTestDB } from "$lib/testing/db";
 import {
+  EXAMPLE_IBAN,
   EXAMPLE_IBAN_OTHER,
+  EXAMPLE_IBAN_THIRD,
   EXAMPLE_QRR,
 } from "$lib/testing/fixtures/bill-identifiers";
 import { expectHeldBy } from "$lib/testing/locks";
@@ -18,6 +20,7 @@ import {
   deleteBill,
   getBill,
   listBills,
+  setCreditorAddress,
   uncancelBill,
   updateBill,
   billsLock,
@@ -330,6 +333,33 @@ describe("revert: bills", () => {
     await updateBill(u.id, bill.id, billInput({ notes: "b" }));
     await refused(revertChange(u.id, created.id), "conflict");
     expect((await getBill(u.id, bill.id)).notes).toBe("b");
+  });
+
+  it("does not leave another creditor's address on an IBAN it brings back", async () => {
+    const u = await createTestUser();
+    const bill = await seedBill(u.id, { creditorIban: EXAMPLE_IBAN });
+    await updateBill(
+      u.id,
+      bill.id,
+      billInput({ creditorIban: EXAMPLE_IBAN_THIRD }),
+    );
+    const moved = await newest(u.id);
+    await setCreditorAddress(u.id, bill.id, {
+      creditorStreet: "Other Street",
+      creditorHouseNumber: "2",
+      creditorPostalCode: "3000",
+      creditorTown: "Othertown",
+      creditorCountry: "CH",
+    });
+    const result = await revertChange(u.id, moved.id);
+    expect(result.warnings.join()).toMatch(/address was removed/);
+    expect(await getBill(u.id, bill.id)).toMatchObject({
+      creditorIban: EXAMPLE_IBAN,
+      creditorStreet: null,
+      creditorTown: null,
+      creditorCountry: null,
+    });
+    expect((await newest(u.id)).after).toMatchObject({ creditorTown: null });
   });
 
   it("logs nothing when attaching a document fails", async () => {

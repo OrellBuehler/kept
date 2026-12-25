@@ -15,6 +15,11 @@ export function billFields(bill: BillView): Snapshot {
     kind: bill.kind,
     creditorName: bill.creditorName,
     creditorIban: bill.creditorIban,
+    creditorStreet: bill.creditorStreet,
+    creditorHouseNumber: bill.creditorHouseNumber,
+    creditorPostalCode: bill.creditorPostalCode,
+    creditorTown: bill.creditorTown,
+    creditorCountry: bill.creditorCountry,
     amount: bill.amount,
     currency: bill.currency,
     issueDate: bill.issueDate,
@@ -304,5 +309,43 @@ export function savingsGoalState(
     currency,
     target: goal.target,
     targetDate: goal.targetDate,
+  };
+}
+
+export function paymentFileSnapshot(
+  file: {
+    accountId: string;
+    messageId: string;
+    executionDate: string | null;
+    debtorName: string;
+    count: number;
+    createdAt: Date;
+  },
+  items: readonly {
+    id: string;
+    billId: string;
+    amount: number;
+    currency: string;
+    executionDate: string;
+    endToEndId: string;
+  }[],
+): Snapshot {
+  return {
+    accountId: file.accountId,
+    messageId: file.messageId,
+    executionDate: file.executionDate,
+    debtorName: file.debtorName,
+    count: file.count,
+    createdAt: file.createdAt.getTime(),
+    items: [...items]
+      .sort((a, b) => (a.id < b.id ? -1 : 1))
+      .map((i) => ({
+        id: i.id,
+        billId: i.billId,
+        amount: i.amount,
+        currency: i.currency,
+        executionDate: i.executionDate,
+        endToEndId: i.endToEndId,
+      })),
   };
 }

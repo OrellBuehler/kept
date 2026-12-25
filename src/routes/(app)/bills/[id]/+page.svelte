@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
   import { page } from "$app/state";
@@ -30,7 +31,8 @@
 
   let findOpen = $state(hasSearch());
   let findContent = $state<HTMLElement | null>(null);
-  let editOpen = $state(false);
+  // Other pages link here to change something: `?edit` opens the form.
+  let editOpen = $state(page.url.searchParams.has("edit"));
   let deleteOpen = $state(false);
   let reviewDraft = $state<Partial<BillFormValues> | null>(null);
   let reviewSource = $state<"qr" | "text" | "none">("none");
@@ -87,6 +89,18 @@
     event.preventDefault();
     findContent?.focus();
   }
+
+  async function editClosed() {
+    if (!page.url.searchParams.has("edit")) return;
+    await goto(resolve("/(app)/bills/[id]", { id: bill.id }), {
+      replace: true,
+      reset: false,
+    });
+  }
+
+  $effect(() => {
+    if (!editOpen) untrack(editClosed);
+  });
 
   async function findClosed() {
     if (!hasSearch()) return;
@@ -184,6 +198,7 @@
       <BillForm
         action="?/update"
         values={formValues}
+        saved={billToFormValues(bill)}
         accounts={data.accounts}
         submitLabel="Save"
         successMessage="Bill updated"

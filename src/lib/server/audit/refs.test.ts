@@ -46,6 +46,18 @@ describe("collectReferenceIds", () => {
     expect([...ids.category]).toEqual(["c1"]);
     expect([...ids.transaction]).toEqual(["t1"]);
   });
+
+  it("finds the bills listed in a payment file", () => {
+    const ids = collectReferenceIds([
+      {
+        entityType: "payment_file",
+        entityId: "f1",
+        before: null,
+        after: { accountId: "a1", items: [{ billId: "b1" }, { billId: "b2" }] },
+      },
+    ]);
+    expect([...ids.bill].sort()).toEqual(["b1", "b2"]);
+  });
 });
 
 describe("resolveReferences", () => {
