@@ -34,6 +34,7 @@
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
   import AppNav from "$lib/components/app/app-nav.svelte";
   import BottomBar from "$lib/components/app/bottom-bar.svelte";
+  import SearchButton from "$lib/components/app/search-button.svelte";
   import type { NavGroup, NavItem } from "$lib/components/app/nav";
   import { NavGroups } from "$lib/components/app/nav-groups.svelte";
   import type { LayoutProps } from "./$types";
@@ -272,10 +273,10 @@
     >
       <Sidebar.Trigger class="max-md:hidden" />
       <span class="text-sm font-medium md:hidden">Kept</span>
+      <SearchButton />
       <Button
         variant="ghost"
         size="icon"
-        class="ms-auto"
         onclick={toggleBlur}
         disabled={blurPending}
         aria-pressed={prefs.blur}
