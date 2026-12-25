@@ -105,16 +105,26 @@ the file as the web does; `POST /endpoints/imports/<pendingId>/preview` and
 
 ## The contract
 
-Released apps depend on the shape of every page's data and on the fields of its actions, so
-**page data and action fields change additively only**: add fields, never remove or retype one,
-and keep an action's field names. `src/routes/api/app/v1/contract.test.ts` enforces the first
-half: it loads every page for a synthetic dataset and compares the shape with the fixtures in
-`src/lib/testing/fixtures/app-contract/`, which the apps' models are tested against. After an intended, additive
-change regenerate them:
+An installed app keeps working after the server was updated, whatever its version (0.6.0 is the
+first). Released apps depend on the shape of every page's data and on the fields of its actions, so
+**page data and action fields change additively only**:
 
-```bash
-UPDATE_APP_CONTRACT=1 bun run test src/routes/api/app/v1/contract.test.ts
-```
+- Add a field, never remove or retype one, and do not let one become `null` or missing that never was:
+  an iPhone app cannot read that.
+- Keep the names of actions and of their fields. A new field of an existing action is optional, and a
+  request without it leaves the stored value as it is (`form.has("websiteUrl")` in the account form).
+
+Three tests in `src/routes/api/app/v1/` enforce it:
+
+- `contract.test.ts` loads every page for a synthetic dataset and compares the shape with the fixtures
+  in `src/lib/testing/fixtures/app-contract/`, which the apps' models are tested against. After an
+  intended, additive change regenerate them with
+  `UPDATE_APP_CONTRACT=1 bun run test src/routes/api/app/v1/contract.test.ts`.
+- `compat.test.ts` compares the types of all pages, actions and endpoints with those of the last release.
+- `requests.test.ts` replays the requests of every released version against the current server.
+
+The last two read `src/lib/testing/fixtures/app-compat/`; its README says how to add a request and what
+to run when the version is raised.
 
 `apiLevel` in `GET /server` is raised when an app has to know that something was added.
 
