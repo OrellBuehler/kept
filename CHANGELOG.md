@@ -22,6 +22,10 @@
 - **iPhone**: find shops, creditors and bills in the iPhone's search and open their payments or the
   bill. Off until you switch it on in the app's settings. Only names, bill numbers and dates are
   stored on the phone, no amounts.
+- **iPhone**: a photo or scan of a bill without a QR code fills the form too. The text is recognised on
+  the phone and kept in the PDF, so it can be searched. With Apple Intelligence (iOS 26) more of the
+  empty fields are filled in, also on the phone.
+- **Bills**: a payment term such as "30 Tage netto" gives the due date, counted from the invoice date.
 
 ### Changed
 

@@ -144,4 +144,30 @@ describe("extractFromText", () => {
     const filler = "x ".repeat(1_100_000);
     expect(extractFromText(filler + "Total CHF 5.00").fields.amount).toBeNull();
   });
+
+  it("counts a payment term from the invoice date", () => {
+    for (const [text, due] of [
+      ["Rechnungsdatum: 01.12.2026\n30 Tage netto", "2026-12-31"],
+      ["Datum 15.12.2026\nZahlbar innert 30 Tagen", "2027-01-14"],
+      ["Date de facture 01.12.2026\n10 jours nets", "2026-12-11"],
+      [
+        "Datum 01.12.2026\nZahlbar innert 10 Tagen 2% Skonto, 30 Tage netto",
+        "2026-12-31",
+      ],
+      ["Invoice date 2026-12-01\nPayment terms: 14 days", "2026-12-15"],
+    ]) {
+      expect(extractFromText(text).fields.dueDate, text).toBe(due);
+    }
+  });
+
+  it("prefers a printed due date and needs an invoice date for a term", () => {
+    expect(
+      extractFromText("Datum 01.12.2026\n30 Tage netto\nZahlbar bis 20.12.2026")
+        .fields.dueDate,
+    ).toBe("2026-12-20");
+    expect(extractFromText("30 Tage netto").fields.dueDate).toBeNull();
+    expect(
+      extractFromText("Lieferdatum 01.12.2026\n30 Tage netto").fields.dueDate,
+    ).toBeNull();
+  });
 });
