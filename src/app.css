@@ -24,6 +24,16 @@
   }
 }
 
+/* The desktop sidebar is fixed, so the padding of the body does not move it. */
+[data-slot="sidebar-container"] {
+  inset-inline-start: env(safe-area-inset-left, 0px);
+  box-shadow: calc(-1 * env(safe-area-inset-left, 0px)) 0 0
+    hsl(var(--sidebar-background));
+}
+[data-slot="sidebar-inner"] {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
 [data-slot="sheet-content"] {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
