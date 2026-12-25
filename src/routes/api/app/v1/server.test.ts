@@ -19,6 +19,7 @@ import { listBudgets } from "$lib/server/categories/budgets";
 import { createCategory } from "$lib/server/categories/categories";
 import { createTestUser, enableTotp, loginTestUser } from "$lib/testing/auth";
 import { EXAMPLE_IBAN } from "$lib/testing/fixtures/bill-identifiers";
+import { buildPayload } from "$lib/testing/fixtures/bills/payloads";
 import { SIMPLE_CSV_PROFILE, uploadFixture } from "$lib/testing/imports";
 import { seedAccount, seedImportedTransaction } from "$lib/testing/ledger";
 import { useTestStore } from "$lib/testing/store";
@@ -689,6 +690,27 @@ describe("app API: bridge details", () => {
       json: { profile: SIMPLE_CSV_PROFILE },
     });
     expect(denied.status).toBe(404);
+  });
+
+  it("reads the text of a QR-bill for a session, and says why it cannot", async () => {
+    const user = await createTestUser();
+    const read = (as: User | undefined, text: string) =>
+      call(endpointPost as Handler, {
+        user: as,
+        params: { path: "bills/read-code" },
+        url: "http://localhost/api/app/v1/endpoints/bills/read-code",
+        json: { text },
+      });
+    const res = await read(user, buildPayload());
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({
+      draft: { creditorName: "Example Energy Ltd" },
+      extraction: { source: "qr" },
+    });
+    const refused = await read(user, "https://example.org");
+    expect(refused.status).toBe(422);
+    expect(refused.body.message).toBe("This is not a Swiss QR-bill.");
+    expect((await read(undefined, buildPayload())).status).toBe(401);
   });
 
   it("changing the password keeps the caller's session and ends the others", async () => {

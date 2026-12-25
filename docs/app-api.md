@@ -102,6 +102,9 @@ where `data.errors` is keyed by form field (`form` for errors that belong to no 
 page's filters in the query select) and `/endpoints/reports/year-end?year=<YYYY>` (ZIP) answer
 the file as the web does; `POST /endpoints/imports/<pendingId>/preview` and
 `GET /endpoints/pillar-3a/buy-in-check` are the JSON previews the web's forms use.
+`POST /endpoints/bills/read-code` takes `{ "text": "<text of a Swiss QR-bill code>" }`, as a camera
+reads it, and answers `{ draft, extraction: { source: "qr", warnings } }` with the `draft` of
+`pages/bills/new`; `422` with a `message` when the text is not a valid QR-bill. Nothing is stored.
 
 ## The contract
 

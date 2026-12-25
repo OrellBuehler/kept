@@ -8,6 +8,8 @@
 - **Apps**: the first bill that is still to pay offers to turn on reminders.
 - **Apps**: share a bank statement (camt XML, MT940, CSV or Excel) from your files, mail or bank app
   into Kept. The import opens with the file picked; choose the account and review it.
+- **iPhone**: scan the QR code of a Swiss QR-bill with the camera and the new bill is filled in at
+  once, without a photo or upload. It needs a server of this release.
 
 ### Changed
 
