@@ -33,6 +33,7 @@ import {
   deletePending,
   detectFormat,
   isStatementFormat,
+  matchStatementAccounts,
   parseStatementFile,
   type StatementFormat,
   startUpload,
@@ -183,17 +184,9 @@ function accountForStatement(
   list: AccountView[],
 ): AccountView {
   const statements = parseStatementFile(format, bytes);
-  const byIban = new Map<string, AccountView>();
-  for (const a of list) if (a.iban) byIban.set(normalizeIban(a.iban), a);
-  const matched = new Map<string, AccountView>();
-  for (const s of statements) {
-    const account = s.accountIban
-      ? byIban.get(normalizeIban(s.accountIban))
-      : null;
-    if (account) matched.set(account.id, account);
-  }
-  if (matched.size === 1) return [...matched.values()][0]!;
-  if (matched.size > 1) {
+  const matched = matchStatementAccounts(statements, list);
+  if (matched.length === 1) return matched[0]!;
+  if (matched.length > 1) {
     throw new Rejected(
       "The file contains statements for several of your accounts. Put one account per file.",
     );

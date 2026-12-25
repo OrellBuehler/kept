@@ -1,10 +1,12 @@
-import { redirect } from "@sveltejs/kit";
+import { fail, redirect } from "@sveltejs/kit";
 import { z } from "zod";
 import { requireUser } from "$lib/server/auth/guards";
 import {
   buildPreview,
+  changePendingAccount,
   confirmImport,
   deletePending,
+  findMatchingAccount,
   MAPPING_REQUIRED,
 } from "$lib/server/imports";
 import { autoMatchQuietly } from "$lib/server/bills/auto-match";
@@ -46,6 +48,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
     filteredTotal: filtered.length,
     needsMapping: preview.errors.includes(MAPPING_REQUIRED),
     canConfirm: preview.errors.length === 0,
+    matchingAccount: await findMatchingAccount(user.id, preview),
   };
 };
 
@@ -66,6 +69,35 @@ export const actions: Actions = {
       return ledgerFailure("confirm", err);
     }
     await autoMatchQuietly(user.id);
+    redirect(303, target);
+  },
+
+  changeAccount: async ({ locals, params, request }) => {
+    const user = requireUser(locals);
+    const form = await request.formData();
+    const raw = form.get("accountId");
+    const accountId = typeof raw === "string" ? raw.trim() : "";
+    const values = { accountId };
+    if (accountId === "") {
+      return fail(400, {
+        action: "changeAccount",
+        errors: { accountId: ["Choose an account."] },
+        values,
+      });
+    }
+    let target: string;
+    try {
+      const { meta, needsMapping } = await changePendingAccount(
+        user.id,
+        params.pendingId,
+        accountId,
+      );
+      target = needsMapping
+        ? `/import/${meta.id}/mapping`
+        : `/import/${meta.id}`;
+    } catch (err) {
+      return ledgerFailure("changeAccount", err, values);
+    }
     redirect(303, target);
   },
 

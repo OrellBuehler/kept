@@ -103,6 +103,19 @@ page's filters in the query select) and `/endpoints/reports/year-end?year=<YYYY>
 the file as the web does; `POST /endpoints/imports/<pendingId>/preview` and
 `GET /endpoints/pillar-3a/buy-in-check` are the JSON previews the web's forms use.
 
+## Import
+
+`?_action=upload` on `/pages/import` takes `file` and an optional `accountId`. Without it the server
+picks the account: by the IBAN in a camt or MT940 file, by the one saved column mapping that fits a
+CSV or Excel file, or because there is only one account. When it cannot tell, it answers `400` with
+`data.needsAccount: true` and the reason in `data.errors.accountId`; send the same file again with an
+`accountId`.
+
+`GET /pages/import/<pendingId>` has `matchingAccount` (`{ "id", "name" }` or `null`): the other
+account a statement belongs to when its IBAN is not the chosen account's.
+`?_action=changeAccount` with `accountId` moves the upload there and redirects to the preview or the
+column mapping.
+
 ## The contract
 
 Released apps depend on the shape of every page's data and on the fields of its actions, so

@@ -16,7 +16,14 @@ import { IBAN_QR } from "$lib/testing/fixtures/camt053/examples";
 import { buildCamt } from "$lib/testing/fixtures/camt053/build";
 import { uploadBytes, uploadFixture } from "$lib/testing/imports";
 import { seedAccount } from "$lib/testing/ledger";
-import { confirmImport, getPendingMeta } from "$lib/server/imports";
+import { SIMPLE_CSV_PROFILE } from "$lib/testing/imports";
+import { archiveAccount } from "$lib/server/ledger/accounts";
+import {
+  confirmImport,
+  getPendingMeta,
+  PENDING_TTL_MS,
+  saveCsvProfile,
+} from "$lib/server/imports";
 import { getDB, transactions } from "$lib/server/db";
 import { actions, load } from "./+page.server";
 
@@ -51,6 +58,7 @@ interface Data {
   canConfirm: boolean;
   needsMapping: boolean;
   errors: string[];
+  matchingAccount: { id: string; name: string } | null;
 }
 
 const loadAs = async (user: User, pendingId: string, query = "") => {
@@ -355,5 +363,129 @@ describe("/import/[pendingId] actions", () => {
     });
     expect((await getPendingMeta(user.id, id)).id).toBe(id);
     expect(await getDB().select().from(transactions)).toHaveLength(0);
+  });
+});
+
+describe("/import/[pendingId] wrong account", () => {
+  const change = (user: User, pendingId: string, accountId: string) =>
+    outcome(() =>
+      actions.changeAccount!(
+        createTestEvent({
+          user,
+          params: { pendingId },
+          form: { accountId },
+        }) as never,
+      ),
+    );
+
+  async function wrongChoice(path = "camt053/overlap-a.xml") {
+    const { user, account } = await setup();
+    const wrong = await seedAccount(user.id, {
+      name: "Wrong",
+      iban: EXAMPLE_IBAN_OTHER,
+    });
+    const id = await uploadFixture(user.id, wrong.id, path);
+    return { user, account, wrong, id };
+  }
+
+  it("names the account the statement belongs to and moves the upload there", async () => {
+    const { user, account, id } = await wrongChoice();
+    expect(data(await loadAs(user, id))).toMatchObject({
+      canConfirm: false,
+      matchingAccount: { id: account.id, name: account.name },
+    });
+    expect(await change(user, id, account.id)).toEqual({
+      type: "redirect",
+      status: 303,
+      location: `/import/${id}`,
+    });
+    expect(data(await loadAs(user, id))).toMatchObject({
+      canConfirm: true,
+      matchingAccount: null,
+    });
+  });
+
+  it("finds it in a file with statements for several accounts", async () => {
+    const { user, account, id } = await wrongChoice(
+      "camt053/multi-account.xml",
+    );
+    expect(data(await loadAs(user, id)).matchingAccount?.id).toBe(account.id);
+  });
+
+  it("suggests nothing for archived or other users' accounts", async () => {
+    const { user, account, id } = await wrongChoice();
+    const other = await createTestUser();
+    await seedAccount(other.id, { iban: EXAMPLE_IBAN });
+    await archiveAccount(user.id, account.id);
+    const d = data(await loadAs(user, id));
+    expect(d.canConfirm).toBe(false);
+    expect(d.matchingAccount).toBeNull();
+  });
+
+  it("suggests nothing when the file cannot be parsed", async () => {
+    const { user, account } = await setup();
+    const id = await uploadBytes(
+      user.id,
+      account.id,
+      new TextEncoder().encode(
+        '<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.04">',
+      ),
+    );
+    expect(data(await loadAs(user, id)).matchingAccount).toBeNull();
+  });
+
+  it("goes to the mapping page for csv without a mapping, else to the preview", async () => {
+    const { user, account, id } = await wrongChoice("csv/overlap-a.csv");
+    expect(await change(user, id, account.id)).toMatchObject({
+      location: `/import/${id}/mapping`,
+    });
+    await saveCsvProfile(user.id, account.id, "Mine", SIMPLE_CSV_PROFILE);
+    expect(await change(user, id, account.id)).toMatchObject({
+      location: `/import/${id}`,
+    });
+  });
+
+  it("refuses a foreign account, an archived one and none", async () => {
+    const { user, account, wrong, id } = await wrongChoice();
+    const other = await createTestUser();
+    const theirs = await seedAccount(other.id, { iban: null });
+    expect(await change(user, id, theirs.id)).toEqual({
+      type: "error",
+      status: 404,
+    });
+    await archiveAccount(user.id, account.id);
+    for (const accountId of [account.id, ""]) {
+      expect(await change(user, id, accountId)).toMatchObject({
+        type: "fail",
+        status: 400,
+        data: {
+          action: "changeAccount",
+          errors: { accountId: [expect.any(String)] },
+          values: { accountId },
+        },
+      });
+    }
+    expect((await getPendingMeta(user.id, id)).accountId).toBe(wrong.id);
+  });
+
+  it("refuses another user's upload and an expired one", async () => {
+    const { user, account, wrong, id } = await wrongChoice();
+    const other = await createTestUser();
+    const theirs = await seedAccount(other.id, { iban: null });
+    expect(await change(other, id, theirs.id)).toEqual({
+      type: "error",
+      status: 404,
+    });
+    expect((await getPendingMeta(user.id, id)).accountId).toBe(wrong.id);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(Date.now() + PENDING_TTL_MS + 1000);
+      expect(await change(user, id, account.id)).toEqual({
+        type: "error",
+        status: 404,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

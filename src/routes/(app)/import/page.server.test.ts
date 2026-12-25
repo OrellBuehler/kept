@@ -3,11 +3,20 @@ import { describe, expect, it } from "vitest";
 import { createTestUser } from "$lib/testing/auth";
 import { useTestDB } from "$lib/testing/db";
 import { createTestEvent, outcome } from "$lib/testing/event";
-import { EXAMPLE_IBAN } from "$lib/testing/fixtures/bill-identifiers";
+import {
+  EXAMPLE_IBAN,
+  EXAMPLE_IBAN_OTHER,
+  FOREIGN_IBANS,
+} from "$lib/testing/fixtures/bill-identifiers";
 import { fixture } from "$lib/testing/fixtures";
 import { SIMPLE_CSV_PROFILE } from "$lib/testing/imports";
 import { seedAccount, seedInstitution } from "$lib/testing/ledger";
-import { confirmImport, saveCsvProfile } from "$lib/server/imports";
+import {
+  confirmImport,
+  getPendingMeta,
+  saveCsvProfile,
+} from "$lib/server/imports";
+import { getDB, pendingImports } from "$lib/server/db";
 import { archiveAccount } from "$lib/server/ledger/accounts";
 import { uploadFixture } from "$lib/testing/imports";
 import { actions, load } from "./+page.server";
@@ -138,13 +147,13 @@ describe("/import upload", () => {
 
   it("fails with 400 for missing fields, empty files, unsupported XML", async () => {
     const { user, account } = await setup();
-    expect(await upload(user, {})).toMatchObject({
+    const missing = await upload(user, {});
+    expect(missing).toMatchObject({
       type: "fail",
       status: 400,
-      data: {
-        errors: { accountId: expect.any(Array), file: expect.any(Array) },
-      },
+      data: { errors: { file: expect.any(Array) } },
     });
+    expect(missing).not.toHaveProperty("data.errors.accountId");
     expect(
       await upload(user, {
         accountId: account.id,
@@ -208,5 +217,185 @@ describe("/import upload", () => {
       file: file("a.xml", fixture("camt053/v04-basic.xml")),
     });
     expect(r).toEqual({ type: "error", status: 404 });
+  });
+});
+
+describe("/import upload without an account", () => {
+  const send = (user: User, path: string) =>
+    upload(user, {
+      file: file(path.split("/").pop()!, fixture(path)),
+    });
+  const pendingAccount = async (user: User, r: unknown) => {
+    const { location } = r as { location: string };
+    return (await getPendingMeta(user.id, location.split("/")[2]!)).accountId;
+  };
+  const needsAccount = async (r: unknown, message: RegExp) => {
+    expect(r).toMatchObject({
+      type: "fail",
+      status: 400,
+      data: {
+        action: "upload",
+        errors: { accountId: [expect.stringMatching(message)] },
+        values: { accountId: "" },
+        needsAccount: true,
+      },
+    });
+    expect(await getDB().select().from(pendingImports)).toHaveLength(0);
+  };
+
+  async function twoAccounts() {
+    const user = await createTestUser();
+    const first = await seedAccount(user.id, { name: "A", iban: null });
+    const second = await seedAccount(user.id, {
+      name: "B",
+      iban: EXAMPLE_IBAN_OTHER,
+    });
+    return { user, first, second };
+  }
+
+  it.each([
+    ["camt053/v04-basic.xml", EXAMPLE_IBAN],
+    ["camt054/v04-basic.xml", EXAMPLE_IBAN],
+    ["mt940/basic.sta", FOREIGN_IBANS[0]!],
+  ])("finds the account of %s by its IBAN", async (path, iban) => {
+    const { user } = await twoAccounts();
+    const account = await seedAccount(user.id, { name: "C", iban });
+    const r = await send(user, path);
+    expect(r).toMatchObject({ type: "redirect", status: 303 });
+    expect(await pendingAccount(user, r)).toBe(account.id);
+  });
+
+  it("does not match the IBAN of an archived account", async () => {
+    const { user } = await twoAccounts();
+    const old = await seedAccount(user.id, { name: "C", iban: EXAMPLE_IBAN });
+    await archiveAccount(user.id, old.id);
+    await needsAccount(
+      await send(user, "camt053/v04-basic.xml"),
+      /^Choose the account this file belongs to\.$/,
+    );
+  });
+
+  it("does not match or reveal another user's account", async () => {
+    const { user } = await twoAccounts();
+    const other = await createTestUser();
+    const theirs = await seedAccount(other.id, { iban: EXAMPLE_IBAN });
+    const r = await send(user, "camt053/v04-basic.xml");
+    await needsAccount(r, /^Choose the account/);
+    expect(JSON.stringify(r)).not.toContain(theirs.id);
+    expect(JSON.stringify(r)).not.toContain(EXAMPLE_IBAN);
+  });
+
+  it("uses the only active account when nothing matches", async () => {
+    const user = await createTestUser();
+    const account = await seedAccount(user.id, { iban: null });
+    const old = await seedAccount(user.id, { name: "Old", iban: null });
+    await archiveAccount(user.id, old.id);
+    for (const path of ["camt053/v04-basic.xml", "csv/overlap-a.csv"]) {
+      const r = await send(user, path);
+      expect(await pendingAccount(user, r)).toBe(account.id);
+    }
+  });
+
+  it("asks when there is no account at all", async () => {
+    const user = await createTestUser();
+    await needsAccount(
+      await send(user, "camt053/v04-basic.xml"),
+      /^Choose the account/,
+    );
+  });
+
+  it("asks which one when the file names several accounts", async () => {
+    const user = await createTestUser();
+    await seedAccount(user.id, { name: "A", iban: EXAMPLE_IBAN });
+    await seedAccount(user.id, { name: "B", iban: FOREIGN_IBANS[0]! });
+    await needsAccount(
+      await send(user, "camt053/multi-account.xml"),
+      /^This file has statements for several accounts\. Choose the one to import\.$/,
+    );
+  });
+
+  it.each(["csv/overlap-a.csv", "xlsx/statement.xlsx"])(
+    "uses the one saved mapping that fits %s",
+    async (path) => {
+      const { user, second } = await twoAccounts();
+      await saveCsvProfile(user.id, second.id, "Mine", SIMPLE_CSV_PROFILE);
+      const r = await send(user, path);
+      expect((r as { location: string }).location).toMatch(
+        /^\/import\/[A-Za-z0-9_-]{32}$/,
+      );
+      expect(await pendingAccount(user, r)).toBe(second.id);
+    },
+  );
+
+  it("asks when two mappings fit, or none", async () => {
+    const { user, first, second } = await twoAccounts();
+    await saveCsvProfile(user.id, first.id, "One", {
+      ...SIMPLE_CSV_PROFILE,
+      columns: { ...SIMPLE_CSV_PROFILE.columns, description: "Nope" },
+    });
+    await needsAccount(
+      await send(user, "csv/overlap-a.csv"),
+      /^Choose the account/,
+    );
+    await saveCsvProfile(user.id, first.id, "One", SIMPLE_CSV_PROFILE);
+    await saveCsvProfile(user.id, second.id, "Two", SIMPLE_CSV_PROFILE);
+    await needsAccount(
+      await send(user, "csv/overlap-a.csv"),
+      /^Choose the account/,
+    );
+  });
+
+  it("never counts a mapping by column position as fitting", async () => {
+    const { user, first } = await twoAccounts();
+    await saveCsvProfile(user.id, first.id, "One", {
+      ...SIMPLE_CSV_PROFILE,
+      columns: { bookingDate: 0, amount: 3, currency: 4 },
+    });
+    await needsAccount(
+      await send(user, "csv/overlap-a.csv"),
+      /^Choose the account/,
+    );
+  });
+
+  it("does not use another user's mapping", async () => {
+    const { user } = await twoAccounts();
+    const other = await createTestUser();
+    const theirs = await seedAccount(other.id, { iban: null });
+    await saveCsvProfile(other.id, theirs.id, "Mine", SIMPLE_CSV_PROFILE);
+    await needsAccount(
+      await send(user, "csv/overlap-a.csv"),
+      /^Choose the account/,
+    );
+  });
+
+  it.each([
+    [
+      "broken camt",
+      '<?xml version="1.0"?><Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.04"><BkToCstmrStmt>',
+    ],
+    ["other XML", "<nothing"],
+    ["unterminated csv quote", 'Date,Amount\n"2024-01-01,1\n'],
+    ["broken xlsx", "PK\u0003\u0004broken"],
+  ])("reports %s on the file", async (_, content) => {
+    const { user } = await twoAccounts();
+    const r = await upload(user, {
+      file: file("f.xml", new TextEncoder().encode(content)),
+    });
+    expect(r).toMatchObject({
+      type: "fail",
+      status: 400,
+      data: { errors: { file: [expect.any(String)] } },
+    });
+    expect(r).not.toHaveProperty("data.needsAccount");
+    expect(await getDB().select().from(pendingImports)).toHaveLength(0);
+  });
+
+  it("checks the size first", async () => {
+    const { user } = await twoAccounts();
+    const big = file("big.csv", new Uint8Array(20 * 1024 * 1024 + 1).fill(97));
+    expect(await upload(user, { file: big })).toMatchObject({
+      type: "fail",
+      data: { errors: { file: [expect.stringMatching(/20 MB/)] } },
+    });
   });
 });
