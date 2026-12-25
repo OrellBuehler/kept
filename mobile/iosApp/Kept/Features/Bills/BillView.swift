@@ -207,8 +207,11 @@ private struct BillDetailContent: View {
         let hasIban = !iban.isEmpty && ibanMode != "hidden"
         let reference = bill.reference ?? ""
         let message = bill.message ?? ""
-        if hasIban || !reference.isEmpty || !message.isEmpty || showsAmountCopy {
+        let sharesPDF = bill.documentId != nil && (bill.status == "open" || bill.status == "partially_paid")
+        let copies = hasIban || !reference.isEmpty || !message.isEmpty || showsAmountCopy
+        if copies || sharesPDF {
             Section {
+                if sharesPDF { BillSharePDFButton(billId: bill.id) { store.message = $0 } }
                 if hasIban { ibanRow(iban) }
                 if !reference.isEmpty { referenceRow(reference) }
                 if !message.isEmpty { messageRow(message) }
@@ -216,7 +219,7 @@ private struct BillDetailContent: View {
             } header: {
                 Text("Payment slip")
             } footer: {
-                Text("Copy what your banking app asks for.")
+                if copies { Text("Copy what your banking app asks for.") }
             }
         }
     }

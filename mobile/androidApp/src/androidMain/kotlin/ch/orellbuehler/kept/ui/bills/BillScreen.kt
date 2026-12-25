@@ -428,7 +428,8 @@ private fun PaymentSlip(
     val ibanDisplay = LocalSession.current?.preferences?.ibanDisplay ?: "full"
     val iban = bill.creditorIban?.takeIf { ibanDisplay != "hidden" }
     val toPay = amountToPay(bill)
-    if (iban == null && bill.reference == null && bill.message == null && toPay == null) return
+    val sharesPdf = canSharePdf(bill.status, bill.documentId)
+    if (iban == null && bill.reference == null && bill.message == null && toPay == null && !sharesPdf) return
     val copied = stringResource(R.string.bills_copied)
 
     fun copy(
@@ -440,6 +441,7 @@ private fun PaymentSlip(
         vm.notify(copied)
     }
     SectionCard(title = stringResource(R.string.bills_slip_title), contentPadding = false) {
+        if (sharesPdf) BillSharePdfButton(bill.id, vm::notify)
         val rows = mutableListOf<@Composable () -> Unit>()
         if (iban != null) {
             val label = stringResource(R.string.bills_iban)
