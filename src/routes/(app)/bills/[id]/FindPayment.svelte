@@ -8,6 +8,7 @@
   import SearchIcon from "@lucide/svelte/icons/search";
   import Amount from "$lib/components/Amount.svelte";
   import FormField from "$lib/components/FormField.svelte";
+  import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
   import * as InputGroup from "$lib/components/ui/input-group";
@@ -104,6 +105,20 @@
     <span class="text-muted-foreground truncate text-xs">
       {prefs.date(c.bookingDate)} · {c.accountName}
     </span>
+    {#if c.sameAmount || c.sameCreditor}
+      <span class="flex flex-wrap gap-1">
+        {#if c.sameAmount}
+          <Badge variant="outline" class="text-muted-foreground">
+            Same amount
+          </Badge>
+        {/if}
+        {#if c.sameCreditor}
+          <Badge variant="outline" class="text-muted-foreground">
+            Same creditor
+          </Badge>
+        {/if}
+      </span>
+    {/if}
   </span>
   <span class="grid shrink-0 justify-items-end gap-0.5">
     <Amount
