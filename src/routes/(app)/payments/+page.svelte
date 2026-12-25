@@ -16,6 +16,7 @@
   import Amount from "$lib/components/Amount.svelte";
   import FormField from "$lib/components/FormField.svelte";
   import { failureMessage } from "$lib/form-submit";
+  import { minor } from "$lib/money";
   import { usePreferences } from "$lib/preferences.svelte";
   import InfoIcon from "@lucide/svelte/icons/info";
   import ListIcon from "@lucide/svelte/icons/list";
@@ -255,6 +256,39 @@
       out.push({ label: `Max ${filters.max}`, href: without("max") });
     return out;
   });
+
+  // Money in and out as received and spent: moving money between own accounts is neither.
+  const totals = $derived(
+    data.totals.map((t) => {
+      const moved = minor(t.transfers.inflow);
+      const movedOut = minor(-t.transfers.outflow);
+      // One transfer shows on both sides; with an account filter the sides are different transfers.
+      const oneFigure =
+        moved === 0 ||
+        movedOut === 0 ||
+        (moved === movedOut && filters.account.length === 0);
+      return {
+        currency: t.currency,
+        count: t.count,
+        inflow: minor(t.inflow - t.transfers.inflow),
+        outflow: minor(t.outflow - t.transfers.outflow),
+        transfers: t.transfers.count,
+        onlyTransfers: t.transfers.count === t.count,
+        moved: oneFigure ? (moved === 0 ? movedOut : moved) : null,
+        movedIn: moved,
+        movedOut,
+      };
+    }),
+  );
+  const offerWithoutTransfers = $derived(
+    totals.some((t) => t.transfers > 0 && !t.onlyTransfers),
+  );
+  const withoutTransfersHref = $derived(
+    hrefWith((p) => {
+      p.set("transfers", "false");
+      p.delete("page");
+    }),
+  );
 
   const chips = $derived(
     sorted
@@ -525,22 +559,53 @@
         role="group"
         aria-label="Totals"
       >
-        {#each data.totals as total (total.currency)}
+        {#each totals as total (total.currency)}
           <p class="flex flex-wrap items-center gap-x-3">
             <span class="tabular-nums">
               {total.count}
               {total.count === 1 ? "payment" : "payments"}
             </span>
-            <span>
-              Money in
-              <Amount value={total.inflow} currency={total.currency} flow />
-            </span>
-            <span>
-              Money out
-              <Amount value={total.outflow} currency={total.currency} />
-            </span>
+            {#if total.onlyTransfers}
+              <span>
+                {total.count === 1 ? "It is a transfer" : "All are transfers"}
+                between your accounts
+              </span>
+            {:else}
+              <span>
+                Money in
+                <Amount value={total.inflow} currency={total.currency} flow />
+              </span>
+              <span>
+                Money out
+                <Amount value={total.outflow} currency={total.currency} />
+              </span>
+            {/if}
           </p>
+          {#if total.transfers > 0}
+            <p class="text-xs">
+              {total.onlyTransfers ? "" : "Without"}
+              {#if total.moved !== null}
+                <Amount value={total.moved} currency={total.currency} />
+                moved between your accounts
+              {:else}
+                <Amount value={total.movedIn} currency={total.currency} /> in and
+                <Amount value={total.movedOut} currency={total.currency} /> out between
+                your accounts
+              {/if}
+            </p>
+          {/if}
         {/each}
+        {#if offerWithoutTransfers}
+          <!-- eslint-disable svelte/no-navigation-without-resolve -->
+          <a
+            href={withoutTransfersHref}
+            class="hover:text-foreground focus-visible:ring-ring/50 flex min-h-8 w-fit items-center rounded-sm text-xs underline underline-offset-4 outline-none focus-visible:ring-[3px]"
+            data-sveltekit-reset="false"
+          >
+            Leave transfers out of the list
+          </a>
+          <!-- eslint-enable svelte/no-navigation-without-resolve -->
+        {/if}
       </div>
       <div class="ms-auto flex shrink-0 items-center gap-1">
         {#if data.categories.length > 0}
@@ -573,7 +638,7 @@
             {filters.uncategorized
               ? "Transfers between your own accounts need no category and are left out."
               : filters.transfers
-                ? "Transfers between your own accounts count on both sides."
+                ? "Transfers between your own accounts are listed, but count as neither money in nor out."
                 : "Transfers between your own accounts are left out."}
           </Popover.Content>
         </Popover.Root>
