@@ -97,6 +97,14 @@ describe("payments CSV export", () => {
     expect(text).toContain(';-1949,75;"CHF";;\r\n');
   });
 
+  it("applies the plain amount bounds", async () => {
+    const { u } = await world();
+    const { lines } = await download(u, "?atMost=-100");
+    expect(lines).toHaveLength(3);
+    expect(lines[1]).toContain('"Holiday"');
+    expect((await download(u, "?atLeast=100")).lines[1]).toContain('"Daily"');
+  });
+
   it("applies the page's filters and order", async () => {
     const { u, main, food } = await world();
     const payees = async (query: string) =>

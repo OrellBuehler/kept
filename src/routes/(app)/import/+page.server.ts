@@ -5,7 +5,11 @@ import {
   readInboxConfig,
   startInboxReview,
 } from "$lib/server/inbox";
-import { listRecentImports, startUpload } from "$lib/server/imports";
+import {
+  findUploadAccount,
+  listRecentImports,
+  startUpload,
+} from "$lib/server/imports";
 import { listAccounts } from "$lib/server/ledger/accounts";
 import { ledgerFailure } from "$lib/server/ledger/http";
 import type { Actions, PageServerLoad } from "./$types";
@@ -69,7 +73,6 @@ export const actions: Actions = {
       typeof accountIdRaw === "string" ? accountIdRaw.trim() : "";
     const values = { accountId };
     const errors: Record<string, string[]> = {};
-    if (accountId === "") errors.accountId = ["Choose an account."];
     const file = form.get("file");
     if (!(file instanceof File) || file.size === 0) {
       errors.file = ["Choose a file to upload."];
@@ -80,9 +83,21 @@ export const actions: Actions = {
 
     let target: string;
     try {
+      const found =
+        accountId === ""
+          ? await findUploadAccount(user.id, file)
+          : { accountId };
+      if (found.accountId === null) {
+        return fail(400, {
+          action: "upload",
+          errors: { accountId: [found.message] },
+          values,
+          needsAccount: true,
+        });
+      }
       const { meta, needsMapping } = await startUpload(
         user.id,
-        accountId,
+        found.accountId,
         file,
       );
       target = needsMapping

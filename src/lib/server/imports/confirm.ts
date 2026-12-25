@@ -81,9 +81,14 @@ export async function confirmImport(
   options: {
     profile?: CsvMappingProfile;
     separate?: ReadonlySet<string>;
+    /** The account of the preview the user confirmed; refused when the upload has moved since. */
+    accountId?: string;
   } = {},
 ): Promise<ConfirmResult> {
   const preview = await buildPreview(userId, pendingId, options);
+  if (options.accountId && options.accountId !== preview.account.id) {
+    throw new PreviewStaleError();
+  }
   if (preview.errors.length > 0) {
     throw new LedgerError("invalid", preview.errors.join(" "));
   }
@@ -98,9 +103,9 @@ export async function confirmImport(
   const result = await transaction(
     async (tx) => {
       // Claiming the upload first makes a concurrent second confirm fail and roll back.
-      if (!(await deletePendingRowInTx(tx, userId, pendingId))) {
-        throw notFound("Upload");
-      }
+      const claimed = await deletePendingRowInTx(tx, userId, pendingId);
+      if (claimed === null) throw notFound("Upload");
+      if (claimed !== accountId) throw new PreviewStaleError();
       // Read under the ledger lock, which archiving and deleting the account
       // also take, so neither can commit between this check and the rows below.
       const account = await first(

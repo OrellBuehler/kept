@@ -17,7 +17,7 @@ import { recordChange, recordUpdate } from "$lib/server/audit/record";
 import { categorize, loadRules } from "$lib/server/categories/rules";
 import { transactionSummary } from "$lib/server/audit/snapshots";
 import type { Snapshot } from "$lib/server/audit/types";
-import type { Minor } from "$lib/money";
+import { minor, type Minor } from "$lib/money";
 import {
   accounts,
   billAllocations,
@@ -265,6 +265,27 @@ function textCondition(q: string): SQL | undefined {
   );
 }
 
+/** The size of a payment, money in or out. */
+export function absoluteAmountConditions(
+  atLeast: Minor | undefined,
+  atMost: Minor | undefined,
+): (SQL | undefined)[] {
+  return [
+    atLeast !== undefined
+      ? or(
+          gte(transactions.amount, atLeast),
+          lte(transactions.amount, minor(0 - atLeast)),
+        )
+      : undefined,
+    atMost !== undefined
+      ? and(
+          gte(transactions.amount, minor(0 - atMost)),
+          lte(transactions.amount, atMost),
+        )
+      : undefined,
+  ];
+}
+
 /** The conditions the date, amount and text filters share (the per-account and the all-accounts list). */
 export function filterConditions(f: TransactionFilters): (SQL | undefined)[] {
   return [
@@ -276,6 +297,7 @@ export function filterConditions(f: TransactionFilters): (SQL | undefined)[] {
     f.maxAmount !== undefined
       ? lte(transactions.amount, f.maxAmount)
       : undefined,
+    ...absoluteAmountConditions(f.atLeast, f.atMost),
     f.q ? textCondition(f.q) : undefined,
   ];
 }

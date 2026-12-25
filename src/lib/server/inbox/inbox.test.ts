@@ -17,6 +17,7 @@ import { eq } from "drizzle-orm";
 import { accounts } from "$lib/server/db";
 import { getDB, inboxFiles, transactions } from "$lib/server/db";
 import {
+  changePendingAccount,
   confirmImport,
   deletePending,
   listRecentImports,
@@ -306,6 +307,28 @@ describe("scanInbox", () => {
     expect(
       (await getInboxView(user.id, user.username, config)).entries,
     ).toHaveLength(1);
+  });
+
+  it("follows a reviewed file to the account the user moves it to", async () => {
+    const { user, account } = await setup();
+    const other = await seedAccount(user.id, { name: "Other", iban: null });
+    await saveCsvProfile(user.id, other.id, "Simple", SIMPLE_CSV_PROFILE);
+    drop("alice", "export.csv", fixture("csv/overlap-a.csv"), "Main");
+    await scan();
+    const [entry] = await listInboxEntries(user.id);
+    const target = await startInboxReview(config, user, entry!.id);
+    const pendingId = target.split("/")[2]!;
+    await changePendingAccount(user.id, pendingId, other.id);
+    expect((await listInboxEntries(user.id))[0]).toMatchObject({
+      status: "review",
+      accountName: "Other",
+    });
+    await confirmImport(user.id, pendingId);
+    await scan();
+    expect((await listInboxEntries(user.id))[0]!.status).toBe("imported");
+    expect(names("alice", "review")).toEqual([]);
+    expect(await count(account.id)).toBe(0);
+    expect(await count(other.id)).toBeGreaterThan(0);
   });
 
   it("imports a file dropped again after its review was cancelled, once nothing holds it back", async () => {

@@ -283,22 +283,61 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      # Export signs manually against the profile kept in a secret. Compare it
-      # with the export options and the app's entitlements first: an expired,
-      # misnamed or stale profile otherwise fails the job ~25 minutes in with a
-      # bare "doesn't include the <entitlement> entitlement".
-      - name: Check provisioning profile
+      - name: Set up App Store Connect API key
+        id: asc_key
+        env:
+          API_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
+          KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+        run: |
+          mkdir -p ~/.appstoreconnect/private_keys
+          # xcodebuild cloud signing and `altool` both auto-discover the key at
+          # ~/.appstoreconnect/private_keys/AuthKey_<KEY_ID>.p8
+          echo "$API_KEY_BASE64" | openssl base64 -d \
+            > ~/.appstoreconnect/private_keys/AuthKey_"$KEY_ID".p8
+
+      # The extension's App Store profile is not a secret: it is read from App
+      # Store Connect, and its App ID, capability and the profile are created
+      # there when they are missing. Early, so a refusal fails before the long
+      # build.
+      - name: Fetch the widget extension's provisioning profile
+        env:
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          DIST_CERT_P12_BASE64: ${{ secrets.IOS_DIST_CERT_P12_BASE64 }}
+          DIST_CERT_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
+        run: |
+          set -euo pipefail
+          CERT="$RUNNER_TEMP/serial.p12"
+          echo "$DIST_CERT_P12_BASE64" | base64 -d > "$CERT"
+          # Keychain Access exports use ciphers that OpenSSL 3 only reads with
+          # -legacy; the system's LibreSSL has no such flag.
+          read_cert() {
+            "$@" -in "$CERT" -passin env:DIST_CERT_PASSWORD -nokeys -clcerts 2>/dev/null
+          }
+          pem=$(read_cert openssl pkcs12 || read_cert openssl pkcs12 -legacy || read_cert /usr/bin/openssl pkcs12) || {
+            echo "::error::IOS_DIST_CERT_P12_BASE64 cannot be opened with IOS_DIST_CERT_PASSWORD."
+            exit 1
+          }
+          rm -f "$CERT"
+          serial=$(echo "$pem" | openssl x509 -noout -serial)
+          ASC_PRIVATE_KEY_PATH=~/.appstoreconnect/private_keys/AuthKey_"$ASC_KEY_ID".p8 \
+          DIST_CERT_SERIAL="${serial#serial=}" \
+            node mobile/scripts/ios/extension-profile.mjs \
+            ch.orellbuehler.kept.widgets 'Kept Widgets App Store' "$RUNNER_TEMP/widgets.mobileprovision" \
+            complete-data-protection
+
+      # Export signs manually against the app's profile kept in a secret and the
+      # extension's fetched above. Compare them with the export options and each
+      # target's entitlements first: an expired, misnamed or stale profile
+      # otherwise fails the job ~25 minutes in with a bare "doesn't include the
+      # <entitlement> entitlement".
+      - name: Check provisioning profiles
         working-directory: mobile/iosApp
         env:
           PROFILE_APP_BASE64: ${{ secrets.IOS_PROFILE_APP_BASE64 }}
           TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           set -euo pipefail
-          BUNDLE_ID=ch.orellbuehler.kept
-          ENTITLEMENTS=Kept/Kept.entitlements
-          prof="$RUNNER_TEMP/pf.mobileprovision"
-          plist="$RUNNER_TEMP/pf.plist"
-          failed=0
 
           # <key> names out of an xml1 dump. plutil's json converter refuses
           # values JSON cannot represent (data, date), and a profile's
@@ -307,46 +346,71 @@ jobs:
             { grep -o '<key>[^<]*</key>' || true; } | sed 's/<[^>]*>//g' | sort -u
           }
 
-          echo "$PROFILE_APP_BASE64" | base64 -d > "$prof"
-          security cms -D -i "$prof" > "$plist"
+          # profile file, bundle id, entitlements file, what to do on failure.
+          # set -e does not apply inside, as the caller tests the result.
+          check_profile() {
+            local prof="$1" bundle_id="$2" entitlements="$3" remedy="$4"
+            local plist="$prof.plist" failed=0
+            local expires actual_name expected_name app_id requested granted missing
+            local protection=com.apple.developer.default-data-protection wanted actual
 
-          expires=$(plutil -extract ExpirationDate raw -o - "$plist" 2>/dev/null || true)
-          if [ -n "$expires" ] && [ "$(date -u +%Y-%m-%d)" \> "${expires%%T*}" ]; then
-            echo "::error::Provisioning profile expired on $expires"
-            failed=1
-          fi
+            security cms -D -i "$prof" > "$plist" || return 1
 
-          actual_name=$(plutil -extract Name raw -o - "$plist")
-          expected_name=$(/usr/libexec/PlistBuddy -c "Print :provisioningProfiles:$BUNDLE_ID" ExportOptions.plist)
-          if [ "$actual_name" != "$expected_name" ]; then
-            echo "::error::Profile is named '$actual_name' but ExportOptions.plist expects '$expected_name'"
-            failed=1
-          fi
-
-          app_id=$(plutil -extract Entitlements.application-identifier raw -o - "$plist" 2>/dev/null || true)
-          if [ "$app_id" != "$TEAM_ID.$BUNDLE_ID" ]; then
-            echo "::error::Profile is for '$app_id', expected '$TEAM_ID.$BUNDLE_ID'"
-            failed=1
-          fi
-
-          # Every entitlement the app requests must be granted by the profile;
-          # the profile carrying extras is fine. Skipped while the app has no
-          # entitlements file.
-          if [ -f "$ENTITLEMENTS" ]; then
-            requested=$(plutil -convert xml1 -o - "$ENTITLEMENTS" | keys_of)
-            granted=$(plutil -extract Entitlements xml1 -o - "$plist" | keys_of)
-            missing=$(comm -23 <(echo "$requested") <(echo "$granted"))
-            if [ -n "$missing" ]; then
-              echo "::error::Profile is missing entitlements: $(echo "$missing" | tr '\n' ' ')"
+            expires=$(plutil -extract ExpirationDate raw -o - "$plist" 2>/dev/null || true)
+            if [ -n "$expires" ] && [ "$(date -u +%Y-%m-%d)" \> "${expires%%T*}" ]; then
+              echo "::error::Provisioning profile for $bundle_id expired on $expires"
               failed=1
             fi
-          fi
 
-          if [ "$failed" -ne 0 ]; then
-            echo "::error::Recreate the App Store profile for $BUNDLE_ID named '$expected_name' in the Apple Developer portal, then update the secret: openssl base64 -A -in Kept_App_Store.mobileprovision | gh secret set IOS_PROFILE_APP_BASE64"
-            exit 1
-          fi
-          echo "ok: profile '$actual_name' (expires $expires)"
+            actual_name=$(plutil -extract Name raw -o - "$plist") || return 1
+            expected_name=$(/usr/libexec/PlistBuddy -c "Print :provisioningProfiles:$bundle_id" ExportOptions.plist) || return 1
+            if [ "$actual_name" != "$expected_name" ]; then
+              echo "::error::Profile is named '$actual_name' but ExportOptions.plist expects '$expected_name'"
+              failed=1
+            fi
+
+            app_id=$(plutil -extract Entitlements.application-identifier raw -o - "$plist" 2>/dev/null || true)
+            if [ "$app_id" != "$TEAM_ID.$bundle_id" ]; then
+              echo "::error::Profile is for '$app_id', expected '$TEAM_ID.$bundle_id'"
+              failed=1
+            fi
+
+            # Every entitlement the target requests must be granted by the
+            # profile; the profile carrying extras is fine. Skipped while the
+            # target has no entitlements file.
+            if [ -f "$entitlements" ]; then
+              requested=$(plutil -convert xml1 -o - "$entitlements" | keys_of)
+              granted=$(plutil -extract Entitlements xml1 -o - "$plist" | keys_of)
+              missing=$(comm -23 <(echo "$requested") <(echo "$granted"))
+              if [ -n "$missing" ]; then
+                echo "::error::Profile for $bundle_id is missing entitlements: $(echo "$missing" | tr '\n' ' ')"
+                failed=1
+              fi
+              if wanted=$(/usr/libexec/PlistBuddy -c "Print :$protection" "$entitlements" 2>/dev/null); then
+                actual=$(/usr/libexec/PlistBuddy -c "Print :Entitlements:$protection" "$plist" 2>/dev/null || true)
+                if [ "$actual" != "$wanted" ]; then
+                  echo "::error::Profile for $bundle_id grants data protection '$actual', the target asks for '$wanted'"
+                  failed=1
+                fi
+              fi
+            fi
+
+            if [ "$failed" -ne 0 ]; then
+              echo "::error::$remedy"
+              return 1
+            fi
+            echo "ok: profile '$actual_name' (expires $expires)"
+          }
+
+          echo "$PROFILE_APP_BASE64" | base64 -d > "$RUNNER_TEMP/pf.mobileprovision"
+          failed=0
+          check_profile "$RUNNER_TEMP/pf.mobileprovision" ch.orellbuehler.kept Kept/Kept.entitlements \
+            "Recreate the App Store profile for ch.orellbuehler.kept named 'Kept App Store' in the Apple Developer portal, then update the secret: openssl base64 -A -in Kept_App_Store.mobileprovision | gh secret set IOS_PROFILE_APP_BASE64" \
+            || failed=1
+          check_profile "$RUNNER_TEMP/widgets.mobileprovision" ch.orellbuehler.kept.widgets KeptWidgets/KeptWidgets.entitlements \
+            "Delete the profile 'Kept Widgets App Store' in the Apple Developer portal and run the workflow again: it creates a new one." \
+            || failed=1
+          exit "$failed"
 
       - name: Set up the Xcode runner
         uses: ./.github/actions/ios-setup
@@ -369,18 +433,6 @@ jobs:
         working-directory: mobile/iosApp
         run: xcodegen generate
 
-      - name: Set up App Store Connect API key
-        id: asc_key
-        env:
-          API_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
-          KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
-        run: |
-          mkdir -p ~/.appstoreconnect/private_keys
-          # xcodebuild cloud signing and `altool` both auto-discover the key at
-          # ~/.appstoreconnect/private_keys/AuthKey_<KEY_ID>.p8
-          echo "$API_KEY_BASE64" | openssl base64 -d \
-            > ~/.appstoreconnect/private_keys/AuthKey_"$KEY_ID".p8
-
       - name: Inject team ID into ExportOptions.plist
         working-directory: mobile/iosApp
         env:
@@ -398,7 +450,7 @@ jobs:
           MARKETING_VERSION: ${{ needs.prepare.outputs.version }}
           BUILD_NUMBER: ${{ github.run_number }}
         # -allowProvisioningUpdates + the API key = cloud signing: Xcode creates
-        # and manages the development cert and profile for the archive itself.
+        # and manages the development certs and profiles for the archive itself.
         # CODE_SIGNING_ALLOWED=YES overrides the project default (NO) used by the
         # unsigned PR/simulator build. The build number is the monotonic CI run
         # number, so every upload is unique within a marketing version.
@@ -436,13 +488,13 @@ jobs:
           ASC_PRIVATE_KEY_PATH=~/.appstoreconnect/private_keys/AuthKey_"$ASC_KEY_ID".p8 \
             node mobile/scripts/ios/revoke-ci-certs.mjs --apply
 
-      - name: Import distribution certificate and profile
+      - name: Import distribution certificate and profiles
         env:
           DIST_CERT_P12_BASE64: ${{ secrets.IOS_DIST_CERT_P12_BASE64 }}
           DIST_CERT_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
           PROFILE_APP_BASE64: ${{ secrets.IOS_PROFILE_APP_BASE64 }}
         # Manual export signing needs our Apple Distribution identity in a
-        # keychain and the App Store profile installed where xcodebuild looks.
+        # keychain and the App Store profiles installed where xcodebuild looks.
         # A throwaway keychain keeps the private key off the persistent runner.
         run: |
           set -euo pipefail
@@ -465,17 +517,19 @@ jobs:
 
           TMP="$(mktemp "$RUNNER_TEMP"/prof.XXXXXX)"
           echo "$PROFILE_APP_BASE64" | base64 -d > "$TMP"
-          UUID="$(security cms -D -i "$TMP" | plutil -extract UUID raw -o - -)"
           mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
-          cp "$TMP" "$HOME/Library/MobileDevice/Provisioning Profiles/$UUID.mobileprovision"
-          echo "installed profile $UUID"
+          for profile in "$TMP" "$RUNNER_TEMP/widgets.mobileprovision"; do
+            UUID="$(security cms -D -i "$profile" | plutil -extract UUID raw -o - -)"
+            cp "$profile" "$HOME/Library/MobileDevice/Provisioning Profiles/$UUID.mobileprovision"
+            echo "installed profile $UUID"
+          done
 
           security find-identity -v -p codesigning "$KEYCHAIN"
 
       - name: Export IPA
         working-directory: mobile/iosApp
         # Manual signing: export re-signs using the Apple Distribution identity
-        # imported above and the profile named in ExportOptions.plist. No
+        # imported above and the profiles named in ExportOptions.plist. No
         # -allowProvisioningUpdates / API key here — that path used the flaky
         # cloud-managed distribution certificate.
         run: |
@@ -495,12 +549,20 @@ jobs:
           unzip -q -o "$IPA" -d "$RUNNER_TEMP/verify"
           set -- "$RUNNER_TEMP"/verify/Payload/*.app
           APP="$1"
-          AUTH=$(codesign -dvv "$APP" 2>&1 | grep '^Authority=' | head -n1 || true)
-          echo "$AUTH"
-          case "$AUTH" in
-            *"Apple Distribution"*) echo "OK: distribution-signed" ;;
-            *) echo "::error::Exported app is not distribution-signed: ${AUTH:-<none>}"; exit 1 ;;
-          esac
+          verify() {
+            AUTH=$(codesign -dvv "$1" 2>&1 | grep '^Authority=' | head -n1 || true)
+            echo "${1##*/}: $AUTH"
+            case "$AUTH" in
+              *"Apple Distribution"*) echo "OK: distribution-signed" ;;
+              *) echo "::error::Exported ${1##*/} is not distribution-signed: ${AUTH:-<none>}"; exit 1 ;;
+            esac
+          }
+          verify "$APP"
+          set -- "$APP"/PlugIns/*.appex
+          [ -d "$1" ] || { echo "::error::The exported app contains no extension"; exit 1; }
+          for appex in "$@"; do
+            verify "$appex"
+          done
 
       - name: Upload to TestFlight
         env:

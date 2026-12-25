@@ -610,6 +610,7 @@ const matrix: Record<string, Entry> = {
     handlers: {
       load: (m, e) => m.load(e),
       "actions.confirm": (m, e) => m.actions.confirm(e),
+      "actions.changeAccount": (m, e) => m.actions.changeAccount(e),
       "actions.cancel": (m, e) => m.actions.cancel(e),
     },
   },

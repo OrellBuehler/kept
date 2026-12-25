@@ -27,6 +27,9 @@ struct PaymentSheet: View {
                 placeholder
             }
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if let asOf = store.asOf { AsOfBanner(date: asOf, refreshing: store.loading) }
+        }
         .task { await store.loadIfNeeded() }
     }
 

@@ -16,43 +16,10 @@
 // are always kept. Certificates are per Apple team, so this also removes the
 // cloud-signing certificates of any other project signed by the same team.
 
-import crypto from 'node:crypto';
-import fs from 'node:fs';
+import { ascFromEnv } from './asc.mjs';
 
 const apply = process.argv.includes('--apply');
-
-const { ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY_PATH } = process.env;
-if (!ASC_KEY_ID || !ASC_ISSUER_ID || !ASC_PRIVATE_KEY_PATH) {
-  console.error('Set ASC_KEY_ID, ASC_ISSUER_ID and ASC_PRIVATE_KEY_PATH.');
-  process.exit(1);
-}
-const privateKey = fs.readFileSync(ASC_PRIVATE_KEY_PATH, 'utf8');
-
-const b64url = (buf) =>
-  Buffer.from(buf).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-
-function bearer() {
-  const header = b64url(JSON.stringify({ alg: 'ES256', kid: ASC_KEY_ID, typ: 'JWT' }));
-  const now = Math.floor(Date.now() / 1000);
-  const payload = b64url(
-    JSON.stringify({ iss: ASC_ISSUER_ID, iat: now, exp: now + 600, aud: 'appstoreconnect-v1' })
-  );
-  const signer = crypto.createSign('SHA256');
-  signer.update(`${header}.${payload}`);
-  // ES256 wants the raw r||s pair, not OpenSSL's DER wrapping.
-  const sig = signer.sign({ key: privateKey, dsaEncoding: 'ieee-p1363' });
-  return `${header}.${payload}.${b64url(sig)}`;
-}
-
-async function asc(method, endpoint) {
-  const res = await fetch(`https://api.appstoreconnect.apple.com${endpoint}`, {
-    method,
-    headers: { Authorization: `Bearer ${bearer()}` }
-  });
-  const text = await res.text();
-  if (!res.ok) throw new Error(`${method} ${endpoint} -> ${res.status}\n${text}`);
-  return text ? JSON.parse(text) : null;
-}
+const asc = ascFromEnv();
 
 const { data } = await asc('GET', '/v1/certificates?limit=200');
 const targets = data.filter(

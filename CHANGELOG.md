@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added
+
+- **Apps**: pages you opened before stay readable when the server cannot be reached. They are kept
+  encrypted on the phone and say from when they are.
+- **iPhone**: widgets for the next bills, what is left of the budget and the money available now, on
+  the Home and Lock Screen. Amounts are hidden while the phone is locked.
+
 ### Fixed
 
 - **Import**: a payment you had already added by hand is no longer imported a second time. The preview

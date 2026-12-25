@@ -3,8 +3,10 @@ import { z } from "zod";
 import { requireUser } from "$lib/server/auth/guards";
 import {
   buildPreview,
+  changePendingAccount,
   confirmImport,
   deletePending,
+  findMatchingAccount,
   MAPPING_REQUIRED,
 } from "$lib/server/imports";
 import { autoMatchQuietly } from "$lib/server/bills/auto-match";
@@ -51,15 +53,16 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
     filteredTotal: filtered.length,
     needsMapping: preview.errors.includes(MAPPING_REQUIRED),
     canConfirm: preview.errors.length === 0,
+    matchingAccount: await findMatchingAccount(user.id, preview),
   };
 };
 
 export const actions: Actions = {
   confirm: async ({ locals, params, request }) => {
     const user = requireUser(locals);
-    const separate = separateSchema.safeParse(
-      (await request.formData()).getAll("separate"),
-    );
+    const form = await request.formData();
+    const shown = form.get("accountId");
+    const separate = separateSchema.safeParse(form.getAll("separate"));
     if (!separate.success) {
       return fail(400, {
         action: "confirm",
@@ -70,6 +73,7 @@ export const actions: Actions = {
     let target: string;
     try {
       const done = await confirmImport(user.id, params.pendingId, {
+        accountId: typeof shown === "string" ? shown : undefined,
         separate: new Set(separate.data),
       });
       const { paired, replaced, mirrored, needsAmount } = done.transfers;
@@ -86,6 +90,35 @@ export const actions: Actions = {
       return ledgerFailure("confirm", err);
     }
     await autoMatchQuietly(user.id);
+    redirect(303, target);
+  },
+
+  changeAccount: async ({ locals, params, request }) => {
+    const user = requireUser(locals);
+    const form = await request.formData();
+    const raw = form.get("accountId");
+    const accountId = typeof raw === "string" ? raw.trim() : "";
+    const values = { accountId };
+    if (accountId === "") {
+      return fail(400, {
+        action: "changeAccount",
+        errors: { accountId: ["Choose an account."] },
+        values,
+      });
+    }
+    let target: string;
+    try {
+      const { meta, needsMapping } = await changePendingAccount(
+        user.id,
+        params.pendingId,
+        accountId,
+      );
+      target = needsMapping
+        ? `/import/${meta.id}/mapping`
+        : `/import/${meta.id}`;
+    } catch (err) {
+      return ledgerFailure("changeAccount", err, values);
+    }
     redirect(303, target);
   },
 

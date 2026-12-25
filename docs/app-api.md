@@ -103,6 +103,21 @@ page's filters in the query select) and `/endpoints/reports/year-end?year=<YYYY>
 the file as the web does; `POST /endpoints/imports/<pendingId>/preview` and
 `GET /endpoints/pillar-3a/buy-in-check` are the JSON previews the web's forms use.
 
+## Import
+
+`?_action=upload` on `/pages/import` takes `file` and an optional `accountId`. Without it the server
+picks the account: by the IBAN in a camt or MT940 file, by the one saved column mapping that fits a
+CSV or Excel file, or because there is only one account. When it cannot tell, it answers `400` with
+`data.needsAccount: true` and the reason in `data.errors.accountId`; send the same file again with an
+`accountId`.
+
+`GET /pages/import/<pendingId>` has `matchingAccount` (`{ "id", "name" }` or `null`): the other
+account a statement belongs to when its IBAN is not the chosen account's. When the chosen account has
+no IBAN this is only a hint: `canConfirm` stays `true`, so offer both.
+`?_action=changeAccount` with `accountId` moves the upload there and redirects to the preview or the
+column mapping. `?_action=confirm` takes an optional `accountId`, the account of the preview on screen:
+the import is refused when the upload has moved to another one since.
+
 ## The contract
 
 Released apps depend on the shape of every page's data and on the fields of its actions, so
@@ -160,6 +175,8 @@ Elsewhere: on `accounts/<id>`, `setCategory` answers with `offer` (`{ categoryId
 | `from`, `to`    | booking date `YYYY-MM-DD`, inclusive                                                                                                                   |
 | `q`             | text in description, counterparty or note (case-insensitive)                                                                                           |
 | `min`, `max`    | signed decimal amount (`-12.50`; outgoing is negative), read in each payment's own currency (up to 4 decimals; finer than the currency rounds inwards) |
+| `atLeast`       | plain amount compared with the size of the payment, money in or out; a leading `-` or `+` is ignored; read and rounded like `min`                      |
+| `atMost`        | the same as an upper bound, rounded like `max`; both combine with `min` and `max`                                                                      |
 | `direction`     | `all` (default), `in` (amount above zero), `out` (below zero)                                                                                          |
 | `currency`      | three-letter code: only payments in this currency                                                                                                      |
 | `transfers`     | `false` / `0`: leaves out transfers between own accounts, as budgets and the dashboard do                                                              |
@@ -215,7 +232,13 @@ counterparty sorts last in both orders.
       "pageCount": 2
     },
     "totals": [
-      { "currency": "CHF", "count": 67, "inflow": 3370500, "outflow": -2814490 }
+      {
+        "currency": "CHF",
+        "count": 67,
+        "inflow": 3370500,
+        "outflow": -2814490,
+        "transfers": { "count": 6, "inflow": 900000, "outflow": -900000 }
+      }
     ],
     "upcoming": [
       {
@@ -258,6 +281,8 @@ counterparty sorts last in both orders.
       "q": "",
       "min": "",
       "max": "",
+      "atLeast": "",
+      "atMost": "",
       "direction": "all",
       "currency": "",
       "direct": false,
@@ -280,7 +305,9 @@ counterparty sorts last in both orders.
 - `totals` is money in (`inflow`, the sum of payments above zero) and out (`outflow`, at most zero)
   of **everything the filters match**, not just the page, one entry per currency by currency code.
   Currencies are never added up. A transfer between two of the user's accounts counts on both,
-  unless `transfers=false` or `uncategorized` leaves it out.
+  unless `transfers=false` or `uncategorized` leaves it out. Each entry's `transfers`
+  (`{ count, inflow, outflow }`) is the part of its figures that comes from such transfers (all zero
+  when they are left out), so `inflow - transfers.inflow` is money received from elsewhere.
 - `upcoming` is not paged and not affected by the payment filters: only `account` and `days`
   narrow it (payments with no account to name are then left out). Soonest first, ties in a fixed
   order. `source` is `bill` (an open invoice with a due date and an amount; an overdue one counts

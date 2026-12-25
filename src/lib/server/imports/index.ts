@@ -1,3 +1,4 @@
+export * from "./account-match";
 export * from "./confirm";
 export * from "./history";
 export * from "./mapping-context";

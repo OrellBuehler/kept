@@ -7,12 +7,14 @@
 	<string>app-store-connect</string>
 	<!-- Manual signing with a self-managed distribution identity. The release
 	     workflow imports the Apple Distribution certificate (.p12) into a
-	     temporary keychain and installs the App Store provisioning profile
+	     temporary keychain and installs the App Store provisioning profiles
 	     before export; export then re-signs the app with them. teamID is not
 	     stored here: the workflow injects it from the APPLE_TEAM_ID secret.
-	     The profile name below must match the name of the App Store
-	     provisioning profile created for ch.orellbuehler.kept in the Apple
-	     Developer portal (the profile stored in IOS_PROFILE_APP_BASE64). -->
+	     The profile names below must match the names of the App Store
+	     provisioning profiles: the app's is created in the Apple Developer
+	     portal and stored in IOS_PROFILE_APP_BASE64, the widget extension's is
+	     created by the workflow (mobile/scripts/ios/extension-profile.mjs),
+	     which passes the same name. -->
 	<key>signingStyle</key>
 	<string>manual</string>
 	<key>signingCertificate</key>
@@ -21,6 +23,8 @@
 	<dict>
 		<key>ch.orellbuehler.kept</key>
 		<string>Kept App Store</string>
+		<key>ch.orellbuehler.kept.widgets</key>
+		<string>Kept Widgets App Store</string>
 	</dict>
 	<!-- The build number is set explicitly in CI (CURRENT_PROJECT_VERSION from
 	     the run number); don't let export rewrite it. -->
