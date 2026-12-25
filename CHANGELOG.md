@@ -6,6 +6,8 @@
 
 - **Apps**: copy button for the message of a bill on the iPhone.
 - **Apps**: the first bill that is still to pay offers to turn on reminders.
+- **Apps**: share a bank statement (camt XML, MT940, CSV or Excel) from your files, mail or bank app
+  into Kept. The import opens with the file picked; choose the account and review it.
 
 ### Changed
 

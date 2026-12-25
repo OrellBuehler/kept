@@ -78,6 +78,7 @@ struct MainView: View {
         case .taxes: TaxesView()
         case let .taxYear(year): TaxYearView(year: year)
         case .importFiles: ImportView()
+        case let .importShared(id): ImportView(shared: id).id(id)
         case let .importPending(id): ImportPendingView(pendingId: id)
         case let .importMapping(id): ImportMappingView(pendingId: id)
         case .settings: SettingsView()

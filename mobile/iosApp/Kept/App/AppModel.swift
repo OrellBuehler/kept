@@ -9,6 +9,8 @@ final class AppModel {
     private(set) var session: SessionDetails?
     /// A PDF or picture shared into the app that the new-bill screen has not taken yet.
     private(set) var sharedBill: SharedBill?
+    /// A bank statement shared into the app that the import screen has not taken yet.
+    private(set) var sharedStatement: SharedStatement?
     /// Why something shared into the app was not taken.
     var shareProblem: String?
 
@@ -84,6 +86,7 @@ final class AppModel {
                     await refreshSession()
                 }
                 showSharedBill()
+                showSharedStatement()
             }
         } else {
             session = nil
@@ -129,9 +132,19 @@ final class AppModel {
         do {
             // Off the main actor: a file from a cloud folder may have to be downloaded first.
             let data = try await Task.detached { try SharedBillFile.read(url) }.value
-            let document = try BillDocumentFile.prepare(data: data, name: url.lastPathComponent)
-            sharedBill = SharedBill(document: document)
-            showSharedBill()
+            let name = url.lastPathComponent
+            if data.isEmpty { throw BillDocumentError(message: "The file is empty.") }
+            switch SharedFileKind.of(data: data, name: name) {
+            case .bill:
+                let document = try BillDocumentFile.prepare(data: data, name: name)
+                sharedBill = SharedBill(document: document)
+                showSharedBill()
+            case .statement:
+                sharedStatement = SharedStatement(file: ImportPickedFile(name: name, data: data))
+                showSharedStatement()
+            case .unsupported:
+                shareProblem = SharedFileKind.unsupportedMessage
+            }
         } catch let error as BillDocumentError {
             shareProblem = error.message
         } catch {
@@ -155,6 +168,24 @@ final class AppModel {
     /// Puts a file back that could not be sent without a session, unless a newer one arrived.
     func keepSharedBill(_ bill: SharedBill) {
         if sharedBill == nil { sharedBill = bill }
+    }
+
+    /// Opens the import screen for the waiting statement; before sign-in it waits.
+    private func showSharedStatement() {
+        guard isSignedIn, let sharedStatement else { return }
+        router.openSharedStatement(sharedStatement.id)
+    }
+
+    /// Hands the waiting statement to the import screen.
+    func takeSharedStatement(_ id: UUID) -> SharedStatement? {
+        guard let statement = sharedStatement, statement.id == id else { return nil }
+        sharedStatement = nil
+        return statement
+    }
+
+    /// Puts a statement back that did not get through, unless a newer one arrived.
+    func keepSharedStatement(_ statement: SharedStatement) {
+        if sharedStatement == nil { sharedStatement = statement }
     }
 
     var isSignedIn: Bool {
@@ -209,9 +240,10 @@ final class AppModel {
         client.disconnect()
     }
 
-    /// What belongs to the user who leaves: a file waiting to become a bill and the exports in the cache.
+    /// What belongs to the user who leaves: shared files still waiting and the exports in the cache.
     private func forgetFiles() {
         sharedBill = nil
+        sharedStatement = nil
         Exports.clear()
     }
 }
