@@ -23,8 +23,8 @@
 
         <!-- The launcher activity has to be exported. Besides a bill id (an opaque string) it
              takes the return from a sign-in in the browser (its code is worth nothing without the
-             secret that never left the app) and a PDF or image another app shares: only content
-             URIs of other apps, and nothing is saved before the user confirms the bill. -->
+             secret that never left the app) and a PDF, image or bank statement another app shares:
+             only content URIs of other apps, and nothing is saved before the user confirms. -->
         <!-- nosemgrep: java.android.security.exported_activity.exported_activity -->
         <activity
             android:name=".MainActivity"
@@ -43,7 +43,7 @@
                     android:host="signin"
                     android:scheme="ch.orellbuehler.kept" />
             </intent-filter>
-            <!-- "Share" a PDF or a picture into Kept. Several are taken so that the app can say it
+            <!-- "Share" a PDF, a picture or a bank statement into Kept. Several are taken so that the app can say it
                  reads one at a time. -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
@@ -51,6 +51,16 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="application/pdf" />
                 <data android:mimeType="image/*" />
+                <data android:mimeType="text/csv" />
+                <data android:mimeType="text/comma-separated-values" />
+                <data android:mimeType="application/csv" />
+                <data android:mimeType="text/xml" />
+                <data android:mimeType="application/xml" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
+                <!-- MT940 (.sta, .mt940) has no MIME type of its own and arrives as this. The app goes
+                     by the file name and says what it takes when it is something else. -->
+                <data android:mimeType="application/octet-stream" />
             </intent-filter>
             <!-- "Open with" from a files or mail app. -->
             <intent-filter>
@@ -59,6 +69,16 @@
                 <data android:scheme="content" />
                 <data android:mimeType="application/pdf" />
                 <data android:mimeType="image/*" />
+                <data android:mimeType="text/csv" />
+                <data android:mimeType="text/comma-separated-values" />
+                <data android:mimeType="application/csv" />
+                <data android:mimeType="text/xml" />
+                <data android:mimeType="application/xml" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
+                <!-- MT940 (.sta, .mt940) has no MIME type of its own and arrives as this. The app goes
+                     by the file name and says what it takes when it is something else. -->
+                <data android:mimeType="application/octet-stream" />
             </intent-filter>
         </activity>
 

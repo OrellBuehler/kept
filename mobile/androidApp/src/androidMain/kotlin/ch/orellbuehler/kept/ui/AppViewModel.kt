@@ -70,7 +70,7 @@ class AppViewModel(
     }
 
     /**
-     * What another app shared, until the new-bill screen takes it. Kept in the saved state: signing in first may take
+     * What another app shared, until the new-bill or the import screen takes it. Kept in the saved state: signing in first may take
      * long enough for the system to end the app.
      */
     val shared: StateFlow<String?> = saved.getStateFlow(KEY_SHARED, null)
@@ -79,11 +79,19 @@ class AppViewModel(
         saved[KEY_SHARED] = document.encode()
     }
 
-    /** Hands the shared document over, once. */
-    fun takeShared(): SharedDocument? {
-        val value = shared.value ?: return null
+    /** Says what [file] turned out to be, unless something newer was shared meanwhile. */
+    fun classified(
+        file: SharedDocument.File,
+        kind: SharedDocument,
+    ) {
+        if (shared.value == file.encode()) share(kind)
+    }
+
+    /** Hands the shared document over, once, to the screen that [wants] it. */
+    fun takeShared(wants: (SharedDocument) -> Boolean): SharedDocument? {
+        val document = shared.value?.let(SharedDocument::decode)?.takeIf(wants) ?: return null
         saved[KEY_SHARED] = null
-        return SharedDocument.decode(value)
+        return document
     }
 
     fun browserReturned(address: String) {
@@ -135,6 +143,7 @@ class AppViewModel(
     }
 
     fun logout() {
+        saved[KEY_SHARED] = null
         viewModelScope.launch { sdk.logout() }
     }
 

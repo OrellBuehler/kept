@@ -18,6 +18,8 @@
 - **Bills**: add a bill from a photo in the browser, too.
 - **Bills**: due dates of open bills in your calendar. Create a private link under Settings, Calendar
   and subscribe to it on the iPhone, in Google Calendar or on the computer ([how](docs/calendar.md)).
+- **Apps**: share a bank statement (camt XML, MT940, CSV or Excel) from your files, mail or bank app
+  into Kept. The import opens with the file picked; choose the account and review it.
 
 ### Changed
 
