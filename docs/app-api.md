@@ -157,6 +157,8 @@ Elsewhere: on `accounts/<id>`, `setCategory` answers with `offer` (`{ categoryId
 | `from`, `to`    | booking date `YYYY-MM-DD`, inclusive                                                                                                                   |
 | `q`             | text in description, counterparty or note (case-insensitive)                                                                                           |
 | `min`, `max`    | signed decimal amount (`-12.50`; outgoing is negative), read in each payment's own currency (up to 4 decimals; finer than the currency rounds inwards) |
+| `atLeast`       | plain amount compared with the size of the payment, money in or out; a leading `-` or `+` is ignored; read and rounded like `min`                      |
+| `atMost`        | the same as an upper bound, rounded like `max`; both combine with `min` and `max`                                                                      |
 | `direction`     | `all` (default), `in` (amount above zero), `out` (below zero)                                                                                          |
 | `currency`      | three-letter code: only payments in this currency                                                                                                      |
 | `transfers`     | `false` / `0`: leaves out transfers between own accounts, as budgets and the dashboard do                                                              |
@@ -261,6 +263,8 @@ counterparty sorts last in both orders.
       "q": "",
       "min": "",
       "max": "",
+      "atLeast": "",
+      "atMost": "",
       "direction": "all",
       "currency": "",
       "direct": false,

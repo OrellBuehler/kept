@@ -277,6 +277,8 @@ describe("payments page", () => {
       q: "air",
       min: "-100",
       max: "",
+      atLeast: "",
+      atMost: "",
       direction: "out",
       currency: "",
       direct: false,
@@ -291,6 +293,25 @@ describe("payments page", () => {
         transfers: none(),
       },
     ]);
+  });
+
+  it("applies the plain amount bounds and reports bad ones", async () => {
+    const w = await world();
+    const d = await data(w.u, "?atLeast=-10&atMost=%2B99");
+    expect(ids(d)).toEqual([w.t2.id, w.t1.id]);
+    expect(d.filters).toMatchObject({ atLeast: "-10", atMost: "+99" });
+    expect(d.totals).toEqual([
+      {
+        currency: "CHF",
+        count: 2,
+        inflow: 0,
+        outflow: -11150,
+        transfers: none(),
+      },
+    ]);
+    const bad = await data(w.u, "?atLeast=x&atMost=y");
+    expect(Object.keys(bad.filterErrors).sort()).toEqual(["atLeast", "atMost"]);
+    expect(ids(bad)).toHaveLength(4);
   });
 
   it("sorts by every key both ways, ties broken by date then insertion", async () => {

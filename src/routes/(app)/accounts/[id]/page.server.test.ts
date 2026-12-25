@@ -268,8 +268,40 @@ describe("account detail page", () => {
       q: "coffee",
       min: "abc",
       max: "",
+      atLeast: "",
+      atMost: "",
     });
     expect(Object.keys(v.filterErrors)).toEqual(["min"]);
+  });
+
+  it("filters by plain amount in both directions", async () => {
+    const u = await createTestUser();
+    const other = await createTestUser();
+    const acc = await seedAccount(u.id);
+    const theirs = await seedAccount(other.id);
+    const tx = async (userId: string, accountId: string, amount: number) =>
+      (
+        await seedImportedTransaction(userId, accountId, {
+          bookingDate: "2026-03-10",
+          amount: minor(amount),
+        })
+      ).id;
+    await tx(u.id, acc.id, -500);
+    const out = await tx(u.id, acc.id, -2000);
+    const into = await tx(u.id, acc.id, 2000);
+    await tx(u.id, acc.id, 90000);
+    await tx(other.id, theirs.id, 2000);
+    const view = async (query: string) =>
+      ((await loadAs(u, acc.id, query)) as { value: LoadData }).value;
+    const listed = async (query: string) =>
+      (await view(query)).transactions.items
+        .map((t: { id: string }) => t.id)
+        .sort();
+    expect(await listed("?atLeast=-10&atMost=20")).toEqual([out, into].sort());
+    expect(await listed("?atLeast=10&atMost=20&max=0")).toEqual([out]);
+    const bad = await view("?atLeast=x&atMost=y");
+    expect(Object.keys(bad.filterErrors).sort()).toEqual(["atLeast", "atMost"]);
+    expect(bad.transactions.total).toBe(4);
   });
 
   it("page size defaults to the user's preference unless the query sets one", async () => {

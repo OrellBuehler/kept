@@ -463,6 +463,8 @@ describe("parsePaymentsQuery", () => {
       q: "",
       min: "",
       max: "",
+      atLeast: "",
+      atMost: "",
       direction: "all",
       currency: "",
       direct: false,
@@ -739,5 +741,56 @@ describe("transfers in the totals", () => {
         transfers: zero(),
       },
     ]);
+  });
+});
+
+describe("plain amount bounds", () => {
+  useTestDB();
+
+  const run = async (userId: string, query: string) => {
+    const { filters, errors } = parsePaymentsQuery(new URLSearchParams(query));
+    expect(errors).toEqual({});
+    return ids((await listAllTransactions(userId, { filters })).items);
+  };
+
+  it("matches money in and out alike, in each payment's currency", async () => {
+    const w = await world();
+    const all = async (query: string) => run(w.u.id, query);
+    expect(await all("atLeast=99")).toEqual(
+      [w.t6, w.t3, w.t2, w.t5].map((t) => t.id).filter((id) => id !== w.t6.id),
+    );
+    expect(await all("atMost=12.50")).toEqual([w.t4.id, w.t1.id]);
+    expect(await all("atLeast=-12.50&atMost=%2B20")).toEqual([
+      w.t6.id,
+      w.t1.id,
+    ]);
+    // JPY has no decimals: at least rounds up, at most rounds down.
+    expect(await all(`atLeast=1500&atMost=1500.9&account=${w.yen.id}`)).toEqual(
+      [w.t5.id],
+    );
+    expect(await all(`atLeast=1500.5&account=${w.yen.id}`)).toEqual([]);
+    expect(await all(`atMost=1499.9&account=${w.yen.id}`)).toEqual([]);
+    expect(await all("atLeast=5&direction=in")).toEqual([w.t4.id, w.t2.id]);
+    expect(await all("atMost=20&direction=out")).toEqual([w.t6.id, w.t1.id]);
+    expect(await all("atMost=20&min=0")).toEqual([w.t4.id]);
+    expect(await all("atLeast=15&max=-50")).toEqual([w.t3.id, w.t5.id]);
+    expect(await run(w.other.id, "atLeast=1")).toEqual([w.foreign.id]);
+    expect(await all(`atLeast=7.77&atMost=7.77`)).toEqual([]);
+  });
+
+  it("strips the sign, and ignores and reports what is no amount", () => {
+    const r = parsePaymentsQuery(
+      new URLSearchParams("atLeast=-12.50&atMost=%2B20"),
+    );
+    expect(r.filters).toEqual({ atLeast: "12.50", atMost: "20" });
+    expect(r.raw).toMatchObject({ atLeast: "-12.50", atMost: "+20" });
+    const bad = parsePaymentsQuery(
+      new URLSearchParams("atLeast=--5&atMost=abc&q=ok"),
+    );
+    expect(bad.errors).toEqual({
+      atLeast: ["Enter a valid amount, e.g. 12.50."],
+      atMost: ["Enter a valid amount, e.g. 12.50."],
+    });
+    expect(bad.filters).toEqual({ q: "ok" });
   });
 });

@@ -29,7 +29,7 @@ import {
   type SortOrder,
 } from "$lib/payments-types";
 import type { AccountType } from "$lib/ledger-types";
-import { currencyExponent, minor, parseAmount, type Minor } from "$lib/money";
+import { minor, type Minor } from "$lib/money";
 import {
   accounts,
   categories,
@@ -41,11 +41,15 @@ import { loadTransferExclusion } from "$lib/server/transfers/exclusion";
 import {
   DEFAULT_PAGE_SIZE,
   MAX_PAGE_SIZE,
+  boundIn,
   currencySchema,
   dateSchema,
+  isAmountBound,
+  plainAmountBound,
   type TransactionFilters,
 } from "./schemas";
 import {
+  absoluteAmountConditions,
   decorate,
   filterConditions,
   toRow,
@@ -73,10 +77,13 @@ export interface PaymentPage extends Omit<TransactionPage, "items"> {
  */
 export interface PaymentFilters extends Omit<
   TransactionFilters,
-  "minAmount" | "maxAmount"
+  "minAmount" | "maxAmount" | "atLeast" | "atMost"
 > {
   minAmount?: string;
   maxAmount?: string;
+  /** Unsigned decimal text, compared with the absolute amount. */
+  atLeast?: string;
+  atMost?: string;
   accountIds?: readonly string[];
   /** This category and its subcategories. */
   categoryId?: string;
@@ -151,34 +158,16 @@ export function paymentOrderBy(
   }
 }
 
-/** Decimals an amount bound may have; more than any currency's minor unit. */
-const PRECISION = 4;
-
-/** A decimal bound in the minor units of `currency`: a min rounds up, a max rounds down. */
-function boundIn(raw: string, currency: string, edge: "min" | "max"): Minor {
-  const exponent = Math.min(currencyExponent(currency), PRECISION);
-  const scale = 10 ** (PRECISION - exponent);
-  const fine = parseAmount(raw, PRECISION);
-  const remainder = fine % scale;
-  const floor = (fine - remainder) / scale - (remainder < 0 ? 1 : 0);
-  return minor(edge === "min" && remainder !== 0 ? floor + 1 : floor);
-}
-
-export function isAmountBound(raw: string): boolean {
-  try {
-    parseAmount(raw, PRECISION);
-    return true;
-  } catch (err) {
-    if (err instanceof SyntaxError || err instanceof RangeError) return false;
-    throw err;
-  }
-}
+type Edge = Parameters<typeof boundIn>[2];
 
 async function amountCondition(
   userId: string,
   f: PaymentFilters,
 ): Promise<SQL | undefined> {
-  if (f.minAmount === undefined && f.maxAmount === undefined) return undefined;
+  const bounds = [f.minAmount, f.maxAmount, f.atLeast, f.atMost];
+  if (bounds.every((b) => b === undefined)) return undefined;
+  const bound = (raw: string | undefined, currency: string, edge: Edge) =>
+    raw === undefined ? undefined : boundIn(raw, currency, edge);
   const currencies = (
     await getDB()
       .selectDistinct({ currency: accounts.currency })
@@ -197,6 +186,10 @@ async function amountCondition(
         f.maxAmount !== undefined
           ? lte(transactions.amount, boundIn(f.maxAmount, currency, "max"))
           : undefined,
+        ...absoluteAmountConditions(
+          bound(f.atLeast, currency, "min"),
+          bound(f.atMost, currency, "max"),
+        ),
       ),
     ),
   );
@@ -442,6 +435,8 @@ export interface PaymentsFormValues {
   q: string;
   min: string;
   max: string;
+  atLeast: string;
+  atMost: string;
   direction: PaymentDirection;
   currency: string;
   direct: boolean;
@@ -467,8 +462,8 @@ const truthy = z.stringbool();
 
 /**
  * Parses `account` (repeatable, or comma-separated), `category`, `direct`, `uncategorized`,
- * `from`, `to`, `q`, `min`, `max`, `direction`, `currency`, `transfers`, `sort`, `order`,
- * `page`, `pageSize`, `days`.
+ * `from`, `to`, `q`, `min`, `max`, `atLeast`, `atMost`, `direction`, `currency`, `transfers`,
+ * `sort`, `order`, `page`, `pageSize`, `days`.
  * A value that does not parse is ignored and reported; the rest still applies.
  * `uncategorized` is ignored while a category is chosen, `direct` while none is.
  */
@@ -504,6 +499,8 @@ export function parsePaymentsQuery(
     q: get("q"),
     min: get("min"),
     max: get("max"),
+    atLeast: get("atLeast"),
+    atMost: get("atMost"),
     direction: "all",
     currency: "",
     direct: false,
@@ -557,6 +554,12 @@ export function parsePaymentsQuery(
     if (raw[param] === "") continue;
     if (isAmountBound(raw[param])) filters[key] = raw[param];
     else errors[param] = ["Enter a valid amount, e.g. 12.50."];
+  }
+  for (const key of ["atLeast", "atMost"] as const) {
+    if (raw[key] === "") continue;
+    const bound = plainAmountBound(raw[key]);
+    if (bound !== null) filters[key] = bound;
+    else errors[key] = ["Enter a valid amount, e.g. 12.50."];
   }
 
   const direction = get("direction");
