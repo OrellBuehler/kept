@@ -232,9 +232,7 @@ function toIsoDate(y: number, m: number, d: number): string | null {
 
 function findDueDate(text: string): string | null {
   for (const m of text.matchAll(DUE_DATE)) {
-    const iso = m[4]
-      ? toIsoDate(Number(m[4]), Number(m[5]), Number(m[6]))
-      : toIsoDate(Number(m[3]), Number(m[2]), Number(m[1]));
+    const iso = dateOfMatch(m);
     if (iso) return iso;
   }
   return null;
@@ -242,6 +240,39 @@ function findDueDate(text: string): string | null {
 
 const NOT_A_NAME =
   /\d[\d'\u2019 ]*[.,]\d{2}\b|\b(?:CHF|EUR|USD|GBP)\b|\b(?:total|summe|gesamt|betrag|amount|montant|importo|saldo|mwst|tva|vat)\b/iu;
+
+const TERM_PATTERNS = [
+  // "net" terms first: a shorter term before them is for the cash discount.
+  /(?<!\d)(\d{1,3})\s*(?:tage[n]?\s+netto|jours\s+nets?|giorni\s+netto|days\s+net)(?!\p{L})/iu,
+  /(?<!\p{L})(?:netto|net)\s+(\d{1,3})\s*(?:tage[n]?|days|jours|giorni)(?!\p{L})/iu,
+  /(?<!\p{L})(?:zahlbar|zahlungsfrist|zahlungsbedingungen?|zahlungskonditionen|payable|payment\s+terms?|conditions\s+de\s+paiement|délai\s+de\s+paiement|pagabile|termine\s+di\s+pagamento)(?!\p{L})[^\d\n]{0,30}?(\d{1,3})\s*(?:tage[n]?|days|jours|giorni)(?!\p{L})(?![^\n]{0,20}(?:skonto|escompte|sconto|discount))/iu,
+];
+const INVOICE_DATE = new RegExp(
+  `(?<!\\p{L})(?:rechnungsdatum|belegdatum|datum|invoice\\s+date|date\\s+de\\s+(?:la\\s+)?facture|date|data\\s+(?:della\\s+)?fattura|data)(?!\\p{L})[^\\d\\n]{0,30}?(?:${DATE})`,
+  "iu",
+);
+
+function dateOfMatch(m: RegExpMatchArray): string | null {
+  return m[4]
+    ? toIsoDate(Number(m[4]), Number(m[5]), Number(m[6]))
+    : toIsoDate(Number(m[3]), Number(m[2]), Number(m[1]));
+}
+
+/** "30 Tage netto" counted from the invoice date; only used when no due date is printed. */
+function findTermDueDate(text: string): string | null {
+  let days = 0;
+  for (const pattern of TERM_PATTERNS) {
+    days = Number(pattern.exec(text)?.[1] ?? 0);
+    if (days > 0) break;
+  }
+  if (days < 1 || days > 365) return null;
+  const match = INVOICE_DATE.exec(text);
+  const issued = match && dateOfMatch(match);
+  if (!issued) return null;
+  const due = new Date(`${issued}T00:00:00Z`);
+  due.setUTCDate(due.getUTCDate() + days);
+  return due.toISOString().slice(0, 10);
+}
 
 function findCreditorName(text: string, iban: string): string | null {
   const lines = text.split(/\r?\n/).map((l) => l.trim());
@@ -292,7 +323,7 @@ export function extractFromText(input: string): TextExtraction {
     fields.currency = amount.currency;
   }
 
-  fields.dueDate = findDueDate(text);
+  fields.dueDate = findDueDate(text) ?? findTermDueDate(text);
   fields.invoiceNumber =
     INVOICE_NUMBER.exec(text)?.[1]?.replace(/[.\-/]+$/, "") ?? null;
   if (iban) fields.creditorName = findCreditorName(text, iban);

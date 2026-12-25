@@ -42,7 +42,7 @@ server whose address you enter.
 are no bank logins: you import the files you export from your e-banking yourself. Reminders on the
 phone ask your server what is due and notify locally, so nothing passes through a push service.
 
-**Bills, not just transactions.** Upload a PDF or take a photo and Kept reads the Swiss QR-bill.
+**Bills, not just transactions.** Upload a PDF or take a photo and Kept reads the Swiss QR-bill, or the text when there is none.
 Payments are matched to bills by structured reference automatically, by IBAN and amount as a
 suggestion, or by hand — including part payments, overpayments and credit notes awaiting a refund.
 
