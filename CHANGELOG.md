@@ -45,6 +45,9 @@
 - **Apps**: on the iPhone a Focus filter hides amounts while a Focus such as Work is on, and amounts
   are always hidden in the app switcher. On Android 13 and newer the recent apps show no picture of
   Kept.
+- **iPhone**: find shops, creditors and bills in the iPhone's search and open their payments or the
+  bill. Off until you switch it on in the app's settings. Only names, bill numbers and dates are
+  stored on the phone, no amounts.
 
 ### Changed
 
