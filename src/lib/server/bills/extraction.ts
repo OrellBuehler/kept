@@ -108,6 +108,20 @@ async function chooseSlip(
   return { chosen: chosen === null || chosen < 0 ? primary : chosen, billed };
 }
 
+/** The cached extraction of a stored document, reading the PDF when there is none. */
+export async function extractionOfDocument(
+  userId: string,
+  documentId: string,
+  refresh = false,
+): Promise<BillExtraction> {
+  const cached = refresh ? undefined : cache.get(key(userId, documentId));
+  if (cached) return cached;
+  const { bytes } = await readDocument(userId, documentId);
+  const extraction = await extractBillFromPdf(bytes);
+  cacheExtraction(userId, documentId, extraction);
+  return extraction;
+}
+
 /**
  * Extraction for a stored document as a form draft. A PDF that cannot be read
  * yields no draft and the reason as a warning, so the user can still fill the form by hand.
@@ -119,23 +133,21 @@ export async function draftForDocument(
   documentId: string,
   options: DraftOptions = {},
 ): Promise<DocumentDraft> {
-  let extraction = options.refresh
-    ? undefined
-    : cache.get(key(userId, documentId));
-  if (!extraction) {
-    const { bytes } = await readDocument(userId, documentId);
-    try {
-      extraction = await extractBillFromPdf(bytes);
-    } catch (err) {
-      if (!(err instanceof PdfExtractError)) throw err;
-      console.warn("bill extraction failed", err.code);
-      return {
-        draft: null,
-        extraction: { source: "none", warnings: [pdfErrorMessage(err.code)] },
-        slips: [],
-      };
-    }
-    cacheExtraction(userId, documentId, extraction);
+  let extraction: BillExtraction;
+  try {
+    extraction = await extractionOfDocument(
+      userId,
+      documentId,
+      options.refresh,
+    );
+  } catch (err) {
+    if (!(err instanceof PdfExtractError)) throw err;
+    console.warn("bill extraction failed", err.code);
+    return {
+      draft: null,
+      extraction: { source: "none", warnings: [pdfErrorMessage(err.code)] },
+      slips: [],
+    };
   }
   const { slips, source } = extraction;
   if (slips.length < 2) {
