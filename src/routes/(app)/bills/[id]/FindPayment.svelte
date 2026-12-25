@@ -266,7 +266,7 @@
             data-sveltekit-reset={false}
             data-sveltekit-replacestate
           >
-            Newer
+            Previous
           </Button>
           <span class="text-muted-foreground tabular-nums">
             Page {candidates.page} of {candidates.pageCount}
@@ -279,7 +279,7 @@
             data-sveltekit-reset={false}
             data-sveltekit-replacestate
           >
-            Older
+            Next
           </Button>
         </nav>
       {/if}
