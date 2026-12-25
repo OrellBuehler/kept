@@ -2,14 +2,18 @@ package ch.orellbuehler.kept
 
 import android.app.Application
 import ch.orellbuehler.kept.reminders.ReminderScheduler
+import ch.orellbuehler.kept.store.EncryptedFiles
 import ch.orellbuehler.kept.store.KeystoreStore
 import ch.orellbuehler.kept.store.PrefsStore
+import java.io.File
 
 class KeptApplication : Application() {
     val sdk: KeptSdk by lazy {
+        val secure = KeystoreStore(this)
         KeptSdk(
-            secure = KeystoreStore(this),
+            secure = secure,
             prefs = PrefsStore(this),
+            files = EncryptedFiles(File(noBackupFilesDir, "copies"), secure),
             userAgent = "Kept-Android/${BuildConfig.VERSION_NAME}",
         )
     }
