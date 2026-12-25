@@ -458,7 +458,7 @@ final class AccountsContractTests: XCTestCase {
         XCTAssertNil(AccountsLogic.transferSummary(linked: 0, mirrored: 0, needsAmount: 0))
         XCTAssertEqual(
             AccountsLogic.transferSummary(linked: 1, mirrored: 2, needsAmount: 1),
-            "1 transfer linked, 2 transactions filled in, 1 transfer needs an amount"
+            "1 transfer linked, 2 payments filled in, 1 transfer needs an amount"
         )
         XCTAssertEqual(
             AccountsLogic.transferSummary(linked: 0, mirrored: 0, needsAmount: 3),
@@ -503,7 +503,7 @@ final class AccountsContractTests: XCTestCase {
         let formats = Formats()
         XCTAssertEqual(
             AccountsLogic.bookingNote(type: "current", lastBookingDate: nil, balance: 0, formats: formats),
-            "No transactions yet"
+            "No payments yet"
         )
         XCTAssertEqual(
             AccountsLogic.bookingNote(type: "property", lastBookingDate: nil, balance: 0, formats: formats),
@@ -533,7 +533,7 @@ final class AccountsContractTests: XCTestCase {
         let impact = try JSONDecoder().decode(AccountImportsPage.Impact.self, from: Data(json.utf8))
         XCTAssertEqual(
             AccountsLogic.describeImpact(impact),
-            ["3 categorized transactions", "1 note", "2 transactions matched to bills", "1 mirrored transfer row"]
+            ["3 categorized payments", "1 note", "2 payments matched to bills", "1 mirrored transfer row"]
         )
     }
 

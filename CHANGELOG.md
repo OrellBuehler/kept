@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Apps**: copy button for the message of a bill on the iPhone.
+- **Apps**: the first bill that is still to pay offers to turn on reminders.
+
+### Changed
+
+- **Apps**: Payments is a tab of its own, next to Overview, Bills and Accounts. Budgets moved to More,
+  which is grouped into planning, wealth and year-end.
+- **Apps**: "payment" and "Uncategorized" everywhere, as on the web.
+
+### Fixed
+
+- **Apps**: a reminder about a budget opens Budgets, one about an old statement opens Import.
+
 ## 0.9.0
 
 ### Added

@@ -3,7 +3,7 @@
     <!-- Categories -->
     <string name="categories_title">Categories</string>
     <string name="categories_section">Categories</string>
-    <string name="categories_section_text">Label transactions as expenses or income, optionally one level of subcategories. Set a category on any transaction in an account.</string>
+    <string name="categories_section_text">Label payments as expenses or income, optionally one level of subcategories. Set a category on any payment in an account.</string>
     <string name="categories_add">Add category</string>
     <string name="categories_add_common">Add common categories</string>
     <string name="categories_empty_title">No categories yet</string>
@@ -11,11 +11,11 @@
     <string name="categories_income">Income</string>
     <string name="categories_expense">Expense</string>
     <plurals name="categories_transactions">
-        <item quantity="one">%1$d transaction</item>
-        <item quantity="other">%1$d transactions</item>
+        <item quantity="one">%1$d payment</item>
+        <item quantity="other">%1$d payments</item>
     </plurals>
     <string name="categories_delete_title">Delete %1$s?</string>
-    <string name="categories_delete_text">Its transactions become uncategorized and its rules and budgets are deleted. Subcategories stay as top-level categories.</string>
+    <string name="categories_delete_text">Its payments become uncategorized and its rules and budgets are deleted. Subcategories stay as top-level categories.</string>
     <string name="categories_add_title">Add category</string>
     <string name="categories_edit_title">Edit category</string>
     <string name="categories_name">Name</string>
@@ -26,14 +26,14 @@
     <string name="categories_icon">Icon</string>
     <string name="categories_icon_default">Default</string>
     <string name="categories_rules">Rules</string>
-    <string name="categories_rules_text">Rules categorize new transactions when you import them. The first matching rule wins, lowest priority number first. A category you set by hand is never changed by a rule.</string>
+    <string name="categories_rules_text">Rules categorize new payments when you import them. The first matching rule wins, lowest priority number first. A category you set by hand is never changed by a rule.</string>
     <string name="categories_apply">Run on uncategorized</string>
     <string name="categories_add_rule">Add rule</string>
     <string name="categories_rules_need_category">Add a category first, then create rules for it.</string>
     <string name="categories_rules_empty">No rules yet.</string>
     <plurals name="categories_applied">
-        <item quantity="one">Categorized %1$d of %2$d uncategorized transaction.</item>
-        <item quantity="other">Categorized %1$d of %2$d uncategorized transactions.</item>
+        <item quantity="one">Categorized %1$d of %2$d uncategorized payment.</item>
+        <item quantity="other">Categorized %1$d of %2$d uncategorized payments.</item>
     </plurals>
     <string name="categories_cond_counterparty">counterparty contains \"%1$s\"</string>
     <string name="categories_cond_description">description contains \"%1$s\"</string>
@@ -44,10 +44,10 @@
     <string name="categories_rule_if">If %1$s</string>
     <string name="categories_rule_then">then %1$s · priority %2$d</string>
     <string name="categories_delete_rule_title">Delete this rule?</string>
-    <string name="categories_delete_rule_text">Transactions already categorized by it keep their category.</string>
+    <string name="categories_delete_rule_text">Payments already categorized by it keep their category.</string>
     <string name="categories_add_rule_title">Add rule</string>
     <string name="categories_edit_rule_title">Edit rule</string>
-    <string name="categories_rule_text">A transaction gets the category when it matches every condition you set. Text matching ignores upper and lower case.</string>
+    <string name="categories_rule_text">A payment gets the category when it matches every condition you set. Text matching ignores upper and lower case.</string>
     <string name="categories_rule_counterparty">Counterparty contains</string>
     <string name="categories_rule_description">Description contains</string>
     <string name="categories_rule_iban">Counterparty IBAN equals</string>
@@ -79,7 +79,7 @@
     <string name="preferences_example">Example: %1$s</string>
     <string name="preferences_currency">Default currency</string>
     <string name="preferences_currency_text">Pre-filled when you add an account, bill or budget.</string>
-    <string name="preferences_page_size">Transactions per page</string>
+    <string name="preferences_page_size">Payments per page</string>
     <string name="preferences_liquidity">Liquidity</string>
     <string name="preferences_liquidity_text">What counts towards liquid cash on the dashboard.</string>
     <string name="preferences_cash_liquid">Count cash in investment accounts as liquid</string>
@@ -167,7 +167,7 @@
     <string name="market_data_leaves_symbols">The ticker symbols of your securities and currency pairs, with a date range.</string>
     <string name="market_data_leaves_lookup">The text you type when you look up a security by ISIN or name.</string>
     <string name="market_data_leaves_ip">Yahoo Finance also sees your server\'s IP address, as with any web request.</string>
-    <string name="market_data_never">Quantities, amounts, trades, account names, transactions and balances are never sent. Prices are fetched about every six hours.</string>
+    <string name="market_data_never">Quantities, amounts, trades, account names, payments and balances are never sent. Prices are fetched about every six hours.</string>
     <string name="market_data_saved">Market data settings saved.</string>
     <string name="market_data_refresh">Refresh</string>
     <string name="market_data_refresh_text">Fetch prices and rates now instead of waiting for the next scheduled run.</string>

@@ -357,6 +357,7 @@ private fun BillDetail(
 ) {
     val bill = data.bill
     Summary(bill)
+    if (bill.status == "open" || bill.status == "partially_paid") BillReminderOffer()
     PaymentSlip(bill, vm)
     Details(data)
     FromThePdf(data, onAddSlip)

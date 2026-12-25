@@ -36,7 +36,7 @@
     <string name="payments_chip_no_transfers">Without own transfers</string>
     <string name="payments_no_description">No description</string>
     <string name="payments_empty_title">No payments yet</string>
-    <string name="payments_empty_text">Import a statement or add transactions to an account and they show up here.</string>
+    <string name="payments_empty_text">Import a statement or add payments to an account and they show up here.</string>
     <string name="payments_no_match_title">No matching payments</string>
     <string name="payments_no_match_text">Nothing matches these filters. Try a wider range or clear them.</string>
     <string name="payments_clear_filters">Clear filters</string>

@@ -81,7 +81,7 @@ enum AccountsLogic {
     /// The line about the newest payment; property and loans without one miss nothing once they have a balance.
     static func bookingNote(type: String, lastBookingDate: String?, balance: Int64, formats: Formats) -> String? {
         if let date = lastBookingDate { return "Last booking \(formats.date(date))" }
-        if isSpending(type) { return "No transactions yet" }
+        if isSpending(type) { return "No payments yet" }
         return balance == 0 ? "No balance yet" : nil
     }
 
@@ -350,7 +350,7 @@ enum AccountsLogic {
     static func transferSummary(linked: Int, mirrored: Int, needsAmount: Int) -> String? {
         var parts: [String] = []
         if linked > 0 { parts.append(plural(linked, "transfer") + " linked") }
-        if mirrored > 0 { parts.append(plural(mirrored, "transaction") + " filled in") }
+        if mirrored > 0 { parts.append(plural(mirrored, "payment") + " filled in") }
         if needsAmount > 0 {
             let verb = needsAmount == 1 ? "needs" : "need"
             parts.append(plural(needsAmount, "transfer") + " " + verb + " an amount")
@@ -381,11 +381,11 @@ enum AccountsLogic {
     /// One line per kind of edit that undoing an import would delete.
     static func describeImpact(_ impact: AccountImportsPage.Impact) -> [String] {
         var lines: [String] = []
-        if impact.categorized > 0 { lines.append(plural(impact.categorized, "categorized transaction")) }
+        if impact.categorized > 0 { lines.append(plural(impact.categorized, "categorized payment")) }
         if impact.notes > 0 { lines.append(plural(impact.notes, "note")) }
         if impact.taxYears > 0 { lines.append(plural(impact.taxYears, "tax year assignment")) }
         if impact.deductionYears > 0 { lines.append(plural(impact.deductionYears, "deduction year assignment")) }
-        if impact.billAllocations > 0 { lines.append(plural(impact.billAllocations, "transaction") + " matched to bills") }
+        if impact.billAllocations > 0 { lines.append(plural(impact.billAllocations, "payment") + " matched to bills") }
         if impact.pillar3a > 0 { lines.append(plural(impact.pillar3a, "pillar 3a annotation")) }
         if impact.transferLinks > 0 { lines.append(plural(impact.transferLinks, "transfer link")) }
         if impact.mirrors > 0 { lines.append(plural(impact.mirrors, "mirrored transfer row")) }

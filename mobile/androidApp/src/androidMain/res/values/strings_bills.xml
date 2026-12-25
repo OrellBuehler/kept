@@ -63,7 +63,7 @@
     </plurals>
     <string name="bills_match_now">Match now</string>
     <string name="bills_matching_failed">Automatic matching could not run, so payment suggestions are missing. Pull down to try again.</string>
-    <string name="bills_matching_truncated">Only the most recent transactions were checked for matches. Older payments can still be matched from the bill\'s page.</string>
+    <string name="bills_matching_truncated">Only the most recent payments were checked for matches. Older payments can still be matched from the bill\'s page.</string>
     <string name="bills_suggestions">Suggestions to confirm</string>
     <string name="bills_rule_reference">Reference</string>
     <string name="bills_rule_iban_amount">IBAN + amount</string>
@@ -75,7 +75,7 @@
     <string name="bills_applies">applies %1$s</string>
     <string name="bills_confirm">Confirm</string>
     <string name="bills_dismiss">Dismiss</string>
-    <string name="bills_transaction">Transaction</string>
+    <string name="bills_transaction">Payment</string>
 
     <!-- Bill -->
     <string name="bills_amount">Amount</string>
@@ -85,7 +85,7 @@
     <string name="bills_uncancel">Uncancel</string>
     <string name="bills_reread">Re-read document</string>
     <string name="bills_delete_title">Delete this bill?</string>
-    <string name="bills_delete_text">The bill and its matched payments are removed. The transactions themselves stay in your accounts. An uploaded document is deleted with it unless another bill uses it.</string>
+    <string name="bills_delete_text">The bill and its links to payments are removed. The payments stay in your accounts. An uploaded document is deleted with it unless another bill uses it.</string>
     <string name="bills_edit_title">Edit bill</string>
     <string name="bills_review_hint">Values read from the document again. Nothing is saved until you press Save. Fields the document did not provide keep their current values.</string>
     <string name="bills_slip_title">Payment details</string>
@@ -117,16 +117,16 @@
     <string name="bills_origin_manual">manual</string>
     <string name="bills_remove_payment">Remove this payment from the bill</string>
     <string name="bills_remove_payment_title">Remove this payment?</string>
-    <string name="bills_remove_payment_text">The payment is taken off this bill. The transaction stays in your account.</string>
+    <string name="bills_remove_payment_text">The payment is taken off this bill and stays in your account.</string>
     <string name="bills_remove">Remove</string>
     <string name="bills_match_title">Match a payment manually</string>
-    <string name="bills_match_text">Pick a transaction and choose how much of it pays this bill. A negative amount records a refund.</string>
+    <string name="bills_match_text">Pick a payment and how much of it pays this bill. A negative amount records a refund.</string>
     <string name="bills_collapsed_paid">This bill is fully paid.</string>
     <string name="bills_collapsed_cancelled">This bill is cancelled.</string>
     <string name="bills_show_anyway">Show anyway</string>
     <string name="bills_candidates_search">Counterparty, description, reference, amount</string>
-    <string name="bills_candidates_none">No unmatched %1$s transactions to offer for this bill.</string>
-    <string name="bills_candidates_none_query">No transactions match \"%1$s\".</string>
+    <string name="bills_candidates_none">No unmatched %1$s payments to offer for this bill.</string>
+    <string name="bills_candidates_none_query">No payments match \"%1$s\".</string>
     <string name="bills_unallocated">%1$s unallocated</string>
     <string name="bills_allocate_title">Match payment</string>
     <string name="bills_allocate">Match</string>
@@ -188,4 +188,11 @@
     <string name="bills_form_tax_year">Tax year (optional)</string>
     <string name="bills_form_tax_year_placeholder">YYYY</string>
     <string name="bills_form_notes">Notes (optional)</string>
+
+    <!-- Offer to switch reminders on -->
+    <string name="bills_reminders_title">Get reminded before bills are due?</string>
+    <string name="bills_reminders_text">Kept notifies you a few days before the due date, on the day itself, and when a bill is overdue.</string>
+    <string name="bills_reminders_on">Reminders are on. You can change them in the settings.</string>
+    <string name="bills_reminders_accept">Turn on</string>
+    <string name="bills_reminders_decline">Not now</string>
 </resources>

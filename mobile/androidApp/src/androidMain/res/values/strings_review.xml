@@ -10,7 +10,7 @@
         <item quantity="one">%1$d transfer left out in %2$d.</item>
         <item quantity="other">%1$d transfers left out in %2$d.</item>
     </plurals>
-    <string name="review_empty_title">No transactions in %1$d</string>
+    <string name="review_empty_title">No payments in %1$d</string>
     <string name="review_empty_text">Import statements for this year to see where your money went.</string>
     <string name="review_import">Import a statement</string>
     <string name="review_income">Income</string>
@@ -26,7 +26,7 @@
     <string name="review_months_title">Month by month</string>
     <string name="review_changes_title">Biggest changes</string>
     <string name="review_changes_text">Compared with %1$d.</string>
-    <string name="review_changes_none">No %1$s transactions in %2$d to compare with.</string>
+    <string name="review_changes_none">No %1$s payments in %2$d to compare with.</string>
     <string name="review_change_income">Income</string>
     <string name="review_change_expense">Expense</string>
     <string name="review_change_new">new</string>

@@ -163,6 +163,7 @@ class PaymentsViewModel(
 fun PaymentsScreen(
     nav: Navigator,
     initial: PaymentsQuery = PaymentsQuery(),
+    onBack: (() -> Unit)? = nav::back,
 ) {
     val vm = keptViewModel { PaymentsViewModel(it, MutableStateFlow(initial)) }
     val state by vm.state.collectAsStateWithLifecycle()
@@ -198,7 +199,7 @@ fun PaymentsScreen(
             },
         state = state,
         onRefresh = vm::refresh,
-        onBack = if (picked.isEmpty()) nav::back else vm::clearSelection,
+        onBack = if (picked.isEmpty()) onBack else vm::clearSelection,
         actions = {
             when {
                 shown == null -> Unit

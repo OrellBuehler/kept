@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="taxes_hint">Compare what you paid with what the tax office counted, year by year. Payments count once you mark a transaction, or a bill, with its tax year.</string>
+    <string name="taxes_hint">Compare what you paid with what the tax office counted, year by year. A payment counts for a year once you set the tax year on it, or on its bill.</string>
     <string name="taxes_empty_title">No tax years yet</string>
-    <string name="taxes_empty_text">Add a year, or mark a transaction as a tax payment from its account.</string>
+    <string name="taxes_empty_text">Add a year, or set the tax year on a tax payment.</string>
     <string name="taxes_add_year">Add a tax year</string>
     <string name="taxes_add_year_hint">Enter the tax authority and, once you have it, the assessed total.</string>
     <string name="taxes_year_title">Tax %1$d</string>
@@ -49,8 +49,8 @@
     <string name="taxes_pdf_report">PDF report</string>
     <string name="taxes_moves_title">Reclassified during the update</string>
     <plurals name="taxes_moves_text">
-        <item quantity="one">%1$d transaction was moved from tax payment to deduction year.</item>
-        <item quantity="other">%1$d transactions were moved from tax payment to deduction year.</item>
+        <item quantity="one">%1$d payment was moved from tax payment to deduction year.</item>
+        <item quantity="other">%1$d payments were moved from tax payment to deduction year.</item>
     </plurals>
     <string name="taxes_moves_review">Review</string>
     <string name="taxes_moves_undo">Undo</string>
@@ -63,13 +63,13 @@
     <string name="taxes_reconciliation_hint">Your payments and the tax office\'s statement. Lines are paired by reference, amount and date (within a week).</string>
     <string name="taxes_all_match">All lines match</string>
     <string name="taxes_nothing_title">Nothing to compare yet</string>
-    <string name="taxes_nothing_text">Add the lines from the tax office\'s statement, and mark your payments with this tax year in the transaction details.</string>
+    <string name="taxes_nothing_text">Add the lines from the tax office\'s statement, and mark your payments with this tax year in the payment details.</string>
     <string name="taxes_your_payment">Your payment</string>
     <string name="taxes_tax_office">Tax office</string>
     <string name="taxes_missing">Missing</string>
     <string name="taxes_via_bill">Via a tagged bill</string>
-    <string name="taxes_via_tagged">Tagged transaction</string>
-    <string name="taxes_untag">Remove the tax year from this transaction</string>
+    <string name="taxes_via_tagged">Tagged payment</string>
+    <string name="taxes_untag">Remove the tax year from this payment</string>
     <string name="taxes_delete_line">Delete this statement line</string>
     <string name="taxes_kind_matched">Matched</string>
     <string name="taxes_kind_amount_mismatch">Amount differs</string>
@@ -93,7 +93,7 @@
     <string name="taxes_save_details">Save details</string>
     <string name="taxes_delete_year">Delete this tax year\'s details</string>
     <string name="taxes_delete_year_title">Delete the details of tax year %1$d?</string>
-    <string name="taxes_delete_year_text">The authority, assessed total and the tax office\'s statement lines are removed. Transactions and bills you tagged with this year keep their tag.</string>
+    <string name="taxes_delete_year_text">The authority, assessed total and the tax office\'s statement lines are removed. Payments and bills you tagged with this year keep their tag.</string>
     <string name="taxes_p3a_title">Pillar 3a %1$d</string>
     <string name="taxes_p3a_hint">Contributions credited in %1$d. Included in the deductions below.</string>
     <string name="taxes_p3a_open">Open Pillar 3a</string>
@@ -105,12 +105,12 @@
     <string name="taxes_p3a_deductible">Deductible</string>
     <string name="taxes_p3a_excluded">%1$s excluded</string>
     <string name="taxes_deductions_title">Deductions %1$d</string>
-    <string name="taxes_deductions_hint">Spending in your mapped categories, per deduction type and currency. Refunds reduce the total. A transaction counts for its deduction year when it has one, otherwise for the year of its booking date.</string>
+    <string name="taxes_deductions_hint">Spending in your mapped categories, per deduction type and currency. Refunds reduce the total. A payment counts for its deduction year when it has one, otherwise for the year of its booking date.</string>
     <string name="taxes_no_deductions_title">No deductions for %1$d</string>
     <string name="taxes_no_deductions_text">Map your categories to deduction types below.</string>
     <string name="taxes_deduction_year_set">deduction year set</string>
-    <string name="taxes_exclude">Exclude this transaction from the deductions</string>
-    <string name="taxes_include">Include this transaction in the deductions again</string>
+    <string name="taxes_exclude">Exclude this payment from the deductions</string>
+    <string name="taxes_include">Include this payment in the deductions again</string>
     <string name="taxes_excluded">Excluded</string>
     <string name="taxes_mapping">Category mapping</string>
     <string name="taxes_mapping_hint">Choose which deduction type each of your categories belongs to. Subcategories use their parent\'s type unless you set their own.</string>

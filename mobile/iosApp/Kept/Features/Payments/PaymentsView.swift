@@ -328,7 +328,7 @@ struct PaymentsBody: View {
         if page.filters.isActive {
             Text("Nothing matches these filters. Try a wider range or clear them.").foregroundStyle(.secondary)
         } else {
-            Text("No payments yet. Import a statement, or add a transaction to an account.").foregroundStyle(.secondary)
+            Text("No payments yet. Import a statement, or add a payment to an account.").foregroundStyle(.secondary)
         }
     }
 

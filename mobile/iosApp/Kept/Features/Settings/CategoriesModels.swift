@@ -113,7 +113,7 @@ enum CategoriesLogic {
     }
 
     nonisolated static func appliedMessage(_ result: CategoriesApplyResult) -> String {
-        let noun = result.scanned == 1 ? "transaction" : "transactions"
+        let noun = result.scanned == 1 ? "payment" : "payments"
         return "Categorized \(result.categorized) of \(result.scanned) uncategorized \(noun)."
     }
 }

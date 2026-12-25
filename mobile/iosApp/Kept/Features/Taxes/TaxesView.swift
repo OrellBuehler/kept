@@ -53,7 +53,7 @@ struct TaxesView: View {
         List {
             Section {
                 if page.years.isEmpty {
-                    Text("No tax years yet. Add a year, or mark a transaction as a tax payment from its account.")
+                    Text("No tax years yet. Add a year, or set the tax year on a tax payment.")
                         .foregroundStyle(.secondary)
                 }
                 ForEach(page.years) { year in
@@ -62,7 +62,7 @@ struct TaxesView: View {
                     }
                 }
             } footer: {
-                Text("Compare what you paid with what the tax office counted. Payments count once you mark a transaction, or a bill, with its tax year.")
+                Text("Compare what you paid with what the tax office counted. A payment counts for a year once you set the tax year on it, or on its bill.")
             }
         }
     }
