@@ -11,19 +11,29 @@ const press = (key: string, extra: object = {}) => ({
   isComposing: false,
   ...extra,
 });
-const idle = { typing: false, dialogOpen: false };
-const typing = { typing: true, dialogOpen: false };
-const dialog = { typing: false, dialogOpen: true };
+const idle = { typing: false, unsaved: false, dialogOpen: false, apple: false };
+const typing = { ...idle, typing: true };
+const editing = { ...typing, unsaved: true };
+const dialog = { ...idle, dialogOpen: true };
+const ctrlK = press("k", { ctrlKey: true });
+const cmdK = press("K", { metaKey: true });
 
 describe("isSearchShortcut", () => {
-  it("takes Ctrl+K and Cmd+K from anywhere", () => {
-    for (const context of [idle, typing, dialog]) {
-      expect(isSearchShortcut(press("k", { ctrlKey: true }), context)).toBe(
-        true,
-      );
-      expect(isSearchShortcut(press("K", { metaKey: true }), context)).toBe(
-        true,
-      );
+  it("takes Ctrl+K, also from a search field", () => {
+    expect(isSearchShortcut(ctrlK, idle)).toBe(true);
+    expect(isSearchShortcut(ctrlK, typing)).toBe(true);
+    expect(isSearchShortcut(cmdK, idle)).toBe(false);
+  });
+
+  it("takes Cmd+K on Apple devices, where Ctrl+K deletes to the end of the line", () => {
+    expect(isSearchShortcut(cmdK, { ...typing, apple: true })).toBe(true);
+    expect(isSearchShortcut(ctrlK, { ...typing, apple: true })).toBe(false);
+  });
+
+  it("never leaves a form being filled in or an open dialog", () => {
+    for (const context of [editing, dialog]) {
+      expect(isSearchShortcut(ctrlK, context)).toBe(false);
+      expect(isSearchShortcut(cmdK, { ...context, apple: true })).toBe(false);
     }
   });
 

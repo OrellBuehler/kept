@@ -17,16 +17,20 @@
   });
 
   function onKeydown(e: KeyboardEvent) {
+    const field =
+      e.target instanceof Element
+        ? e.target.closest(
+            'input, textarea, select, [contenteditable]:not([contenteditable="false"])',
+          )
+        : null;
     const wanted = isSearchShortcut(e, {
-      typing:
-        e.target instanceof Element &&
-        e.target.closest(
-          'input, textarea, select, [contenteditable]:not([contenteditable="false"])',
-        ) !== null,
+      typing: field !== null,
+      unsaved: field !== null && field.closest('form[method="get" i]') === null,
       dialogOpen:
         document.querySelector(
           '[role="dialog"], [role="alertdialog"], dialog[open]',
         ) !== null,
+      apple,
     });
     if (!wanted) return;
     e.preventDefault();
@@ -55,7 +59,7 @@
   variant="outline"
   size="sm"
   class="text-muted-foreground ms-auto hidden md:inline-flex"
-  aria-keyshortcuts="Control+K Meta+K /"
+  aria-keyshortcuts={apple ? "Meta+K /" : "Control+K /"}
 >
   <SearchIcon />
   Search
