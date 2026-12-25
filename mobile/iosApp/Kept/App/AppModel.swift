@@ -203,7 +203,10 @@ final class AppModel {
     func refreshSession() async {
         guard isSignedIn else { return }
         do {
-            session = try await client.session()
+            let fetched = try await client.session()
+            session = fetched
+            // Signed out while it was on its way: the badge is cleared already.
+            if isSignedIn { await ReminderScheduler.updateBadge(overdue: fetched.overdueBills) }
         } catch {
             // Offline or signed out meanwhile: the screens say so themselves.
         }
