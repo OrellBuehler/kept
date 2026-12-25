@@ -270,18 +270,27 @@ final class BillsContractTests: XCTestCase {
     }
 
     @MainActor
-    func testImageBecomesPDF() throws {
+    func testImageBecomesPDF() async throws {
         let renderer = UIGraphicsImageRenderer(size: CGSize(width: 40, height: 60))
         let image = renderer.image { context in
             UIColor.red.setFill()
             context.fill(CGRect(x: 0, y: 0, width: 40, height: 60))
         }
         let png = try XCTUnwrap(image.pngData())
-        let document = try BillDocumentFile.prepare(data: png, name: "photo.png")
+        let document = try await BillDocumentFile.prepare(data: png, name: "photo.png")
         XCTAssertEqual(document.name, "photo.pdf")
         XCTAssertTrue(BillDocumentFile.isPDF(document.data))
-        XCTAssertThrowsError(try BillDocumentFile.prepare(data: Data("not a file".utf8), name: "x.txt"))
-        let big = Data(count: BillDocumentFile.maxBytes + 1)
-        XCTAssertThrowsError(try BillDocumentFile.prepare(data: big, name: "big.pdf"))
+        await assertRefused(Data("not a file".utf8), name: "x.txt")
+        await assertRefused(Data(count: BillDocumentFile.maxBytes + 1), name: "big.pdf")
+    }
+
+    @MainActor
+    private func assertRefused(_ data: Data, name: String) async {
+        do {
+            _ = try await BillDocumentFile.prepare(data: data, name: name)
+            XCTFail("expected an error")
+        } catch {
+            XCTAssertTrue(error is BillDocumentError)
+        }
     }
 }

@@ -195,7 +195,7 @@ final class AppModel {
             if data.isEmpty { throw BillDocumentError(message: "The file is empty.") }
             switch SharedFileKind.of(data: data, name: name) {
             case .bill:
-                let document = try BillDocumentFile.prepare(data: data, name: name)
+                let document = try await BillDocumentFile.prepare(data: data, name: name)
                 sharedBill = SharedBill(document: document)
                 showSharedBill()
             case .statement:

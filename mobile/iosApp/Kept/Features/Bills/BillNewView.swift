@@ -8,6 +8,7 @@ struct BillNewView: View {
     @State private var scan = BillCodeScan()
     private let shared: UUID?
     private let startScanning: Bool
+    @State private var reader = BillReader()
 
     init(documentId: String? = nil, shared: UUID? = nil, startScanning: Bool = false) {
         let query = documentId.map { ["document": $0] } ?? [:]
@@ -22,6 +23,7 @@ struct BillNewView: View {
                 .id("\(page.documentId ?? "none"):\(page.slips?.first { $0.selected }?.number ?? 0)")
         }
         .modifier(BillCodeScanning(scan: $scan, startAtOnce: startScanning))
+        .environment(reader)
     }
 }
 
@@ -41,6 +43,7 @@ private struct BillNewContent: View {
     @State private var currencyApplied = false
     @Environment(\.session) private var session
     @Environment(AppModel.self) private var model
+    @Environment(BillReader.self) private var reader
 
     init(store: PageStore<BillNewPage>, page: BillNewPage, shared: UUID?, scan: Binding<BillCodeScan>) {
         self.store = store
@@ -77,6 +80,7 @@ private struct BillNewContent: View {
         .onChange(of: scan.readings) {
             values = BillFormValues.from(draft: scan.result?.draft, currency: values.currency)
         }
+        .task { await reader.fill($values, page: page) }
     }
 
     /// A file shared into the app goes the same way as one picked here.
@@ -112,7 +116,7 @@ private struct BillNewContent: View {
         } header: {
             Text("Upload the bill")
         } footer: {
-            Text("Kept reads the QR code of a Swiss QR-bill and fills the form for you. Nothing is saved until you check the values and save. Photos and scans are turned into a PDF (up to 20 MB). eBill: download the invoice PDF in your e-banking and upload it here.")
+            Text("Kept reads the QR code of a Swiss QR-bill and fills the form for you. Without one, it reads the text. Nothing is saved until you check the values and save. Photos and scans are turned into a PDF (up to 20 MB). eBill: download the invoice PDF in your e-banking and upload it here.")
         }
         Section {
             Button {
@@ -126,6 +130,7 @@ private struct BillNewContent: View {
     @ViewBuilder
     private var formSections: some View {
         sourceNotice
+        BillReaderNotice(reader: reader)
         slipSection
         BillFormFields(values: $values, accounts: page.accounts, errors: store.formErrors)
         Section {
@@ -167,7 +172,7 @@ private struct BillNewContent: View {
                 } else if source == "text" {
                     Label("Guessed from the text. Please check every field.", systemImage: "exclamationmark.triangle")
                         .foregroundStyle(KeptColor.warning)
-                } else if source == "none" {
+                } else if source == "none", !reader.filled {
                     Label(
                         "Nothing could be read from the PDF. Enter the details yourself; the PDF is kept with the bill.",
                         systemImage: "doc.text"
@@ -236,6 +241,7 @@ private struct BillNewContent: View {
                 uploadError = "The server did not say where the document went. Try again."
                 return true
             }
+            reader.hold(document.text, documentId: documentId)
             store.query["document"] = documentId
             await store.load()
         } catch let error as KeptError {
