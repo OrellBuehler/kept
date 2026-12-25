@@ -46,6 +46,8 @@ async function run(user: User | null, query = "") {
   return r as { type: string; value: Data };
 }
 
+const none = () => ({ count: 0, inflow: 0, outflow: 0 });
+
 const data = async (user: User, query = "") => (await run(user, query)).value;
 const ids = (d: Data) => d.transactions.items.map((t) => t.id);
 
@@ -155,7 +157,13 @@ describe("payments page", () => {
     expect(d.filters).toMatchObject({ account: [], direction: "all", q: "" });
     expect(d.filterErrors).toEqual({});
     expect(d.totals).toEqual([
-      { currency: "CHF", count: 4, inflow: 150500, outflow: -11150 },
+      {
+        currency: "CHF",
+        count: 4,
+        inflow: 150500,
+        outflow: -11150,
+        transfers: none(),
+      },
     ]);
     expect(d.upcomingDays).toBe(90);
   });
@@ -176,7 +184,13 @@ describe("payments page", () => {
     expect(d.transactions).toMatchObject({ total: 4, page: 2, pageCount: 2 });
     expect(ids(d)).toEqual([w.t1.id]);
     expect(d.totals).toEqual([
-      { currency: "CHF", count: 4, inflow: 150500, outflow: -11150 },
+      {
+        currency: "CHF",
+        count: 4,
+        inflow: 150500,
+        outflow: -11150,
+        transfers: none(),
+      },
     ]);
     expect(d.filters).toMatchObject({ transfers: false, currency: "CHF" });
     expect((await data(w.u, "?currency=EUR")).transactions.total).toBe(0);
@@ -269,7 +283,13 @@ describe("payments page", () => {
       transfers: true,
     });
     expect(form.totals).toEqual([
-      { currency: "CHF", count: 1, inflow: 0, outflow: -9900 },
+      {
+        currency: "CHF",
+        count: 1,
+        inflow: 0,
+        outflow: -9900,
+        transfers: none(),
+      },
     ]);
   });
 

@@ -105,6 +105,8 @@ export interface CurrencyTotal {
   inflow: Minor;
   /** Sum of the payments below zero (zero or negative). */
   outflow: Minor;
+  /** The part of the above that moves money between the user's own accounts. */
+  transfers: { count: number; inflow: Minor; outflow: Minor };
 }
 
 const NOTHING = eq(transactions.id, "");
@@ -257,18 +259,13 @@ const ownAccount = (userId: string) =>
 const leavesOutTransfers = (f: PaymentFilters) =>
   f.uncategorized === true || f.transfers === false;
 
-/**
- * The matching payments without the transfers between own accounts, in order.
- * Which rows are transfers is decided in code (`loadTransferExclusion`), so
- * every matching row is read, with just the columns that takes.
- */
-async function withoutTransfers(
+/** The matching payments, with just the columns that deciding on transfers and adding up take. */
+async function matchingRows(
   userId: string,
   where: SQL | undefined,
   orderBy: SQL[],
 ) {
-  const exclusion = await loadTransferExclusion(userId);
-  const rows = await getDB()
+  return await getDB()
     .select({
       id: transactions.id,
       accountId: transactions.accountId,
@@ -282,6 +279,20 @@ async function withoutTransfers(
     .innerJoin(accounts, ownAccount(userId))
     .where(where)
     .orderBy(...orderBy);
+}
+
+/**
+ * The matching payments without the transfers between own accounts, in order.
+ * Which rows are transfers is decided in code (`loadTransferExclusion`), so
+ * every matching row is read.
+ */
+async function withoutTransfers(
+  userId: string,
+  where: SQL | undefined,
+  orderBy: SQL[],
+) {
+  const exclusion = await loadTransferExclusion(userId);
+  const rows = await matchingRows(userId, where, orderBy);
   return rows.filter((r) => !exclusion.isTransfer(r));
 }
 
@@ -354,50 +365,43 @@ export async function paymentTotals(
 ): Promise<CurrencyTotal[]> {
   const where = await paymentWhere(userId, filters);
   if (leavesOutTransfers(filters)) {
-    return addUp(await withoutTransfers(userId, where, []));
+    return addUp(await withoutTransfers(userId, where, []), () => false);
   }
-  const rows = await getDB()
-    .select({
-      currency: transactions.currency,
-      count: count(),
-      inflow:
-        sql<number>`coalesce(sum(case when ${transactions.amount} > 0 then ${transactions.amount} else 0 end), 0)`.mapWith(
-          Number,
-        ),
-      outflow:
-        sql<number>`coalesce(sum(case when ${transactions.amount} < 0 then ${transactions.amount} else 0 end), 0)`.mapWith(
-          Number,
-        ),
-    })
-    .from(transactions)
-    .where(where)
-    .groupBy(transactions.currency)
-    .orderBy(asc(transactions.currency));
-  return rows.map((r) => ({
-    currency: r.currency,
-    count: r.count,
-    inflow: minor(r.inflow),
-    outflow: minor(r.outflow),
-  }));
+  const exclusion = await loadTransferExclusion(userId);
+  return addUp(await matchingRows(userId, where, []), (r) =>
+    exclusion.isTransfer(r),
+  );
 }
 
-/** `paymentTotals` over rows already read. */
-function addUp(rows: { currency: string; amount: Minor }[]): CurrencyTotal[] {
-  const sums = new Map<string, { n: number; in: number; out: number }>();
+function addUp<R extends { currency: string; amount: Minor }>(
+  rows: R[],
+  isTransfer: (row: R) => boolean,
+): CurrencyTotal[] {
+  const empty = () => ({ count: 0, inflow: 0, outflow: 0 });
+  const sums = new Map<
+    string,
+    { all: ReturnType<typeof empty>; own: ReturnType<typeof empty> }
+  >();
   for (const r of rows) {
-    const s = sums.get(r.currency) ?? { n: 0, in: 0, out: 0 };
-    s.n += 1;
-    if (r.amount > 0) s.in += r.amount;
-    else s.out += r.amount;
+    const s = sums.get(r.currency) ?? { all: empty(), own: empty() };
+    for (const part of isTransfer(r) ? [s.all, s.own] : [s.all]) {
+      part.count += 1;
+      if (r.amount > 0) part.inflow += r.amount;
+      else part.outflow += r.amount;
+    }
     sums.set(r.currency, s);
   }
+  const total = (p: ReturnType<typeof empty>) => ({
+    count: p.count,
+    inflow: minor(p.inflow),
+    outflow: minor(p.outflow),
+  });
   return [...sums]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([currency, s]) => ({
       currency,
-      count: s.n,
-      inflow: minor(s.in),
-      outflow: minor(s.out),
+      ...total(s.all),
+      transfers: total(s.own),
     }));
 }
 

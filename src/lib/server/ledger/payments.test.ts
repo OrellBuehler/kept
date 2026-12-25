@@ -9,6 +9,7 @@ import {
   seedAccount,
   seedImportedTransaction,
 } from "$lib/testing/ledger";
+import { linkManually } from "$lib/server/transfers";
 import {
   listAllTransactions,
   listPaymentAccounts,
@@ -111,6 +112,8 @@ async function world() {
     otherAccount,
   };
 }
+
+const zero = () => ({ count: 0, inflow: 0, outflow: 0 });
 
 const ids = (rows: { id: string }[]) => rows.map((r) => r.id);
 
@@ -374,14 +377,40 @@ describe("listAllTransactions", () => {
   it("totals money in and out per currency over the whole filtered set", async () => {
     const w = await world();
     expect(await paymentTotals(w.u.id)).toEqual([
-      { currency: "CHF", count: 5, inflow: 200500, outflow: -13150 },
-      { currency: "JPY", count: 1, inflow: 0, outflow: -1500 },
+      {
+        currency: "CHF",
+        count: 5,
+        inflow: 200500,
+        outflow: -13150,
+        transfers: zero(),
+      },
+      {
+        currency: "JPY",
+        count: 1,
+        inflow: 0,
+        outflow: -1500,
+        transfers: zero(),
+      },
     ]);
     expect(
       await paymentTotals(w.u.id, { direction: "out", from: "2026-03-12" }),
-    ).toEqual([{ currency: "CHF", count: 2, inflow: 0, outflow: -11900 }]);
+    ).toEqual([
+      {
+        currency: "CHF",
+        count: 2,
+        inflow: 0,
+        outflow: -11900,
+        transfers: zero(),
+      },
+    ]);
     expect(await paymentTotals(w.other.id)).toEqual([
-      { currency: "CHF", count: 1, inflow: 0, outflow: -777 },
+      {
+        currency: "CHF",
+        count: 1,
+        inflow: 0,
+        outflow: -777,
+        transfers: zero(),
+      },
     ]);
     // Totals ignore paging: page 2 of a small page size still totals everything.
     const page = await listAllTransactions(w.u.id, { pageSize: 1, page: 2 });
@@ -583,9 +612,33 @@ describe("the uncategorized payments", () => {
     });
     expect(byAmount.items.map((t) => t.id)).toEqual([rent, shop]);
     expect(await paymentTotals(u.id, filters)).toEqual([
-      { currency: "CHF", count: 3, inflow: 2000, outflow: -4000 },
+      {
+        currency: "CHF",
+        count: 3,
+        inflow: 2000,
+        outflow: -4000,
+        transfers: zero(),
+      },
     ]);
     // The other filters show them as before.
+    expect(await paymentTotals(u.id)).toEqual([
+      {
+        currency: "CHF",
+        count: 5,
+        inflow: 2700,
+        outflow: -54000,
+        transfers: { count: 2, inflow: 700, outflow: -50000 },
+      },
+    ]);
+    expect(await paymentTotals(u.id, { transfers: false })).toEqual([
+      {
+        currency: "CHF",
+        count: 3,
+        inflow: 2000,
+        outflow: -4000,
+        transfers: zero(),
+      },
+    ]);
     expect((await listAllTransactions(u.id)).total).toBe(5);
     expect((await paymentTotals(u.id))[0]!.count).toBe(5);
   });
@@ -609,5 +662,82 @@ describe("the uncategorized payments", () => {
       pageCount: 1,
     });
     expect(await paymentTotals(u.id, none)).toEqual([]);
+  });
+});
+
+describe("transfers in the totals", () => {
+  useTestDB();
+
+  it("splits them off per currency, also when the account filter shows one side", async () => {
+    const u = await createTestUser();
+    const other = await createTestUser();
+    const daily = await seedAccount(u.id, { name: "Daily" });
+    const buffer = await seedAccount(u.id, { name: "Buffer" });
+    const yen = await seedAccount(u.id, { name: "Tokyo", currency: "JPY" });
+    await seedAccount(u.id, { name: "Vault", iban: EXAMPLE_IBAN_OTHER });
+    const tx = (accountId: string, amount: number, currency = "CHF") =>
+      seedImportedTransaction(u.id, accountId, {
+        bookingDate: "2026-03-10",
+        amount: minor(amount),
+        currency,
+      });
+    const out = await tx(daily.id, -30000);
+    const into = await tx(buffer.id, 30000);
+    await linkManually(u.id, out.id, into.id);
+    await tx(daily.id, -1000);
+    await seedImportedTransaction(u.id, yen.id, {
+      bookingDate: "2026-03-10",
+      amount: minor(-5000),
+      currency: "JPY",
+      counterpartyIban: EXAMPLE_IBAN_OTHER,
+    });
+    await tx(yen.id, 800, "JPY");
+    // Another user naming the same IBAN changes nothing, and stays unseen.
+    const theirs = await seedAccount(other.id, { name: "Foreign" });
+    await seedImportedTransaction(other.id, theirs.id, {
+      bookingDate: "2026-03-10",
+      amount: minor(-99),
+      counterpartyIban: EXAMPLE_IBAN_OTHER,
+    });
+
+    expect(await paymentTotals(u.id)).toEqual([
+      {
+        currency: "CHF",
+        count: 3,
+        inflow: 30000,
+        outflow: -31000,
+        transfers: { count: 2, inflow: 30000, outflow: -30000 },
+      },
+      {
+        currency: "JPY",
+        count: 2,
+        inflow: 800,
+        outflow: -5000,
+        transfers: { count: 1, inflow: 0, outflow: -5000 },
+      },
+    ]);
+    expect(await paymentTotals(u.id, { accountIds: [buffer.id] })).toEqual([
+      {
+        currency: "CHF",
+        count: 1,
+        inflow: 30000,
+        outflow: 0,
+        transfers: { count: 1, inflow: 30000, outflow: 0 },
+      },
+    ]);
+    for (const filters of [{ transfers: false }, { uncategorized: true }]) {
+      expect(
+        (await paymentTotals(u.id, filters)).map((t) => t.transfers),
+      ).toEqual([zero(), zero()]);
+    }
+    expect(await paymentTotals(other.id)).toEqual([
+      {
+        currency: "CHF",
+        count: 1,
+        inflow: 0,
+        outflow: -99,
+        transfers: zero(),
+      },
+    ]);
   });
 });

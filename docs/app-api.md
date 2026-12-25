@@ -212,7 +212,13 @@ counterparty sorts last in both orders.
       "pageCount": 2
     },
     "totals": [
-      { "currency": "CHF", "count": 67, "inflow": 3370500, "outflow": -2814490 }
+      {
+        "currency": "CHF",
+        "count": 67,
+        "inflow": 3370500,
+        "outflow": -2814490,
+        "transfers": { "count": 6, "inflow": 900000, "outflow": -900000 }
+      }
     ],
     "upcoming": [
       {
@@ -277,7 +283,9 @@ counterparty sorts last in both orders.
 - `totals` is money in (`inflow`, the sum of payments above zero) and out (`outflow`, at most zero)
   of **everything the filters match**, not just the page, one entry per currency by currency code.
   Currencies are never added up. A transfer between two of the user's accounts counts on both,
-  unless `transfers=false` or `uncategorized` leaves it out.
+  unless `transfers=false` or `uncategorized` leaves it out. Each entry's `transfers`
+  (`{ count, inflow, outflow }`) is the part of its figures that comes from such transfers (all zero
+  when they are left out), so `inflow - transfers.inflow` is money received from elsewhere.
 - `upcoming` is not paged and not affected by the payment filters: only `account` and `days`
   narrow it (payments with no account to name are then left out). Soonest first, ties in a fixed
   order. `source` is `bill` (an open invoice with a due date and an amount; an overdue one counts
