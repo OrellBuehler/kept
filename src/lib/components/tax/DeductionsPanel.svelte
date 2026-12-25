@@ -2,6 +2,7 @@
   import FoldChevron from "$lib/components/app/fold-chevron.svelte";
   import { enhance } from "$app/forms";
   import { resolve } from "$app/paths";
+  import { SvelteSet } from "svelte/reactivity";
   import DownloadIcon from "@lucide/svelte/icons/download";
   import UndoIcon from "@lucide/svelte/icons/undo-2";
   import XIcon from "@lucide/svelte/icons/x";
@@ -58,6 +59,23 @@
     ),
   );
   let toggled = $state<Record<string, boolean>>({});
+
+  // Leaving out is per payment, so every line of a split one goes at once.
+  const splitPayments = $derived.by(() => {
+    const seen = new SvelteSet<string>();
+    const out = new SvelteSet<string>();
+    for (const line of [
+      ...summary.totals.flatMap((t) => t.lines),
+      ...summary.excluded,
+    ]) {
+      const id = line.transactionId;
+      if (id === null) continue;
+      // A part's key is `tx:<payment>:<part>`.
+      if (seen.has(id) || line.key.split(":").length > 2) out.add(id);
+      seen.add(id);
+    }
+    return out;
+  });
 
   // svelte-ignore state_referenced_locally
   let mappingOpen = $state(summary.totals.length === 0);
@@ -166,6 +184,11 @@
                             · year set by hand
                           </span>
                         {/if}
+                        {#if line.transactionId && splitPayments.has(line.transactionId)}
+                          <span class="text-muted-foreground text-xs">
+                            · split payment
+                          </span>
+                        {/if}
                       </span>
                       <span class="flex shrink-0 items-center gap-1">
                         <Amount value={line.amount} currency={line.currency} />
@@ -184,8 +207,12 @@
                               type="submit"
                               variant="ghost"
                               size="icon"
-                              aria-label="Leave this payment out of the deductions"
-                              title="Leave out"
+                              aria-label={splitPayments.has(line.transactionId)
+                                ? "Leaves out the whole payment"
+                                : "Leave this payment out of the deductions"}
+                              title={splitPayments.has(line.transactionId)
+                                ? "Leaves out the whole payment"
+                                : "Leave out"}
                             >
                               <XIcon />
                             </Button>
@@ -251,8 +278,12 @@
                       type="submit"
                       variant="ghost"
                       size="icon"
-                      aria-label="Count this payment as a deduction again"
-                      title="Count again"
+                      aria-label={splitPayments.has(line.transactionId!)
+                        ? "Counts the whole payment again"
+                        : "Count this payment as a deduction again"}
+                      title={splitPayments.has(line.transactionId!)
+                        ? "Counts the whole payment again"
+                        : "Count again"}
                     >
                       <UndoIcon />
                     </Button>

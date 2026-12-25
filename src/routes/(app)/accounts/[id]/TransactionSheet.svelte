@@ -14,6 +14,7 @@
   import Trash2Icon from "@lucide/svelte/icons/trash-2";
   import TaxYearTag from "./TaxYearTag.svelte";
   import DeductionYearTag from "./DeductionYearTag.svelte";
+  import SplitSection from "./SplitSection.svelte";
   import TransferSection from "./TransferSection.svelte";
   import ReceiptsSection from "./ReceiptsSection.svelte";
   import { paymentTitle } from "../../payments/payment-rows";
@@ -33,6 +34,7 @@
     accountId,
     currency,
     shareBps = FULL_SHARE_BPS,
+    ownTransfer,
     onDelete,
   }: {
     open?: boolean;
@@ -43,6 +45,7 @@
     accountId: string;
     currency: string;
     shareBps?: number;
+    ownTransfer: boolean;
     onDelete: (tx: Tx) => void;
   } = $props();
 
@@ -113,6 +116,9 @@
               {categories}
               class="[&_[data-slot=native-select-wrapper]]:w-full [&_[data-slot=native-select]]:h-10 [&_[data-slot=native-select]]:text-sm"
             />
+          {/key}
+          {#key transaction.id}
+            <SplitSection {transaction} {categories} {currency} {ownTransfer} />
           {/key}
         </div>
 

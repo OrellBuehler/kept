@@ -283,7 +283,7 @@ export async function yearEndFolder(
   );
   add(
     `deductions-${year}.csv`,
-    "the deductions, one payment per row",
+    "the deductions, one row per payment or part of a split payment",
     await deductionsCsv(userId, summary, accountNames, locale),
   );
   add(

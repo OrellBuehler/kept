@@ -9,6 +9,7 @@ import {
 } from "$lib/sankey";
 import { accounts, categories, getDB, transactions } from "$lib/server/db";
 import { monthBounds } from "$lib/server/dashboard/dates";
+import { categoryParts, loadSplits } from "$lib/server/ledger/splits";
 import { netWorthSeries } from "$lib/server/dashboard/net-worth";
 import { loadTransferExclusion } from "$lib/server/transfers/exclusion";
 
@@ -121,6 +122,7 @@ interface Row {
   source: string;
 }
 
+/** One category's part of a payment (see `categoryParts`). */
 interface Classified {
   row: Row;
   currency: string;
@@ -226,41 +228,51 @@ export async function yearReview(
   );
 
   let excludedTransfers = 0;
-  const classify = (row: Row, countExcluded: boolean): Classified | null => {
+  const splits = await loadSplits(
+    userId,
+    and(
+      gte(transactions.bookingDate, `${year - 1}-01-01`),
+      lte(transactions.bookingDate, to),
+    ),
+  );
+  /** The rest comes first; empty when the payment does not count. */
+  const classify = (row: Row, countExcluded: boolean): Classified[] => {
     const currency = currencyOf.get(row.accountId);
-    if (currency === undefined) return null;
+    if (currency === undefined) return [];
     if (exclusion.isTransfer(row)) {
       if (countExcluded) excludedTransfers += 1;
-      return null;
+      return [];
     }
-    const own = row.categoryId ? (cats.get(row.categoryId) ?? null) : null;
-    const top =
-      own && own.parentId !== null ? (cats.get(own.parentId) ?? own) : own;
-    const side: Side = own ? own.kind : row.amount > 0 ? "income" : "expense";
-    return {
-      row,
-      currency,
-      side,
-      flow: side === "income" ? row.amount : -row.amount,
-      bucketKey: `${side}|${top?.id ?? ""}`,
-      top,
-      own,
-    };
+    return categoryParts(row, splits.get(row.id)).map((part) => {
+      const own = part.categoryId ? (cats.get(part.categoryId) ?? null) : null;
+      const top =
+        own && own.parentId !== null ? (cats.get(own.parentId) ?? own) : own;
+      const side: Side = own ? own.kind : row.amount > 0 ? "income" : "expense";
+      return {
+        row,
+        currency,
+        side,
+        flow: side === "income" ? part.amount : -part.amount,
+        bucketKey: `${side}|${top?.id ?? ""}`,
+        top,
+        own,
+      };
+    });
   };
 
-  const current: Classified[] = [];
+  const payments: Classified[][] = [];
   for (const r of await loadRows(userId, from, to)) {
-    const c = classify(r, true);
-    if (c) current.push(c);
+    const parts = classify(r, true);
+    if (parts.length > 0) payments.push(parts);
   }
+  const current = payments.flat();
   const previous: Classified[] = [];
   for (const r of await loadRows(
     userId,
     `${year - 1}-01-01`,
     `${year - 1}-12-31`,
   )) {
-    const c = classify(r, false);
-    if (c) previous.push(c);
+    previous.push(...classify(r, false));
   }
 
   const buckets = (list: Classified[]) => {
@@ -347,18 +359,21 @@ export async function yearReview(
       string,
       { name: string; spent: number; count: number }
     >();
-    for (const c of cur) {
-      const name = c.row.counterpartyName?.trim();
-      if (!name || c.side !== "expense") continue;
+    const paid = payments.filter((parts) => parts[0]!.currency === currency);
+    for (const parts of paid) {
+      const name = parts[0]!.row.counterpartyName?.trim();
+      const spending = parts.filter((c) => c.side === "expense");
+      if (!name || spending.length === 0) continue;
       const key = name.toLowerCase();
       const entry = counterparties.get(key) ?? { name, spent: 0, count: 0 };
-      entry.spent += c.flow;
+      entry.spent += spending.reduce((sum, c) => sum + c.flow, 0);
       entry.count += 1;
       counterparties.set(key, entry);
     }
 
     const large = (pick: (c: Classified) => boolean, sign: 1 | -1) =>
-      cur
+      paid
+        .map((parts) => parts[0]!)
         .filter(pick)
         .sort(
           (a, b) =>

@@ -39,6 +39,11 @@ export function paymentOut(t: TransactionDetailDto, withBills = true) {
     description: t.description,
     note: t.note,
     categoryId: t.categoryId,
+    splits: t.splits.map((s) => ({
+      categoryId: s.categoryId,
+      amount: decimal(s.amount, t.currency),
+      note: s.note,
+    })),
     ...(withBills ? { billIds: t.billIds } : {}),
     url: t.url,
   };

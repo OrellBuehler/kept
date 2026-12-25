@@ -115,6 +115,7 @@ export const actions = {
     const parsed = assignCategoriesSchema.safeParse({
       transactionId: form.getAll("transactionId"),
       categoryId: form.get("categoryId") ?? undefined,
+      onlyUncategorized: form.get("onlyUncategorized") ?? undefined,
     });
     if (!parsed.success) {
       return fail(400, {
@@ -130,6 +131,7 @@ export const actions = {
           user.id,
           parsed.data.transactionId,
           parsed.data.categoryId,
+          { onlyUncategorized: parsed.data.onlyUncategorized !== null },
         ),
       };
     } catch (err) {

@@ -484,6 +484,7 @@
   accountId={account.id}
   currency={account.currency}
   shareBps={account.shareBps}
+  ownTransfer={selected !== null && data.ownTransferIds.includes(selected.id)}
   onDelete={(tx) => {
     deletingTxId = tx.id;
     deletingMirror = tx.source === "mirror";

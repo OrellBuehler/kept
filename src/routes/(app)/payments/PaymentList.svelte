@@ -101,7 +101,13 @@
     )}
   >
     <span class="truncate">
-      {[...(groupByDay ? [] : [prefs.date(row.date)]), ...row.meta].join(" · ")}
+      {#if !groupByDay}{prefs.date(row.date)} ·{/if}
+      {#each row.meta as part, i (i)}
+        {i > 0 ? ` · ${part}` : part}{#if row.more?.at === i}
+          <span class="ms-1" aria-hidden="true">+{row.more.count}</span>
+          <span class="sr-only">and {row.more.count} more</span>
+        {/if}
+      {/each}
     </span>
     {#if row.warning}
       <span

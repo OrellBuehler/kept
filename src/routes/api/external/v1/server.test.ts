@@ -620,6 +620,7 @@ describe("external API: transactions and categories", () => {
         "currency",
         "description",
         "id",
+        "splits",
         "updatedAt",
         "url",
       ].sort(),

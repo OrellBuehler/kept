@@ -413,6 +413,7 @@ const matrix: Record<string, Entry> = {
       "actions.removeReceipt": (m, e) => m.actions.removeReceipt(e),
       "actions.setTaxYear": (m, e) => m.actions.setTaxYear(e),
       "actions.setDeductionYear": (m, e) => m.actions.setDeductionYear(e),
+      "actions.setSplits": (m, e) => m.actions.setSplits(e),
       "actions.addSnapshot": (m, e) => m.actions.addSnapshot(e),
       "actions.deleteSnapshot": (m, e) => m.actions.deleteSnapshot(e),
       "actions.addTrade": (m, e) => m.actions.addTrade(e),

@@ -25,6 +25,7 @@ export const CHANGE_ACTIONS = {
   "transaction.categorize": "other",
   "receipt.create": "create",
   "receipt.delete": "delete",
+  "transaction.split": "other",
   "category.create": "create",
   "category.update": "update",
   "category.delete": "delete",
