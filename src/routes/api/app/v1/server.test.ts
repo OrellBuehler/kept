@@ -812,7 +812,9 @@ describe("app API: reminders", () => {
       bills: { id: string; dueDate: string }[];
     };
     expect(body.today.slice(0, 4)).toBe(today.slice(0, 4));
-    expect(body.bills).toMatchObject([{ id: mine.id, dueDate: "2020-01-15" }]);
+    expect(body.bills).toMatchObject([
+      { id: mine.id, dueDate: "2020-01-15", creditorIban: mine.creditorIban },
+    ]);
     expect(body.events).toMatchObject([
       { key: `bill-overdue:${mine.id}:2020-01-15`, kind: "bill-overdue" },
     ]);
