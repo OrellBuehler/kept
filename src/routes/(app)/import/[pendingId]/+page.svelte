@@ -1,6 +1,7 @@
 <script lang="ts">
   import FoldChevron from "$lib/components/app/fold-chevron.svelte";
   import { enhance } from "$app/forms";
+  import { refreshAll } from "$app/navigation";
   import { resolve } from "$app/paths";
   import { page } from "$app/state";
   import CircleAlertIcon from "@lucide/svelte/icons/circle-alert";
@@ -25,6 +26,7 @@
   import type { PageProps } from "./$types";
 
   const SAMPLE_SIZE = 5;
+  const barButton = "h-auto min-h-10 w-full break-words whitespace-normal";
 
   const prefs = usePreferences();
 
@@ -395,7 +397,7 @@
   {/if}
 
   <div
-    class="bg-background/95 sticky bottom-(--bottom-bar-offset) z-10 -mx-4 grid gap-2 border-t px-4 py-3 backdrop-blur md:-mx-8 md:px-8"
+    class="bg-background/95 sticky bottom-(--bottom-bar-offset) z-10 -mx-4 grid gap-2 border-t px-4 py-3 backdrop-blur md:-mx-8 md:px-8 md:pb-[max(0.75rem,env(safe-area-inset-bottom))]"
   >
     <FormAlert
       message={formError(confirmErrors) ??
@@ -409,12 +411,20 @@
         </span>.
       </p>
     {/if}
-    <div class="flex flex-wrap items-center justify-between gap-3">
+    <div
+      class={cn(
+        "flex flex-wrap items-center gap-3",
+        data.matchingAccount && "max-sm:flex-col-reverse max-sm:items-stretch",
+      )}
+    >
       <form
         method="POST"
         action="?/cancel"
         class={cn(
-          (nothingNew || deadEnd) && !data.matchingAccount && "ms-auto",
+          (nothingNew || deadEnd) && !data.matchingAccount
+            ? "ms-auto"
+            : "me-auto",
+          data.matchingAccount && "max-sm:me-0",
         )}
         use:enhance={submitHandler({
           setPending: (v) => (cancelling = v),
@@ -423,7 +433,7 @@
       >
         <Button
           type="submit"
-          class="h-10"
+          class={barButton}
           variant={(nothingNew || deadEnd) && !data.matchingAccount
             ? "default"
             : "outline"}
@@ -440,11 +450,41 @@
           {/if}
         </Button>
       </form>
+      {#if data.canConfirm && !nothingNew}
+        <form
+          method="POST"
+          action="?/confirm"
+          use:enhance={submitHandler({
+            setPending: (v) => (confirming = v),
+            setErrors: (e) => {
+              confirmErrors = e;
+              // The preview on screen may be what was refused, so show the current one.
+              if (Object.keys(e).length > 0) void refreshAll();
+            },
+            knownFields: [],
+          })}
+        >
+          <input type="hidden" name="accountId" value={data.account.id} />
+          <Button
+            type="submit"
+            class={barButton}
+            variant={data.matchingAccount ? "outline" : "default"}
+            disabled={busy}
+          >
+            {#if confirming}
+              <Spinner />Importing…
+            {:else if data.matchingAccount}
+              Import into {data.account.name} anyway
+            {:else}
+              Import {plural(data.counts.new, "payment")}
+            {/if}
+          </Button>
+        </form>
+      {/if}
       {#if data.matchingAccount}
         <form
           method="POST"
           action="?/changeAccount"
-          class="max-w-full"
           use:enhance={submitHandler({
             setPending: (v) => (moving = v),
             setErrors: (e) => (moveErrors = e),
@@ -456,11 +496,7 @@
             name="accountId"
             value={data.matchingAccount.id}
           />
-          <Button
-            type="submit"
-            class="h-auto min-h-10 max-w-full break-words whitespace-normal"
-            disabled={busy}
-          >
+          <Button type="submit" class={barButton} disabled={busy}>
             {#if moving}
               <Spinner />Moving…
             {:else}
@@ -472,23 +508,6 @@
         <Button href={mappingHref} class="h-10">
           {data.needsMapping ? "Set up columns" : "Check column setup"}
         </Button>
-      {:else if data.canConfirm && !nothingNew}
-        <form
-          method="POST"
-          action="?/confirm"
-          use:enhance={submitHandler({
-            setPending: (v) => (confirming = v),
-            setErrors: (e) => (confirmErrors = e),
-          })}
-        >
-          <Button type="submit" class="h-10" disabled={busy}>
-            {#if confirming}
-              <Spinner />Importing…
-            {:else}
-              Import {plural(data.counts.new, "payment")}
-            {/if}
-          </Button>
-        </form>
       {/if}
     </div>
   </div>
