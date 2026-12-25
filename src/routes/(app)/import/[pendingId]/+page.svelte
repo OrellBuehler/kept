@@ -387,7 +387,7 @@
   {/if}
 
   <div
-    class="bg-background/95 sticky bottom-0 z-10 -mx-4 grid gap-2 border-t px-4 py-3 backdrop-blur md:-mx-8 md:px-8"
+    class="bg-background/95 sticky bottom-(--bottom-bar-offset) z-10 -mx-4 grid gap-2 border-t px-4 py-3 backdrop-blur md:-mx-8 md:px-8"
   >
     <FormAlert message={formError(confirmErrors) ?? formError(cancelErrors)} />
     <div class="flex flex-wrap items-center justify-between gap-3">

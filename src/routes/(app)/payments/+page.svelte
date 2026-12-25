@@ -599,7 +599,7 @@
       <form
         method="POST"
         action="?/categorize"
-        class="bg-card sticky bottom-2 z-20 flex flex-wrap items-center gap-2 rounded-lg border p-2 shadow-lg"
+        class="bg-card sticky bottom-[calc(var(--bottom-bar-offset)+0.5rem)] z-20 flex flex-wrap items-center gap-2 rounded-lg border p-2 shadow-lg"
         aria-label="Categorize the selected payments"
         use:enhance={() => {
           applying = true;

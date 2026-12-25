@@ -1279,7 +1279,7 @@
   <form
     method="POST"
     action="?/save"
-    class="bg-background/95 sticky bottom-0 z-10 -mx-4 grid gap-2 border-t px-4 py-3 backdrop-blur md:-mx-8 md:px-8"
+    class="bg-background/95 sticky bottom-(--bottom-bar-offset) z-10 -mx-4 grid gap-2 border-t px-4 py-3 backdrop-blur md:-mx-8 md:px-8"
     use:enhance={submitHandler({
       setPending: (v) => (saving = v),
       setErrors: (e) => {

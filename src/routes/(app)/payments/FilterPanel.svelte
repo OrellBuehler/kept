@@ -34,7 +34,7 @@
       summary.scrollIntoView({ block: "start" });
       space = window.innerHeight - panel.getBoundingClientRect().top - 12;
     }
-    maxHeight = `${Math.max(space, 240)}px`;
+    maxHeight = `max(240px, calc(${space}px - var(--bottom-bar-offset)))`;
   }
 
   $effect(() => {
@@ -82,7 +82,7 @@
   </summary>
   <div
     bind:this={panel}
-    class="bg-popover text-popover-foreground fixed inset-x-2 bottom-2 z-30 flex max-h-[85dvh] flex-col overflow-hidden rounded-lg border shadow-lg sm:absolute sm:inset-x-auto sm:end-0 sm:top-full sm:bottom-auto sm:mt-2 sm:max-h-[70dvh] sm:w-[28rem]"
+    class="bg-popover text-popover-foreground fixed inset-x-2 bottom-[calc(var(--bottom-bar-offset)+0.5rem)] z-30 flex max-h-[min(85dvh,calc(100dvh-var(--bottom-bar-offset)-1rem))] flex-col overflow-hidden rounded-lg border shadow-lg sm:absolute sm:inset-x-auto sm:end-0 sm:top-full sm:bottom-auto sm:mt-2 sm:max-h-[70dvh] sm:w-[28rem]"
     style:max-height={maxHeight}
   >
     <div class="grid min-h-0 gap-4 overflow-y-auto p-4">
