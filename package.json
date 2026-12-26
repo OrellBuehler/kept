@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "bun --bun vite dev",
     "build": "bun --bun vite build",
+    "build:spa": "bun --bun scripts/build-spa.ts",
     "preview": "bun --bun vite preview",
     "start": "bun ./build/index.js",
     "prepare": "svelte-kit sync || echo \"\"",
