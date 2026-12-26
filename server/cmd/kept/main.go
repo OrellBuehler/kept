@@ -45,7 +45,9 @@ func main() {
 	var err error
 	switch command {
 	case "", "serve":
-		err = serve()
+		if err := serve(); err != nil {
+			log.Fatal(err)
+		}
 	case "health":
 		err = health()
 	case "version", "--version":
@@ -59,7 +61,7 @@ func main() {
 		err = run(os.Args[2:])
 	}
 	if err != nil {
-		log.Print(err)
+		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }
