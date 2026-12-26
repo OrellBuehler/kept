@@ -523,7 +523,9 @@
   title="Delete {account.name}?"
   description="All payments, recorded balances and {account.type === 'pension'
     ? 'pension certificates'
-    : 'portfolios'} of this account are deleted permanently, including imported ones. This cannot be undone. Archive the account instead to hide it and keep its history."
+    : 'portfolios'} of this account are deleted permanently, including imported ones.{data.hasGoals
+    ? ' Its savings goals are deleted too.'
+    : ''} This cannot be undone. Archive the account instead to hide it and keep its history."
   action="?/deleteAccount"
   confirmText={account.name}
   confirmLabel="Delete account"

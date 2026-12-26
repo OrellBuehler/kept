@@ -4,6 +4,8 @@
 
 ### Added
 
+- **Savings goals**: set a target on an account, see how far you are and how much to put aside each
+  month. Goals on the same account share its balance.
 - **Apps**: pages you opened before stay readable when the server cannot be reached. They are kept
   encrypted on the phone and say from when they are.
 - **iPhone**: widgets for the next bills, what is left of the budget and the money available now, on

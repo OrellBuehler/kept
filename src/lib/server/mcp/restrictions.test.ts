@@ -1,6 +1,7 @@
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 import { API_SCOPES, type ApiScope } from "$lib/api-tokens";
 import { minor } from "$lib/money";
+import { createGoal } from "$lib/server/goals";
 import { listChanges } from "$lib/server/audit";
 import { billAllocations, getDB } from "$lib/server/db";
 import { apiAuthFailureLimiter } from "$lib/server/external-api/gate";
@@ -416,6 +417,23 @@ describe("mcp restrictions: an account-restricted connection", () => {
     await acc.ok("delete_bill", { billId: w.bill2.id });
   });
 
+  it("lists only goals of its accounts, with progress from all goals", async () => {
+    const { w, mk } = await world();
+    const goal = (accountId: string, name: string) =>
+      createGoal(w.a.id, {
+        name,
+        accountId,
+        target: "100.00",
+        targetDate: null,
+      });
+    const own = await goal(w.checking.id, "Holiday");
+    await goal(w.savings.id, "Elsewhere");
+    const acc = await mk({ accountIds: [w.checking.id] });
+    const r = await acc.ok("list_savings_goals");
+    expect(ids(r.items)).toEqual([own.id]);
+    expect(JSON.stringify(r)).not.toContain("Elsewhere");
+  });
+
   it("counts only its accounts' holdings", async () => {
     const { w, mk } = await world();
     const mine = await seedAccount(w.a.id, {
@@ -588,6 +606,7 @@ describe("mcp restrictions: other users' data", () => {
       "get_pillar3a",
       "list_tax_years",
       "list_planned_items",
+      "list_savings_goals",
       "list_upcoming_payments",
       "get_net_worth",
     ]) {

@@ -237,6 +237,7 @@ describe("account detail page", () => {
       "filterErrors",
       "filters",
       "focused",
+      "hasGoals",
       "hasHoldings",
       "institutions",
       "portfolioValues",

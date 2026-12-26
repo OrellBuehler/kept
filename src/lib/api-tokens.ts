@@ -28,7 +28,7 @@ export const API_SCOPE_LABELS: Record<ApiScope, string> = {
   "categories:read": "Read categories",
   "accounts:read": "Read account names and types",
   "links:write": "Add and remove web links on bills and payments",
-  "balances:read": "Read account balances and net worth",
+  "balances:read": "Read account balances, savings goals and net worth",
   "budgets:read": "Read budgets and spending per category",
   "forecast:read": "Read the cash-flow forecast and planned items",
   "investments:read": "Read investment holdings and their value",
