@@ -109,11 +109,6 @@ enum ForecastLogic {
         return "\(count) detected recurring payments are not counted."
     }
 
-    /// The items still counted first, the past ones below; each group keeps the server's order.
-    nonisolated static func plannedInOrder(_ planned: [ForecastPage.Planned]) -> [ForecastPage.Planned] {
-        planned.filter { !$0.isPast } + planned.filter { $0.isPast }
-    }
-
     /// "income" for a positive amount, otherwise "expense".
     nonisolated static func direction(_ amount: Int64) -> String {
         amount > 0 ? "income" : "expense"
@@ -132,10 +127,5 @@ enum ForecastLogic {
             return account.name
         }
         return "Account"
-    }
-
-    /// Accounts with a warning, in the order of the page.
-    nonisolated static func warnings(_ accounts: [ForecastPage.Account]) -> [ForecastPage.Account] {
-        accounts.filter { $0.warning != nil }
     }
 }

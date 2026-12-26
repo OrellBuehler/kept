@@ -30,6 +30,12 @@ class DashboardContractTest {
         )
         assertTrue(page.forecastAlerts.isNotEmpty())
         assertTrue(page.needsAmount.isNotEmpty())
+        assertTrue(page.needsAmount.all { it.targetAccountId.isNotEmpty() })
+        assertTrue(dashboard.liquidity.any { it.ladder.isNotEmpty() && it.excluded.isNotEmpty() })
+        assertTrue(dashboard.invested.all { it.value > 0 })
+        assertNotNull(dashboard.spendingTotal)
+        assertTrue(dashboard.bills.unmatchedSuggestions > 0)
+        assertTrue(dashboard.bills.overdue.count > 0)
     }
 
     @Test

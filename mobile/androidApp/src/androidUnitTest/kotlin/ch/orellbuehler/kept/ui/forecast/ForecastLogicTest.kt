@@ -1,9 +1,13 @@
 package ch.orellbuehler.kept.ui.forecast
 
 import ch.orellbuehler.kept.R
+import ch.orellbuehler.kept.model.Forecast
 import ch.orellbuehler.kept.model.ForecastAccount
+import ch.orellbuehler.kept.model.ForecastItem
+import ch.orellbuehler.kept.model.ForecastPage
 import ch.orellbuehler.kept.model.ForecastPlanned
 import ch.orellbuehler.kept.model.ForecastPoint
+import ch.orellbuehler.kept.model.ForecastUnassigned
 import ch.orellbuehler.kept.model.ForecastWarning
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -36,17 +40,92 @@ class ForecastLogicTest {
         assertEquals(emptyList(), dailyBalances(emptyList()))
     }
 
+    private fun page(
+        accounts: List<ForecastAccount>,
+        items: List<ForecastItem> = emptyList(),
+        unassigned: List<ForecastUnassigned> = emptyList(),
+    ) = ForecastPage(forecast = Forecast(from = "2026-11-22", accounts = accounts, items = items, unassigned = unassigned))
+
+    private val fine = ForecastAccount("fine", currency = "CHF", hasBalance = true, startBalance = 100)
+    private val short =
+        ForecastAccount(
+            "short",
+            currency = "CHF",
+            hasBalance = true,
+            startBalance = 10,
+            points = listOf(ForecastPoint("2026-11-26", -5)),
+            warning = ForecastWarning("2026-11-24", -5, 0, true),
+            negativeDate = "2026-11-26",
+        )
+    private val low =
+        ForecastAccount(
+            "low",
+            hasBalance = true,
+            startBalance = 5,
+            threshold = 10,
+            warning = ForecastWarning("2026-11-22", 5, 10, false),
+        )
+
     @Test
-    fun pastPlannedItemsComeLast() {
-        val planned = listOf(ForecastPlanned("a", over = true), ForecastPlanned("b"), ForecastPlanned("c"))
-        assertEquals(listOf("b", "c", "a"), plannedInOrder(planned).map { it.id })
+    fun theAnswerNamesTheFirstTroubleBelowZeroBeforeBelowTheLimit() {
+        val answer = answer(page(listOf(fine, low, short)))
+        assertEquals(AnswerTone.DANGER, answer.tone)
+        assertEquals(listOf("short", "low"), answer.risks.map { it.account.accountId })
+        assertEquals(Risk(short, "2026-11-26", -5, true, false, false), answer.risks[0])
+        assertEquals(Risk(low, "2026-11-22", 5, false, true, true), answer.risks[1])
+        assertEquals(AnswerTone.WARN, answer(page(listOf(fine, low))).tone)
     }
 
     @Test
-    fun warningsKeepOnlyAccountsThatWarn() {
-        val warn = ForecastAccount("a", warning = ForecastWarning("2026-11-26", 1, 2, false))
-        val fine = ForecastAccount("b")
-        assertEquals(listOf(warn), warnings(listOf(fine, warn)))
+    fun theAnswerSaysWhatItCannotKnow() {
+        assertEquals(AnswerTone.OK, answer(page(listOf(fine))).tone)
+        val none = ForecastAccount("none", currency = "CHF")
+        val unknown = answer(page(listOf(none)))
+        assertEquals(AnswerTone.UNKNOWN, unknown.tone)
+        assertEquals(emptyList(), unknown.withoutBalance)
+        assertEquals(AnswerTone.INCOMPLETE, answer(page(listOf(fine, none))).tone)
+        val answer =
+            answer(
+                page(
+                    listOf(fine),
+                    items = listOf(ForecastItem(currency = "CHF", source = "bill")),
+                    unassigned = listOf(ForecastUnassigned("CHF", count = 3, outflow = -1)),
+                ),
+            )
+        assertEquals(AnswerTone.INCOMPLETE, answer.tone)
+        assertEquals(1, answer.uncounted.single().bills)
+        assertEquals(2, answer.uncounted.single().planned)
+        assertEquals(listOf(fine), answer.uncounted.single().payers)
+    }
+
+    @Test
+    fun accountsAtRiskComeFirstAndQuietOnesAreApart() {
+        val moving = ForecastAccount("moving")
+        val groups = accountGroups(page(listOf(fine, moving, low, short), listOf(ForecastItem(accountId = "moving"))).forecast)
+        assertEquals(listOf("short", "low", "moving"), groups.changing.map { it.accountId })
+        assertEquals(listOf("fine"), groups.quiet.map { it.accountId })
+    }
+
+    @Test
+    fun comingUpKeepsLaterAndPastPlannedPaymentsApart() {
+        val planned =
+            listOf(
+                ForecastPlanned("in", date = "2026-11-20"),
+                ForecastPlanned("after", date = "2027-09-01"),
+                ForecastPlanned("gone", date = "2026-01-01", over = true),
+            )
+        val items =
+            listOf(
+                ForecastItem("2026-12-01", source = "bill", ref = "b"),
+                // An overdue planned payment counts today but keeps its own date.
+                ForecastItem("2026-11-22", source = "planned", ref = "in"),
+            )
+        val coming = comingUp(items, planned)
+        assertEquals(listOf("2026-11-20", "2026-12-01"), coming.rows.map { it.date })
+        assertEquals("in", coming.rows[0].planned?.id)
+        assertNull(coming.rows[1].planned)
+        assertEquals(listOf("after"), coming.later.map { it.planned?.id })
+        assertEquals(listOf("gone"), coming.past.map { it.planned?.id })
     }
 
     @Test

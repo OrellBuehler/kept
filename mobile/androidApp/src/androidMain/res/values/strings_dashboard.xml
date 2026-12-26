@@ -1,41 +1,125 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="dashboard_hide_amounts">Hide amounts</string>
+    <string name="dashboard_show_amounts">Show amounts</string>
+    <string name="dashboard_my_share">My share</string>
+    <string name="dashboard_total">Total</string>
+
+    <string name="dashboard_attention">Needs attention</string>
+    <string name="dashboard_alert_negative">%1$s below zero on %2$s</string>
+    <plurals name="dashboard_alert_overdue">
+        <item quantity="one">%1$d bill overdue</item>
+        <item quantity="other">%1$d bills overdue</item>
+    </plurals>
+    <string name="dashboard_alert_overdue_open">%1$s (%2$d without amount)</string>
+    <plurals name="dashboard_alert_transfers">
+        <item quantity="one">%1$d transfer to %2$s needs the amount received</item>
+        <item quantity="other">%1$d transfers to %2$s need the amount received</item>
+    </plurals>
+    <plurals name="dashboard_alert_matches">
+        <item quantity="one">%1$d payment to link to a bill</item>
+        <item quantity="other">%1$d payments to link to a bill</item>
+    </plurals>
+    <plurals name="dashboard_alert_unlinked">
+        <item quantity="one">%1$d payment with a QR reference isn\'t linked to a bill</item>
+        <item quantity="other">%1$d payments with a QR reference aren\'t linked to a bill</item>
+    </plurals>
+    <plurals name="dashboard_stale_checked">
+        <item quantity="one">last checked %1$d day ago</item>
+        <item quantity="other">last checked %1$d days ago</item>
+    </plurals>
+    <plurals name="dashboard_stale_import">
+        <item quantity="one">last import %1$d day ago</item>
+        <item quantity="other">last import %1$d days ago</item>
+    </plurals>
+    <plurals name="dashboard_stale_balance">
+        <item quantity="one">last balance %1$d day ago</item>
+        <item quantity="other">last balance %1$d days ago</item>
+    </plurals>
+    <string name="dashboard_stale_none">no recent data</string>
+    <string name="dashboard_stale_row">%1$s: %2$s</string>
+    <string name="dashboard_empty_spending">%1$s has no payments or balance yet</string>
+    <string name="dashboard_empty_balance">%1$s has no balance yet</string>
+    <string name="dashboard_action_enter">Enter</string>
+    <string name="dashboard_action_review">Review</string>
+    <string name="dashboard_action_check">Check</string>
+    <string name="dashboard_action_import">Import statement</string>
+    <string name="dashboard_action_balance">Enter balance</string>
+    <string name="dashboard_marked_checked">%1$s marked as up to date</string>
+    <string name="dashboard_show_more">Show %1$d more</string>
+    <string name="dashboard_show_less">Show less</string>
+
     <string name="dashboard_net_worth">Net worth</string>
-    <string name="dashboard_share_hint">Shared accounts counted at your share.</string>
-    <string name="dashboard_no_accounts">Add an account to see your net worth.</string>
+    <string name="dashboard_no_accounts">No active accounts to total up.</string>
+    <string name="dashboard_no_history">Not enough history yet for a chart.</string>
+    <string name="dashboard_available_now">Available now</string>
+    <string name="dashboard_available_text">Money you can spend right away.</string>
+    <string name="dashboard_available_later">More after a notice period</string>
+    <string name="dashboard_notice_from">from %1$s</string>
+    <plurals name="dashboard_notice_months">
+        <item quantity="one">%1$d month\'s notice: %2$s</item>
+        <item quantity="other">%1$d months\' notice: %2$s</item>
+    </plurals>
+    <string name="dashboard_not_counted">Not counted: %1$s.</string>
+    <string name="dashboard_not_counted_securities">securities</string>
+    <string name="dashboard_not_counted_pension">pension and pillar 3a accounts</string>
+    <string name="dashboard_not_counted_investment_cash">cash in investment accounts</string>
+    <string name="dashboard_not_counted_assets">property, mortgages and loans</string>
+    <string name="dashboard_change_preferences">Change in preferences</string>
+    <string name="dashboard_invested">Invested</string>
+    <string name="dashboard_invested_estimated">Invested (estimated)</string>
     <string name="dashboard_range_3m">3M</string>
     <string name="dashboard_range_6m">6M</string>
     <string name="dashboard_range_12m">12M</string>
     <string name="dashboard_range_all">All</string>
-    <string name="dashboard_no_transactions">No payments this month yet.</string>
+
+    <string name="dashboard_this_month">This month</string>
+    <string name="dashboard_budgets">Budgets</string>
+    <string name="dashboard_no_transactions">No payments this month or last month.</string>
     <string name="dashboard_income">Income</string>
     <string name="dashboard_expenses">Expenses</string>
     <string name="dashboard_net">Net</string>
-    <string name="dashboard_previous_net">%1$s: %2$s</string>
-    <string name="dashboard_bills_overdue">Overdue</string>
-    <string name="dashboard_bills_due_soon">Due soon</string>
-    <string name="dashboard_bills_refund">Refunds</string>
-    <string name="dashboard_bill_unnamed">Bill</string>
-    <string name="dashboard_bill_due">Due %1$s</string>
-    <string name="dashboard_spending">Spending</string>
+    <string name="dashboard_net_currency">Net %1$s</string>
+    <string name="dashboard_previous">%1$s had %2$s</string>
+    <string name="dashboard_previous_so_far">So far. %1$s had %2$s</string>
+    <string name="dashboard_spending">Spending by category</string>
+    <string name="dashboard_no_categories">No spending has a category yet.</string>
+    <string name="dashboard_set_up_categories">Set up categories</string>
+    <string name="dashboard_show_all_categories">Show all categories</string>
+    <string name="dashboard_show_fewer">Show fewer</string>
     <string name="dashboard_uncategorized">Uncategorized</string>
-    <string name="dashboard_stale">No recent import</string>
-    <string name="dashboard_marked_checked">%1$s marked as up to date</string>
-    <string name="dashboard_alert_negative">%1$s is heading below zero</string>
-    <string name="dashboard_alert_negative_text">Forecast for %1$s</string>
-    <string name="dashboard_alert_needs_amount">Transfer to %1$s needs the amount received</string>
-    <plurals name="dashboard_alert_unmatched">
-        <item quantity="one">%1$d payment could match a bill</item>
-        <item quantity="other">%1$d payments could match a bill</item>
-    </plurals>
-    <plurals name="dashboard_alert_stale">
-        <item quantity="one">%1$d account has no recent import</item>
-        <item quantity="other">%1$d accounts have no recent import</item>
-    </plurals>
     <plurals name="dashboard_uncategorized_payments">
         <item quantity="one">%1$d payment without a category</item>
         <item quantity="other">%1$d payments without a category</item>
     </plurals>
-    <string name="dashboard_hide_amounts">Hide amounts</string>
-    <string name="dashboard_show_amounts">Show amounts</string>
+
+    <string name="dashboard_bills_upcoming">Upcoming bills</string>
+    <string name="dashboard_all_bills">All bills</string>
+    <string name="dashboard_bill_unnamed">Unnamed bill</string>
+    <string name="dashboard_no_due_date">No due date</string>
+    <string name="dashboard_due_today">Due today</string>
+    <string name="dashboard_due_tomorrow">Due tomorrow</string>
+    <string name="dashboard_due_in">Due in %1$d days, %2$s</string>
+    <string name="dashboard_no_amount">No amount</string>
+    <plurals name="dashboard_bills_refund">
+        <item quantity="one">%1$d bill waiting for refund</item>
+        <item quantity="other">%1$d bills waiting for refund</item>
+    </plurals>
+
+    <string name="dashboard_all_accounts">All accounts</string>
+    <string name="dashboard_shared">Shared %1$s</string>
+    <string name="dashboard_no_data">No data yet</string>
+
+    <string name="dashboard_start_title">Get started</string>
+    <string name="dashboard_start_text">Three steps, then this page shows where your money stands.</string>
+    <string name="dashboard_start_account">Add an account</string>
+    <string name="dashboard_start_account_text">A bank account, savings, cash or pension.</string>
+    <string name="dashboard_start_account_action">Add account</string>
+    <string name="dashboard_start_data">Import a statement or enter a balance</string>
+    <string name="dashboard_start_data_text">A file from your e-banking, or just today\'s balance.</string>
+    <string name="dashboard_start_data_extra">Enter a balance</string>
+    <string name="dashboard_start_bill">Add a bill</string>
+    <string name="dashboard_start_bill_text">Upload a QR-bill and Kept notices when it is paid.</string>
+    <string name="dashboard_start_bill_action">Add bill</string>
+    <string name="dashboard_start_done">Done</string>
 </resources>
