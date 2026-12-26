@@ -24,6 +24,7 @@ import {
   migrateDatabase,
   openDatabase,
   setDB,
+  withExclusiveClient,
   type DB,
 } from "$lib/server/db";
 import { drainDetached } from "$lib/server/detached";
@@ -529,6 +530,10 @@ describe("requests of the released apps", () => {
       search: async () => [],
     });
     await seed();
+    // The migrator leaves statements open, so closing may keep rows in the WAL, which is not copied.
+    await withExclusiveClient((client) =>
+      client.exec("PRAGMA wal_checkpoint(TRUNCATE)"),
+    );
     await close();
     if (process.env.KEPT_PARITY_OUT) keepDataset(process.env.KEPT_PARITY_OUT);
   }, 120_000);
