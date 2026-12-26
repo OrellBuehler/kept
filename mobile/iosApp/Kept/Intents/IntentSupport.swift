@@ -12,6 +12,8 @@ enum KeptIntentError: Error, CustomLocalizedStringResourceConvertible {
     case amount(currency: String)
     case currency(account: String, currency: String)
     case message(String)
+    /// A payment by card that waits for the user.
+    case notLogged(String)
 
     var localizedStringResource: LocalizedStringResource {
         switch self {
@@ -32,6 +34,8 @@ enum KeptIntentError: Error, CustomLocalizedStringResourceConvertible {
             return "\(account) is in \(currency). Give the amount in \(currency)."
         case let .message(text):
             return "\(text)"
+        case let .notLogged(problem):
+            return "This payment is not in Kept yet. \(problem) See More > Settings > Apple Pay in Kept."
         }
     }
 
@@ -42,6 +46,11 @@ enum KeptIntentError: Error, CustomLocalizedStringResourceConvertible {
         case .network: return .unreachable
         default: return .message(error.message)
         }
+    }
+
+    /// For a payment by card: out of reach is no error there, so a message says what else went wrong.
+    static func logging(_ error: KeptError) -> KeptIntentError {
+        error.kind == .unauthorized ? .signedOut : .message(error.message)
     }
 
     /// For a call that writes: without a clear answer the server may have saved it.

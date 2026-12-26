@@ -7,6 +7,7 @@ import ch.orellbuehler.kept.model.Pillar3aPage
 import ch.orellbuehler.kept.model.Pillar3aPerformance
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -136,5 +137,30 @@ class Pillar3aLogicTest {
         assertNull(buyInCheckQuery(values.copy(kind = "ordinary"), null))
         assertNull(buyInCheckQuery(values.copy(amount = ""), null))
         assertNull(buyInCheckQuery(values.copy(date = ""), null))
+    }
+
+    @Test
+    fun splitsThisYearFromTheEarlierOnes() {
+        assertEquals(2026, page.currentYear?.year)
+        assertEquals(listOf(2025), page.pastYears.map { it.year })
+    }
+
+    @Test
+    fun namesWhatAYearCameTo() {
+        val (current, past) = page.overview.years
+        assertEquals(YearStatus.GAP, yearStatus(current))
+        assertEquals(YearStatus.BOUGHT_IN, yearStatus(past))
+        assertEquals(YearStatus.OVER_LIMIT, yearStatus(past.copy(overLimit = 1)))
+        assertEquals(YearStatus.NO_DEDUCTION, yearStatus(past.copy(deduction = "none", overLimit = 1)))
+        assertEquals(YearStatus.FULL, yearStatus(current.copy(gap = 0)))
+    }
+
+    @Test
+    fun warnsAboutLateDecemberOnlyWhileThereIsRoom() {
+        val current = page.overview.years.first()
+        assertTrue(isLate(current, "2026-12-21"))
+        assertFalse(isLate(current, "2026-12-20"))
+        assertFalse(isLate(current, "2026-11-28"))
+        assertFalse(isLate(current.copy(gap = 0), "2026-12-28"))
     }
 }

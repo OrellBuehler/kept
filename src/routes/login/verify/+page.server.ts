@@ -31,11 +31,12 @@ export const load: PageServerLoad = async ({ locals, url, cookies }) => {
     redirectTo,
     totp: status.totpEnabled,
     passkeys: status.passkeyCount > 0,
+    recoveryCodes: status.recoveryCodesRemaining > 0,
   };
 };
 
 export const actions: Actions = {
-  default: async ({ request, cookies, url, locals, getClientAddress }) => {
+  verify: async ({ request, cookies, url, locals, getClientAddress }) => {
     const form = await request.formData();
     const redirectTo = safeRedirectTo(
       (form.get("redirectTo") as string | null) ??

@@ -6,6 +6,7 @@
   import Amount from "$lib/components/Amount.svelte";
   import CategorySelect from "$lib/components/CategorySelect.svelte";
   import ExternalLinks from "$lib/components/ExternalLinks.svelte";
+  import TransactionForm from "$lib/components/payments/TransactionForm.svelte";
 
   import { formatIban } from "$lib/iban";
   import { resolve } from "$app/paths";
@@ -13,8 +14,9 @@
   import Trash2Icon from "@lucide/svelte/icons/trash-2";
   import TaxYearTag from "./TaxYearTag.svelte";
   import DeductionYearTag from "./DeductionYearTag.svelte";
-  import TransactionForm from "./TransactionForm.svelte";
+  import SplitSection from "./SplitSection.svelte";
   import TransferSection from "./TransferSection.svelte";
+  import ReceiptsSection from "./ReceiptsSection.svelte";
   import { paymentTitle } from "../../payments/payment-rows";
   import type { PageData } from "./$types";
   import { usePreferences } from "$lib/preferences.svelte";
@@ -27,19 +29,23 @@
     open = $bindable(false),
     transaction,
     links = [],
+    receipts = [],
     categories,
     accountId,
     currency,
     shareBps = FULL_SHARE_BPS,
+    ownTransfer,
     onDelete,
   }: {
     open?: boolean;
     transaction: Tx | null;
     links?: { id: string; label: string; url: string; source: string }[];
+    receipts?: PageData["receipts"][string];
     categories: PageData["categories"];
     accountId: string;
     currency: string;
     shareBps?: number;
+    ownTransfer: boolean;
     onDelete: (tx: Tx) => void;
   } = $props();
 
@@ -111,7 +117,20 @@
               class="[&_[data-slot=native-select-wrapper]]:w-full [&_[data-slot=native-select]]:h-10 [&_[data-slot=native-select]]:text-sm"
             />
           {/key}
+          {#key transaction.id}
+            <SplitSection {transaction} {categories} {currency} {ownTransfer} />
+          {/key}
         </div>
+
+        {#if !mirror}
+          {#key transaction.id}
+            <ReceiptsSection
+              {accountId}
+              transactionId={transaction.id}
+              {receipts}
+            />
+          {/key}
+        {/if}
 
         {#if locked}
           <dl

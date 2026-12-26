@@ -237,13 +237,17 @@ describe("account detail page", () => {
       "filterErrors",
       "filters",
       "focused",
+      "hasGoals",
       "hasHoldings",
       "institutions",
+      "ownTransferIds",
       "portfolioValues",
       "portfolios",
+      "receipts",
       "securities",
       "showPortfolios",
       "snapshots",
+      "today",
       "trades",
       "transactionLinks",
       "transactions",
@@ -268,8 +272,40 @@ describe("account detail page", () => {
       q: "coffee",
       min: "abc",
       max: "",
+      atLeast: "",
+      atMost: "",
     });
     expect(Object.keys(v.filterErrors)).toEqual(["min"]);
+  });
+
+  it("filters by plain amount in both directions", async () => {
+    const u = await createTestUser();
+    const other = await createTestUser();
+    const acc = await seedAccount(u.id);
+    const theirs = await seedAccount(other.id);
+    const tx = async (userId: string, accountId: string, amount: number) =>
+      (
+        await seedImportedTransaction(userId, accountId, {
+          bookingDate: "2026-03-10",
+          amount: minor(amount),
+        })
+      ).id;
+    await tx(u.id, acc.id, -500);
+    const out = await tx(u.id, acc.id, -2000);
+    const into = await tx(u.id, acc.id, 2000);
+    await tx(u.id, acc.id, 90000);
+    await tx(other.id, theirs.id, 2000);
+    const view = async (query: string) =>
+      ((await loadAs(u, acc.id, query)) as { value: LoadData }).value;
+    const listed = async (query: string) =>
+      (await view(query)).transactions.items
+        .map((t: { id: string }) => t.id)
+        .sort();
+    expect(await listed("?atLeast=-10&atMost=20")).toEqual([out, into].sort());
+    expect(await listed("?atLeast=10&atMost=20&max=0")).toEqual([out]);
+    const bad = await view("?atLeast=x&atMost=y");
+    expect(Object.keys(bad.filterErrors).sort()).toEqual(["atLeast", "atMost"]);
+    expect(bad.transactions.total).toBe(4);
   });
 
   it("page size defaults to the user's preference unless the query sets one", async () => {
@@ -409,6 +445,31 @@ describe("account detail page", () => {
 
     await run("deleteTransaction", u, acc.id, { transactionId: tx!.id });
     expect((await listTransactions(u.id, acc.id)).total).toBe(0);
+  });
+
+  it("saves a payment once when a phone sends it again", async () => {
+    const u = await createTestUser();
+    const acc = await seedAccount(u.id);
+    const fields = {
+      requestId: "5f0c2a52-6f0d-4a7e-9d3c-0b8f3c1f7a11",
+      bookingDate: "2024-03-01",
+      amount: "-12.50",
+      counterpartyName: "Example Shop",
+    };
+    const sent = await run("addTransaction", u, acc.id, fields);
+    const again = await run("addTransaction", u, acc.id, fields);
+    expect(sent).toMatchObject({ type: "return", value: { success: true } });
+    expect(again).toEqual(sent);
+    expect((await listTransactions(u.id, acc.id)).total).toBe(1);
+
+    const invalid = await run("addTransaction", u, acc.id, {
+      ...fields,
+      requestId: "1",
+    });
+    expect(invalid).toMatchObject({
+      type: "fail",
+      data: { errors: { requestId: ["This is not a request id."] } },
+    });
   });
 
   it("validates transactions: zero amount, bad date", async () => {
@@ -1009,6 +1070,17 @@ describe("account page: transfer linking", () => {
     // The form always posts this marker: a missing toggle then means off.
     fillFromTransfersField: "1",
     ...over,
+  });
+
+  it("names the payments that cannot be split, linked or not", async () => {
+    const { u, a, out } = await setup(false);
+    await seedImportedTransaction(u.id, a.id, {
+      bookingDate: "2024-03-11",
+      amount: minor(-500),
+    });
+    const v = (await loadAs(u, a.id)) as { value: LoadData };
+    expect(v.value.transactions.total).toBe(2);
+    expect(v.value.ownTransferIds).toEqual([out.id]);
   });
 
   it("toggles fill from transfers through the account form, backfilling and clearing", async () => {

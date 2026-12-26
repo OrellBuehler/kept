@@ -1,6 +1,8 @@
 import { z } from "zod";
 import {
   ACCOUNT_TYPES,
+  MAX_SPLIT_NOTE,
+  MAX_SPLIT_PARTS,
   NOTICE_ACCOUNT_TYPES,
   WITHDRAWAL_PERIODS,
 } from "$lib/ledger-types";
@@ -410,6 +412,11 @@ export type TransactionInput = z.output<
   ReturnType<typeof transactionInputSchema>
 >;
 
+/** Set by a client that may send the same payment again, so that it is saved once. */
+export const requestIdSchema = z.object({
+  requestId: z.uuid("This is not a request id.").optional(),
+});
+
 /** Imported transactions can only have their note edited. */
 export const transactionNoteSchema = z.object({
   note: transactionTextFields.note,
@@ -435,6 +442,41 @@ export interface TransactionFilters {
   q?: string;
   minAmount?: Minor;
   maxAmount?: Minor;
+  /** Compared with the absolute amount, so money in and out alike. */
+  atLeast?: Minor;
+  atMost?: Minor;
+}
+
+/** Decimals an amount bound may have; more than any currency's minor unit. */
+const PRECISION = 4;
+
+/** A decimal bound in the minor units of `currency`: a min rounds up, a max rounds down. */
+export function boundIn(
+  raw: string,
+  currency: string,
+  edge: "min" | "max",
+): Minor {
+  const exponent = Math.min(currencyExponent(currency), PRECISION);
+  const scale = 10 ** (PRECISION - exponent);
+  const fine = parseAmount(raw, PRECISION);
+  const remainder = fine % scale;
+  const floor = (fine - remainder) / scale - (remainder < 0 ? 1 : 0);
+  return minor(edge === "min" && remainder !== 0 ? floor + 1 : floor);
+}
+
+export function isAmountBound(raw: string): boolean {
+  try {
+    parseAmount(raw, PRECISION);
+    return true;
+  } catch (err) {
+    if (err instanceof SyntaxError || err instanceof RangeError) return false;
+    throw err;
+  }
+}
+
+/** The text of an `atLeast`/`atMost` bound without its sign; null when it is no amount. */
+export function plainAmountBound(raw: string): string | null {
+  return isAmountBound(raw) ? raw.replace(/[+-]/, "") : null;
 }
 
 export const DEFAULT_PAGE_SIZE = 50;
@@ -443,7 +485,15 @@ export const MAX_PAGE_SIZE = 200;
 export interface ParsedListQuery {
   filters: TransactionFilters;
   /** Raw values as typed, for re-filling the filter form. */
-  raw: { from: string; to: string; q: string; min: string; max: string };
+  raw: {
+    from: string;
+    to: string;
+    q: string;
+    min: string;
+    max: string;
+    atLeast: string;
+    atMost: string;
+  };
   /** Invalid filters are ignored and reported here, keyed by param name. */
   errors: Record<string, string[]>;
   page: number;
@@ -462,6 +512,8 @@ export function parseListQuery(
     q: get("q"),
     min: get("min"),
     max: get("max"),
+    atLeast: get("atLeast"),
+    atMost: get("atMost"),
   };
   const filters: TransactionFilters = {};
   const errors: Record<string, string[]> = {};
@@ -482,6 +534,15 @@ export function parseListQuery(
     if (r.ok) filters[key] = r.value;
     else errors[param] = [r.message];
   }
+  for (const [key, edge] of [
+    ["atLeast", "min"],
+    ["atMost", "max"],
+  ] as const) {
+    if (raw[key] === "") continue;
+    const bound = plainAmountBound(raw[key]);
+    if (bound !== null) filters[key] = boundIn(bound, currency, edge);
+    else errors[key] = ["Enter a valid amount, e.g. 12.50."];
+  }
 
   const int = (k: string, fallback: number) => {
     const v = get(k);
@@ -493,4 +554,60 @@ export function parseListQuery(
     Math.max(1, int("pageSize", defaultPageSize)),
   );
   return { filters, raw, errors, page, pageSize };
+}
+
+// --- split payments -------------------------------------------------------
+
+/**
+ * The parts of a payment as three repeated fields in the same order:
+ * `partCategoryId`, `partAmount` (without sign, in the account's currency) and
+ * `partNote`. Rows with all three blank are ignored.
+ */
+export function splitPartsSchema(currency: string) {
+  return z
+    .object({
+      partCategoryId: z.array(z.string().trim()),
+      partAmount: z.array(z.string().trim()),
+      partNote: z.array(z.string().trim()),
+    })
+    .transform(({ partCategoryId, partAmount, partNote }, ctx) => {
+      const fail = (field: string, message: string) => {
+        ctx.issues.push({
+          code: "custom",
+          message,
+          path: [field],
+          input: undefined,
+        });
+      };
+      const parts: {
+        categoryId: string;
+        amount: Minor;
+        note: string | null;
+      }[] = [];
+      const rows = Math.max(partCategoryId.length, partAmount.length);
+      for (let i = 0; i < rows; i++) {
+        const categoryId = partCategoryId[i] ?? "";
+        const raw = partAmount[i] ?? "";
+        const note = partNote[i] ?? "";
+        if (categoryId === "" && raw === "" && note === "") continue;
+        if (categoryId === "") fail("partCategoryId", "Choose a category.");
+        if (note.length > MAX_SPLIT_NOTE) {
+          fail(
+            "partNote",
+            `Note must be at most ${MAX_SPLIT_NOTE} characters.`,
+          );
+        }
+        const amount = parseMoneyInput(raw, currency);
+        if (!amount.ok) fail("partAmount", amount.message);
+        else if (amount.value <= 0) {
+          fail("partAmount", "Enter an amount above zero.");
+        } else {
+          parts.push({ categoryId, amount: amount.value, note: note || null });
+        }
+      }
+      if (parts.length > MAX_SPLIT_PARTS) {
+        fail("form", `A payment can have at most ${MAX_SPLIT_PARTS} parts.`);
+      }
+      return parts;
+    });
 }

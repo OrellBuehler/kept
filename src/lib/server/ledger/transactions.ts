@@ -15,9 +15,10 @@ import {
 import type { RowSource } from "$lib/ledger-types";
 import { recordChange, recordUpdate } from "$lib/server/audit/record";
 import { categorize, loadRules } from "$lib/server/categories/rules";
+import { matchManual } from "$lib/server/imports/manual-match";
 import { transactionSummary } from "$lib/server/audit/snapshots";
 import type { Snapshot } from "$lib/server/audit/types";
-import type { Minor } from "$lib/money";
+import { minor, type Minor } from "$lib/money";
 import {
   accounts,
   billAllocations,
@@ -41,9 +42,12 @@ import {
   findReplacementsInTx,
   takeOverMirror,
 } from "$lib/server/transfers/replace";
+import { LINK_WINDOW_DAYS, shiftDate } from "$lib/server/transfers/plan";
 import { resyncSource } from "$lib/server/transfers/sync";
 import { announceBills, billsAllocatedIn } from "./allocated-bills";
 import { LedgerError, notFound } from "./errors";
+import { partsFit, splitStatesInTx } from "./set-splits";
+import { splitsOf, type SplitView } from "./splits";
 import type {
   TransactionFilters,
   TransactionInput,
@@ -73,6 +77,8 @@ export interface TransactionView {
   taxYear: number | null;
   deductionYear: number | null;
   createdAt: number;
+  /** Parts filed under other categories; `categoryId` covers the rest. Empty when not split. */
+  splits: SplitView[];
   /** Mirrors only: the transaction on another account this row was created from. */
   mirrorOf: MirrorRef | null;
   /** The transfer between two of the user's accounts this row belongs to (not when dismissed). */
@@ -113,7 +119,7 @@ export const transactionColumns = {
   mirrorOfId: transactions.mirrorOfId,
 };
 
-type Row = Omit<TransactionView, "mirrorOf" | "transfer"> & {
+type Row = Omit<TransactionView, "mirrorOf" | "transfer" | "splits"> & {
   mirrorOfId: string | null;
 };
 
@@ -133,8 +139,13 @@ export async function decorate<R extends Row>(
   userId: string,
   rows: readonly R[],
 ): Promise<
-  (Omit<R, "mirrorOfId"> & Pick<TransactionView, "mirrorOf" | "transfer">)[]
+  (Omit<R, "mirrorOfId"> &
+    Pick<TransactionView, "mirrorOf" | "transfer" | "splits">)[]
 > {
+  const splits = await splitsOf(
+    userId,
+    rows.map((r) => r.id),
+  );
   const transfer = await transferRefs(
     userId,
     rows.map((r) => r.id),
@@ -147,6 +158,7 @@ export async function decorate<R extends Row>(
     ...r,
     mirrorOf: mirrors.get(r.id) ?? null,
     transfer: transfer.get(r.id) ?? null,
+    splits: splits.get(r.id) ?? [],
   }));
 }
 
@@ -242,7 +254,7 @@ function assertNotBeforeOpening(
 }
 
 /** Shorter fragments such as "ch" or "000" would match almost every IBAN or reference. */
-const MIN_IDENTIFIER_SEARCH = 4;
+export const MIN_IDENTIFIER_SEARCH = 4;
 
 /**
  * Free-text search over a payment. References and IBANs are stored compact but
@@ -250,7 +262,7 @@ const MIN_IDENTIFIER_SEARCH = 4;
  * token surfaces have their own search, which never covers these two: no token
  * is shown them.
  */
-function textCondition(q: string): SQL | undefined {
+export function textCondition(q: string): SQL | undefined {
   const compact = q.replace(/\s+/g, "");
   const identifiers =
     compact.length >= MIN_IDENTIFIER_SEARCH ? [...new Set([q, compact])] : [];
@@ -265,6 +277,27 @@ function textCondition(q: string): SQL | undefined {
   );
 }
 
+/** The size of a payment, money in or out. */
+export function absoluteAmountConditions(
+  atLeast: Minor | undefined,
+  atMost: Minor | undefined,
+): (SQL | undefined)[] {
+  return [
+    atLeast !== undefined
+      ? or(
+          gte(transactions.amount, atLeast),
+          lte(transactions.amount, minor(0 - atLeast)),
+        )
+      : undefined,
+    atMost !== undefined
+      ? and(
+          gte(transactions.amount, minor(0 - atMost)),
+          lte(transactions.amount, atMost),
+        )
+      : undefined,
+  ];
+}
+
 /** The conditions the date, amount and text filters share (the per-account and the all-accounts list). */
 export function filterConditions(f: TransactionFilters): (SQL | undefined)[] {
   return [
@@ -276,6 +309,7 @@ export function filterConditions(f: TransactionFilters): (SQL | undefined)[] {
     f.maxAmount !== undefined
       ? lte(transactions.amount, f.maxAmount)
       : undefined,
+    ...absoluteAmountConditions(f.atLeast, f.atMost),
     f.q ? textCondition(f.q) : undefined,
   ];
 }
@@ -426,13 +460,103 @@ async function assertCoversAllocationsInTx(
   }
 }
 
-/** Without `chosenCategoryId` the user's rules pick the category, as they do for imports. */
+/** An import may have taken the payment over between the caller's check and the lock. */
+function assertStillManual(row: Row): void {
+  if (row.source !== "manual") {
+    throw new LedgerError(
+      "conflict",
+      "A statement that contains this payment was imported meanwhile. Reload the page.",
+    );
+  }
+}
+
+/** A split payment must keep something for its own category, and its parts its direction. */
+async function assertCoversParts(
+  userId: string,
+  transactionId: string,
+  amount: Minor,
+): Promise<void> {
+  const parts = await splitStatesInTx(userId, transactionId);
+  if (!partsFit(amount, parts)) {
+    throw new LedgerError(
+      "conflict",
+      "The parts add up to more than that. Change the parts first.",
+      "amount",
+    );
+  }
+}
+
+/**
+ * For a payment a phone sends late or a second time: the row that already
+ * stands for it. That is what an earlier call saved under `externalId` (an
+ * import that has taken it over keeps that id in `manualOriginal`), or a row of
+ * a statement imported before the phone got through.
+ */
+async function alreadySaved(
+  tx: Pick<DB, "select">,
+  userId: string,
+  accountId: string,
+  externalId: string,
+  input: TransactionInput,
+): Promise<string | undefined> {
+  const rows = await tx
+    .select({
+      id: transactions.id,
+      externalId: transactions.externalId,
+      manualOriginal: transactions.manualOriginal,
+      source: transactions.source,
+      bookingDate: transactions.bookingDate,
+      valueDate: transactions.valueDate,
+      amount: transactions.amount,
+      counterpartyName: transactions.counterpartyName,
+      counterpartyIban: transactions.counterpartyIban,
+      description: transactions.description,
+      reference: transactions.reference,
+    })
+    .from(transactions)
+    .where(
+      and(
+        eq(transactions.userId, userId),
+        eq(transactions.accountId, accountId),
+        or(
+          eq(transactions.externalId, externalId),
+          gte(
+            transactions.bookingDate,
+            shiftDate(input.bookingDate, -LINK_WINDOW_DAYS),
+          ),
+        ),
+      ),
+    );
+  const same = rows.find(
+    (r) => (r.manualOriginal?.externalId ?? r.externalId) === externalId,
+  );
+  if (same) return same.id;
+  // A bank does not book a card payment before the day it was made.
+  const booked = rows.filter(
+    (r) =>
+      r.source === "import" &&
+      r.manualOriginal === null &&
+      r.bookingDate >= input.bookingDate,
+  );
+  const [match] = matchManual(
+    booked.map((r) => ({ ...r, key: r.id })),
+    [{ ...input, id: externalId }],
+  ).keys();
+  return match;
+}
+
+/**
+ * Without `chosenCategoryId` the user's rules pick the category, as they do for imports.
+ * With a `requestId` a payment that is there already is not saved again (`alreadySaved`).
+ */
 export async function createManualTransaction(
   userId: string,
   accountId: string,
   input: TransactionInput,
   chosenCategoryId: string | null = null,
+  requestId?: string,
 ): Promise<TransactionView> {
+  const externalId = `manual:${requestId ?? crypto.randomUUID()}`;
   const id = await transaction(
     async (tx) => {
       const { currency, openingDate } = await ownedAccountInTx(
@@ -440,6 +564,16 @@ export async function createManualTransaction(
         userId,
         accountId,
       );
+      if (requestId !== undefined) {
+        const saved = await alreadySaved(
+          tx,
+          userId,
+          accountId,
+          externalId,
+          input,
+        );
+        if (saved !== undefined) return saved;
+      }
       assertNotBeforeOpening({ openingDate }, input.bookingDate);
       if (chosenCategoryId !== null) {
         await assertOwnCategoryInTx(tx, userId, chosenCategoryId);
@@ -456,7 +590,7 @@ export async function createManualTransaction(
             accountId,
             currency,
             source: "manual",
-            externalId: `manual:${crypto.randomUUID()}`,
+            externalId,
             reversal: false,
           })
           .returning({ id: transactions.id }),
@@ -550,9 +684,11 @@ export async function updateTransaction(
         await lockTransactionRowInTx(tx, userId, id);
         // Read again inside the transaction: the previous IBAN decides which links survive.
         const previous = await getTransactionRowInTx(tx, userId, id);
+        assertStillManual(previous);
         // Only a changed amount can break an allocation; legacy over-allocated rows stay editable otherwise.
         if (input.amount !== previous.amount) {
           await assertCoversAllocationsInTx(tx, userId, previous, input.amount);
+          await assertCoversParts(userId, id, input.amount);
         }
         assertNotBeforeOpening(
           await ownedAccountInTx(tx, userId, previous.accountId),
@@ -614,7 +750,7 @@ export async function deleteTransaction(
     if (current.transfer) {
       await unlink(userId, current.transfer.id);
     } else {
-      await removeRow(userId, id);
+      await removeRow(userId, id, current.source);
     }
     return;
   }
@@ -624,14 +760,19 @@ export async function deleteTransaction(
       "Imported payments cannot be deleted. Delete the import instead.",
     );
   }
-  await removeRow(userId, id);
+  await removeRow(userId, id, current.source);
 }
 
 /** Under the ledger lock: linking plans from rows it must still find, and a link needs both of its rows. */
-async function removeRow(userId: string, id: string): Promise<void> {
+async function removeRow(
+  userId: string,
+  id: string,
+  source: RowSource,
+): Promise<void> {
   await transaction(
     async (tx) => {
       const before = await getTransactionRowInTx(tx, userId, id);
+      if (source === "manual") assertStillManual(before);
       // The delete takes the payment's allocations along.
       const allocations = await tx
         .select({
@@ -647,6 +788,7 @@ async function removeRow(userId: string, id: string): Promise<void> {
           ),
         )
         .orderBy(asc(billAllocations.billId));
+      const parts = await splitStatesInTx(userId, id);
       const billIds = await billsAllocatedIn(
         tx,
         userId,
@@ -660,7 +802,11 @@ async function removeRow(userId: string, id: string): Promise<void> {
         action: "transaction.delete",
         entityId: id,
         summary: transactionSummary(before),
-        before: { ...rowSnapshot(before), allocations },
+        before: {
+          ...rowSnapshot(before),
+          allocations,
+          ...(parts.length > 0 ? { parts } : {}),
+        },
       });
       announceBills(userId, billIds);
     },

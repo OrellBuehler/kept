@@ -8,7 +8,16 @@ data class InvestmentsPage(
     val overview: InvestmentsOverview = InvestmentsOverview(),
     val securities: List<SecurityItem> = emptyList(),
     val marketData: InvestmentsMarketData = InvestmentsMarketData(),
+    /** The accounts a trade can be added to. */
+    val tradeAccounts: List<InvestmentsTradeAccount> = emptyList(),
     val priceHistory: PriceHistory? = null,
+)
+
+@Serializable
+data class InvestmentsTradeAccount(
+    val id: String,
+    val name: String = "",
+    val currency: String = "",
 )
 
 @Serializable

@@ -5,7 +5,8 @@ import type { SvelteKitPWAOptions } from "@vite-pwa/sveltekit";
 // behind the session, so they are never precached and never get a caching
 // route: the only runtime route is network-only and exists to show the offline
 // page when a navigation fails. Cache Storage therefore never holds user data,
-// which is why logging out has no cache to clear.
+// which is why logging out has no cache to clear. /calendar/ is left to the
+// browser altogether: its address carries a secret.
 export const PRECACHE_GLOBS = [
   "client/_app/immutable/**/*.{js,css,woff,woff2,svg,png,webp,ico}",
   "client/brand/*.svg",
@@ -32,7 +33,9 @@ export const pwaOptions: Partial<SvelteKitPWAOptions> = {
     manifestTransforms: [],
     runtimeCaching: [
       {
-        urlPattern: ({ request }) => request.mode === "navigate",
+        // Serialised into the worker by source: it cannot use anything from this file.
+        urlPattern: ({ request, url }) =>
+          request.mode === "navigate" && !url.pathname.startsWith("/calendar/"),
         handler: "NetworkOnly",
         options: {
           plugins: [

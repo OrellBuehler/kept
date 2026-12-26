@@ -61,6 +61,11 @@ enum RecurringLogic {
         all.filter { $0.status == status }
     }
 
+    /// Confirmed series that are money out (`outgoing`) or money in.
+    nonisolated static func confirmed(_ all: [RecurringPage.Series], outgoing: Bool) -> [RecurringPage.Series] {
+        all.filter { $0.status == "confirmed" && ($0.amount < 0) == outgoing }
+    }
+
     /// What stands in place of the next date when the account of a series is archived.
     nonisolated static func archivedText(_ status: String) -> String {
         status == "confirmed" ? "account archived, not counted" : "account archived"

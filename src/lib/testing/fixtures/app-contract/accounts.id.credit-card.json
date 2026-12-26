@@ -1,7 +1,8 @@
 {
   "data": {
+    "today": "2026-12-26",
     "account": {
-      "id": "72b10af8-5a5b-4141-acaa-25c24a06aa91",
+      "id": "e472b62e-0c5b-4965-a28e-d76ca180e5a2",
       "name": "Example Credit Card",
       "type": "credit_card",
       "currency": "CHF",
@@ -21,7 +22,7 @@
       "shareBps": 10000,
       "sharedWith": null,
       "institution": {
-        "id": "99143ab8-cc3f-4fcd-8349-9356c18f8136",
+        "id": "049816c4-0f78-462d-9ec3-74310529bd2e",
         "name": "Example Bank",
         "color": "#1a73e8",
         "logoVersion": "fa25202f7fd431e3",
@@ -31,20 +32,21 @@
       "cashBalance": 359650,
       "holdings": null,
       "shareBalance": 359650,
-      "lastBookingDate": "2026-11-14",
-      "lastImportAt": 1795372853201,
+      "lastBookingDate": "2026-12-18",
+      "lastImportAt": 1798256861745,
       "lastCheckedAt": null
     },
     "balance": 359650,
     "value": null,
     "hasHoldings": false,
     "showPortfolios": false,
+    "hasGoals": false,
     "portfolios": [],
     "portfolioValues": {},
     "trades": [],
     "securities": [
       {
-        "id": "df551038-cfed-4111-a4b9-9a32ba9e56ec",
+        "id": "641da82c-ec19-4771-be4f-92c8fe4cd58e",
         "name": "Example Bond Fund",
         "kind": "bond",
         "isin": "EX0000000021",
@@ -52,7 +54,7 @@
         "currency": "CHF"
       },
       {
-        "id": "b5de52ea-77a2-4fc3-aaea-9b403cd68003",
+        "id": "aaf358b5-bda8-44c4-9cda-8089f3e91d2c",
         "name": "Example Stock Corp",
         "kind": "stock",
         "isin": null,
@@ -60,7 +62,7 @@
         "currency": "USD"
       },
       {
-        "id": "f8194273-f8c2-452c-a4d9-69627be25e8c",
+        "id": "da4875a6-c1c6-487f-82e2-aab709126a69",
         "name": "Example World ETF",
         "kind": "etf",
         "isin": "EX0000000013",
@@ -70,23 +72,23 @@
     ],
     "institutions": [
       {
-        "id": "99143ab8-cc3f-4fcd-8349-9356c18f8136",
+        "id": "049816c4-0f78-462d-9ec3-74310529bd2e",
         "name": "Example Bank"
       },
       {
-        "id": "200d317e-d80f-4708-a041-86df1fc3d647",
+        "id": "868b37e0-cb17-4085-a6b7-3244f82b20e2",
         "name": "Example Broker"
       }
     ],
     "transactions": {
       "items": [
         {
-          "id": "92f443dc-a415-4910-8685-cad91647c044",
-          "accountId": "72b10af8-5a5b-4141-acaa-25c24a06aa91",
+          "id": "305763f8-927c-4bf3-98ba-b5f2fc73d995",
+          "accountId": "e472b62e-0c5b-4965-a28e-d76ca180e5a2",
           "importId": null,
           "source": "import",
-          "externalId": "ext-a7c02111-efbe-4c58-8c3a-116cbda77435",
-          "bookingDate": "2026-11-14",
+          "externalId": "ext-d5b75941-a2d8-4172-975f-4445159a41aa",
+          "bookingDate": "2026-12-18",
           "valueDate": null,
           "amount": 4500,
           "currency": "CHF",
@@ -99,20 +101,20 @@
           "referenceType": null,
           "reversal": true,
           "note": null,
-          "categoryId": "b5a6e353-7a7b-418d-ac9c-44e7f5de47fc",
+          "categoryId": "f40218a3-00e7-4602-9dcb-082d0a0098ee",
           "taxYear": null,
           "deductionYear": null,
-          "createdAt": 1795372853221,
+          "createdAt": 1798256861765,
           "mirrorOf": null,
           "transfer": null
         },
         {
-          "id": "33305c70-1086-4478-9582-6d26ddfb853d",
-          "accountId": "72b10af8-5a5b-4141-acaa-25c24a06aa91",
+          "id": "805a3e28-a7b3-4177-b4aa-eb0454cbf7cf",
+          "accountId": "e472b62e-0c5b-4965-a28e-d76ca180e5a2",
           "importId": null,
           "source": "import",
-          "externalId": "ext-978775dc-5ba9-454b-931c-12032d3337b5",
-          "bookingDate": "2026-11-13",
+          "externalId": "ext-a2e24399-f17b-4651-ad6c-6989dce0faca",
+          "bookingDate": "2026-12-17",
           "valueDate": null,
           "amount": -4500,
           "currency": "CHF",
@@ -128,17 +130,17 @@
           "categoryId": null,
           "taxYear": null,
           "deductionYear": null,
-          "createdAt": 1795372853221,
+          "createdAt": 1798256861765,
           "mirrorOf": null,
           "transfer": null
         },
         {
-          "id": "a1bfe9d8-9d8c-4f59-9275-bd71fcf6e372",
-          "accountId": "72b10af8-5a5b-4141-acaa-25c24a06aa91",
+          "id": "7a407b86-c718-4943-8881-fb7a93c181fc",
+          "accountId": "e472b62e-0c5b-4965-a28e-d76ca180e5a2",
           "importId": null,
           "source": "import",
-          "externalId": "ext-86a2117c-4711-4b44-911d-78c27ef4a882",
-          "bookingDate": "2026-11-10",
+          "externalId": "ext-20d3fd92-de14-4bdc-b39d-ff5d90c1afdc",
+          "bookingDate": "2026-12-14",
           "valueDate": null,
           "amount": -31000,
           "currency": "CHF",
@@ -154,14 +156,14 @@
           "categoryId": null,
           "taxYear": null,
           "deductionYear": null,
-          "createdAt": 1795372853220,
+          "createdAt": 1798256861765,
           "mirrorOf": null,
           "transfer": null
         },
         {
-          "id": "2a1a067f-e662-4f56-82e3-f929e45abb99",
-          "accountId": "72b10af8-5a5b-4141-acaa-25c24a06aa91",
-          "importId": "c36bff90-9c42-4599-912b-32c6969bac63",
+          "id": "656619f8-894d-4cc9-9a62-c3d78058bc8e",
+          "accountId": "e472b62e-0c5b-4965-a28e-d76ca180e5a2",
+          "importId": "9e92f237-a57d-42d5-9cc4-dab71fd66552",
           "source": "import",
           "externalId": "hash:b9cf8b05fd74075ae632b6a763a3829cfa1c2811e4380fb114338ade73853ff7#1",
           "bookingDate": "2024-08-04",
@@ -177,17 +179,17 @@
           "referenceType": null,
           "reversal": false,
           "note": null,
-          "categoryId": "b5a6e353-7a7b-418d-ac9c-44e7f5de47fc",
+          "categoryId": "f40218a3-00e7-4602-9dcb-082d0a0098ee",
           "taxYear": null,
           "deductionYear": null,
-          "createdAt": 1795372853201,
+          "createdAt": 1798256861746,
           "mirrorOf": null,
           "transfer": null
         },
         {
-          "id": "3a68ee89-d9d1-4286-bb83-ae0177aa1de8",
-          "accountId": "72b10af8-5a5b-4141-acaa-25c24a06aa91",
-          "importId": "c36bff90-9c42-4599-912b-32c6969bac63",
+          "id": "d84adeae-7d07-4e24-92ea-00471b16aac0",
+          "accountId": "e472b62e-0c5b-4965-a28e-d76ca180e5a2",
+          "importId": "9e92f237-a57d-42d5-9cc4-dab71fd66552",
           "source": "import",
           "externalId": "hash:cdb6f6a86ec0880953d3b855ef86e11a217f9a88c9fe99e297852a273c9d235e#1",
           "bookingDate": "2024-08-03",
@@ -206,14 +208,14 @@
           "categoryId": null,
           "taxYear": null,
           "deductionYear": null,
-          "createdAt": 1795372853201,
+          "createdAt": 1798256861746,
           "mirrorOf": null,
           "transfer": null
         },
         {
-          "id": "6676b115-4131-42ba-9880-bd5e592abf19",
-          "accountId": "72b10af8-5a5b-4141-acaa-25c24a06aa91",
-          "importId": "c36bff90-9c42-4599-912b-32c6969bac63",
+          "id": "236dccce-6883-4c57-9af5-f299b175aadb",
+          "accountId": "e472b62e-0c5b-4965-a28e-d76ca180e5a2",
+          "importId": "9e92f237-a57d-42d5-9cc4-dab71fd66552",
           "source": "import",
           "externalId": "hash:2cb1229052a41ec12b98a8d6643348315c92975730c3433c1486b9f4870ed117#2",
           "bookingDate": "2024-08-02",
@@ -232,14 +234,14 @@
           "categoryId": null,
           "taxYear": null,
           "deductionYear": null,
-          "createdAt": 1795372853201,
+          "createdAt": 1798256861746,
           "mirrorOf": null,
           "transfer": null
         },
         {
-          "id": "3c465576-b288-4bd4-9e33-c75838eeecbd",
-          "accountId": "72b10af8-5a5b-4141-acaa-25c24a06aa91",
-          "importId": "c36bff90-9c42-4599-912b-32c6969bac63",
+          "id": "24013d25-4986-4d5c-9283-d2683f228216",
+          "accountId": "e472b62e-0c5b-4965-a28e-d76ca180e5a2",
+          "importId": "9e92f237-a57d-42d5-9cc4-dab71fd66552",
           "source": "import",
           "externalId": "hash:2cb1229052a41ec12b98a8d6643348315c92975730c3433c1486b9f4870ed117#1",
           "bookingDate": "2024-08-02",
@@ -258,14 +260,14 @@
           "categoryId": null,
           "taxYear": null,
           "deductionYear": null,
-          "createdAt": 1795372853201,
+          "createdAt": 1798256861746,
           "mirrorOf": null,
           "transfer": null
         },
         {
-          "id": "fabc32e1-538d-4c3c-adc3-47aa44399163",
-          "accountId": "72b10af8-5a5b-4141-acaa-25c24a06aa91",
-          "importId": "c36bff90-9c42-4599-912b-32c6969bac63",
+          "id": "c9b83dcd-1d5e-467f-bd76-8d06b8ebd9c4",
+          "accountId": "e472b62e-0c5b-4965-a28e-d76ca180e5a2",
+          "importId": "9e92f237-a57d-42d5-9cc4-dab71fd66552",
           "source": "import",
           "externalId": "hash:22dade840452d5c2db1dd365d85203690c4392031171416c7a97c19aaa636280#1",
           "bookingDate": "2024-08-01",
@@ -284,7 +286,7 @@
           "categoryId": null,
           "taxYear": null,
           "deductionYear": null,
-          "createdAt": 1795372853201,
+          "createdAt": 1798256861746,
           "mirrorOf": null,
           "transfer": null
         }
@@ -304,7 +306,7 @@
     },
     "categories": [
       {
-        "id": "f20ab74a-8c45-419b-88b4-7b750bdecd94",
+        "id": "8d625c46-7339-4c2f-9a3f-34233a429c57",
         "name": "Donations",
         "parentId": null,
         "kind": "expense",
@@ -312,7 +314,7 @@
         "icon": "gift"
       },
       {
-        "id": "93d9bb1c-e756-4c96-ad92-206c29021ea5",
+        "id": "5e8bae64-c58e-444d-a299-3c08fabfd33a",
         "name": "Food",
         "parentId": null,
         "kind": "expense",
@@ -320,23 +322,23 @@
         "icon": "utensils"
       },
       {
-        "id": "c3b83b2f-eb1c-4b07-aefd-c80c1b024587",
+        "id": "2fb92b86-d905-49b7-b26f-5b54d99d437d",
         "name": "Groceries",
-        "parentId": "93d9bb1c-e756-4c96-ad92-206c29021ea5",
+        "parentId": "5e8bae64-c58e-444d-a299-3c08fabfd33a",
         "kind": "expense",
         "color": "#ef6c00",
         "icon": "shopping-cart"
       },
       {
-        "id": "3d201809-98ab-4e6a-9300-03adcf7de760",
+        "id": "dadfa958-4ace-43ef-a488-919445cdf476",
         "name": "Restaurants",
-        "parentId": "93d9bb1c-e756-4c96-ad92-206c29021ea5",
+        "parentId": "5e8bae64-c58e-444d-a299-3c08fabfd33a",
         "kind": "expense",
         "color": null,
         "icon": null
       },
       {
-        "id": "128d7d76-bb41-40e8-8218-c6a9b4ecb8db",
+        "id": "1d04d2e8-601c-4546-ab0a-b8d6360fa470",
         "name": "Gifts received",
         "parentId": null,
         "kind": "income",
@@ -344,7 +346,7 @@
         "icon": "gift"
       },
       {
-        "id": "5c3f07fe-c86e-4bd8-bbc4-134ab4de8cdc",
+        "id": "f92ae02e-3cae-4cb3-9420-4b5650c3f0ce",
         "name": "Health",
         "parentId": null,
         "kind": "expense",
@@ -352,15 +354,15 @@
         "icon": "heart-pulse"
       },
       {
-        "id": "8d465930-64cf-45f8-b1f6-6ae41bd7f372",
+        "id": "106b44ad-9b72-495a-87fe-62f0fb9de380",
         "name": "Pharmacy",
-        "parentId": "5c3f07fe-c86e-4bd8-bbc4-134ab4de8cdc",
+        "parentId": "f92ae02e-3cae-4cb3-9420-4b5650c3f0ce",
         "kind": "expense",
         "color": "#ad1457",
         "icon": "heart-pulse"
       },
       {
-        "id": "ce731cb5-c8b7-4c25-96d9-eb0c292c37c5",
+        "id": "b14a03fe-d546-4ad1-b058-f7f48c261d71",
         "name": "Housing",
         "parentId": null,
         "kind": "expense",
@@ -368,7 +370,7 @@
         "icon": "house"
       },
       {
-        "id": "b34c8640-c1b2-4076-be20-f9e3baa03d46",
+        "id": "14fa2402-9217-4762-b0a9-e33a351f6a03",
         "name": "Insurance",
         "parentId": null,
         "kind": "expense",
@@ -376,7 +378,7 @@
         "icon": "shield"
       },
       {
-        "id": "b5a6e353-7a7b-418d-ac9c-44e7f5de47fc",
+        "id": "f40218a3-00e7-4602-9dcb-082d0a0098ee",
         "name": "Salary",
         "parentId": null,
         "kind": "income",
@@ -384,7 +386,7 @@
         "icon": "wallet"
       },
       {
-        "id": "1b0f012e-3823-4639-8b1b-332b6e82add3",
+        "id": "86f7e66e-1e1b-4818-b7b9-eeac6363a33b",
         "name": "Subscriptions",
         "parentId": null,
         "kind": "expense",
@@ -392,7 +394,7 @@
         "icon": null
       },
       {
-        "id": "f59c55bb-b6e2-43c8-a9e2-b7d1ecef6776",
+        "id": "0c1b8672-dd5d-48e6-b32d-70f1ec0a9333",
         "name": "Transport",
         "parentId": null,
         "kind": "expense",
@@ -405,7 +407,9 @@
       "to": "",
       "q": "",
       "min": "",
-      "max": ""
+      "max": "",
+      "atLeast": "",
+      "atMost": ""
     },
     "filterErrors": {}
   }

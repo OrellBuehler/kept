@@ -125,6 +125,7 @@ function toolCalls(
     get_forecast: [{ days: 90 }],
     list_upcoming_payments: [{ days: 60 }],
     list_planned_items: [{}],
+    list_savings_goals: [{}],
     get_investments: [{}],
     get_pillar3a: [{}],
     list_tax_years: [{}],

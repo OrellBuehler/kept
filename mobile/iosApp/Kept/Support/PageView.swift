@@ -62,6 +62,31 @@ struct PageView<T: Decodable & Sendable, Content: View>: View {
     }
 }
 
+/// The end of a list in parts: fetches the next one when it comes into view. Nothing once all are there.
+struct LoadMoreRow<T: Decodable & Sendable>: View {
+    let store: PageStore<T>
+
+    var body: some View {
+        if store.hasMore {
+            Group {
+                if let failed = store.moreFailed {
+                    VStack(spacing: 8) {
+                        Text(failed).font(.footnote).foregroundStyle(.secondary)
+                        Button("Try again") { Task { await store.loadMore() } }
+                            .buttonStyle(.borderless)
+                    }
+                } else {
+                    ProgressView()
+                        .task(id: store.revision) { await store.loadMore() }
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+        }
+    }
+}
+
 extension View {
     /// Shows `message` in an alert and clears it when dismissed.
     func messageAlert(_ message: Binding<String?>) -> some View {

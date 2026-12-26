@@ -5,11 +5,12 @@ import {
   confirmTotpEnrolment,
   getTwoFactorStatus,
   hasRecentReauth,
+  issueMissingRecoveryCodes,
   startTotpEnrolment,
 } from "$lib/server/auth/two-factor";
 import { eq } from "drizzle-orm";
 import { validateSessionToken } from "$lib/server/auth/sessions";
-import { createTestUser, loginTestUser } from "$lib/testing/auth";
+import { createTestUser, enableTotp, loginTestUser } from "$lib/testing/auth";
 import { REAUTH_WINDOW_MS } from "$lib/server/auth/two-factor";
 import { useTestDB } from "$lib/testing/db";
 import { createTestEvent, outcome } from "$lib/testing/event";
@@ -330,6 +331,64 @@ describe("settings/security", () => {
     );
     expect(r).toMatchObject({ type: "fail", status: 400 });
     expect(await hasRecentReauth(s.session.id)).toBe(false);
+  });
+
+  it("passkey-only users step up with a recovery code instead of the passkey", async () => {
+    const u = await createTestUser();
+    await seedPasskey(u.id);
+    const [code] = (await issueMissingRecoveryCodes(u.id))!;
+    const s = await sess(u, null);
+    const stepUp = (value: string) =>
+      outcome(() =>
+        actions.stepUp(
+          createTestEvent({
+            ...s,
+            form: { password: u.password, code: value },
+          }) as never,
+        ),
+      );
+    expect(await stepUp("aaaa-aaaa-aaaa-aaaa")).toMatchObject({
+      type: "fail",
+      status: 400,
+      data: { errors: { code: [expect.any(String)] } },
+    });
+    expect(await hasRecentReauth(s.session.id)).toBe(false);
+    await stepUp(code);
+    expect(await hasRecentReauth(s.session.id)).toBe(true);
+  });
+
+  it("new recovery codes for passkeys need a recent step-up", async () => {
+    const u = await createTestUser();
+    await seedPasskey(u.id);
+    const renew = async (age: number | null) =>
+      outcome(async () =>
+        actions.renewRecoveryCodes(
+          createTestEvent({ ...(await sess(u, age)), form: {} }) as never,
+        ),
+      );
+    for (const age of [null, REAUTH_WINDOW_MS + 1000]) {
+      expect(await renew(age)).toMatchObject({ type: "fail", status: 403 });
+    }
+    expect((await getTwoFactorStatus(u.id)).recoveryCodesRemaining).toBe(0);
+    const ok = await renew(0);
+    expect(
+      (ok as { value: { recoveryCodes: string[] } }).value.recoveryCodes,
+    ).toHaveLength(10);
+    const withApp = await createTestUser();
+    await enableTotp(withApp);
+    const refused = await outcome(async () =>
+      actions.renewRecoveryCodes(
+        createTestEvent({ ...(await sess(withApp)), form: {} }) as never,
+      ),
+    );
+    expect(refused).toMatchObject({ type: "fail", status: 400 });
+    const plain = await createTestUser();
+    const none = await outcome(async () =>
+      actions.renewRecoveryCodes(
+        createTestEvent({ ...(await sess(plain)), form: {} }) as never,
+      ),
+    );
+    expect(none).toMatchObject({ type: "fail", status: 400 });
   });
 
   it("removing a passkey keeps this session and signs the others out", async () => {

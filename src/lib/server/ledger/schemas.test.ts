@@ -398,3 +398,28 @@ describe("parseListQuery", () => {
     expect(q.pageSize).toBe(50);
   });
 });
+
+describe("parseListQuery plain amounts", () => {
+  const parse = (query: string, currency: string) =>
+    parseListQuery(new URLSearchParams(query), currency);
+
+  it("ignores the sign and rounds inwards in the account's currency", () => {
+    const q = parse("atLeast=-12.5&atMost=%2B20", "CHF");
+    expect(q.filters).toEqual({ atLeast: 1250, atMost: 2000 });
+    expect(q.raw).toMatchObject({ atLeast: "-12.5", atMost: "+20" });
+    expect(q.errors).toEqual({});
+    expect(parse("atLeast=12.5&atMost=12.5", "JPY").filters).toEqual({
+      atLeast: 13,
+      atMost: 12,
+    });
+  });
+
+  it("reports what is no amount", () => {
+    const q = parse("atLeast=abc&atMost=1.23456", "CHF");
+    expect(q.filters).toEqual({});
+    expect(q.errors).toEqual({
+      atLeast: ["Enter a valid amount, e.g. 12.50."],
+      atMost: ["Enter a valid amount, e.g. 12.50."],
+    });
+  });
+});

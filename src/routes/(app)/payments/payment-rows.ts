@@ -13,11 +13,14 @@ export interface PaymentRow {
   /** An extra line, e.g. the text a search matched. */
   extra?: string | null;
   meta: string[];
+  /** Further categories of a split payment, shown after `meta[at]`. */
+  more?: { at: number; count: number };
   amount: Minor;
   currency: string;
   icon?: Component;
   color?: string | null;
   note?: boolean;
+  receipt?: boolean;
   warning?: string | null;
   muted?: boolean;
   href?: string;
@@ -61,6 +64,8 @@ export function toPaymentRow(
     currency: string;
     accountName?: string | null;
     search?: string;
+    /** How many files are attached. */
+    receipts?: number;
     displayIban: (iban: string) => string | null;
     href?: string;
   },
@@ -71,6 +76,7 @@ export function toPaymentRow(
     : undefined;
 
   const meta: string[] = [];
+  let categoryAt: number | undefined;
   if (tx.transfer) {
     const peer = tx.transfer.peerAccountName;
     meta.push(
@@ -78,9 +84,9 @@ export function toPaymentRow(
         ? "Transfer"
         : `${tx.transfer.direction === "out" ? "To" : "From"} ${peer}`,
     );
-    if (category) meta.push(category.name);
+    if (category) categoryAt = meta.push(category.name) - 1;
   } else {
-    meta.push(category?.name ?? "Uncategorized");
+    categoryAt = meta.push(category?.name ?? "Uncategorized") - 1;
   }
   if (opts.accountName) meta.push(opts.accountName);
 
@@ -90,6 +96,10 @@ export function toPaymentRow(
     title: paymentTitle(tx),
     extra: matched(tx, opts.search ?? "", opts.displayIban),
     meta,
+    more:
+      categoryAt !== undefined && tx.splits?.length
+        ? { at: categoryAt, count: tx.splits.length }
+        : undefined,
     amount: tx.amount,
     currency: opts.currency,
     icon: tx.transfer
@@ -99,6 +109,7 @@ export function toPaymentRow(
         : CircleDashedIcon,
     color: tx.transfer ? null : (category?.color ?? parent?.color ?? null),
     note: !!tx.note,
+    receipt: !!opts.receipts,
     warning:
       tx.transfer?.status === "needs_amount"
         ? "Needs amount"

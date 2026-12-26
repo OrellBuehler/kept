@@ -24,10 +24,12 @@ import {
   getPendingTotpEnrolment,
   getTwoFactorStatus,
   hasRecentReauth,
+  issueMissingRecoveryCodes,
   markSessionReauthenticated,
   regenerateRecoveryCodes,
   reauthenticate,
   reauthenticatePasswordOnly,
+  renewRecoveryCodes,
   resetTwoFactor,
   startTotpEnrolment,
   usersWithTwoFactor,
@@ -71,6 +73,98 @@ async function enrol(userId: string, username: string, now = NOW) {
   const codes = await confirmTotpEnrolment(userId, totpCode(secret, now), now);
   return { secret, codes };
 }
+
+async function seedPasskey(userId: string, credentialId = "c") {
+  await getDB().insert(passkeys).values({
+    userId,
+    name: "k",
+    credentialId,
+    publicKey: "pk",
+    deviceType: "singleDevice",
+    backedUp: false,
+  });
+}
+
+describe("recovery codes of an account with passkeys", () => {
+  useTestDB();
+  let limiter: LoginRateLimiter;
+  beforeEach(() => {
+    limiter = new LoginRateLimiter();
+  });
+
+  async function passkeyUser() {
+    const u = await createTestUser();
+    await seedPasskey(u.id);
+    const codes = (await issueMissingRecoveryCodes(u.id))!;
+    return { u, codes };
+  }
+
+  it("are issued once and again only when all are used", async () => {
+    const { u, codes } = await passkeyUser();
+    expect(codes).toHaveLength(RECOVERY_CODE_COUNT);
+    expect(await getTwoFactorStatus(u.id)).toMatchObject({
+      totpEnabled: false,
+      recoveryCodesRemaining: RECOVERY_CODE_COUNT,
+    });
+    expect(await issueMissingRecoveryCodes(u.id)).toBeNull();
+    for (const code of codes) await consumeRecoveryCode(u.id, code);
+    expect((await getTwoFactorStatus(u.id)).recoveryCodesRemaining).toBe(0);
+    expect(await issueMissingRecoveryCodes(u.id)).toHaveLength(
+      RECOVERY_CODE_COUNT,
+    );
+  });
+
+  it("two passkeys added at once give one set of codes", async () => {
+    const u = await createTestUser();
+    await seedPasskey(u.id);
+    const sets = await Promise.all([
+      issueMissingRecoveryCodes(u.id),
+      issueMissingRecoveryCodes(u.id),
+    ]);
+    const issued = sets.filter((s) => s !== null);
+    expect(issued).toHaveLength(1);
+    expect(await consumeRecoveryCode(u.id, issued[0][0])).toBe(true);
+  });
+
+  it("survive turning the authenticator app off while a passkey is left", async () => {
+    const u = await createTestUser();
+    const { codes } = await enrol(u.id, u.username);
+    await seedPasskey(u.id);
+    expect(await issueMissingRecoveryCodes(u.id)).toBeNull();
+    await disableTotp(u.id, u.password, codes[0], limiter);
+    expect(await getTwoFactorStatus(u.id)).toMatchObject({
+      totpEnabled: false,
+      recoveryCodesRemaining: RECOVERY_CODE_COUNT - 1,
+    });
+    expect(await verifySecondFactorCode(u.id, codes[1])).toBe(true);
+  });
+
+  it("confirm the user together with the password, each once", async () => {
+    const { u, codes } = await passkeyUser();
+    await expect(
+      reauthenticate(u.id, u.password, "123456", limiter, NOW),
+    ).rejects.toMatchObject({ code: "invalid_code" });
+    await expect(
+      reauthenticate(u.id, "wrong-wrong-wrong", codes[0], limiter, NOW),
+    ).rejects.toMatchObject({ code: "invalid_credentials" });
+    await reauthenticate(u.id, u.password, codes[0], limiter, NOW);
+    await expect(
+      reauthenticate(u.id, u.password, codes[0], limiter, NOW),
+    ).rejects.toMatchObject({ code: "invalid_code" });
+  });
+
+  it("are replaced as a whole, and never made for an account without a second factor", async () => {
+    const { u, codes } = await passkeyUser();
+    const fresh = await renewRecoveryCodes(u.id);
+    expect(await consumeRecoveryCode(u.id, codes[0])).toBe(false);
+    expect(await consumeRecoveryCode(u.id, fresh[0])).toBe(true);
+    const plain = await createTestUser();
+    expect(await issueMissingRecoveryCodes(plain.id)).toBeNull();
+    await expect(renewRecoveryCodes(plain.id)).rejects.toMatchObject({
+      code: "no_second_factor",
+    });
+  });
+});
 
 describe("two-factor", () => {
   useTestDB();

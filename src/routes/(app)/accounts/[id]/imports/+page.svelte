@@ -43,6 +43,7 @@
     const lines: [number, string, string][] = [
       [impact.categorized, "category you set", "categories you set"],
       [impact.notes, "note", "notes"],
+      [impact.withReceipts, "payment with receipts", "payments with receipts"],
       [impact.taxYears, "tax year assignment", "tax year assignments"],
       [
         impact.deductionYears,
@@ -61,6 +62,19 @@
     return lines
       .filter(([n]) => n > 0)
       .map(([n, one, many]) => plural(n, one, many));
+  });
+
+  /** Payments the user had added by hand and this import confirmed. */
+  const restoredBy = (imp: (typeof data.imports)[number]) =>
+    data.impacts[imp.id]!.restored;
+
+  const undoText = $derived.by(() => {
+    if (!target) return "";
+    const kept = restoredBy(target);
+    const removed = `Removes the ${plural(target.newCount - kept, "payment")} this import added. Payments that later files also contain are removed too, because this import added them first.`;
+    return kept === 0
+      ? removed
+      : `${removed} The ${plural(kept, "payment")} you had added by hand ${kept === 1 ? "stays" : "stay"}, with the date and text you typed.`;
   });
 
   function askUndo(imp: (typeof data.imports)[number]) {
@@ -103,13 +117,16 @@
   {:else}
     <ul class="divide-y rounded-lg border">
       {#each data.imports as imp (imp.id)}
+        {@const byHand = restoredBy(imp)}
         <li class="flex items-start gap-3 px-3 py-3 text-sm">
           <div class="grid min-w-0 flex-1 gap-0.5">
             <span class="font-medium">
               {formatPeriod(imp.statementFrom, imp.statementTo, prefs.locale)}
             </span>
             <span class="tabular-nums">
-              {plural(imp.newCount, "new payment")}{imp.duplicateCount > 0
+              {plural(imp.newCount - byHand, "new payment")}{byHand > 0
+                ? `, ${byHand} you had added by hand`
+                : ""}{imp.duplicateCount > 0
                 ? `, ${imp.duplicateCount} already there`
                 : ""}
             </span>
@@ -166,7 +183,7 @@
 <ConfirmActionDialog
   bind:open={undoOpen}
   title="Undo this import?"
-  description={`Removes the ${plural(target?.newCount ?? 0, "payment")} this import added. Payments that later files also contain are removed too, because this import added them first.`}
+  description={undoText}
   action="?/undo"
   fields={{ importId: target?.id ?? "" }}
   confirmLabel="Undo import"

@@ -1,14 +1,4 @@
-import {
-  and,
-  asc,
-  count,
-  desc,
-  eq,
-  isNull,
-  lt,
-  notExists,
-  sql,
-} from "drizzle-orm";
+import { and, asc, count, desc, eq, isNull, lt } from "drizzle-orm";
 import { z } from "zod";
 import type { BillKind, BillReferenceType } from "$lib/bill-types";
 import type { Minor } from "$lib/money";
@@ -34,7 +24,8 @@ import {
 } from "$lib/server/audit/snapshots";
 import { emitBillChanged } from "$lib/server/events";
 import { LedgerError, notFound } from "$lib/server/ledger/errors";
-import { deleteDocumentWhere } from "./documents";
+import { DOCUMENT_SWEEP_AGE_MS, documentUnreferenced } from "./document-refs";
+import { deleteDocumentWhere, PDF_MIME } from "./documents";
 import { HELD_DOCUMENT_TTL_MS, holdsDocumentOnDelete } from "./held-documents";
 import type { MatchBill } from "./matching";
 import { NOTES_MAX_LENGTH, type BillInput } from "./schemas";
@@ -235,12 +226,16 @@ async function assertOwnedDocumentInTx(
   if (documentId === null) return;
   const found = await first(
     tx
-      .select({ id: documents.id })
+      .select({ source: documents.source, mimeType: documents.mimeType })
       .from(documents)
       .where(and(eq(documents.userId, userId), eq(documents.id, documentId)))
       .limit(1),
   );
   if (!found) throw notFound("Document");
+  // A receipt photo is a document too, but a bill's file is a PDF.
+  if (found.source === "upload" && found.mimeType !== PDF_MIME) {
+    throw new LedgerError("invalid", "The file is not a PDF.", "file");
+  }
 }
 
 /**
@@ -367,7 +362,7 @@ export async function updateBill(
 }
 
 /**
- * Deletes an uploaded document that no bill references any more. The reference
+ * Deletes an uploaded document that nothing references any more. The reference
  * check is part of the delete statement, so a bill attached in the meantime
  * keeps its document. A held document stays for the sweep in `held-documents.ts`:
  * undoing the delete of another bill that shared it still needs it.
@@ -383,12 +378,7 @@ export async function deleteDocumentIfUnused(
     and(
       eq(documents.source, "upload"),
       isNull(documents.heldUntil),
-      notExists(
-        getDB()
-          .select({ one: sql`1` })
-          .from(bills)
-          .where(eq(bills.documentId, documents.id)),
-      ),
+      documentUnreferenced(),
     ),
   );
 }
@@ -620,10 +610,10 @@ export async function setBillExtraction(
   if (updated.length === 0) throw notFound("Bill");
 }
 
-export const DOCUMENT_SWEEP_AGE_MS = 24 * 60 * 60 * 1000;
+export { DOCUMENT_SWEEP_AGE_MS };
 
 /**
- * Removes the user's uploaded documents that no bill references and that are
+ * Removes the user's uploaded documents that nothing references and that are
  * older than a day (abandoned uploads). Returns how many were removed.
  */
 export async function sweepUnreferencedDocuments(
@@ -641,12 +631,7 @@ export async function sweepUnreferencedDocuments(
         lt(documents.createdAt, cutoff),
         // A document held for undoing a bill delete is not an abandoned upload.
         isNull(documents.heldUntil),
-        notExists(
-          getDB()
-            .select({ one: sql`1` })
-            .from(bills)
-            .where(eq(bills.documentId, documents.id)),
-        ),
+        documentUnreferenced(),
       ),
     );
   // deleteDocumentIfUnused re-checks the reference inside its delete, so a bill

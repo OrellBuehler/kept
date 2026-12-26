@@ -37,6 +37,9 @@ the bridge, which runs the `load` and the form actions of the web pages and answ
   gets a test that decodes the matching fixture (Android: `androidUnitTest/.../model/*ContractTest.kt`
   with `Contract.page<T>("bills")`; iOS: `KeptTests/` with `ContractTests.decode(T.self, "bills")`).
   A field that is `null` in one fixture may hold a value in another capture of the same page.
+- **What the apps send is recorded too.** When an app starts to use an action, or sends a new field or
+  query parameter, add the request to `../src/lib/testing/fixtures/app-compat/requests.json` (README there).
+  The server replays the requests of every released version in its tests.
 - Models declare only the fields the screen uses. Unknown fields are ignored on both platforms.
   On iOS a field that can be `null` or missing must be an `Optional` (Swift's synthesized
   `Decodable` does not fall back to a default value); on Android give every field a default.
@@ -75,6 +78,12 @@ does the same. Actions are `await store.submit("action", form: FormFields([...])
 `.sheet` with `FormSheet`. Navigate with `NavigationLink(value: Route.…)` or the `Router` from
 the environment. `Features/Dashboard/` and `Features/Settings/SettingsView.swift` are the reference.
 
+A long list comes in parts (the page's `page` query) and loads the next one while the user scrolls,
+never with Previous/Next buttons: the page data implements `PagedPage` and the list ends with
+`LoadMore(vm)` (Android, in a `LazyColumn`; the view model also passes how to fetch part n, and calls
+`restart()` for new filters) or `LoadMoreRow(store:)` (iOS). `ui/payments/` and `Features/Payments/`
+show how.
+
 Rules for both:
 
 - Every feature ships on Android and iOS. Implement both, or say in the commit message which one
@@ -98,6 +107,15 @@ as it loads through them; one that shows a store's data without them adds the ba
 (`PaymentSheet`). A copy exists only for the exact path and query loaded before, so keep "today" and
 the like out of the query. On Android read everything from the `PageSource` that `fetch` is given: it is
 run a second time against the copies.
+
+## Payments with Apple Pay (iOS)
+
+`LogApplePayIntent` is the action of a Wallet automation in Shortcuts. `shared` does the work
+(`CardPayments`, tested in `commonTest`): it reads the amount as Wallet writes it, keeps the payment in an
+`EncryptedFiles` of its own, and sends it with a `requestId`, so that a second try is not saved twice. It
+sends again when the app opens and in the background refresh. A payment in another currency, or one the
+server refuses, waits for the user in Settings > Apple Pay. What waits survives a session that ended by
+itself, but not signing out, and is only shown to the user who made it.
 
 ## iOS widgets
 

@@ -7,6 +7,7 @@ import ch.orellbuehler.kept.model.TaxYearPage
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class TaxLogicTest {
@@ -93,5 +94,33 @@ class TaxLogicTest {
         assertTrue(mappingIsInherited(byName.getValue("Pharmacy")))
         assertFalse(mappingIsInherited(byName.getValue("Health")))
         assertFalse(mappingIsInherited(byName.getValue("Food")))
+    }
+
+    @Test
+    fun theHeadlineGoesByTheStatementLines() {
+        val rec = page.reconciliation
+        assertEquals(TaxHeadline.DUE, headlineOf(rec))
+        val refund = rec.copy(balance = rec.balance.copy(outcome = "refund"))
+        assertEquals(TaxHeadline.REFUND, headlineOf(refund))
+        val own = rec.copy(rows = rec.rows.map { it.copy(office = null) })
+        assertEquals(TaxHeadline.LEFT, headlineOf(own))
+        assertEquals(TaxHeadline.COVERED, headlineOf(own.copy(balance = own.balance.copy(outcome = "settled"))))
+        val unknown = rec.balance.copy(outcome = "unknown")
+        assertEquals(TaxHeadline.PAID, headlineOf(rec.copy(balance = unknown)))
+        assertEquals(TaxHeadline.NO_PAYMENTS, headlineOf(rec.copy(rows = emptyList(), balance = unknown)))
+    }
+
+    @Test
+    fun namesWhatYourOwnPaymentsSayOnlyWhenTheyDiffer() {
+        val rec = page.reconciliation
+        assertEquals(-160000L, openByOwnPayments(rec))
+        assertNull(openByOwnPayments(rec.copy(balance = rec.balance.copy(remainingByMe = rec.balance.remaining))))
+        assertNull(openByOwnPayments(rec.copy(rows = emptyList())))
+    }
+
+    @Test
+    fun paymentsKnowTheirBill() {
+        val viaBill = page.reconciliation.payments.first { it.via == "bill" }
+        assertTrue(viaBill.billIds.isNotEmpty())
     }
 }

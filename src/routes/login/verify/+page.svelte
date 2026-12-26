@@ -77,9 +77,10 @@
       </Card.Description>
     </Card.Header>
     <Card.Content class="flex flex-col gap-4">
-      {#if data.totp}
+      {#if data.totp || useRecovery}
         <form
           method="POST"
+          action="?/verify&redirectTo={encodeURIComponent(data.redirectTo)}"
           class="flex flex-col gap-4"
           use:enhance={() => {
             pending = true;
@@ -134,17 +135,19 @@
           >
             {#if pending}<Spinner />Verifying…{:else}Verify{/if}
           </Button>
-          <Button
-            type="button"
-            variant="link"
-            class="self-center"
-            onclick={() => {
-              useRecovery = !useRecovery;
-              code = "";
-            }}
-          >
-            {useRecovery ? "Use authenticator code" : "Use a recovery code"}
-          </Button>
+          {#if data.totp}
+            <Button
+              type="button"
+              variant="link"
+              class="self-center"
+              onclick={() => {
+                useRecovery = !useRecovery;
+                code = "";
+              }}
+            >
+              {useRecovery ? "Use authenticator code" : "Use a recovery code"}
+            </Button>
+          {/if}
         </form>
       {:else}
         <FormAlert message={formError(form?.errors)} />
@@ -154,13 +157,24 @@
         <FormAlert message={passkeyError} />
         <Button
           type="button"
-          variant={data.totp ? "outline" : "default"}
+          variant={data.totp || useRecovery ? "outline" : "default"}
           class="w-full"
           disabled={passkeyBusy}
           onclick={usePasskey}
         >
           {#if passkeyBusy}<Spinner />{:else}<KeyRoundIcon />{/if}
           Use a passkey
+        </Button>
+      {/if}
+
+      {#if !data.totp && !useRecovery && data.recoveryCodes}
+        <Button
+          type="button"
+          variant="link"
+          class="self-center"
+          onclick={() => (useRecovery = true)}
+        >
+          Use a recovery code
         </Button>
       {/if}
 

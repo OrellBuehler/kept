@@ -49,17 +49,23 @@ struct KeptApp: App {
             model.sceneActive = phase == .active || ProcessInfo.processInfo.isiOSAppOnMac
             if phase == .active {
                 Task { await model.refreshFocusFilter() }
+                Task { await SDKClient.shared.sendCardPayments() }
                 Task {
                     await model.refreshSession()
                     SpotlightIndex.shared.refreshIfDue()
                     await ReminderScheduler.sync()
                 }
             }
-            if phase == .background { WidgetFeed.appLeft() }
+            if phase == .background {
+                WidgetFeed.appLeft()
+                Task { await LogApplePayIntent.askForBackgroundTime() }
+            }
         }
         .backgroundTask(.appRefresh(ReminderScheduler.taskIdentifier)) {
             await ReminderScheduler.backgroundRefresh()
+            await SDKClient.shared.sendCardPayments()
             await WidgetFeed.shared.backgroundRefresh()
+            await LogApplePayIntent.askForBackgroundTime()
         }
     }
 }

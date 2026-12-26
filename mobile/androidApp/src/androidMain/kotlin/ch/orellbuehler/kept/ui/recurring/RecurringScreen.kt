@@ -1,18 +1,26 @@
 package ch.orellbuehler.kept.ui.recurring
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Repeat
-import androidx.compose.material.icons.outlined.Restore
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -23,8 +31,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ch.orellbuehler.kept.Amounts
@@ -47,11 +57,11 @@ import ch.orellbuehler.kept.ui.components.FormSheet
 import ch.orellbuehler.kept.ui.components.FormTextField
 import ch.orellbuehler.kept.ui.components.MessagePane
 import ch.orellbuehler.kept.ui.components.PageScaffold
-import ch.orellbuehler.kept.ui.components.Pill
 import ch.orellbuehler.kept.ui.components.RowDivider
 import ch.orellbuehler.kept.ui.components.ScrollColumn
 import ch.orellbuehler.kept.ui.components.SectionCard
 import ch.orellbuehler.kept.ui.nav.Navigator
+import ch.orellbuehler.kept.ui.nav.Routes
 import ch.orellbuehler.kept.ui.theme.kept
 import kotlin.math.abs
 
@@ -102,35 +112,34 @@ fun RecurringScreen(nav: Navigator) {
                 icon = Icons.Outlined.Repeat,
                 title = stringResource(R.string.recurring_empty_title),
                 text = stringResource(R.string.recurring_empty_text),
+                action = stringResource(R.string.recurring_import),
+                onAction = { nav.open(Routes.IMPORT) },
                 modifier = Modifier.padding(padding),
             )
             return@PageScaffold
         }
         val groups = groupSeries(page.series)
+        var dismissedOpen by rememberSaveable { mutableStateOf(false) }
+
+        fun edit(series: RecurringSeries) {
+            vm.clearFormErrors()
+            editing = series
+        }
         ScrollColumn(padding) {
-            Text(
-                stringResource(R.string.recurring_intro),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            page.totals.forEach { TotalsCard(it) }
-            SeriesCard(
-                stringResource(R.string.recurring_review_title),
-                stringResource(R.string.recurring_review_text),
-                groups.suggested,
-                busy,
-                vm,
-            ) {
-                vm.clearFormErrors()
-                editing = it
+            if (groups.confirmed.isNotEmpty()) {
+                page.totals.forEach { TotalsCard(it) }
+                val both = groups.moneyOut.isNotEmpty() && groups.moneyIn.isNotEmpty()
+                SeriesCard(if (both) stringResource(R.string.recurring_money_out) else null, groups.moneyOut, busy, vm, ::edit)
+                SeriesCard(if (both) stringResource(R.string.recurring_money_in) else null, groups.moneyIn, busy, vm, ::edit)
             }
-            SeriesCard(stringResource(R.string.recurring_confirmed_title), null, groups.confirmed, busy, vm) {
-                vm.clearFormErrors()
-                editing = it
-            }
-            SeriesCard(stringResource(R.string.recurring_dismissed_title), null, groups.dismissed, busy, vm) {
-                vm.clearFormErrors()
-                editing = it
+            val found = groups.suggested.size
+            SeriesCard(pluralStringResource(R.plurals.recurring_to_check, found, found), groups.suggested, busy, vm, ::edit)
+            if (groups.dismissed.isNotEmpty()) {
+                TextButton(onClick = { dismissedOpen = !dismissedOpen }) {
+                    Icon(if (dismissedOpen) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = null)
+                    Text(stringResource(R.string.recurring_dismissed, groups.dismissed.size), Modifier.padding(start = 8.dp))
+                }
+                if (dismissedOpen) SeriesCard(null, groups.dismissed, busy, vm, ::edit)
             }
         }
         editing?.let { series ->
@@ -141,45 +150,43 @@ fun RecurringScreen(nav: Navigator) {
     }
 }
 
+/** What the confirmed payments come to, per month first. */
 @Composable
 private fun TotalsCard(total: RecurringTotal) {
-    SectionCard(title = total.currency, subtitle = stringResource(R.string.recurring_totals_text)) {
-        KeyValueAmount(stringResource(R.string.recurring_monthly), total.outflowMonthly, total.currency)
-        KeyValueAmount(stringResource(R.string.recurring_annual), total.outflowAnnual, total.currency)
+    val formats = LocalFormats.current
+    SectionCard {
+        Muted(stringResource(R.string.recurring_per_month))
+        AmountText(
+            total.outflowMonthly,
+            total.currency,
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Muted(stringResource(R.string.recurring_per_year, formats.money(total.outflowAnnual, total.currency)))
         if (total.inflowAnnual > 0) {
-            KeyValueAmount(stringResource(R.string.recurring_income_annual), total.inflowAnnual, total.currency)
+            Muted(stringResource(R.string.recurring_income, formats.money(total.inflowAnnual, total.currency)))
         }
     }
 }
 
 @Composable
-private fun KeyValueAmount(
-    label: String,
-    minor: Long,
-    currency: String,
+private fun Muted(
+    text: String,
+    color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
 ) {
-    Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            label,
-            modifier = Modifier.weight(1f),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        AmountText(minor, currency, style = MaterialTheme.typography.bodyMedium)
-    }
+    Text(text, style = MaterialTheme.typography.bodySmall, color = color)
 }
 
 @Composable
 private fun SeriesCard(
-    title: String,
-    subtitle: String?,
+    title: String?,
     series: List<RecurringSeries>,
     busy: Boolean,
     vm: RecurringViewModel,
     onEdit: (RecurringSeries) -> Unit,
 ) {
     if (series.isEmpty()) return
-    SectionCard(title = title, subtitle = subtitle, contentPadding = false) {
+    SectionCard(title = title, contentPadding = false) {
         series.forEachIndexed { index, item ->
             if (index > 0) RowDivider()
             SeriesRow(item, busy, vm, onEdit)
@@ -205,78 +212,101 @@ private fun SeriesRow(
     onEdit: (RecurringSeries) -> Unit,
 ) {
     val formats = LocalFormats.current
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(series.name, style = MaterialTheme.typography.bodyLarge)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Pill(cadenceLabel(series.cadence))
-                    if (series.overdue &&
-                        series.status == "confirmed"
-                    ) {
-                        Pill(stringResource(R.string.recurring_overdue), color = MaterialTheme.kept.warning)
-                    }
-                }
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                AmountText(series.amount, series.currency, tone = AmountTone.SIGNED)
-                Text(
-                    stringResource(R.string.recurring_per_year, formats.money(series.annualCost, series.currency)),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+    val next =
+        when {
+            series.status == "dismissed" -> null
+            !series.accountClosed -> stringResource(R.string.recurring_next, formats.date(series.nextExpected))
+            series.status == "confirmed" -> stringResource(R.string.recurring_archived_not_counted)
+            else -> stringResource(R.string.recurring_archived)
         }
-        series.priceChange?.let {
-            Text(
-                stringResource(
-                    R.string.recurring_price_changed,
-                    formats.money(it.previous, series.currency),
-                    formats.money(it.latest, series.currency),
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.kept.negative,
-            )
-        }
-        val seen = formats.date(series.lastDate)
-        val details =
-            when {
-                !series.accountClosed -> stringResource(R.string.recurring_details, seen, formats.date(series.nextExpected))
-                series.status == "confirmed" -> stringResource(R.string.recurring_details_archived_not_counted, seen)
-                else -> stringResource(R.string.recurring_details_archived, seen)
-            }
-        Text(
-            details + " · " + pluralStringResource(R.plurals.recurring_payments, series.occurrences, series.occurrences),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+    Column(
+        Modifier.fillMaxWidth().clickable { onEdit(series) }.padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            when (series.status) {
-                "suggested" -> {
-                    TextButton(onClick = { vm.confirm(series.id) }, enabled = !busy) {
-                        Icon(Icons.Outlined.Check, contentDescription = null)
-                        Text(stringResource(R.string.recurring_confirm), modifier = Modifier.padding(start = 4.dp))
-                    }
-                    TextButton(onClick = { vm.dismiss(series.id) }, enabled = !busy) {
-                        Icon(Icons.Outlined.Close, contentDescription = null)
-                        Text(stringResource(R.string.recurring_dismiss), modifier = Modifier.padding(start = 4.dp))
-                    }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(series.name, style = MaterialTheme.typography.bodyLarge)
+                Muted(listOfNotNull(cadenceLabel(series.cadence), next).joinToString(" · "))
+                val change = series.priceChange?.takeIf { series.status != "dismissed" }
+                if (change != null) {
+                    Muted(
+                        stringResource(
+                            R.string.recurring_price_changed,
+                            formats.money(abs(change.previous), series.currency),
+                            formats.money(abs(change.latest), series.currency),
+                        ),
+                        MaterialTheme.kept.warning,
+                    )
                 }
-                "confirmed" ->
-                    TextButton(onClick = { vm.dismiss(series.id) }, enabled = !busy) {
-                        Icon(Icons.Outlined.Close, contentDescription = null)
-                        Text(stringResource(R.string.recurring_dismiss), modifier = Modifier.padding(start = 4.dp))
-                    }
-                else ->
-                    TextButton(onClick = { vm.restore(series.id) }, enabled = !busy) {
-                        Icon(Icons.Outlined.Restore, contentDescription = null)
-                        Text(stringResource(R.string.recurring_restore), modifier = Modifier.padding(start = 4.dp))
-                    }
+                if (series.overdue && series.status == "confirmed") {
+                    Muted(stringResource(R.string.recurring_overdue), MaterialTheme.kept.warning)
+                }
             }
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
-                IconButton(onClick = { onEdit(series) }) {
-                    Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.edit))
+            AmountText(series.amount, series.currency, Modifier.padding(start = 12.dp), tone = AmountTone.SIGNED)
+            SeriesMenu(series, busy, vm, onEdit)
+        }
+        when (series.status) {
+            "suggested" ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { vm.confirm(series.id) }, enabled = !busy) {
+                        Text(stringResource(R.string.recurring_confirm))
+                    }
+                    TextButton(onClick = { vm.dismiss(series.id) }, enabled = !busy) {
+                        Text(stringResource(R.string.recurring_dismiss))
+                    }
                 }
+            "dismissed" ->
+                OutlinedButton(onClick = { vm.restore(series.id) }, enabled = !busy) {
+                    Text(stringResource(R.string.recurring_restore))
+                }
+        }
+    }
+}
+
+/** When it was last seen and what it costs a year, and the rare actions. */
+@Composable
+private fun SeriesMenu(
+    series: RecurringSeries,
+    busy: Boolean,
+    vm: RecurringViewModel,
+    onEdit: (RecurringSeries) -> Unit,
+) {
+    val formats = LocalFormats.current
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) {
+            Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.more_actions))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Muted(
+                    pluralStringResource(
+                        R.plurals.recurring_last_seen,
+                        series.occurrences,
+                        formats.date(series.lastDate),
+                        series.occurrences,
+                    ),
+                )
+                Muted(stringResource(R.string.recurring_per_year, formats.money(series.annualCost, series.currency)))
+            }
+            HorizontalDivider()
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.edit)) },
+                leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
+                onClick = {
+                    open = false
+                    onEdit(series)
+                },
+            )
+            if (series.status == "confirmed") {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.recurring_dismiss)) },
+                    leadingIcon = { Icon(Icons.Outlined.Close, contentDescription = null) },
+                    enabled = !busy,
+                    onClick = {
+                        open = false
+                        vm.dismiss(series.id)
+                    },
+                )
             }
         }
     }

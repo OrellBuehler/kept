@@ -15,8 +15,10 @@ final class RouterTests: XCTestCase {
     @MainActor
     func testTabsAreSelectedAndOtherPagesPushed() {
         let router = Router()
-        router.follow(webPath: "/payments")
+        XCTAssertNil(Route(webPath: "/payments"))
+        router.follow(webPath: "/payments?sort=amount")
         XCTAssertEqual(router.tab, .payments)
+        XCTAssertTrue(router.paths[.payments, default: []].isEmpty)
         router.follow(webPath: "/budgets")
         XCTAssertEqual(router.tab, .payments)
         XCTAssertEqual(router.paths[.payments], [.budgets])

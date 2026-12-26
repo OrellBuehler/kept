@@ -3,33 +3,44 @@ package ch.orellbuehler.kept.ui.bills
 import android.text.format.Formatter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.LinkOff
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.UploadFile
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -74,6 +85,7 @@ import ch.orellbuehler.kept.ui.components.ConfirmDialog
 import ch.orellbuehler.kept.ui.components.FormSheet
 import ch.orellbuehler.kept.ui.components.KeyValueRow
 import ch.orellbuehler.kept.ui.components.ListRow
+import ch.orellbuehler.kept.ui.components.LoadMore
 import ch.orellbuehler.kept.ui.components.PageScaffold
 import ch.orellbuehler.kept.ui.components.Pill
 import ch.orellbuehler.kept.ui.components.RowDivider
@@ -81,16 +93,14 @@ import ch.orellbuehler.kept.ui.components.ScrollColumn
 import ch.orellbuehler.kept.ui.components.SectionCard
 import ch.orellbuehler.kept.ui.nav.Navigator
 import ch.orellbuehler.kept.ui.nav.Routes
+import ch.orellbuehler.kept.ui.theme.kept
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-/** The search and page of the manual matching list. */
-data class CandidateFilter(
-    val q: String = "",
-    val page: Int = 1,
-)
+private const val SEARCH_DELAY_MS = 300L
 
 /** What a re-read of the document yielded, waiting to be reviewed in the edit form. */
 data class BillReview(
@@ -101,8 +111,12 @@ data class BillReview(
 class BillViewModel(
     sdk: KeptSdk,
     private val id: String,
-    private val filter: MutableStateFlow<CandidateFilter> = MutableStateFlow(CandidateFilter()),
-) : PageViewModel<BillDetailPage>(sdk, { it.load("bills/$id", candidateQuery(filter.value.q, filter.value.page)) }) {
+    private val search: MutableStateFlow<String> = MutableStateFlow(""),
+) : PageViewModel<BillDetailPage>(
+        sdk,
+        { it.load("bills/$id", candidateQuery(search.value, 1)) },
+        fetchPart = { source, part -> source.load("bills/$id", candidateQuery(search.value, part)) },
+    ) {
     private val path = "bills/$id"
 
     private val mutableReview = MutableStateFlow<BillReview?>(null)
@@ -119,14 +133,11 @@ class BillViewModel(
 
     fun notify(text: String) = message(text)
 
+    /** Searches the payments that could be linked, from the first part. */
     fun searchCandidates(q: String) {
-        filter.value = CandidateFilter(q.trim(), 1)
-        refresh()
-    }
-
-    fun goToCandidates(page: Int) {
-        filter.value = filter.value.copy(page = page)
-        refresh()
+        if (q.trim() == search.value) return
+        search.value = q.trim()
+        restart()
     }
 
     fun update(values: BillFormValues) {
@@ -180,7 +191,7 @@ class BillViewModel(
     }
 }
 
-/** One bill: what it is, how to pay it, its document and payments, and everything that can be done to it. */
+/** One bill: where it stands and the next step, how to pay it, and the rest folded away. */
 @Composable
 fun BillScreen(
     id: String,
@@ -198,6 +209,7 @@ fun BillScreen(
     var editKey by rememberSaveable { mutableIntStateOf(0) }
     var deleteOpen by rememberSaveable { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
+    var findOpen by rememberSaveable { mutableStateOf(false) }
     var allocatingId by rememberSaveable { mutableStateOf<String?>(null) }
 
     fun openEdit() {
@@ -207,17 +219,19 @@ fun BillScreen(
         editOpen = true
     }
 
-    androidx.compose.runtime.LaunchedEffect(review) {
+    LaunchedEffect(review) {
         if (review != null) {
             vm.clearFormErrors()
             editKey++
             editOpen = true
         }
     }
-    androidx.compose.runtime.LaunchedEffect(done) {
+    LaunchedEffect(done) {
         if (done > 0) {
             editOpen = false
             allocatingId = null
+            findOpen = false
+            vm.searchCandidates("")
             vm.clearReview()
         }
     }
@@ -231,40 +245,38 @@ fun BillScreen(
         onEvent = { if (it is UiEvent.Navigate) nav.back() },
         actions = {
             if (page != null) {
-                IconButton(onClick = ::openEdit) { Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.edit)) }
+                val bill = page.bill
                 IconButton(onClick = { menuOpen = true }) {
                     Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.more_actions))
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(if (page.bill.cancelled) R.string.bills_uncancel else R.string.bills_cancel_bill)) },
-                        onClick = {
-                            menuOpen = false
-                            vm.setCancelled(!page.bill.cancelled)
-                        },
-                    )
-                    if (page.bill.documentId != null) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.bills_reread)) },
-                            onClick = {
-                                menuOpen = false
-                                vm.reextract()
-                            },
-                        )
+                    fun chosen(action: () -> Unit) {
+                        menuOpen = false
+                        action()
+                    }
+                    if (!isUnsettled(bill)) {
+                        MenuItem(stringResource(findText(findLabel(bill)))) { chosen { findOpen = true } }
+                    }
+                    MenuItem(stringResource(R.string.edit)) { chosen(::openEdit) }
+                    if (bill.documentId != null) {
+                        MenuItem(stringResource(R.string.bills_reread)) { chosen(vm::reextract) }
+                    }
+                    MenuItem(stringResource(R.string.bills_history)) {
+                        chosen { nav.openInBrowser("settings/changes?type=bill&entity=$id") }
+                    }
+                    MenuItem(stringResource(if (bill.cancelled) R.string.bills_uncancel else R.string.bills_cancel_bill)) {
+                        chosen { vm.setCancelled(!bill.cancelled) }
                     }
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) },
-                        onClick = {
-                            menuOpen = false
-                            deleteOpen = true
-                        },
+                        onClick = { chosen { deleteOpen = true } },
                     )
                 }
             }
         },
     ) { data, padding ->
         ScrollColumn(padding) {
-            BillDetail(data, vm, busy, errors, onAllocate = { allocatingId = it }, onAddSlip = { nav.open(Routes.billNewFromDocument(it)) })
+            BillDetail(data, vm, busy, onFind = { findOpen = true }, onAddSlip = { nav.open(Routes.billNewFromDocument(it)) })
         }
     }
 
@@ -292,6 +304,23 @@ fun BillScreen(
     val allocating = page?.candidates?.items?.firstOrNull { it.id == allocatingId }
     if (page != null && allocating != null) {
         AllocateSheet(allocating, page.bill.currency, busy, errors, onDismiss = { allocatingId = null }, onSubmit = vm::allocate)
+    } else if (page != null && findOpen) {
+        FindPaymentSheet(
+            data = page,
+            vm = vm,
+            onPick = {
+                vm.clearFormErrors()
+                allocatingId = it
+            },
+            onImport = {
+                findOpen = false
+                nav.open(Routes.IMPORT)
+            },
+            onDismiss = {
+                findOpen = false
+                vm.searchCandidates("")
+            },
+        )
     }
     if (deleteOpen) {
         ConfirmDialog(
@@ -317,13 +346,14 @@ private fun AllocateSheet(
     var amount by rememberSaveable(candidate.id) { mutableStateOf(Amounts.toInput(candidate.suggestedAmount, currency)) }
     val refund = candidate.suggestedAmount < 0
     FormSheet(
-        title = stringResource(R.string.bills_allocate_title),
+        title = stringResource(R.string.bills_allocate),
         onDismiss = onDismiss,
         onSubmit = { onSubmit(candidate.id, amount) },
         busy = busy,
         error = errors["form"] ?: errors["transactionId"],
         submitLabel = stringResource(R.string.bills_allocate),
     ) {
+        TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(R.string.bills_choose_another)) }
         Column {
             Text(transactionTitle(candidate.asTransaction()), style = MaterialTheme.typography.bodyLarge)
             HintText(
@@ -338,7 +368,7 @@ private fun AllocateSheet(
             onValueChange = { amount = it },
             error = errors["amount"],
             currency = currency,
-            hint = if (refund) stringResource(R.string.bills_refund_hint) else null,
+            hint = stringResource(if (refund) R.string.bills_refund_hint else R.string.bills_amount_hint),
         )
     }
 }
@@ -347,76 +377,146 @@ private fun BillCandidate.asTransaction() =
     BillTransaction(id, accountId, accountName, bookingDate, amount, currency, counterpartyName, description, reference)
 
 @Composable
+private fun MenuItem(
+    text: String,
+    onClick: () -> Unit,
+) {
+    DropdownMenuItem(text = { Text(text) }, onClick = onClick)
+}
+
+private fun findText(label: FindLabel): Int =
+    when (label) {
+        FindLabel.REFUND -> R.string.bills_find_refund
+        FindLabel.ANOTHER -> R.string.bills_find_another
+        FindLabel.THE_PAYMENT -> R.string.bills_find_payment
+        FindLabel.LINK_ANOTHER -> R.string.bills_link_another
+        FindLabel.LINK -> R.string.bills_link_payment
+    }
+
+@Composable
 private fun BillDetail(
     data: BillDetailPage,
     vm: BillViewModel,
     busy: Boolean,
-    errors: Map<String, String>,
-    onAllocate: (String) -> Unit,
+    onFind: () -> Unit,
     onAddSlip: (String) -> Unit,
 ) {
     val bill = data.bill
-    Summary(bill)
-    if (bill.status == "open" || bill.status == "partially_paid") BillReminderOffer()
-    PaymentSlip(bill, vm)
-    Details(data)
+    Summary(data, vm, busy, onFind)
     FromThePdf(data, onAddSlip)
-    DocumentCard(data, vm, busy)
-    PaymentsCard(data, vm, busy)
-    MatchCard(data, vm, onAllocate)
-}
-
-@Composable
-private fun Summary(bill: BillItem) {
-    val formats = LocalFormats.current
-    val hint = dueHint(bill)
-    SectionCard(title = bill.creditorName ?: stringResource(R.string.bills_unnamed_creditor)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatusPill(bill.status)
-            if (bill.isCreditNote) Pill(stringResource(R.string.bills_kind_credit_note))
-        }
-        val line =
-            buildList {
-                bill.invoiceNumber?.let { add(stringResource(R.string.bills_number, it)) }
-                add(
-                    bill.dueDate?.let {
-                        stringResource(
-                            R.string.bills_due,
-                            formats.date(it),
-                        )
-                    } ?: stringResource(R.string.bills_no_due_date),
-                )
-                hint?.let { add(dueHintText(it)) }
+    if (isToPay(bill)) {
+        BillReminderOffer()
+        val sharesPdf = canSharePdf(bill.status, bill.documentId)
+        if (sharesPdf || hasSlip(bill, LocalSession.current?.preferences?.ibanDisplay)) {
+            SectionCard(title = stringResource(R.string.bills_slip_title), contentPadding = false) {
+                if (sharesPdf) BillSharePdfButton(bill.id, vm::notify)
+                PaymentSlip(bill, vm)
             }
-        HintText(
-            line.joinToString(" · "),
-            Modifier.padding(top = 8.dp),
-            if (bill.overdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Figure(stringResource(R.string.bills_amount), bill.amount, bill.currency, Modifier.weight(1f))
-            Figure(stringResource(R.string.bills_settled), bill.settled, bill.currency, Modifier.weight(1f))
-            Figure(stringResource(R.string.bills_remaining_label), bill.remaining, bill.currency, Modifier.weight(1f))
+        }
+    }
+    PaymentsCard(data, vm)
+    Details(data, vm)
+    DocumentCard(data, vm, busy)
+    DismissedCard(data, vm, busy)
+}
+
+/** Who, how much, where the bill stands, and the one next step. */
+@Composable
+private fun Summary(
+    data: BillDetailPage,
+    vm: BillViewModel,
+    busy: Boolean,
+    onFind: () -> Unit,
+) {
+    val formats = LocalFormats.current
+    val bill = data.bill
+    SectionCard(title = bill.creditorName ?: stringResource(R.string.bills_unnamed_creditor)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (bill.isCreditNote) Pill(stringResource(R.string.bills_kind_credit_note))
+            if (bill.amount != null) {
+                AmountText(bill.amount, bill.currency, style = MaterialTheme.typography.headlineMedium)
+            } else {
+                Text(stringResource(R.string.bills_open_amount), style = MaterialTheme.typography.titleMedium)
+            }
+            Text(
+                stateText(bill),
+                style = MaterialTheme.typography.titleMedium,
+                color =
+                    when {
+                        bill.status == "paid" -> MaterialTheme.kept.positive
+                        bill.status == "cancelled" -> MaterialTheme.colorScheme.onSurfaceVariant
+                        bill.overdue -> MaterialTheme.colorScheme.error
+                        else -> MaterialTheme.colorScheme.onSurface
+                    },
+            )
+            HintText(
+                listOfNotNull(
+                    bill.dueDate?.let { stringResource(R.string.bills_due, formats.date(it)) }
+                        ?: stringResource(R.string.bills_no_due_date),
+                    bill.invoiceNumber?.let { stringResource(R.string.bills_number, it) },
+                ).joinToString(" · "),
+            )
+            if (data.suggestions.isNotEmpty()) {
+                RowDivider()
+                Text(
+                    stringResource(if (data.suggestions.size == 1) R.string.bills_did_this_pay else R.string.bills_did_one_pay),
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                data.suggestions.forEachIndexed { index, suggestion ->
+                    if (index > 0) RowDivider()
+                    SuggestionPayment(suggestion.transaction)
+                    SuggestionReason(suggestion, onBillPage = true, otherBills = true, billRemaining = bill.remaining)
+                    SuggestionButtons(
+                        several = data.suggestions.size > 1,
+                        primary = index == 0,
+                        busy = busy,
+                        onConfirm = { vm.confirm(suggestion) },
+                        onDismiss = { vm.dismiss(suggestion.transactionId) },
+                    )
+                }
+                TextButton(onClick = onFind) { Text(stringResource(R.string.bills_pick_different)) }
+            } else if (isUnsettled(bill)) {
+                Button(onClick = onFind, modifier = Modifier.fillMaxWidth()) { Text(stringResource(findText(findLabel(bill)))) }
+                if (bill.status == "open") HintText(stringResource(R.string.bills_already_paid))
+            }
         }
     }
 }
 
 @Composable
-private fun Figure(
-    label: String,
-    minor: Long?,
-    currency: String,
-    modifier: Modifier = Modifier,
-) {
-    Column(modifier) {
-        HintText(label)
-        if (minor != null) {
-            AmountText(minor, currency, style = MaterialTheme.typography.titleMedium)
-        } else {
-            Text(stringResource(R.string.bills_open_amount), style = MaterialTheme.typography.bodySmall)
+private fun stateText(bill: BillItem): String {
+    val formats = LocalFormats.current
+    val hint = dueHint(bill)?.let { ", " + dueHintText(it).lowercase() }.orEmpty()
+    return when (val state = billState(bill)) {
+        is BillState.Paid -> {
+            val word = stringResource(if (state.creditNote) R.string.bills_money_received else R.string.bills_status_paid)
+            state.date?.let { stringResource(R.string.bills_on_date, word, formats.date(it)) } ?: word
         }
+        BillState.Cancelled -> stringResource(R.string.bills_status_cancelled)
+        is BillState.RefundWaiting ->
+            state.amount?.let { stringResource(R.string.bills_state_refund_left, formats.money(it, bill.currency)) }
+                ?: stringResource(R.string.bills_status_credit_due)
+        is BillState.Overpaid ->
+            stringResource(
+                if (state.creditNote) R.string.bills_state_more_back else R.string.bills_state_overpaid,
+                formats.money(state.extra, bill.currency),
+            )
+        is BillState.PartlyPaid ->
+            stringResource(R.string.bills_state_still_to_pay, formats.money(state.remaining, bill.currency)) + hint
+        is BillState.Unpaid ->
+            stringResource(if (state.overdue) R.string.bills_state_not_paid else R.string.bills_state_not_paid_yet) +
+                hint
     }
 }
+
+private fun hasSlip(
+    bill: BillItem,
+    ibanDisplay: String?,
+): Boolean =
+    (bill.creditorIban != null && ibanDisplay != "hidden") ||
+        bill.reference != null ||
+        bill.message != null ||
+        (isToPay(bill) && amountToPay(bill) != null)
 
 /** What a banking app asks for when the bill is paid by hand, each with a copy button. */
 @Composable
@@ -427,9 +527,7 @@ private fun PaymentSlip(
     val context = LocalContext.current
     val ibanDisplay = LocalSession.current?.preferences?.ibanDisplay ?: "full"
     val iban = bill.creditorIban?.takeIf { ibanDisplay != "hidden" }
-    val toPay = amountToPay(bill)
-    val sharesPdf = canSharePdf(bill.status, bill.documentId)
-    if (iban == null && bill.reference == null && bill.message == null && toPay == null && !sharesPdf) return
+    val toPay = amountToPay(bill)?.takeIf { isToPay(bill) }
     val copied = stringResource(R.string.bills_copied)
 
     fun copy(
@@ -440,9 +538,18 @@ private fun PaymentSlip(
         copyToClipboard(context, label, text, sensitive)
         vm.notify(copied)
     }
-    SectionCard(title = stringResource(R.string.bills_slip_title), contentPadding = false) {
-        if (sharesPdf) BillSharePdfButton(bill.id, vm::notify)
+    Column {
         val rows = mutableListOf<@Composable () -> Unit>()
+        if (toPay != null) {
+            val label = stringResource(R.string.bills_amount_to_pay)
+            rows += {
+                SlipRow(
+                    label,
+                    LocalFormats.current.money(toPay, bill.currency),
+                    false,
+                ) { copy(label, Amounts.toInput(toPay, bill.currency)) }
+            }
+        }
         if (iban != null) {
             val label = stringResource(R.string.bills_iban)
             rows += {
@@ -453,16 +560,6 @@ private fun PaymentSlip(
             val label = stringResource(R.string.bills_reference)
             val value = formatReference(bill.reference) + (bill.referenceType?.let { " ($it)" }.orEmpty())
             rows += { SlipRow(label, value, true) { copy(label, compact(bill.reference)) } }
-        }
-        if (toPay != null) {
-            val label = stringResource(R.string.bills_amount_to_pay)
-            rows += {
-                SlipRow(
-                    label,
-                    LocalFormats.current.money(toPay, bill.currency),
-                    false,
-                ) { copy(label, Amounts.toInput(toPay, bill.currency)) }
-            }
         }
         if (bill.message != null) {
             val label = stringResource(R.string.bills_message)
@@ -500,39 +597,69 @@ private fun SlipRow(
     }
 }
 
+/** A card that shows its title until it is opened. */
 @Composable
-private fun Details(data: BillDetailPage) {
+private fun FoldCard(
+    title: String,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    SectionCard(contentPadding = false) {
+        ListRow(title = title, onClick = { open = !open }) {
+            Icon(if (open) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = null)
+        }
+        if (open) Column(Modifier.fillMaxWidth().padding(bottom = 8.dp), content = content)
+    }
+}
+
+@Composable
+private fun Details(
+    data: BillDetailPage,
+    vm: BillViewModel,
+) {
     val formats = LocalFormats.current
     val context = LocalContext.current
     val bill = data.bill
     val account = data.accounts.firstOrNull { it.id == bill.expectedAccountId }?.name
-    val externalUrl = bill.externalUrl?.takeIf { it.startsWith("http://", true) || it.startsWith("https://", true) }
-    if (bill.issueDate == null &&
+    val externalUrl = bill.externalUrl?.takeIf(::isWebUrl)
+    val links = data.links.filter { isWebUrl(it.url) }
+    val slip = !isToPay(bill) && hasSlip(bill, LocalSession.current?.preferences?.ibanDisplay)
+    val paidSoFar = bill.settled.takeIf { it != 0L }
+    if (!slip &&
+        paidSoFar == null &&
+        bill.issueDate == null &&
         account == null &&
         bill.taxYear == null &&
         bill.notes == null &&
         externalUrl == null &&
-        data.links.isEmpty()
+        links.isEmpty()
     ) {
         return
     }
-    SectionCard(title = stringResource(R.string.bills_details)) {
-        bill.issueDate?.let { KeyValueRow(stringResource(R.string.bills_issued), formats.date(it)) }
-        account?.let { KeyValueRow(stringResource(R.string.bills_pays_from), it) }
-        bill.taxYear?.let { KeyValueRow(stringResource(R.string.bills_tax_year), it.toString()) }
-        bill.notes?.let { KeyValueRow(stringResource(R.string.bills_notes), it) }
-        externalUrl?.let { url ->
-            TextButton(onClick = { openLink(context, url) }) {
-                Icon(Icons.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
-                Text(stringResource(R.string.bills_open_source), modifier = Modifier.padding(start = 6.dp))
-            }
+    FoldCard(stringResource(R.string.bills_details)) {
+        if (slip) PaymentSlip(bill, vm)
+        Column(Modifier.padding(horizontal = 16.dp)) {
+            paidSoFar?.let { KeyValueRow(stringResource(R.string.bills_paid_so_far), formats.money(it, bill.currency)) }
+            bill.issueDate?.let { KeyValueRow(stringResource(R.string.bills_issued), formats.date(it)) }
+            account?.let { KeyValueRow(stringResource(R.string.bills_pays_from), it) }
+            bill.taxYear?.let { KeyValueRow(stringResource(R.string.bills_tax_year), it.toString()) }
+            bill.notes?.let { KeyValueRow(stringResource(R.string.bills_notes), it) }
+            externalUrl?.let { url -> LinkButton(stringResource(R.string.bills_open_source)) { openLink(context, url) } }
+            links.forEach { link -> LinkButton(link.label.ifBlank { link.url }) { openLink(context, link.url) } }
         }
-        data.links.filter { it.url.startsWith("http://", true) || it.url.startsWith("https://", true) }.forEach { link ->
-            TextButton(onClick = { openLink(context, link.url) }) {
-                Icon(Icons.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
-                Text(link.label.ifBlank { link.url }, modifier = Modifier.padding(start = 6.dp), maxLines = 1)
-            }
-        }
+    }
+}
+
+private fun isWebUrl(url: String): Boolean = url.startsWith("http://", true) || url.startsWith("https://", true)
+
+@Composable
+private fun LinkButton(
+    text: String,
+    onClick: () -> Unit,
+) {
+    TextButton(onClick = onClick) {
+        Icon(Icons.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+        Text(text, modifier = Modifier.padding(start = 6.dp), maxLines = 1)
     }
 }
 
@@ -579,12 +706,11 @@ private fun DocumentCard(
         }
     val document = data.document
     val working = busy || source.reading
-    SectionCard(title = stringResource(R.string.bills_document)) {
+    FoldCard(stringResource(if (document != null) R.string.bills_document else R.string.bills_attach_file)) {
         if (document != null) {
             ListRow(
                 title = document.fileName,
                 subtitle = Formatter.formatFileSize(context, document.size),
-                modifier = Modifier.padding(horizontal = 0.dp),
             ) {
                 if (opening) {
                     CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
@@ -605,10 +731,8 @@ private fun DocumentCard(
                     }) { Text(stringResource(R.string.bills_open_document)) }
                 }
             }
-        } else {
-            HintText(stringResource(R.string.bills_no_document))
         }
-        FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = source.pickFile, enabled = !working) {
                 Icon(Icons.Outlined.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
                 Text(
@@ -622,7 +746,7 @@ private fun DocumentCard(
             }
         }
         if (source.reading || (busy && document == null)) {
-            HintText(stringResource(R.string.bills_uploading), Modifier.padding(top = 8.dp))
+            HintText(stringResource(R.string.bills_uploading), Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         }
     }
 }
@@ -631,38 +755,13 @@ private fun DocumentCard(
 private fun PaymentsCard(
     data: BillDetailPage,
     vm: BillViewModel,
-    busy: Boolean,
 ) {
-    val bill = data.bill
     var removing by rememberSaveable { mutableStateOf<String?>(null) }
-    SectionCard(title = stringResource(R.string.bills_payments), contentPadding = false) {
-        if (data.allocations.isEmpty()) {
-            HintText(stringResource(R.string.bills_no_payments), Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-        }
-        data.allocations.forEachIndexed { index, allocation ->
-            if (index > 0) RowDivider()
-            AllocationRow(allocation, bill.currency) { removing = allocation.id }
-        }
-        if (data.suggestions.isNotEmpty()) {
-            RowDivider()
-            SubHeader(stringResource(R.string.bills_suggestions))
-            data.suggestions.forEachIndexed { index, suggestion ->
+    if (data.allocations.isNotEmpty()) {
+        SectionCard(title = stringResource(R.string.bills_payments), contentPadding = false) {
+            data.allocations.forEachIndexed { index, allocation ->
                 if (index > 0) RowDivider()
-                SuggestionBlock(
-                    suggestion = suggestion,
-                    showBill = false,
-                    busy = busy,
-                    onConfirm = { vm.confirm(suggestion) },
-                    onDismiss = { vm.dismiss(suggestion.transactionId) },
-                )
-            }
-        }
-        if (data.dismissed.isNotEmpty()) {
-            RowDivider()
-            SubHeader(stringResource(R.string.bills_dismissed))
-            data.dismissed.forEachIndexed { index, tx ->
-                if (index > 0) RowDivider()
-                DismissedRow(tx, busy) { vm.undismiss(tx.id) }
+                AllocationRow(allocation, data.bill.currency) { removing = allocation.id }
             }
         }
     }
@@ -679,16 +778,6 @@ private fun PaymentsCard(
 }
 
 @Composable
-private fun SubHeader(text: String) {
-    Text(
-        text,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-}
-
-@Composable
 private fun AllocationRow(
     allocation: BillAllocation,
     currency: String,
@@ -698,115 +787,133 @@ private fun AllocationRow(
     val tx = allocation.transaction
     ListRow(
         title = transactionTitle(tx),
-        subtitle = "${tx.accountName} · ${formats.date(tx.bookingDate)}",
+        subtitle =
+            listOfNotNull(
+                formats.date(tx.bookingDate),
+                tx.accountName,
+                if (allocation.amount < 0) stringResource(R.string.bills_refund) else null,
+                if (allocation.origin == "auto") stringResource(R.string.bills_origin_auto) else null,
+            ).joinToString(" · "),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(horizontalAlignment = Alignment.End) {
-                AmountText(allocation.amount, currency, tone = AmountTone.SIGNED)
-                Pill(stringResource(if (allocation.origin == "auto") R.string.bills_origin_auto else R.string.bills_origin_manual))
-            }
+            AmountText(allocation.amount, currency, tone = AmountTone.SIGNED)
             IconButton(onClick = onRemove) {
-                Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.bills_remove_payment))
+                Icon(Icons.Outlined.LinkOff, contentDescription = stringResource(R.string.bills_remove_payment))
             }
         }
     }
 }
 
 @Composable
-private fun DismissedRow(
-    tx: BillTransaction,
+private fun DismissedCard(
+    data: BillDetailPage,
+    vm: BillViewModel,
     busy: Boolean,
-    onRestore: () -> Unit,
 ) {
+    if (data.dismissed.isEmpty()) return
     val formats = LocalFormats.current
-    ListRow(
-        title = transactionTitle(tx),
-        subtitle = "${tx.accountName} · ${formats.date(tx.bookingDate)} · ${formats.signedMoney(tx.amount, tx.currency)}",
-    ) {
-        TextButton(onClick = onRestore, enabled = !busy) { Text(stringResource(R.string.bills_restore)) }
+    FoldCard(stringResource(R.string.bills_dismissed, data.dismissed.size)) {
+        data.dismissed.forEach { tx ->
+            RowDivider()
+            ListRow(
+                title = transactionTitle(tx),
+                subtitle = "${formats.date(tx.bookingDate)} · ${tx.accountName} · ${formats.signedMoney(tx.amount, tx.currency)}",
+            ) {
+                TextButton(onClick = { vm.undismiss(tx.id) }, enabled = !busy) { Text(stringResource(R.string.bills_restore)) }
+            }
+        }
     }
 }
 
+/** The payments that could be linked, likely ones first, with search. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MatchCard(
+private fun FindPaymentSheet(
     data: BillDetailPage,
     vm: BillViewModel,
-    onAllocate: (String) -> Unit,
+    onPick: (String) -> Unit,
+    onImport: () -> Unit,
+    onDismiss: () -> Unit,
 ) {
     val formats = LocalFormats.current
     val bill = data.bill
-    var shownFor by rememberSaveable { mutableStateOf<String?>(null) }
     var text by rememberSaveable { mutableStateOf(data.candidateQuery) }
-    SectionCard(
-        title = stringResource(R.string.bills_match_title),
-        subtitle = stringResource(R.string.bills_match_text),
-        contentPadding = false,
-    ) {
-        if (candidatesCollapsed(bill, shownFor, data.candidateQuery)) {
-            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                HintText(
-                    stringResource(if (bill.status == "cancelled") R.string.bills_collapsed_cancelled else R.string.bills_collapsed_paid),
-                    Modifier.weight(1f),
-                )
-                OutlinedButton(onClick = { shownFor = bill.id }) { Text(stringResource(R.string.bills_show_anyway)) }
-            }
-            return@SectionCard
-        }
-        OutlinedTextField(
-            value = text,
-            onValueChange = { text = it },
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            placeholder = { Text(stringResource(R.string.bills_candidates_search)) },
-            leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { vm.searchCandidates(text) }),
-        )
-        val candidates = data.candidates
-        if (candidates.items.isEmpty()) {
-            HintText(
-                if (data.candidateQuery.isNotEmpty()) {
-                    stringResource(R.string.bills_candidates_none_query, data.candidateQuery)
-                } else {
-                    stringResource(R.string.bills_candidates_none, bill.currency)
-                },
-                Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-            )
-            return@SectionCard
-        }
-        candidates.items.forEach { candidate ->
-            RowDivider()
-            ListRow(
-                title = transactionTitle(candidate.asTransaction()),
-                subtitle =
-                    listOfNotNull(
-                        candidate.description.takeIf { candidate.counterpartyName != null },
-                        "${candidate.accountName} · ${formats.date(candidate.bookingDate)}",
-                    ).joinToString("\n"),
-                onClick = { onAllocate(candidate.id) },
-                showChevron = true,
-            ) {
-                AmountText(candidate.amount, candidate.currency, tone = AmountTone.SIGNED)
-                if (Math.abs(candidate.unallocated) != Math.abs(candidate.amount)) {
-                    HintText(stringResource(R.string.bills_unallocated, formats.money(Math.abs(candidate.unallocated), candidate.currency)))
+    LaunchedEffect(text) {
+        delay(SEARCH_DELAY_MS)
+        vm.searchCandidates(text)
+    }
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        LazyColumn(Modifier.fillMaxSize().imePadding()) {
+            item {
+                Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(findText(findLabel(bill))), style = MaterialTheme.typography.titleLarge)
+                    HintText(findHint(bill))
+                    OutlinedTextField(
+                        value = text,
+                        onValueChange = { text = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text(stringResource(R.string.bills_candidates_search)) },
+                        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { vm.searchCandidates(text) }),
+                    )
                 }
             }
-        }
-        if (candidates.pageCount > 1) {
-            RowDivider()
-            Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = { vm.goToCandidates(candidates.page - 1) }, enabled = candidates.page > 1) {
-                    Text(stringResource(R.string.bills_previous))
-                }
-                Text(
-                    stringResource(R.string.bills_page_of, candidates.page, candidates.pageCount),
-                    modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                OutlinedButton(onClick = { vm.goToCandidates(candidates.page + 1) }, enabled = candidates.page < candidates.pageCount) {
-                    Text(stringResource(R.string.bills_next))
+            if (data.candidates.items.isEmpty()) {
+                item {
+                    Column(Modifier.padding(horizontal = 16.dp)) {
+                        if (data.candidateQuery.isNotEmpty()) {
+                            HintText(stringResource(R.string.bills_candidates_none_query, data.candidateQuery))
+                        } else {
+                            HintText(stringResource(R.string.bills_candidates_none, bill.currency))
+                            TextButton(onClick = onImport) { Text(stringResource(R.string.bills_import_statement)) }
+                        }
+                    }
                 }
             }
+            items(data.candidates.items, key = { it.id }) { candidate ->
+                RowDivider()
+                ListRow(
+                    title = transactionTitle(candidate.asTransaction()),
+                    subtitle =
+                        listOfNotNull(
+                            candidate.description.takeIf { candidate.counterpartyName != null },
+                            "${formats.date(candidate.bookingDate)} · ${candidate.accountName}",
+                        ).joinToString("\n"),
+                    onClick = { onPick(candidate.id) },
+                ) {
+                    AmountText(candidate.amount, candidate.currency, tone = AmountTone.SIGNED)
+                    if (Math.abs(candidate.unallocated) != Math.abs(candidate.amount)) {
+                        HintText(
+                            stringResource(R.string.bills_unallocated, formats.money(Math.abs(candidate.unallocated), candidate.currency)),
+                        )
+                    }
+                    candidateMatches(candidate).forEach { match ->
+                        Pill(
+                            stringResource(if (match == CandidateMatch.AMOUNT) R.string.bills_same_amount else R.string.bills_same_payee),
+                            Modifier.padding(top = 4.dp),
+                            MaterialTheme.kept.positive,
+                        )
+                    }
+                }
+            }
+            item { LoadMore(vm) }
         }
+    }
+}
+
+@Composable
+private fun findHint(bill: BillItem): String {
+    val remaining = bill.remaining
+    return when {
+        isToPay(bill) && remaining != null -> {
+            val money = LocalFormats.current.money(remaining, bill.currency)
+            bill.creditorName?.let { stringResource(R.string.bills_find_hint_to, money, it) }
+                ?: stringResource(R.string.bills_find_hint, money)
+        }
+        bill.status == "credit_due" -> stringResource(R.string.bills_find_hint_refund)
+        bill.status == "overpaid" -> stringResource(R.string.bills_find_hint_overpaid)
+        else -> stringResource(R.string.bills_find_hint_any)
     }
 }

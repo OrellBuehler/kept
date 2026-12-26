@@ -82,9 +82,9 @@ describe("payments CSV export", () => {
     expect(response.headers.get("Cache-Control")).toBe("private, no-store");
     expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
     expect(lines).toEqual([
-      '"Date","Account","Payee","IBAN","Description","Reference","Category","Amount","Currency","Original amount","Original currency"',
-      `"2026-03-10","Daily","'=HYPERLINK(""x"")","${IBAN}","'-50% deal; spring","${formatReference(makeQrr(31))}","Food",-1949.75,"CHF",,`,
-      '"2026-03-09","Holiday","Example Payer",,,,,25.00,"EUR",23.50,"CHF"',
+      '"Date","Account","Payee","IBAN","Description","Reference","Category","Parts","Amount","Currency","Original amount","Original currency"',
+      `"2026-03-10","Daily","'=HYPERLINK(""x"")","${IBAN}","'-50% deal; spring","${formatReference(makeQrr(31))}","Food",,-1949.75,"CHF",,`,
+      '"2026-03-09","Holiday","Example Payer",,,,,,25.00,"EUR",23.50,"CHF"',
       "",
     ]);
   });
@@ -95,6 +95,14 @@ describe("payments CSV export", () => {
     const { text } = await download(u);
     expect(text).toContain(`"${IBAN}"`);
     expect(text).toContain(';-1949,75;"CHF";;\r\n');
+  });
+
+  it("applies the plain amount bounds", async () => {
+    const { u } = await world();
+    const { lines } = await download(u, "?atMost=-100");
+    expect(lines).toHaveLength(3);
+    expect(lines[1]).toContain('"Holiday"');
+    expect((await download(u, "?atLeast=100")).lines[1]).toContain('"Daily"');
   });
 
   it("applies the page's filters and order", async () => {

@@ -18,6 +18,15 @@ class RecurringLogicTest {
     }
 
     @Test
+    fun splitsTheConfirmedOnesByDirection() {
+        val rent = RecurringSeries("a", status = "confirmed", amount = -100)
+        val salary = RecurringSeries("b", status = "confirmed", amount = 500)
+        val groups = groupSeries(listOf(rent, salary))
+        assertEquals(listOf(rent), groups.moneyOut)
+        assertEquals(listOf(salary), groups.moneyIn)
+    }
+
+    @Test
     fun editSendsWhatTheWebFormSends() {
         assertEquals(
             mapOf("id" to "1", "name" to "Rent", "cadence" to "monthly", "amount" to "12.50"),

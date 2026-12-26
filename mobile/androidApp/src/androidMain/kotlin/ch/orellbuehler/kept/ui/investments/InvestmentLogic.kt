@@ -1,5 +1,7 @@
 package ch.orellbuehler.kept.ui.investments
 
+import ch.orellbuehler.kept.model.InvestmentTotal
+import ch.orellbuehler.kept.model.InvestmentsPage
 import ch.orellbuehler.kept.model.SecurityItem
 import ch.orellbuehler.kept.model.SecurityMatch
 import java.text.DecimalFormatSymbols
@@ -82,3 +84,16 @@ data class SecurityFormValues(
 
 /** The web asks for at least two characters before it sends a lookup. */
 fun canSearch(query: String): Boolean = query.trim().length >= 2
+
+/** The gain on the cost in hundredths of a percent, rounded like the web; null without a cost. */
+fun gainBasisPoints(total: InvestmentTotal): Int? =
+    if (total.cost > 0) Math.floorDiv(total.gain * 20_000 + total.cost, total.cost * 2).toInt() else null
+
+/** The securities nothing is held of right now. */
+fun notHeld(page: InvestmentsPage): List<SecurityItem> {
+    val held =
+        page.overview.securities
+            .map { it.securityId }
+            .toSet()
+    return page.securities.filter { it.id !in held }
+}

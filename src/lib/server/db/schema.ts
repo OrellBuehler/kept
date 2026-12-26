@@ -8,6 +8,7 @@ import {
   TRANSFER_METHODS,
   TRANSFER_STATUSES,
   WITHDRAWAL_PERIODS,
+  type ManualOriginal,
 } from "$lib/ledger-types";
 import {
   ALLOCATION_ORIGINS,
@@ -64,6 +65,7 @@ export {
 export type {
   AccountType,
   ImportFormat,
+  ManualOriginal,
   RowSource,
   TransferMethod,
   TransferStatus,
@@ -239,6 +241,9 @@ export const AUTH_EVENT_TYPES = [
   "mcp_connection_revoked",
   "api_token_updated",
   "mcp_connection_updated",
+  "calendar_link_created",
+  "calendar_link_updated",
+  "calendar_link_revoked",
 ] as const;
 export type AuthEventType = (typeof AUTH_EVENT_TYPES)[number];
 
@@ -620,6 +625,8 @@ export const transactions = table(
       (): AnyPgColumn => transactions.id,
       { onDelete: "cascade" },
     ),
+    /** Imported rows that were added by hand first: what was typed, so undoing the import brings it back. */
+    manualOriginal: json<ManualOriginal>("manual_original"),
     bookingDate: text("booking_date").notNull(),
     valueDate: text("value_date"),
     amount: minor("amount").notNull(),
@@ -668,6 +675,34 @@ export const transactions = table(
           ),
         ]
       : []),
+  ],
+);
+
+/**
+ * Parts of a payment filed under other categories. The payment's own category
+ * covers the rest, so the parts always add up to less than the payment.
+ */
+export const transactionSplits = table(
+  "transaction_splits",
+  {
+    id: id(),
+    userId: userId(),
+    transactionId: text("transaction_id")
+      .notNull()
+      .references(() => transactions.id, { onDelete: "cascade" }),
+    categoryId: text("category_id").references(() => categories.id, {
+      onDelete: "set null",
+    }),
+    /** Same sign as the payment, never zero. */
+    amount: minor("amount").notNull(),
+    note: text("note"),
+    seq: seq(),
+    ...timestamps(),
+  },
+  (t) => [
+    index("transaction_splits_user_id_idx").on(t.userId),
+    index("transaction_splits_transaction_id_idx").on(t.transactionId),
+    index("transaction_splits_category_id_idx").on(t.categoryId),
   ],
 );
 
@@ -915,6 +950,32 @@ export const billAllocations = table(
     uniqueIndex("bill_allocations_pair_uq").on(t.billId, t.transactionId),
     index("bill_allocations_user_id_idx").on(t.userId),
     index("bill_allocations_transaction_id_idx").on(t.transactionId),
+  ],
+);
+
+/** A file attached to a payment (receipt, warranty); the file itself is a document. */
+export const transactionDocuments = table(
+  "transaction_documents",
+  {
+    id: id(),
+    userId: userId(),
+    transactionId: text("transaction_id")
+      .notNull()
+      .references(() => transactions.id, { onDelete: "cascade" }),
+    documentId: text("document_id")
+      .notNull()
+      .references(() => documents.id, { onDelete: "cascade" }),
+    seq: seq(),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex("transaction_documents_pair_uq").on(
+      t.transactionId,
+      t.documentId,
+    ),
+    index("transaction_documents_user_id_idx").on(t.userId),
+    index("transaction_documents_transaction_id_idx").on(t.transactionId),
+    index("transaction_documents_document_id_idx").on(t.documentId),
   ],
 );
 
@@ -1203,6 +1264,28 @@ export const plannedItems = table(
   (t) => [
     index("planned_items_user_date_idx").on(t.userId, t.date),
     index("planned_items_account_id_idx").on(t.accountId),
+  ],
+);
+
+/** A target amount on an account; its currency is the account's. */
+export const savingsGoals = table(
+  "savings_goals",
+  {
+    id: id(),
+    userId: userId(),
+    accountId: text("account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** Minor units of the account's currency, above 0. */
+    target: minor("target").notNull(),
+    targetDate: text("target_date"),
+    seq: seq(),
+    ...timestamps(),
+  },
+  (t) => [
+    index("savings_goals_user_id_idx").on(t.userId),
+    index("savings_goals_account_id_idx").on(t.accountId),
   ],
 );
 
@@ -1594,6 +1677,24 @@ export const apiTokens = table(
   (t) => [
     uniqueIndex("api_tokens_token_hash_uq").on(t.tokenHash),
     index("api_tokens_user_id_idx").on(t.userId),
+  ],
+);
+
+/** A private calendar subscription address; only the hash of its token is stored. */
+export const calendarLinks = table(
+  "calendar_links",
+  {
+    id: id(),
+    userId: userId(),
+    name: text("name").notNull(),
+    tokenHash: text("token_hash").notNull(),
+    showAmounts: bool("show_amounts").notNull().default(false),
+    lastUsedAt: instant("last_used_at"),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex("calendar_links_token_hash_uq").on(t.tokenHash),
+    index("calendar_links_user_id_idx").on(t.userId),
   ],
 );
 

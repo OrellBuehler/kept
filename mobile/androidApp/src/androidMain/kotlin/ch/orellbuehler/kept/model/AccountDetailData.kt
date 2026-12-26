@@ -29,7 +29,18 @@ data class AccountDetailPage(
     val transactionLinks: Map<String, List<AccountDetailLink>> = emptyMap(),
     /** The transaction `?tx=` asked for, wherever it sits in the list. */
     val focused: AccountDetailTx? = null,
-) {
+) : PagedPage<AccountDetailPage> {
+    override val part: Int get() = transactions.page
+    override val partCount: Int get() = transactions.pageCount
+
+    override fun append(next: AccountDetailPage): AccountDetailPage {
+        val items = (transactions.items + next.transactions.items).distinctBy { it.id }
+        return copy(
+            transactions = next.transactions.copy(items = items),
+            transactionLinks = transactionLinks + next.transactionLinks,
+        )
+    }
+
     fun transaction(id: String): AccountDetailTx? = transactions.items.firstOrNull { it.id == id } ?: focused?.takeIf { it.id == id }
 }
 
@@ -225,7 +236,12 @@ data class AccountDetailFilters(
     val q: String = "",
     val min: String = "",
     val max: String = "",
-)
+    /** Amounts without a sign, either direction. Null from older servers, which only know [min] and [max]. */
+    val atLeast: String? = null,
+    val atMost: String? = null,
+) {
+    val isActive: Boolean get() = listOf(from, to, q, min, max, atLeast.orEmpty(), atMost.orEmpty()).any { it.isNotEmpty() }
+}
 
 @Serializable
 data class AccountDetailPortfolio(

@@ -7,7 +7,6 @@
   import { page } from "$app/state";
   import { toast } from "svelte-sonner";
   import { untrack } from "svelte";
-  import * as Dialog from "$lib/components/ui/dialog";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
   import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
@@ -17,8 +16,10 @@
   import { PENSION_CURRENCY } from "$lib/pension";
   import Amount from "$lib/components/Amount.svelte";
   import ConfirmActionDialog from "$lib/components/ConfirmActionDialog.svelte";
+  import AddPaymentDialog from "$lib/components/payments/AddPaymentDialog.svelte";
   import { FULL_SHARE_BPS, formatShare, shareOf } from "$lib/money";
   import { submitHandler } from "$lib/form-submit";
+  import { plural } from "$lib/import-ui";
   import { outcomeFromParams, transferSummary } from "$lib/transfer-ui";
   import ArchiveIcon from "@lucide/svelte/icons/archive";
   import ArchiveRestoreIcon from "@lucide/svelte/icons/archive-restore";
@@ -36,7 +37,6 @@
   import NeedsAmountCard from "./NeedsAmountCard.svelte";
   import PortfoliosCard from "./PortfoliosCard.svelte";
   import SnapshotsCard from "./SnapshotsCard.svelte";
-  import TransactionForm from "./TransactionForm.svelte";
   import TransactionSheet from "./TransactionSheet.svelte";
   import TransactionsCard from "./TransactionsCard.svelte";
   import type { PageProps } from "./$types";
@@ -117,7 +117,15 @@
     // The import flow redirects here with ?imported=<id>; show it once, then
     // drop the param so a reload does not repeat the toast.
     if (page.url.searchParams.has("imported")) {
-      const summary = transferSummary(outcomeFromParams(page.url.searchParams));
+      const matched = Number(page.url.searchParams.get("matched"));
+      const summary = [
+        Number.isInteger(matched) && matched > 0
+          ? `${plural(matched, "payment")} you had added by hand updated`
+          : null,
+        transferSummary(outcomeFromParams(page.url.searchParams)),
+      ]
+        .filter((part) => part !== null)
+        .join(", ");
       toast.success(
         "Import complete",
         summary ? { description: summary } : undefined,
@@ -407,8 +415,10 @@
     currency={account.currency}
     transactions={data.transactions}
     categories={data.categories}
+    receipts={data.receipts}
     filters={data.filters}
     filterErrors={data.filterErrors}
+    today={data.today}
     onSelect={(tx) => {
       selectedId = tx.id;
       sheetOpen = true;
@@ -459,34 +469,22 @@
   })}
 ></form>
 
-<Dialog.Root bind:open={addTxOpen}>
-  <Dialog.Content class="max-h-[90dvh] overflow-y-auto">
-    <Dialog.Header>
-      <Dialog.Title>Add payment</Dialog.Title>
-      <Dialog.Description>
-        For payments no bank statement contains, in {account.currency}.
-      </Dialog.Description>
-    </Dialog.Header>
-    <TransactionForm
-      action="?/addTransaction"
-      currency={account.currency}
-      categories={data.categories}
-      submitLabel="Add payment"
-      successMessage="Payment added"
-      onSuccess={() => (addTxOpen = false)}
-      onCancel={() => (addTxOpen = false)}
-    />
-  </Dialog.Content>
-</Dialog.Root>
+<AddPaymentDialog
+  bind:open={addTxOpen}
+  accounts={[account]}
+  categories={data.categories}
+/>
 
 <TransactionSheet
   bind:open={sheetOpen}
   transaction={selected}
   links={selected ? (data.transactionLinks[selected.id] ?? []) : []}
+  receipts={selected ? data.receipts[selected.id] : undefined}
   categories={data.categories}
   accountId={account.id}
   currency={account.currency}
   shareBps={account.shareBps}
+  ownTransfer={selected !== null && data.ownTransferIds.includes(selected.id)}
   onDelete={(tx) => {
     deletingTxId = tx.id;
     deletingMirror = tx.source === "mirror";
@@ -523,7 +521,9 @@
   title="Delete {account.name}?"
   description="All payments, recorded balances and {account.type === 'pension'
     ? 'pension certificates'
-    : 'portfolios'} of this account are deleted permanently, including imported ones. This cannot be undone. Archive the account instead to hide it and keep its history."
+    : 'portfolios'} of this account are deleted permanently, including imported ones.{data.hasGoals
+    ? ' Its savings goals are deleted too.'
+    : ''} This cannot be undone. Archive the account instead to hide it and keep its history."
   action="?/deleteAccount"
   confirmText={account.name}
   confirmLabel="Delete account"

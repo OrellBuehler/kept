@@ -15,10 +15,14 @@
   import { Spinner } from "$lib/components/ui/spinner";
   import Amount from "$lib/components/Amount.svelte";
   import FormField from "$lib/components/FormField.svelte";
+  import AddPaymentDialog from "$lib/components/payments/AddPaymentDialog.svelte";
+  import DateAmountFields from "$lib/components/payments/DateAmountFields.svelte";
   import { failureMessage } from "$lib/form-submit";
+  import { minor } from "$lib/money";
   import { usePreferences } from "$lib/preferences.svelte";
   import InfoIcon from "@lucide/svelte/icons/info";
   import ListIcon from "@lucide/svelte/icons/list";
+  import PlusIcon from "@lucide/svelte/icons/plus";
   import SearchIcon from "@lucide/svelte/icons/search";
   import UploadIcon from "@lucide/svelte/icons/upload";
   import FilterChips from "./FilterChips.svelte";
@@ -42,6 +46,8 @@
     "q",
     "min",
     "max",
+    "atLeast",
+    "atMost",
     "direction",
     "direct",
     "currency",
@@ -78,11 +84,16 @@
       filters.q !== "" ||
       filters.min !== "" ||
       filters.max !== "" ||
+      filters.atLeast !== "" ||
+      filters.atMost !== "" ||
       filters.direction !== "all" ||
       filters.currency !== "" ||
       !filters.transfers,
   );
   const nothingYet = $derived(transactions.total === 0 && !hasFilters);
+
+  const openAccounts = $derived(data.accounts.filter((a) => !a.archived));
+  let addOpen = $state(false);
 
   let form = $state<HTMLFormElement | null>(null);
   let filtersOpen = $state(untrack(() => hasErrors));
@@ -166,6 +177,11 @@
     return out;
   });
 
+  // Under a category filter the totals leave out the rest of a split payment.
+  const countsParts = $derived(
+    (filters.category !== "" || filters.uncategorized) &&
+      transactions.items.some((tx) => tx.splits.length > 0),
+  );
   const showAccount = $derived(
     data.accounts.length > 1 && filters.account.length !== 1,
   );
@@ -176,6 +192,7 @@
         currency: tx.currency,
         accountName: showAccount ? tx.accountName : null,
         search: filters.q,
+        receipts: tx.receipts,
         displayIban: (iban) => prefs.iban(iban),
         href: `${resolve("/(app)/accounts/[id]", { id: tx.accountId })}?tx=${tx.id}`,
       }),
@@ -249,12 +266,49 @@
         label: `Until ${prefs.date(filters.to)}`,
         href: without("to"),
       });
+    if (filters.atLeast !== "" && !errors.atLeast)
+      out.push({ label: `From ${filters.atLeast}`, href: without("atLeast") });
+    if (filters.atMost !== "" && !errors.atMost)
+      out.push({ label: `Up to ${filters.atMost}`, href: without("atMost") });
     if (filters.min !== "" && !errors.min)
       out.push({ label: `Min ${filters.min}`, href: without("min") });
     if (filters.max !== "" && !errors.max)
       out.push({ label: `Max ${filters.max}`, href: without("max") });
     return out;
   });
+
+  // Money in and out as received and spent: moving money between own accounts is neither.
+  const totals = $derived(
+    data.totals.map((t) => {
+      const moved = minor(t.transfers.inflow);
+      const movedOut = minor(-t.transfers.outflow);
+      // One transfer shows on both sides; with an account filter the sides are different transfers.
+      const oneFigure =
+        moved === 0 ||
+        movedOut === 0 ||
+        (moved === movedOut && filters.account.length === 0);
+      return {
+        currency: t.currency,
+        count: t.count,
+        inflow: minor(t.inflow - t.transfers.inflow),
+        outflow: minor(t.outflow - t.transfers.outflow),
+        transfers: t.transfers.count,
+        onlyTransfers: t.transfers.count === t.count,
+        moved: oneFigure ? (moved === 0 ? movedOut : moved) : null,
+        movedIn: moved,
+        movedOut,
+      };
+    }),
+  );
+  const offerWithoutTransfers = $derived(
+    totals.some((t) => t.transfers > 0 && !t.onlyTransfers),
+  );
+  const withoutTransfersHref = $derived(
+    hrefWith((p) => {
+      p.set("transfers", "false");
+      p.delete("page");
+    }),
+  );
 
   const chips = $derived(
     sorted
@@ -279,7 +333,15 @@
 </svelte:head>
 
 <div class="grid grid-cols-[minmax(0,1fr)] gap-4">
-  <PageHeader title="Payments" />
+  {#snippet addPayment()}
+    <Button class="h-10" onclick={() => (addOpen = true)}>
+      <PlusIcon /> Add payment
+    </Button>
+  {/snippet}
+  <PageHeader
+    title="Payments"
+    actions={openAccounts.length > 0 ? addPayment : undefined}
+  />
 
   <UpcomingPayments items={data.upcoming} days={data.upcomingDays} />
 
@@ -415,49 +477,7 @@
           </NativeSelect.Root>
         </FormField>
 
-        <div class="grid grid-cols-2 items-start gap-3">
-          <FormField label="From" for="f-from" errors={errors.from}>
-            <Input
-              id="f-from"
-              name="from"
-              type="date"
-              value={filters.from}
-              aria-invalid={!!errors.from}
-            />
-          </FormField>
-          <FormField label="To" for="f-to" errors={errors.to}>
-            <Input
-              id="f-to"
-              name="to"
-              type="date"
-              value={filters.to}
-              aria-invalid={!!errors.to}
-            />
-          </FormField>
-          <FormField label="Min amount" for="f-min" errors={errors.min}>
-            <Input
-              id="f-min"
-              name="min"
-              inputmode="decimal"
-              class="tabular-nums"
-              value={filters.min}
-              aria-invalid={!!errors.min}
-            />
-          </FormField>
-          <FormField label="Max amount" for="f-max" errors={errors.max}>
-            <Input
-              id="f-max"
-              name="max"
-              inputmode="decimal"
-              class="tabular-nums"
-              value={filters.max}
-              aria-invalid={!!errors.max}
-            />
-          </FormField>
-          <p class="text-muted-foreground col-span-2 text-xs">
-            Money out counts as negative, for example -100.
-          </p>
-        </div>
+        <DateAmountFields {filters} {errors} today={data.today} />
 
         <FormField label="Sort by" for="f-sort">
           <NativeSelect.Root
@@ -525,22 +545,56 @@
         role="group"
         aria-label="Totals"
       >
-        {#each data.totals as total (total.currency)}
+        {#each totals as total (total.currency)}
           <p class="flex flex-wrap items-center gap-x-3">
             <span class="tabular-nums">
               {total.count}
               {total.count === 1 ? "payment" : "payments"}
             </span>
-            <span>
-              Money in
-              <Amount value={total.inflow} currency={total.currency} flow />
-            </span>
-            <span>
-              Money out
-              <Amount value={total.outflow} currency={total.currency} />
-            </span>
+            {#if total.onlyTransfers}
+              <span>
+                {total.count === 1 ? "It is a transfer" : "All are transfers"}
+                between your accounts
+              </span>
+            {:else}
+              <span>
+                Money in
+                <Amount value={total.inflow} currency={total.currency} flow />
+              </span>
+              <span>
+                Money out
+                <Amount value={total.outflow} currency={total.currency} />
+              </span>
+            {/if}
           </p>
+          {#if total.transfers > 0}
+            <p class="text-xs">
+              {total.onlyTransfers ? "" : "Without"}
+              {#if total.moved !== null}
+                <Amount value={total.moved} currency={total.currency} />
+                moved between your accounts
+              {:else}
+                <Amount value={total.movedIn} currency={total.currency} /> in and
+                <Amount value={total.movedOut} currency={total.currency} /> out between
+                your accounts
+              {/if}
+            </p>
+          {/if}
         {/each}
+        {#if offerWithoutTransfers}
+          <!-- eslint-disable svelte/no-navigation-without-resolve -->
+          <a
+            href={withoutTransfersHref}
+            class="hover:text-foreground focus-visible:ring-ring/50 flex min-h-8 w-fit items-center rounded-sm text-xs underline underline-offset-4 outline-none focus-visible:ring-[3px]"
+            data-sveltekit-reset="false"
+          >
+            Leave transfers out of the list
+          </a>
+          <!-- eslint-enable svelte/no-navigation-without-resolve -->
+        {/if}
+        {#if countsParts}
+          <p class="text-xs">Split payments count with their part.</p>
+        {/if}
       </div>
       <div class="ms-auto flex shrink-0 items-center gap-1">
         {#if data.categories.length > 0}
@@ -573,7 +627,7 @@
             {filters.uncategorized
               ? "Transfers between your own accounts need no category and are left out."
               : filters.transfers
-                ? "Transfers between your own accounts count on both sides."
+                ? "Transfers between your own accounts are listed, but count as neither money in nor out."
                 : "Transfers between your own accounts are left out."}
           </Popover.Content>
         </Popover.Root>
@@ -599,10 +653,15 @@
       <form
         method="POST"
         action="?/categorize"
-        class="bg-card sticky bottom-2 z-20 flex flex-wrap items-center gap-2 rounded-lg border p-2 shadow-lg"
+        class="bg-card sticky bottom-[calc(var(--bottom-bar-offset)+0.5rem)] z-20 flex flex-wrap items-center gap-2 rounded-lg border p-2 shadow-lg"
         aria-label="Categorize the selected payments"
         use:enhance={() => {
           applying = true;
+          const kept = filters.uncategorized
+            ? data.transactions.items.filter(
+                (t) => selected.has(t.id) && t.categoryId !== null,
+              ).length
+            : 0;
           return async ({ result, update }) => {
             applying = false;
             if (result.type === "success") {
@@ -612,6 +671,11 @@
                 bulkChoice === "none"
                   ? `${what} left without a category`
                   : `${what} categorized`,
+                kept === 0
+                  ? undefined
+                  : {
+                      description: `${kept} split ${kept === 1 ? "payment" : "payments"} left as before. Open a payment to file the part without a category.`,
+                    },
               );
               stopSelecting();
             } else {
@@ -642,6 +706,9 @@
           name="categoryId"
           value={bulkChoice === "none" ? "" : bulkChoice}
         />
+        {#if filters.uncategorized}
+          <input type="hidden" name="onlyUncategorized" value="true" />
+        {/if}
         <div class="ms-auto flex gap-2">
           <NativeSelect.Root
             aria-label="Category"
@@ -670,3 +737,11 @@
     {/if}
   {/if}
 </div>
+
+<AddPaymentDialog
+  bind:open={addOpen}
+  accounts={openAccounts}
+  categories={data.categories}
+  preferred={filters.account.length === 1 ? filters.account[0] : null}
+  chooseAccount
+/>

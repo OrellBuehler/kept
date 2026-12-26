@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { minor } from "$lib/money";
-import { createCategory, type CategoryView } from "$lib/server/categories";
+import {
+  createCategory,
+  deleteCategory,
+  type CategoryView,
+} from "$lib/server/categories";
 import type { UpcomingPayment } from "$lib/server/forecast/upcoming";
 import type {
   CurrencyTotal,
@@ -11,6 +15,7 @@ import type {
 import { addDays } from "$lib/server/dashboard/dates";
 import { createPlannedItem } from "$lib/server/forecast";
 import { localToday } from "$lib/server/ledger/balances";
+import { setSplits } from "$lib/server/ledger/set-splits";
 import { createTestUser } from "$lib/testing/auth";
 import { seedBill } from "$lib/testing/bills";
 import { useTestDB } from "$lib/testing/db";
@@ -45,6 +50,8 @@ async function run(user: User | null, query = "") {
   );
   return r as { type: string; value: Data };
 }
+
+const none = () => ({ count: 0, inflow: 0, outflow: 0 });
 
 const data = async (user: User, query = "") => (await run(user, query)).value;
 const ids = (d: Data) => d.transactions.items.map((t) => t.id);
@@ -155,7 +162,13 @@ describe("payments page", () => {
     expect(d.filters).toMatchObject({ account: [], direction: "all", q: "" });
     expect(d.filterErrors).toEqual({});
     expect(d.totals).toEqual([
-      { currency: "CHF", count: 4, inflow: 150500, outflow: -11150 },
+      {
+        currency: "CHF",
+        count: 4,
+        inflow: 150500,
+        outflow: -11150,
+        transfers: none(),
+      },
     ]);
     expect(d.upcomingDays).toBe(90);
   });
@@ -176,7 +189,13 @@ describe("payments page", () => {
     expect(d.transactions).toMatchObject({ total: 4, page: 2, pageCount: 2 });
     expect(ids(d)).toEqual([w.t1.id]);
     expect(d.totals).toEqual([
-      { currency: "CHF", count: 4, inflow: 150500, outflow: -11150 },
+      {
+        currency: "CHF",
+        count: 4,
+        inflow: 150500,
+        outflow: -11150,
+        transfers: none(),
+      },
     ]);
     expect(d.filters).toMatchObject({ transfers: false, currency: "CHF" });
     expect((await data(w.u, "?currency=EUR")).transactions.total).toBe(0);
@@ -263,14 +282,41 @@ describe("payments page", () => {
       q: "air",
       min: "-100",
       max: "",
+      atLeast: "",
+      atMost: "",
       direction: "out",
       currency: "",
       direct: false,
       transfers: true,
     });
     expect(form.totals).toEqual([
-      { currency: "CHF", count: 1, inflow: 0, outflow: -9900 },
+      {
+        currency: "CHF",
+        count: 1,
+        inflow: 0,
+        outflow: -9900,
+        transfers: none(),
+      },
     ]);
+  });
+
+  it("applies the plain amount bounds and reports bad ones", async () => {
+    const w = await world();
+    const d = await data(w.u, "?atLeast=-10&atMost=%2B99");
+    expect(ids(d)).toEqual([w.t2.id, w.t1.id]);
+    expect(d.filters).toMatchObject({ atLeast: "-10", atMost: "+99" });
+    expect(d.totals).toEqual([
+      {
+        currency: "CHF",
+        count: 2,
+        inflow: 0,
+        outflow: -11150,
+        transfers: none(),
+      },
+    ]);
+    const bad = await data(w.u, "?atLeast=x&atMost=y");
+    expect(Object.keys(bad.filterErrors).sort()).toEqual(["atLeast", "atMost"]);
+    expect(ids(bad)).toHaveLength(4);
   });
 
   it("sorts by every key both ways, ties broken by date then insertion", async () => {
@@ -406,6 +452,37 @@ describe("categorising the selected payments", () => {
     ]);
     await categorize(w.u, { transactionId: w.t2.id, categoryId: "" });
     expect(await categories(w.u)).toEqual([null, w.food.id, null, w.food.id]);
+  });
+
+  it("keeps the category of a split payment listed for a part without one", async () => {
+    const w = await world();
+    const home = await createCategory(w.u.id, {
+      name: "Home",
+      kind: "expense",
+      parentId: null,
+      color: null,
+      icon: null,
+    });
+    await setSplits(w.u.id, w.t1.id, [
+      { categoryId: home.id, amount: minor(100), note: null },
+    ]);
+    await deleteCategory(w.u.id, home.id);
+    const rent = await createCategory(w.u.id, {
+      name: "Rent",
+      kind: "expense",
+      parentId: null,
+      color: null,
+      icon: null,
+    });
+    expect(ids(await data(w.u, "?uncategorized=true"))).toContain(w.t1.id);
+    expect(
+      await categorize(w.u, {
+        transactionId: [w.t1.id, w.t2.id],
+        categoryId: rent.id,
+        onlyUncategorized: "true",
+      }),
+    ).toMatchObject({ value: { success: true, categorized: 1 } });
+    expect(await categories(w.u)).toEqual([null, null, rent.id, w.food.id]);
   });
 
   it("needs a selection and only touches the user's own rows", async () => {

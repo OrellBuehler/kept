@@ -1,23 +1,18 @@
 import SwiftUI
 
-/// The transactions of the account (filtered and paged by the page's query) and the way to add one.
-struct AccountTransactionsSection: View {
-    let store: PageStore<AccountPage>
+/// The heading of the account's payments: what the filters match, and what to do while there are none.
+struct AccountPaymentsSection: View {
     let page: AccountPage
-    @Binding var sheet: AccountDetailSheet?
-    @Binding var confirm: AccountDetailConfirm?
-    let onPage: (Int) -> Void
-    let onClearFilters: () -> Void
+    let onFilters: () -> Void
+    let onClear: () -> Void
+    let onImport: () -> Void
+    let onAdd: () -> Void
 
     var body: some View {
         Section {
-            summary
-            if page.transactions.items.isEmpty {
-                emptyState
-            } else {
-                rows
-                if page.transactions.pageCount > 1 { pager }
-            }
+            if page.filters.isActive { summary }
+            errors
+            if page.transactions.total == 0 { emptyState }
         } header: {
             header
         }
@@ -27,68 +22,82 @@ struct AccountTransactionsSection: View {
         HStack {
             Text("Payments")
             Spacer()
-            Button {
-                sheet = .filters
-            } label: {
-                Image(systemName: page.filters.isActive
-                    ? "line.3.horizontal.decrease.circle.fill"
-                    : "line.3.horizontal.decrease.circle")
+            if !AccountsLogic.hasNoPayments(page) {
+                Button(action: onFilters) {
+                    Image(systemName: page.filters.isActive
+                        ? "line.3.horizontal.decrease.circle.fill"
+                        : "line.3.horizontal.decrease.circle")
+                }
+                .accessibilityLabel("Filters")
             }
-            .accessibilityLabel("Filters")
-            Button {
-                sheet = .addTransaction
-            } label: {
-                Image(systemName: "plus")
-            }
-            .accessibilityLabel("Add payment")
         }
     }
 
     private var summary: some View {
         let total = page.transactions.total
-        let noun = total == 1 ? "payment" : "payments"
-        let suffix = page.filters.isActive ? " match the filters" : ""
+        let text: String = total == 1 ? "1 payment matches" : "\(total) payments match"
         return HStack {
-            Text("\(total) \(noun)\(suffix)").font(.footnote).foregroundStyle(.secondary)
+            Text(text).font(.footnote).foregroundStyle(.secondary)
             Spacer()
-            if page.filters.isActive {
-                Button("Clear", action: onClearFilters).font(.footnote).buttonStyle(.borderless)
-            }
+            Button("Clear", action: onClear).font(.footnote).buttonStyle(.borderless)
+        }
+    }
+
+    @ViewBuilder
+    private var errors: some View {
+        let messages: [String] = page.filterErrors.keys.sorted().flatMap { page.filterErrors[$0] ?? [] }
+        ForEach(messages, id: \.self) { message in
+            Text(message).font(.footnote).foregroundStyle(.red)
         }
     }
 
     @ViewBuilder
     private var emptyState: some View {
         if page.filters.isActive {
-            Text("Nothing matches these filters. Try a wider range or clear them.").foregroundStyle(.secondary)
+            Text("No matching payments. Try another search or a wider date range.").foregroundStyle(.secondary)
         } else {
-            Text("No payments yet. Import a statement, or add a payment by hand.").foregroundStyle(.secondary)
-            Button("Add payment") { sheet = .addTransaction }
+            Text("No payments yet. Import a bank statement, or add a payment by hand.").foregroundStyle(.secondary)
+            Button("Import statement", action: onImport)
+            Button("Add by hand", action: onAdd)
         }
     }
+}
 
-    private var rows: some View {
-        ForEach(page.transactions.items) { transaction in
-            row(transaction)
+/// The payments of the account, one section per day.
+struct AccountPaymentDays: View {
+    let page: AccountPage
+    let onOpen: (String) -> Void
+    let onDelete: (AccountDetailConfirm) -> Void
+
+    @Environment(\.formats) private var formats
+
+    var body: some View {
+        ForEach(AccountsLogic.days(page.transactions.items)) { group in
+            Section {
+                ForEach(group.items) { transaction in
+                    row(transaction)
+                }
+            } header: {
+                Text(formats.date(group.day)).textCase(nil)
+            }
         }
     }
 
     private func row(_ transaction: AccountPage.Tx) -> some View {
         Button {
-            sheet = .transaction(transaction.id)
+            onOpen(transaction.id)
         } label: {
             AccountDetailTxRow(
                 transaction: transaction,
-                category: page.category(withId: transaction.categoryId),
-                currency: page.account.currency,
-                shareBps: page.account.shareBps
+                category: page.category(withId: transaction.categoryId)?.name,
+                currency: page.account.currency
             )
         }
         .tint(.primary)
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             if transaction.source != "import" {
                 Button(role: .destructive) {
-                    confirm = deleteConfirm(transaction)
+                    onDelete(deleteConfirm(transaction))
                 } label: {
                     Label("Delete", systemImage: "trash")
                 }
@@ -102,110 +111,66 @@ struct AccountTransactionsSection: View {
             action: "deleteTransaction",
             field: "transactionId",
             targetId: transaction.id,
-            title: mirror ? "Remove this mirror?" : "Delete this payment?",
+            title: mirror ? "Remove this payment?" : "Delete this payment?",
             message: AccountTransactionSheet.deleteMessage(mirror: mirror),
-            button: mirror ? "Remove mirror" : "Delete"
+            button: mirror ? "Remove" : "Delete"
         )
-    }
-
-    private var pager: some View {
-        HStack {
-            Button("Previous") { onPage(page.transactions.page - 1) }
-                .disabled(page.transactions.page <= 1)
-            Spacer()
-            Text("Page \(page.transactions.page) of \(page.transactions.pageCount)")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-            Spacer()
-            Button("Next") { onPage(page.transactions.page + 1) }
-                .disabled(page.transactions.page >= page.transactions.pageCount)
-        }
-        .buttonStyle(.borderless)
     }
 }
 
-/// One transaction row: counterparty or description, date, category, amount.
+/// One payment row: who, the category or transfer, the amount.
 struct AccountDetailTxRow: View {
     let transaction: AccountPage.Tx
-    let category: AccountPage.Category?
+    let category: String?
     let currency: String
-    let shareBps: Int
-
-    @Environment(\.formats) private var formats
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(AccountsLogic.title(transaction)).lineLimit(2)
-                if let subtitle = AccountsLogic.subtitle(transaction) {
-                    Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                titleLine
+                Text(AccountsLogic.meta(transaction, category: category))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                if let warning = AccountsLogic.warning(transaction) {
+                    Text(warning).font(.caption).foregroundStyle(KeptColor.warning)
                 }
-                Text(formats.date(transaction.bookingDate)).font(.caption).foregroundStyle(.secondary)
-                if let category {
-                    categoryLine(category)
-                }
-                badges
             }
             Spacer(minLength: 8)
-            amounts
-        }
-    }
-
-    private func categoryLine(_ category: AccountPage.Category) -> some View {
-        HStack(spacing: 4) {
-            Circle().fill(Color(hex: category.color) ?? Color.secondary).frame(width: 8, height: 8)
-            Text(category.name).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-        }
-    }
-
-    @ViewBuilder
-    private var badges: some View {
-        let mirror = transaction.source == "mirror"
-        let manual = transaction.source == "manual"
-        let hasNote = !(transaction.note ?? "").isEmpty
-        let needsAmount = transaction.transfer?.status == "needs_amount"
-        if mirror || manual || transaction.transfer != nil || hasNote {
-            HStack(spacing: 4) {
-                if mirror { Pill("mirrored") }
-                if manual { Pill("manual") }
-                if let transfer = transaction.transfer {
-                    Pill(AccountsLogic.transferLabel(transfer))
-                }
-                if needsAmount { Pill("needs amount", color: KeptColor.warning) }
-                if hasNote {
-                    Image(systemName: "note.text").font(.caption2).foregroundStyle(.secondary)
-                }
-            }
-        }
-    }
-
-    private var amounts: some View {
-        VStack(alignment: .trailing, spacing: 2) {
             AmountText(transaction.amount, currency, tone: .signed, showPlus: true)
                 .fontWeight(.medium)
-            if shareBps < AccountsLogic.fullShareBps {
-                HStack(spacing: 3) {
-                    Text("Share").font(.caption2)
-                    AmountText(AccountsLogic.shareOf(transaction.amount, shareBps), currency, tone: .signed)
-                        .font(.caption2)
-                }
-                .foregroundStyle(.secondary)
+        }
+    }
+
+    private var titleLine: some View {
+        HStack(spacing: 4) {
+            Text(AccountsLogic.title(transaction)).lineLimit(1)
+            if !(transaction.note ?? "").isEmpty {
+                Image(systemName: "note.text")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel("Has a note")
             }
         }
     }
 }
 
-/// Date range and amount range of the transaction list ("from", "to", "min", "max" of the page's query).
+/// Dates and amounts of the payment list. The amounts are plain ("atLeast", "atMost"); an older server
+/// only knows the signed "min" and "max".
 struct AccountFiltersSheet: View {
     let store: PageStore<AccountPage>
     let filters: AccountPage.Filters
     let onApply: ([String: String]) -> Void
 
+    nonisolated static let cleared: [String: String] = [
+        "q": "", "from": "", "to": "", "min": "", "max": "", "atLeast": "", "atMost": "",
+    ]
+
     @Environment(\.dismiss) private var dismiss
     @State private var from: String
     @State private var to: String
-    @State private var minAmount: String
-    @State private var maxAmount: String
+    @State private var lower: String
+    @State private var upper: String
 
     init(store: PageStore<AccountPage>, filters: AccountPage.Filters, onApply: @escaping ([String: String]) -> Void) {
         self.store = store
@@ -213,9 +178,11 @@ struct AccountFiltersSheet: View {
         self.onApply = onApply
         _from = State(initialValue: filters.from)
         _to = State(initialValue: filters.to)
-        _minAmount = State(initialValue: filters.min)
-        _maxAmount = State(initialValue: filters.max)
+        _lower = State(initialValue: filters.atLeast ?? filters.min)
+        _upper = State(initialValue: filters.atLeast == nil ? filters.max : (filters.atMost ?? ""))
     }
+
+    private var plain: Bool { filters.atLeast != nil }
 
     var body: some View {
         NavigationStack {
@@ -227,14 +194,14 @@ struct AccountFiltersSheet: View {
                     FieldError(errorText("to"))
                 }
                 Section("Amount") {
-                    AmountField("Minimum, e.g. -100.00", text: $minAmount)
-                    FieldError(errorText("min"))
-                    AmountField("Maximum, e.g. 500.00", text: $maxAmount)
-                    FieldError(errorText("max"))
+                    AmountField(plain ? "At least" : "Minimum, e.g. -100.00", text: $lower)
+                    FieldError(errorText(plain ? "atLeast" : "min"))
+                    AmountField(plain ? "At most" : "Maximum, e.g. 500.00", text: $upper)
+                    FieldError(errorText(plain ? "atMost" : "max"))
                 }
                 Section {
-                    Button("Clear all filters", role: .destructive) {
-                        onApply(["q": "", "from": "", "to": "", "min": "", "max": ""])
+                    Button("Clear filters", role: .destructive) {
+                        onApply(Self.cleared)
                         dismiss()
                     }
                 }
@@ -247,12 +214,24 @@ struct AccountFiltersSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Apply") {
-                        onApply(["from": from, "to": to, "min": minAmount, "max": maxAmount])
+                        onApply(changes())
                         dismiss()
                     }
                 }
             }
         }
+    }
+
+    private func changes() -> [String: String] {
+        var result: [String: String] = ["from": from, "to": to]
+        if plain {
+            result["atLeast"] = lower.replacingOccurrences(of: "-", with: "")
+            result["atMost"] = upper.replacingOccurrences(of: "-", with: "")
+        } else {
+            result["min"] = lower
+            result["max"] = upper
+        }
+        return result
     }
 
     private func errorText(_ key: String) -> String? {

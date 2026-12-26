@@ -44,3 +44,39 @@ describe("the matched line of a payment row", () => {
     expect(extra("no such text", formatIban)).toBeNull();
   });
 });
+
+describe("the receipt mark of a payment row", () => {
+  const row = (receipts?: number) =>
+    toPaymentRow(tx, {
+      categories: [],
+      currency: "CHF",
+      receipts,
+      displayIban: formatIban,
+    });
+
+  it("is set when files are attached", () => {
+    expect(row(2).receipt).toBe(true);
+    expect(row(0).receipt).toBe(false);
+    expect(row().receipt).toBe(false);
+  });
+});
+
+describe("the category of a split payment", () => {
+  const row = (splits: unknown[]) =>
+    toPaymentRow({ ...tx, splits } as TransactionView, {
+      categories: [],
+      currency: "CHF",
+      accountName: "Everyday",
+      displayIban: formatIban,
+    });
+
+  it("counts the parts after the main category", () => {
+    const split = row([{}, {}]);
+    expect(split.meta).toEqual(["Uncategorized", "Everyday"]);
+    expect(split.more).toEqual({ at: 0, count: 2 });
+  });
+
+  it("says nothing extra when not split", () => {
+    expect(row([]).more).toBeUndefined();
+  });
+});

@@ -31,7 +31,7 @@ struct AccountsInstitutionSheet: View {
 
     var body: some View {
         FormSheet(
-            institution == nil ? "Add institution" : "Edit institution",
+            institution == nil ? "Add bank or provider" : "Edit bank or provider",
             busy: store.busy,
             error: store.formErrors["form"],
             submitDisabled: name.trimmingCharacters(in: .whitespaces).isEmpty
@@ -255,7 +255,7 @@ struct AccountFormSheet<Page: Decodable & Sendable>: View {
         Section {
             TextField("Name", text: $name)
             FieldError(store.formErrors["name"])
-            Picker("Institution", selection: $institutionId) {
+            Picker("Bank or provider", selection: $institutionId) {
                 Text("None").tag("")
                 ForEach(institutions) { institution in
                     Text(institution.name).tag(institution.id)
@@ -344,7 +344,7 @@ struct AccountFormSheet<Page: Decodable & Sendable>: View {
                 .autocorrectionDisabled()
             FieldError(store.formErrors["websiteUrl"])
         } footer: {
-            Text("Link to the account's portal; the institution's link is used when empty.")
+            Text("Link to the account's portal; the link of the bank or provider is used when empty.")
         }
     }
 

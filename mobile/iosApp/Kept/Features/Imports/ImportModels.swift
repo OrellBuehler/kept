@@ -102,9 +102,36 @@ struct ImportPendingPage: Decodable, Sendable {
         let index: Int
         let status: String
         let matchedBy: String?
+        /// The payment added by hand that this row replaces, when `status` is "replaces_manual".
+        let manualId: String?
         let tx: Tx
 
         var id: Int { index }
+    }
+
+    /// A payment the user added by hand.
+    struct ManualPayment: Decodable, Sendable, Identifiable {
+        let id: String
+        let bookingDate: String
+        let amount: Int64
+        let currency: String
+        let counterpartyName: String?
+        let description: String?
+    }
+
+    /// A payment of the file (`tx`) that the user already added by hand.
+    struct ManualMatch: Decodable, Sendable, Identifiable {
+        let index: Int
+        let manual: ManualPayment
+        let tx: Tx
+
+        var id: String { manual.id }
+    }
+
+    /// The account the file belongs to, when it is not the one it is being imported into.
+    struct MatchingAccount: Decodable, Sendable {
+        let id: String
+        let name: String
     }
 
     struct Counts: Decodable, Sendable {
@@ -112,6 +139,8 @@ struct ImportPendingPage: Decodable, Sendable {
         let replacesMirror: Int
         let duplicate: Int
         let total: Int
+        /// Included in `new`.
+        let replacesManual: Int?
     }
 
     let pendingId: String
@@ -119,19 +148,74 @@ struct ImportPendingPage: Decodable, Sendable {
     let format: String
     let fileName: String
     let statement: Statement?
-    let rows: [Row]
+    var rows: [Row]
     let counts: Counts
     let warnings: [String]
     let balanceWarnings: [BalanceWarning]
     let errors: [String]
     let alreadyImportedAt: Int64?
     let filter: String
-    let page: Int
+    var page: Int
     let pageSize: Int
-    let pageCount: Int
+    var pageCount: Int
     let filteredTotal: Int
     let needsMapping: Bool
     let canConfirm: Bool
+    let matchingAccount: MatchingAccount?
+    let manualMatches: [ManualMatch]?
+}
+
+/// What the main button of the preview does.
+enum ImportStep: Equatable, Sendable {
+    case importPayments(Int)
+    /// Everything in the file is already in the account.
+    case done
+    case anotherFile
+    case setUpColumns
+    /// The rows of a spreadsheet cannot be read: its column setup may be out of date.
+    case checkColumns
+}
+
+extension ImportPendingPage: PagedPage {
+    var part: Int { page }
+    var partCount: Int { pageCount }
+
+    func appending(_ next: ImportPendingPage) -> ImportPendingPage {
+        var joined = self
+        let shown = Set(rows.map { $0.index })
+        joined.rows = rows + next.rows.filter { !shown.contains($0.index) }
+        joined.page = next.page
+        joined.pageCount = next.pageCount
+        return joined
+    }
+}
+
+extension ImportPendingPage {
+    var isTabular: Bool { format == "csv" || format == "xlsx" }
+
+    /// A file that cannot be opened at all is not something the column setup can mend.
+    private var isUnreadable: Bool {
+        let starts: [String] = ["Unterminated quoted", "XLSX ", "File is empty", "File is a legacy", "File is not an XLSX"]
+        return errors.contains { error in starts.contains { error.hasPrefix($0) } }
+    }
+
+    var step: ImportStep {
+        if needsMapping { return .setUpColumns }
+        if canConfirm { return counts.new == 0 ? .done : .importPayments(counts.new) }
+        if isTabular, counts.total == 0, !isUnreadable { return .checkColumns }
+        return .anotherFile
+    }
+
+    /// The rows shown before "show all": the first few that the import adds or replaces.
+    var sampleRows: [Row] {
+        let added: Set<String> = ["new", "replaces_mirror", "replaces_manual"]
+        return Array(rows.filter { added.contains($0.status) }.prefix(5))
+    }
+
+    /// The `separate` values of `confirm`: the hand-added payments that are not the same one.
+    func separateIds(_ separated: Set<String>) -> [String] {
+        return (manualMatches ?? []).map { $0.manual.id }.filter { separated.contains($0) }
+    }
 }
 
 /// A column reference of a mapping profile: a header name, a 0-based index (as text) or a list of them.
@@ -235,6 +319,20 @@ struct ImportMappingPage: Decodable, Sendable {
 
 /// Text helpers of the import screens.
 enum ImportText {
+    /// The account to send with a file: the choice, else the preselected or only one; "" lets the server find it.
+    nonisolated static func uploadAccount(_ page: ImportPage, chosen: String) -> String {
+        if !chosen.isEmpty { return chosen }
+        if let selected = page.selectedAccountId { return selected }
+        if page.accounts.count == 1 { return page.accounts[0].id }
+        return ""
+    }
+
+    /// "12 new, 3 already there".
+    nonisolated static func counts(new: Int, duplicate: Int) -> String {
+        if duplicate > 0 { return "\(new) new, \(duplicate) already there" }
+        return "\(new) new"
+    }
+
     nonisolated static func formatLabel(_ format: String) -> String {
         switch format {
         case "camt053": return "camt.053"

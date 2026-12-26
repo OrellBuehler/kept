@@ -1,49 +1,103 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="forecast_title">Forecast</string>
-    <string name="forecast_subtitle">Expected balances until %1$s, per account and currency.</string>
     <string name="forecast_horizon">%1$d days</string>
-    <string name="forecast_add_planned">Add planned item</string>
+    <string name="forecast_until">Expected balances until %1$s.</string>
+    <string name="forecast_add_planned">Add planned payment</string>
     <string name="forecast_empty_title">No accounts to forecast</string>
-    <string name="forecast_empty_text">Add an account and its bills, then the forecast shows how your balance develops.</string>
+    <string name="forecast_empty_text">The forecast shows whether your money lasts until your next bills are paid. Add an account first.</string>
     <string name="forecast_go_accounts">Go to accounts</string>
-    <string name="forecast_low_title">Low balance ahead</string>
-    <string name="forecast_low_negative">%1$s goes below zero on %2$s, to %3$s.</string>
-    <string name="forecast_low_limit">%1$s falls below its limit of %2$s on %3$s, to %4$s.</string>
-    <string name="forecast_balance_now">%1$s now, %2$s on %3$s</string>
-    <string name="forecast_lowest">Lowest %1$s on %2$s</string>
-    <string name="forecast_no_balance">No balance data yet. The chart shows the change from zero.</string>
-    <string name="forecast_settings_for">Forecast settings for %1$s</string>
-    <string name="forecast_unassigned_title">Not assigned to an account</string>
-    <string name="forecast_unassigned_text">These items are not in any chart. Set a paying account on the bill or a default payment account in the account settings.</string>
-    <plurals name="forecast_unassigned_row">
-        <item quantity="one">%1$s: %2$d item, %3$s out, %4$s in</item>
-        <item quantity="other">%1$s: %2$d items, %3$s out, %4$s in</item>
+
+    <string name="forecast_goes_negative_today">goes below zero today</string>
+    <string name="forecast_is_negative_today">is below zero today</string>
+    <string name="forecast_goes_negative_on">goes below zero on %1$s</string>
+    <string name="forecast_drops_below_today">drops below your limit today</string>
+    <string name="forecast_is_below_today">is below your limit today</string>
+    <string name="forecast_drops_below_on">drops below your limit on %1$s</string>
+    <string name="forecast_answer_no_balances">No balances yet</string>
+    <string name="forecast_answer_nothing">Nothing counted so far goes below zero</string>
+    <string name="forecast_answer_nothing_limit">Nothing counted so far goes below zero or your limit</string>
+    <string name="forecast_answer_covered">You stay covered for the next %1$d days</string>
+    <string name="forecast_unknown_text">Import a statement or enter a balance on an account to see whether money runs short.</string>
+    <string name="forecast_ok_text">No account goes below zero or below your limit.</string>
+    <string name="forecast_balance_that_day">Balance that day</string>
+    <string name="forecast_labelled">%1$s: %2$s</string>
+    <string name="forecast_with_limit">%1$s (limit %2$s)</string>
+
+    <plurals name="forecast_count_bills">
+        <item quantity="one">%1$d bill</item>
+        <item quantity="other">%1$d bills</item>
     </plurals>
-    <string name="forecast_upcoming_title">Upcoming items</string>
-    <string name="forecast_upcoming_text">Open bills, planned and recurring payments in the next %1$d days. Overdue bills count on today.</string>
-    <plurals name="forecast_unprojected">
-        <item quantity="one">%1$d unpaid bill is left out because it has no due date or no amount.</item>
-        <item quantity="other">%1$d unpaid bills are left out because they have no due date or no amount.</item>
+    <plurals name="forecast_count_planned">
+        <item quantity="one">%1$d planned payment</item>
+        <item quantity="other">%1$d planned payments</item>
     </plurals>
-    <string name="forecast_upcoming_empty">Nothing expected in this period.</string>
-    <string name="forecast_source_bill">Bill</string>
-    <string name="forecast_source_planned">Planned</string>
-    <string name="forecast_source_recurring">Recurring</string>
+    <string name="forecast_and">" and "</string>
+    <plurals name="forecast_uncounted">
+        <item quantity="one">%1$s (%2$s) is not counted: %3$s.</item>
+        <item quantity="other">%1$s (%2$s) are not counted: %3$s.</item>
+    </plurals>
+    <string name="forecast_no_account_chosen">no account chosen</string>
+    <string name="forecast_no_currency_account">there is no %1$s account</string>
+    <string name="forecast_add_account">Add an account</string>
+    <string name="forecast_choose_payer">Choose paying account</string>
     <plurals name="forecast_suggested_recurring">
         <item quantity="one">%1$d detected recurring payment is not counted.</item>
         <item quantity="other">%1$d detected recurring payments are not counted.</item>
     </plurals>
     <string name="forecast_check_it">Check it</string>
     <string name="forecast_check_them">Check them</string>
+    <plurals name="forecast_unprojected">
+        <item quantity="one">%1$d bill is not counted: no due date or amount.</item>
+        <item quantity="other">%1$d bills are not counted: no due date or amount.</item>
+    </plurals>
+    <string name="forecast_check_bills">Check bills</string>
+    <string name="forecast_unchecked_one">%1$s is not checked: no payments or recorded balance yet.</string>
+    <string name="forecast_unchecked_many">%1$d accounts are not checked: no payments or recorded balance yet.</string>
+    <string name="forecast_open_account">Open account</string>
+    <string name="forecast_open_accounts">Open accounts</string>
+
+    <string name="forecast_coming_title">Coming up</string>
+    <string name="forecast_coming_text">Unpaid bills, planned and recurring payments, next %1$d days. Overdue bills count today.</string>
+    <string name="forecast_coming_empty">Nothing expected in this period. Add a planned payment, such as a salary or a tax instalment, to see its effect.</string>
+    <string name="forecast_show_all">Show all %1$d</string>
+    <string name="forecast_show_fewer">Show fewer</string>
+    <plurals name="forecast_later">
+        <item quantity="one">%1$d planned payment after %2$s</item>
+        <item quantity="other">%1$d planned payments after %2$s</item>
+    </plurals>
+    <plurals name="forecast_past_count">
+        <item quantity="one">%1$d past planned payment, not counted</item>
+        <item quantity="other">%1$d past planned payments, not counted</item>
+    </plurals>
+    <string name="forecast_source_bill">Bill</string>
+    <string name="forecast_source_planned">Planned</string>
+    <string name="forecast_source_recurring">Recurring</string>
     <string name="forecast_account_fallback">Account</string>
     <string name="forecast_no_account">No account</string>
     <string name="forecast_past">Past, not counted</string>
-    <string name="forecast_planned_title">Planned items</string>
-    <string name="forecast_planned_text">One-off income and expenses you add yourself.</string>
-    <string name="forecast_planned_empty">None yet. Add a salary or a tax installment to see its effect.</string>
-    <string name="forecast_planned_edit_title">Edit planned item</string>
-    <string name="forecast_planned_hint">A one-off expected income or expense, such as a salary or a tax installment. It is added to the forecast on its date.</string>
+
+    <plurals name="forecast_quiet">
+        <item quantity="one">%1$d account has nothing expected</item>
+        <item quantity="other">%1$d accounts have nothing expected</item>
+    </plurals>
+    <plurals name="forecast_quiet_other">
+        <item quantity="one">%1$d other account has nothing expected</item>
+        <item quantity="other">%1$d other accounts have nothing expected</item>
+    </plurals>
+    <string name="forecast_badge_negative">Below zero</string>
+    <string name="forecast_badge_limit">Below limit</string>
+    <string name="forecast_lowest">Lowest %1$s on %2$s</string>
+    <string name="forecast_no_balance">No balance yet</string>
+    <string name="forecast_now">Now</string>
+    <string name="forecast_lowest_on">Lowest, %1$s</string>
+    <string name="forecast_on">On %1$s</string>
+    <string name="forecast_expected_change">No balance yet. Expected change</string>
+    <string name="forecast_settings_button">Warning limit and settings</string>
+    <string name="forecast_settings_for">Forecast settings for %1$s</string>
+
+    <string name="forecast_planned_edit_title">Edit planned payment</string>
+    <string name="forecast_planned_hint">Money you expect once, such as a salary or a tax instalment.</string>
     <string name="forecast_field_description">Description</string>
     <string name="forecast_field_date">Date</string>
     <string name="forecast_field_type">Type</string>
@@ -54,7 +108,7 @@
     <string name="forecast_field_currency">Currency</string>
     <string name="forecast_delete_title">Delete %1$s?</string>
     <string name="forecast_delete_text">Your accounts and bills are not affected.</string>
-    <string name="forecast_settings_hint">Choose when to warn about a low balance and whether bills without a paying account are projected on this account.</string>
-    <string name="forecast_settings_threshold">Warn below (%1$s)</string>
-    <string name="forecast_settings_default">Default payment account for %1$s. Bills and planned items without an account are projected here.</string>
+    <string name="forecast_settings_hint">When to warn you, and which bills count against this account.</string>
+    <string name="forecast_settings_threshold">Warn me below (%1$s)</string>
+    <string name="forecast_settings_default">Pay %1$s bills and planned payments without an account from here.</string>
 </resources>

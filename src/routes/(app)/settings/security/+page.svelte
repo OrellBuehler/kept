@@ -65,7 +65,16 @@
     await focus(data.status.totpEnabled ? "regen-password" : "start-password");
   }
 
+  async function showCodes(codes: string[]) {
+    shownCodes = codes;
+    await tick();
+    document
+      .getElementById("recovery-codes")
+      ?.scrollIntoView({ block: "center" });
+  }
+
   async function openPasskey() {
+    stepUpWithCode = false;
     passkeyOpen = true;
     await focus(data.reauthed ? "passkey-name" : "stepup-password");
   }
@@ -86,6 +95,11 @@
     removeOpen = true;
   }
 
+  function confirmBeforeNewCodes() {
+    toast.info("Confirm it is you first, then make new codes.");
+    void openPasskey();
+  }
+
   const errorsFor = (action: string) =>
     lastAction === action && form && "errors" in form ? form.errors : undefined;
 
@@ -104,12 +118,16 @@
         pending = null;
         if (result.type === "success") {
           const codes = result.data?.recoveryCodes;
-          if (Array.isArray(codes)) shownCodes = codes as string[];
+          if (Array.isArray(codes)) void showCodes(codes as string[]);
           confirmCode = "";
           if (action !== "stepUp") totpOpen = false;
           if (done) toast.success(done);
         } else if (result.type === "error") {
           toast.error("Something went wrong. Please try again.");
+        } else if (action === "renewRecoveryCodes") {
+          // Most likely the five minutes are over: load that and ask again.
+          await refreshAll();
+          if (!data.reauthed) confirmBeforeNewCodes();
         }
       };
     };
@@ -122,6 +140,7 @@
     !data.status.totpEnabled && data.status.passkeyCount > 0,
   );
   let stepUpPassword = $state("");
+  let stepUpWithCode = $state(false);
 
   async function confirmWithPasskey() {
     passkeyError = undefined;
@@ -187,6 +206,8 @@
         const body = await res.json().catch(() => null);
         throw new Error(body?.message ?? "The passkey could not be verified.");
       }
+      const { recoveryCodes } = await res.json();
+      if (recoveryCodes) void showCodes(recoveryCodes);
       passkeyName = "";
       passkeyOpen = false;
       toast.success("Passkey added.");
@@ -216,16 +237,16 @@
 
 <div class="grid gap-4">
   {#if shownCodes}
-    <Card.Root class="border-primary/40">
+    <Card.Root id="recovery-codes" class="border-primary/40">
       <Card.Header>
         <Card.Title>Save your recovery codes</Card.Title>
         <Card.Description>
-          They get you in if you lose your phone. Each works once, and they are
-          shown only now.
+          They get you in if you lose your phone or your passkeys. Each works
+          once, and they are shown only now. Older codes no longer work.
         </Card.Description>
       </Card.Header>
       <Card.Content class="flex flex-col gap-4">
-        <ul class="grid grid-cols-2 gap-2 font-mono text-sm">
+        <ul class="grid gap-2 font-mono text-sm sm:grid-cols-2">
           {#each shownCodes as code (code)}<li>{code}</li>{/each}
         </ul>
         <div class="flex flex-wrap gap-2">
@@ -501,6 +522,51 @@
           </ul>
         {/if}
 
+        {#if passkeyOnly}
+          <form
+            method="POST"
+            action="?/renewRecoveryCodes"
+            class="flex flex-wrap items-center justify-between gap-2"
+            use:enhance={submit("renewRecoveryCodes")}
+          >
+            <p class="text-muted-foreground text-sm">
+              {#if data.status.recoveryCodesRemaining === 0}
+                <span class="text-destructive">
+                  You have no recovery codes. Without your passkeys you cannot
+                  sign in.
+                </span>
+              {:else}
+                {data.status.recoveryCodesRemaining}
+                {data.status.recoveryCodesRemaining === 1
+                  ? "recovery code"
+                  : "recovery codes"} left.
+                {#if data.status.recoveryCodesRemaining <= 2}
+                  <span class="text-destructive">Make new ones soon.</span>
+                {/if}
+              {/if}
+            </p>
+            {#if data.reauthed}
+              <Button
+                type="submit"
+                variant="outline"
+                disabled={pending !== null}
+              >
+                {#if pending === "renewRecoveryCodes"}<Spinner />{/if}
+                New recovery codes
+              </Button>
+            {:else}
+              <Button
+                type="button"
+                variant="outline"
+                onclick={confirmBeforeNewCodes}
+              >
+                New recovery codes
+              </Button>
+            {/if}
+            <FormAlert message={formError(errorsFor("renewRecoveryCodes"))} />
+          </form>
+        {/if}
+
         {#if !passkeysSupported}
           <p class="text-muted-foreground text-sm">
             This browser does not support passkeys, or the page is not served
@@ -538,14 +604,18 @@
                   errors={fieldErrors(errorsFor("stepUp"), "password")}
                 />
               </Field.Field>
-              {#if data.status.totpEnabled}
+              {#if data.status.totpEnabled || stepUpWithCode}
                 <Field.Field>
-                  <Field.Label for="stepup-code">Code from the app</Field.Label>
+                  <Field.Label for="stepup-code">
+                    {stepUpWithCode ? "Recovery code" : "Code from the app"}
+                  </Field.Label>
                   <Input
                     id="stepup-code"
                     name="code"
-                    inputmode="numeric"
-                    autocomplete="one-time-code"
+                    inputmode={stepUpWithCode ? "text" : "numeric"}
+                    autocomplete={stepUpWithCode ? "off" : "one-time-code"}
+                    autocapitalize="none"
+                    spellcheck={false}
                     required
                     aria-invalid={hasError(errorsFor("stepUp"), "code")}
                   />
@@ -557,7 +627,7 @@
             </Field.Group>
             <FormAlert message={passkeyError} />
             <div class="flex flex-wrap gap-2">
-              {#if passkeyOnly}
+              {#if passkeyOnly && !stepUpWithCode}
                 <Button
                   type="button"
                   disabled={passkeyBusy || stepUpPassword.length === 0}
@@ -566,6 +636,19 @@
                   {#if passkeyBusy}<Spinner />{/if}
                   Confirm with passkey
                 </Button>
+                {#if data.status.recoveryCodesRemaining > 0}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onclick={() => {
+                      passkeyError = undefined;
+                      stepUpWithCode = true;
+                      void focus("stepup-code");
+                    }}
+                  >
+                    Use a recovery code
+                  </Button>
+                {/if}
               {:else}
                 <Button type="submit" disabled={pending !== null}>
                   {#if pending === "stepUp"}<Spinner />{/if}

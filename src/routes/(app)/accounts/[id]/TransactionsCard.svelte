@@ -7,7 +7,7 @@
   import * as Empty from "$lib/components/ui/empty";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
-  import FormField from "$lib/components/FormField.svelte";
+  import DateAmountFields from "$lib/components/payments/DateAmountFields.svelte";
   import ArrowLeftRightIcon from "@lucide/svelte/icons/arrow-left-right";
   import PlusIcon from "@lucide/svelte/icons/plus";
   import SearchIcon from "@lucide/svelte/icons/search";
@@ -29,8 +29,10 @@
     currency,
     transactions,
     categories,
+    receipts,
     filters,
     filterErrors,
+    today,
     onSelect,
     onAdd,
   }: {
@@ -38,13 +40,15 @@
     currency: string;
     transactions: PageData["transactions"];
     categories: PageData["categories"];
+    receipts: PageData["receipts"];
     filters: PageData["filters"];
     filterErrors: PageData["filterErrors"];
+    today: string;
     onSelect: (tx: Tx) => void;
     onAdd: () => void;
   } = $props();
 
-  const FILTER_KEYS = ["from", "to", "q", "min", "max"];
+  const FILTER_KEYS = ["from", "to", "q", "min", "max", "atLeast", "atMost"];
 
   const hasFilters = $derived(Object.values(filters).some((v) => v !== ""));
   const hasErrors = $derived(Object.keys(filterErrors).length > 0);
@@ -64,6 +68,7 @@
       toPaymentRow(tx, {
         categories,
         currency,
+        receipts: receipts[tx.id]?.length,
         search: filters.q,
         displayIban: (iban) => prefs.iban(iban),
       }),
@@ -72,7 +77,14 @@
 
   function hrefWith(change: (params: SvelteURLSearchParams) => void) {
     const params = new SvelteURLSearchParams(page.url.search);
-    for (const key of ["imported", "linked", "mirrored", "needsAmount", "tx"])
+    for (const key of [
+      "imported",
+      "matched",
+      "linked",
+      "mirrored",
+      "needsAmount",
+      "tx",
+    ])
       params.delete(key);
     change(params);
     const qs = params.toString();
@@ -109,6 +121,10 @@
         label: `Until ${prefs.date(filters.to)}`,
         href: without("to"),
       });
+    if (filters.atLeast !== "" && !filterErrors.atLeast)
+      out.push({ label: `From ${filters.atLeast}`, href: without("atLeast") });
+    if (filters.atMost !== "" && !filterErrors.atMost)
+      out.push({ label: `Up to ${filters.atMost}`, href: without("atMost") });
     if (filters.min !== "" && !filterErrors.min)
       out.push({ label: `Min ${filters.min}`, href: without("min") });
     if (filters.max !== "" && !filterErrors.max)
@@ -159,49 +175,7 @@
         />
       </div>
       <FilterPanel count={chips.length} bind:open={filtersOpen}>
-        <div class="grid grid-cols-2 items-start gap-3">
-          <FormField label="From" for="f-from" errors={filterErrors.from}>
-            <Input
-              id="f-from"
-              name="from"
-              type="date"
-              value={filters.from}
-              aria-invalid={!!filterErrors.from}
-            />
-          </FormField>
-          <FormField label="To" for="f-to" errors={filterErrors.to}>
-            <Input
-              id="f-to"
-              name="to"
-              type="date"
-              value={filters.to}
-              aria-invalid={!!filterErrors.to}
-            />
-          </FormField>
-          <FormField label="Min amount" for="f-min" errors={filterErrors.min}>
-            <Input
-              id="f-min"
-              name="min"
-              inputmode="decimal"
-              class="tabular-nums"
-              value={filters.min}
-              aria-invalid={!!filterErrors.min}
-            />
-          </FormField>
-          <FormField label="Max amount" for="f-max" errors={filterErrors.max}>
-            <Input
-              id="f-max"
-              name="max"
-              inputmode="decimal"
-              class="tabular-nums"
-              value={filters.max}
-              aria-invalid={!!filterErrors.max}
-            />
-          </FormField>
-          <p class="text-muted-foreground col-span-2 text-xs">
-            Money out counts as negative, for example -100.
-          </p>
-        </div>
+        <DateAmountFields {filters} errors={filterErrors} {today} />
         {#snippet footer()}
           {#if hasFilters}
             <Button variant="ghost" href={clearHref}>Clear all</Button>

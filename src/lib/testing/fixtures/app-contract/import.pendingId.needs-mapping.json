@@ -1,8 +1,8 @@
 {
   "data": {
-    "pendingId": "qdYM3asZRbWHilAEICSS0dxhDeK1tA6F",
+    "pendingId": "1SGwFa1vMy5gqIuxbfo4ItXqyfS74CvF",
     "account": {
-      "id": "7716fa56-e09a-452c-bbd0-777845cb71aa",
+      "id": "b8629ec1-be59-432e-ac1d-aa660c6a5dc2",
       "name": "Example Wallet",
       "currency": "CHF",
       "iban": null
@@ -12,9 +12,11 @@
     "balanceWarnings": [],
     "statement": null,
     "rows": [],
+    "manualMatches": [],
     "counts": {
       "new": 0,
       "replacesMirror": 0,
+      "replacesManual": 0,
       "duplicate": 0,
       "total": 0
     },
@@ -29,6 +31,7 @@
     "pageCount": 1,
     "filteredTotal": 0,
     "needsMapping": true,
-    "canConfirm": false
+    "canConfirm": false,
+    "matchingAccount": null
   }
 }

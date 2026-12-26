@@ -33,6 +33,8 @@ interface Options {
   onSuccess?: () => void;
   /** Called with the data an action returned on success, e.g. warnings to show. */
   onSuccessData?: (data: Record<string, unknown> | undefined) => void;
+  /** Runs once a successful result is applied, which moves the focus to the page body. */
+  onApplied?: () => void;
   /** Toast shown after a successful submit. */
   successMessage?: string;
 }
@@ -70,6 +72,7 @@ export function submitHandler(opts: Options): SubmitFunction {
         opts.onSuccess?.();
         opts.onSuccessData?.(result.data);
         await update({ reset: false, navigate: false });
+        opts.onApplied?.();
       } else if (result.type === "failure") {
         const errors = foldErrors(
           (result.data?.errors ?? {}) as Errors,

@@ -5,12 +5,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Scale
 import androidx.compose.material.icons.outlined.Unarchive
 import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material3.DropdownMenu
@@ -18,13 +21,18 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -47,6 +55,7 @@ import ch.orellbuehler.kept.ui.common.Load
 import ch.orellbuehler.kept.ui.common.PageViewModel
 import ch.orellbuehler.kept.ui.common.UiEvent
 import ch.orellbuehler.kept.ui.common.keptViewModel
+import ch.orellbuehler.kept.ui.components.LoadMore
 import ch.orellbuehler.kept.ui.components.PageScaffold
 import ch.orellbuehler.kept.ui.nav.Navigator
 import ch.orellbuehler.kept.ui.nav.Routes
@@ -77,7 +86,11 @@ class AccountViewModel(
     sdk: KeptSdk,
     private val id: String,
     private val query: MutableStateFlow<TxQuery> = MutableStateFlow(TxQuery()),
-) : PageViewModel<AccountDetailPage>(sdk, { it.load("accounts/$id", query.value.toParams()) }) {
+) : PageViewModel<AccountDetailPage>(
+        sdk,
+        { it.load("accounts/$id", query.value.toParams()) },
+        fetchPart = { source, part -> source.load("accounts/$id", query.value.toParams() + ("page" to part.toString())) },
+    ) {
     private val path = "accounts/$id"
 
     val txQuery: StateFlow<TxQuery> = query.asStateFlow()
@@ -91,15 +104,10 @@ class AccountViewModel(
     private val mutableCategoryRule = MutableStateFlow<CategoryRule?>(null)
     val categoryRule: StateFlow<CategoryRule?> = mutableCategoryRule.asStateFlow()
 
-    /** Applies the filters and goes back to the first page. */
+    /** Applies the filters and starts the list over. */
     fun applyFilters(next: TxQuery) {
-        query.value = next.copy(page = 1)
-        refresh()
-    }
-
-    fun goToPage(page: Int) {
-        query.value = query.value.copy(page = page.coerceAtLeast(1))
-        refresh()
+        query.value = next
+        restart()
     }
 
     // Account
@@ -321,6 +329,8 @@ fun AccountScreen(
     val errors by vm.formErrors.collectAsStateWithLifecycle()
     var dialog by remember { mutableStateOf<AccountDialog?>(null) }
     var detailId by remember { mutableStateOf<String?>(null) }
+    var balancesOpen by rememberSaveable { mutableStateOf(false) }
+    val query by vm.txQuery.collectAsStateWithLifecycle()
     val page = (state as? Load.Ready)?.value
 
     PageScaffold(
@@ -338,7 +348,7 @@ fun AccountScreen(
         },
         actions = {
             if (page != null) {
-                AccountMenu(page, vm, nav) {
+                AccountMenu(page, vm, nav, onBalances = { balancesOpen = true }) {
                     vm.clearFormErrors()
                     dialog = it
                 }
@@ -348,6 +358,7 @@ fun AccountScreen(
         LazyColumn(contentPadding = padding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             accountSections(
                 page = data,
+                query = query,
                 vm = vm,
                 nav = nav,
                 onDialog = {
@@ -359,10 +370,17 @@ fun AccountScreen(
                     detailId = it
                 },
             )
+            item(key = "more") { LoadMore(vm) }
         }
     }
 
     if (page != null) {
+        if (balancesOpen) {
+            BalancesSheet(page, onDismiss = { balancesOpen = false }) {
+                vm.clearFormErrors()
+                dialog = it
+            }
+        }
         val detail = detailId?.let(page::transaction)
         if (detail != null) {
             TransactionSheet(
@@ -394,79 +412,68 @@ private fun AccountMenu(
     page: AccountDetailPage,
     vm: AccountViewModel,
     nav: Navigator,
+    onBalances: () -> Unit,
     onDialog: (AccountDialog) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
     val account = page.account
     val upToDate = stringResource(R.string.accounts_marked_checked)
+    val context = LocalContext.current
     Box {
         IconButton(onClick = { open = true }) {
             Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.more_actions))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.edit)) },
-                leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
-                onClick = {
-                    open = false
-                    onDialog(AccountDialog.EditAccount)
-                },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.accounts_import_statement)) },
-                leadingIcon = { Icon(Icons.Outlined.Upload, contentDescription = null) },
-                onClick = {
-                    open = false
-                    nav.open(Routes.IMPORT)
-                },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.accounts_import_history)) },
-                leadingIcon = { Icon(Icons.Outlined.History, contentDescription = null) },
-                onClick = {
-                    open = false
-                    nav.open(Routes.accountImports(account.id))
-                },
-            )
-            if (account.lastImportAt != null && !account.archived) {
+            val action = mainAction(page)
+
+            @Composable
+            fun item(
+                label: Int,
+                icon: ImageVector,
+                color: Color = Color.Unspecified,
+                onClick: () -> Unit,
+            ) {
                 DropdownMenuItem(
-                    text = { Text(stringResource(R.string.accounts_no_new_transactions)) },
-                    leadingIcon = { Icon(Icons.Outlined.Check, contentDescription = null) },
+                    text = { Text(stringResource(label), color = color) },
+                    leadingIcon = {
+                        Icon(icon, contentDescription = null, tint = if (color == Color.Unspecified) LocalContentColor.current else color)
+                    },
                     onClick = {
                         open = false
-                        vm.markChecked(upToDate)
+                        onClick()
                     },
                 )
             }
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.accounts_open_in_browser)) },
-                leadingIcon = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null) },
-                onClick = {
-                    open = false
-                    nav.openInBrowser("accounts/${account.id}")
-                },
-            )
+            if (action != MainAction.ADD) {
+                item(R.string.accounts_add_by_hand, Icons.Outlined.Add) { onDialog(AccountDialog.AddTransaction) }
+            }
+            if (action != MainAction.IMPORT) {
+                item(R.string.accounts_import_statement, Icons.Outlined.Upload) { nav.open(Routes.IMPORT) }
+            }
+            if (account.lastImportAt != null) {
+                item(R.string.accounts_import_history, Icons.Outlined.History) { nav.open(Routes.accountImports(account.id)) }
+            }
+            if (account.lastImportAt != null && !account.archived) {
+                item(R.string.accounts_mark_up_to_date, Icons.Outlined.Check) { vm.markChecked(upToDate) }
+            }
+            if (!balancesInline(page)) {
+                item(R.string.accounts_recorded_balances, Icons.Outlined.Scale, onClick = onBalances)
+            }
+            websiteOf(account)?.let { url ->
+                item(R.string.accounts_website, Icons.Outlined.Language) { openWebsite(context, url) }
+            }
+            item(R.string.accounts_open_in_browser, Icons.AutoMirrored.Outlined.OpenInNew) {
+                nav.openInBrowser("accounts/${account.id}")
+            }
             HorizontalDivider()
-            DropdownMenuItem(
-                text = { Text(stringResource(if (account.archived) R.string.accounts_unarchive else R.string.accounts_archive)) },
-                leadingIcon = {
-                    Icon(if (account.archived) Icons.Outlined.Unarchive else Icons.Outlined.Archive, contentDescription = null)
-                },
-                onClick = {
-                    open = false
-                    vm.setArchived(!account.archived)
-                },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) },
-                leadingIcon = {
-                    Icon(Icons.Outlined.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
-                },
-                onClick = {
-                    open = false
-                    onDialog(AccountDialog.DeleteAccount)
-                },
-            )
+            item(R.string.accounts_edit_account, Icons.Outlined.Edit) { onDialog(AccountDialog.EditAccount) }
+            item(
+                if (account.archived) R.string.accounts_unarchive else R.string.accounts_archive,
+                if (account.archived) Icons.Outlined.Unarchive else Icons.Outlined.Archive,
+            ) { vm.setArchived(!account.archived) }
+            item(R.string.accounts_delete_account_action, Icons.Outlined.Delete, MaterialTheme.colorScheme.error) {
+                onDialog(AccountDialog.DeleteAccount)
+            }
         }
     }
 }

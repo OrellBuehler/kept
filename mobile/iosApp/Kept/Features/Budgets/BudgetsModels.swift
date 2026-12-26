@@ -77,6 +77,26 @@ enum BudgetsLogic {
         return Double(spent) / Double(budget)
     }
 
+    /// The budgets closest to or furthest over their limit first.
+    nonisolated static func closestToLimit(_ rows: [BudgetsPage.Row]) -> [BudgetsPage.Row] {
+        return rows.sorted { left, right in
+            fraction(spent: left.spent, budget: left.budget) > fraction(spent: right.spent, budget: right.budget)
+        }
+    }
+
+    /// The first expense category without a budget in this currency (in any when `currency` is empty), for a new one.
+    nonisolated static func unusedCategory(
+        _ report: BudgetsPage.Report,
+        categories: [BudgetsPage.Category],
+        currency: String
+    ) -> String? {
+        var used: Set<String> = []
+        for group in report.currencies where currency.isEmpty || group.currency == currency {
+            used.formUnion(group.rows.map { $0.categoryId })
+        }
+        return categories.first(where: { !used.contains($0.id) })?.id
+    }
+
     /// The name of a budget row: "Food / Groceries" for a subcategory.
     nonisolated static func rowName(category: String, parent: String?) -> String {
         if let parent, !parent.isEmpty { return parent + " / " + category }

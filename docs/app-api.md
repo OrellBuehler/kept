@@ -59,7 +59,8 @@ server's login page do the work:
 Neither half is worth anything alone. Another app that catches the return address has the code
 but no `secret`. Someone who starts a request and talks a user into approving the link has the
 `secret`, but the `code` only reaches the device the approval happened on. With the password form,
-an account that has only passkeys signs in with a recovery code (`totp` is `false` then).
+an account that has only passkeys signs in with a recovery code (`totp` is `false` then). It gets
+its codes with the first passkey, or under Settings → Security on the web.
 
 ## Pages
 
@@ -113,20 +114,61 @@ the counterparty names of the payments of the last 24 months (names that differ 
 surrounding blanks are one), most recent first, at most 1000. `bills` are those not cancelled, newest
 first, at most 500; `settled` means nothing is left to pay.
 
+## Import
+
+`?_action=upload` on `/pages/import` takes `file` and an optional `accountId`. Without it the server
+picks the account: by the IBAN in a camt or MT940 file, by the one saved column mapping that fits a
+CSV or Excel file, or because there is only one account. When it cannot tell, it answers `400` with
+`data.needsAccount: true` and the reason in `data.errors.accountId`; send the same file again with an
+`accountId`.
+
+`GET /pages/import/<pendingId>` has `matchingAccount` (`{ "id", "name" }` or `null`): the other
+account a statement belongs to when its IBAN is not the chosen account's. When the chosen account has
+no IBAN this is only a hint: `canConfirm` stays `true`, so offer both.
+`?_action=changeAccount` with `accountId` moves the upload there and redirects to the preview or the
+column mapping. `?_action=confirm` takes an optional `accountId`, the account of the preview on screen:
+the import is refused when the upload has moved to another one since.
+
 ## The contract
 
-Released apps depend on the shape of every page's data and on the fields of its actions, so
-**page data and action fields change additively only**: add fields, never remove or retype one,
-and keep an action's field names. `src/routes/api/app/v1/contract.test.ts` enforces the first
-half: it loads every page for a synthetic dataset and compares the shape with the fixtures in
-`src/lib/testing/fixtures/app-contract/`, which the apps' models are tested against. After an intended, additive
-change regenerate them:
+An installed app keeps working after the server was updated, whatever its version (0.6.0 is the
+first). Released apps depend on the shape of every page's data and on the fields of its actions, so
+**page data and action fields change additively only**:
 
-```bash
-UPDATE_APP_CONTRACT=1 bun run test src/routes/api/app/v1/contract.test.ts
-```
+- Add a field, never remove or retype one, and do not let one become `null` or missing that never was:
+  an iPhone app cannot read that.
+- Keep the names of actions and of their fields. A new field of an existing action is optional, and a
+  request without it leaves the stored value as it is (`form.has("websiteUrl")` in the account form).
+
+Three tests in `src/routes/api/app/v1/` enforce it:
+
+- `contract.test.ts` loads every page for a synthetic dataset and compares the shape with the fixtures
+  in `src/lib/testing/fixtures/app-contract/`, which the apps' models are tested against. After an
+  intended, additive change regenerate them with
+  `UPDATE_APP_CONTRACT=1 bun run test src/routes/api/app/v1/contract.test.ts`.
+- `compat.test.ts` compares the types of all pages, actions and endpoints with those of the last release.
+- `requests.test.ts` replays the requests of every released version against the current server.
+
+The last two read `src/lib/testing/fixtures/app-compat/`; its README says how to add a request and what
+to run when the version is raised.
 
 `apiLevel` in `GET /server` is raised when an app has to know that something was added.
+
+## Import
+
+`GET /pages/import/<pendingId>` is the preview of an uploaded file. Each row has a `status`:
+`new`, `duplicate`, `duplicate_in_file`, `replaces_mirror` (takes the place of a transfer Kept
+filled in, `mirrorId`) or `replaces_manual` (a payment the user already added by hand, `manualId`).
+`counts.new` counts every row that will be imported, the two kinds of replacement included.
+
+`manualMatches` lists every `replaces_manual` row, whatever the page and filter:
+`{ index, tx, manual: { id, bookingDate, amount, currency, counterpartyName, description } }`,
+where `tx` is the row in the file. `?_action=confirm` updates those payments: they keep their id,
+category, note and links, and get the date and text of the file. For a pair that is not the same
+payment, send `separate` (repeatable) with its `manual.id`, and both are kept.
+
+Undoing an import turns such payments back into what was typed. On `/pages/accounts/<id>/imports`
+they are counted in `impacts.<import id>.restored`, and `?_action=undo` answers `restoredManual`.
 
 ## Payments
 
@@ -142,7 +184,10 @@ of payments that changed.
 Elsewhere: on `accounts/<id>`, `setCategory` answers with `offer` (`{ categoryId, payee }` or
 `null`), which `?_action=alwaysCategorize` with the same `transactionId` and `categoryId` accepts
 (a rule for the payee, filing its payments without a category). `addTransaction` takes an optional
-`categoryId`; without one the user's rules apply. On `settings/categories`,
+`categoryId`; without one the user's rules apply. A client that may send a payment late or a second
+time adds a `requestId` (a UUID of its own): a payment already saved under it, or found in a statement
+imported meanwhile, is not added again, and the answer has the `id` of the one that is there. On
+`settings/categories`,
 `?_action=addCommonCategories` adds a starting set while there are no categories.
 
 | Parameter       | Values                                                                                                                                                 |
@@ -154,6 +199,8 @@ Elsewhere: on `accounts/<id>`, `setCategory` answers with `offer` (`{ categoryId
 | `from`, `to`    | booking date `YYYY-MM-DD`, inclusive                                                                                                                   |
 | `q`             | text in description, counterparty or note (case-insensitive)                                                                                           |
 | `min`, `max`    | signed decimal amount (`-12.50`; outgoing is negative), read in each payment's own currency (up to 4 decimals; finer than the currency rounds inwards) |
+| `atLeast`       | plain amount compared with the size of the payment, money in or out; a leading `-` or `+` is ignored; read and rounded like `min`                      |
+| `atMost`        | the same as an upper bound, rounded like `max`; both combine with `min` and `max`                                                                      |
 | `direction`     | `all` (default), `in` (amount above zero), `out` (below zero)                                                                                          |
 | `currency`      | three-letter code: only payments in this currency                                                                                                      |
 | `transfers`     | `false` / `0`: leaves out transfers between own accounts, as budgets and the dashboard do                                                              |
@@ -209,7 +256,13 @@ counterparty sorts last in both orders.
       "pageCount": 2
     },
     "totals": [
-      { "currency": "CHF", "count": 67, "inflow": 3370500, "outflow": -2814490 }
+      {
+        "currency": "CHF",
+        "count": 67,
+        "inflow": 3370500,
+        "outflow": -2814490,
+        "transfers": { "count": 6, "inflow": 900000, "outflow": -900000 }
+      }
     ],
     "upcoming": [
       {
@@ -252,6 +305,8 @@ counterparty sorts last in both orders.
       "q": "",
       "min": "",
       "max": "",
+      "atLeast": "",
+      "atMost": "",
       "direction": "all",
       "currency": "",
       "direct": false,
@@ -274,7 +329,9 @@ counterparty sorts last in both orders.
 - `totals` is money in (`inflow`, the sum of payments above zero) and out (`outflow`, at most zero)
   of **everything the filters match**, not just the page, one entry per currency by currency code.
   Currencies are never added up. A transfer between two of the user's accounts counts on both,
-  unless `transfers=false` or `uncategorized` leaves it out.
+  unless `transfers=false` or `uncategorized` leaves it out. Each entry's `transfers`
+  (`{ count, inflow, outflow }`) is the part of its figures that comes from such transfers (all zero
+  when they are left out), so `inflow - transfers.inflow` is money received from elsewhere.
 - `upcoming` is not paged and not affected by the payment filters: only `account` and `days`
   narrow it (payments with no account to name are then left out). Soonest first, ties in a fixed
   order. `source` is `bill` (an open invoice with a due date and an amount; an overdue one counts

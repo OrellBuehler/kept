@@ -135,13 +135,32 @@ export async function billView(
   return withStatus(bill, await loadAllocationRows(userId, id), today);
 }
 
-function byDue(a: BillWithStatus, b: BillWithStatus): number {
+function byDue(
+  a: Pick<BillWithStatus, "id" | "dueDate">,
+  b: Pick<BillWithStatus, "id" | "dueDate">,
+): number {
   if (a.dueDate !== b.dueDate) {
     if (a.dueDate === null) return 1;
     if (b.dueDate === null) return -1;
     return a.dueDate < b.dueDate ? -1 : 1;
   }
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
+export type DueBill = BillWithStatus & { dueDate: string };
+
+/** Invoices still to pay that have a due date, soonest first: what reminders and calendars show. */
+export function openDueBills<
+  B extends Pick<BillWithStatus, "id" | "kind" | "status" | "dueDate">,
+>(views: readonly B[]): (B & { dueDate: string })[] {
+  return views
+    .filter(
+      (b): b is B & { dueDate: string } =>
+        b.kind === "invoice" &&
+        (b.status === "open" || b.status === "partially_paid") &&
+        b.dueDate !== null,
+    )
+    .sort(byDue);
 }
 
 /** Puts every bill into exactly one group; paid bills older than 30 days are in none. */

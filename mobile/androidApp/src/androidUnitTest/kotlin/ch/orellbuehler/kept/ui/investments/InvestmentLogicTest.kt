@@ -1,11 +1,15 @@
 package ch.orellbuehler.kept.ui.investments
 
+import ch.orellbuehler.kept.model.Contract
+import ch.orellbuehler.kept.model.InvestmentTotal
+import ch.orellbuehler.kept.model.InvestmentsPage
 import ch.orellbuehler.kept.model.SecurityItem
 import ch.orellbuehler.kept.model.SecurityMatch
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class InvestmentLogicTest {
@@ -76,6 +80,20 @@ class InvestmentLogicTest {
     fun searchNeedsTwoCharacters() {
         assertFalse(canSearch(" a "))
         assertTrue(canSearch("ab"))
+    }
+
+    @Test
+    fun worksOutTheGainOnTheCost() {
+        assertEquals(1070, gainBasisPoints(InvestmentTotal(cost = 211500, gain = 22620)))
+        assertEquals(-500, gainBasisPoints(InvestmentTotal(cost = 1000, gain = -50)))
+        assertNull(gainBasisPoints(InvestmentTotal(cost = 0, gain = 5)))
+    }
+
+    @Test
+    fun knowsWhatIsNotHeld() {
+        val page = Contract.page<InvestmentsPage>("investments")
+        assertEquals(listOf("Example Bond Fund"), notHeld(page).map { it.name })
+        assertEquals(1, page.tradeAccounts.size)
     }
 }
 

@@ -48,6 +48,7 @@ interface Entry {
 
 const matrix: Record<string, Entry> = {
   "/src/routes/api/health/+server.ts": { access: "public" },
+  "/src/routes/calendar/[file]/+server.ts": { access: "public" },
   // The apps' API: a session token as bearer token (the hook), then the same
   // guards as the pages it bridges to. Sign-in and discovery are public.
   "/src/routes/api/app/v1/server/+server.ts": { access: "public" },
@@ -272,6 +273,7 @@ const matrix: Record<string, Entry> = {
       "actions.disableTotp": (m, e) => m.actions.disableTotp(e),
       "actions.regenerateRecoveryCodes": (m, e) =>
         m.actions.regenerateRecoveryCodes(e),
+      "actions.renewRecoveryCodes": (m, e) => m.actions.renewRecoveryCodes(e),
       "actions.stepUp": (m, e) => m.actions.stepUp(e),
       "actions.renamePasskey": (m, e) => m.actions.renamePasskey(e),
       "actions.deletePasskey": (m, e) => m.actions.deletePasskey(e),
@@ -362,6 +364,15 @@ const matrix: Record<string, Entry> = {
       "actions.renameConnection": (m, e) => m.actions.renameConnection(e),
     },
   },
+  "/src/routes/(app)/settings/calendar/+page.server.ts": {
+    access: "user",
+    handlers: {
+      load: (m, e) => m.load(e),
+      "actions.create": (m, e) => m.actions.create(e),
+      "actions.update": (m, e) => m.actions.update(e),
+      "actions.remove": (m, e) => m.actions.remove(e),
+    },
+  },
   "/src/routes/(app)/settings/paperless/+page.server.ts": {
     access: "user",
     handlers: {
@@ -399,8 +410,11 @@ const matrix: Record<string, Entry> = {
       "actions.addTransaction": (m, e) => m.actions.addTransaction(e),
       "actions.updateTransaction": (m, e) => m.actions.updateTransaction(e),
       "actions.deleteTransaction": (m, e) => m.actions.deleteTransaction(e),
+      "actions.addReceipt": (m, e) => m.actions.addReceipt(e),
+      "actions.removeReceipt": (m, e) => m.actions.removeReceipt(e),
       "actions.setTaxYear": (m, e) => m.actions.setTaxYear(e),
       "actions.setDeductionYear": (m, e) => m.actions.setDeductionYear(e),
+      "actions.setSplits": (m, e) => m.actions.setSplits(e),
       "actions.addSnapshot": (m, e) => m.actions.addSnapshot(e),
       "actions.deleteSnapshot": (m, e) => m.actions.deleteSnapshot(e),
       "actions.addTrade": (m, e) => m.actions.addTrade(e),
@@ -490,6 +504,15 @@ const matrix: Record<string, Entry> = {
       "actions.deleteBudget": (m, e) => m.actions.deleteBudget(e),
     },
   },
+  "/src/routes/(app)/goals/+page.server.ts": {
+    access: "user",
+    handlers: {
+      load: (m, e) => m.load(e),
+      "actions.create": (m, e) => m.actions.create(e),
+      "actions.update": (m, e) => m.actions.update(e),
+      "actions.delete": (m, e) => m.actions.delete(e),
+    },
+  },
   "/src/routes/(app)/forecast/+page.server.ts": {
     access: "user",
     handlers: {
@@ -514,6 +537,12 @@ const matrix: Record<string, Entry> = {
     handlers: {
       load: (m, e) => m.load(e),
       "actions.categorize": (m, e) => m.actions.categorize(e),
+    },
+  },
+  "/src/routes/(app)/search/+page.server.ts": {
+    access: "user",
+    handlers: {
+      load: (m, e) => m.load(e),
     },
   },
   "/src/routes/(app)/recurring/+page.server.ts": {
@@ -577,6 +606,12 @@ const matrix: Record<string, Entry> = {
       GET: (m, e) => (m as never as { GET: (e: never) => unknown }).GET(e),
     },
   },
+  "/src/routes/(app)/payments/[id]/receipts/[receiptId]/+server.ts": {
+    access: "user",
+    handlers: {
+      GET: (m, e) => (m as never as { GET: (e: never) => unknown }).GET(e),
+    },
+  },
   "/src/routes/(app)/institutions/[id]/logo/+server.ts": {
     access: "user",
     handlers: {
@@ -622,6 +657,7 @@ const matrix: Record<string, Entry> = {
     handlers: {
       load: (m, e) => m.load(e),
       "actions.confirm": (m, e) => m.actions.confirm(e),
+      "actions.changeAccount": (m, e) => m.actions.changeAccount(e),
       "actions.cancel": (m, e) => m.actions.cancel(e),
     },
   },
@@ -705,6 +741,17 @@ describe("route inventory", () => {
         expect(Object.keys(entry.handlers ?? {}), file).not.toHaveLength(0);
       }
     }
+  });
+
+  // SvelteKit answers every submission to such a page with a 500; tests that
+  // call an action directly do not notice.
+  it("no page has a default action next to named ones", async () => {
+    const mixed: string[] = [];
+    for (const [file, load] of Object.entries(loaders)) {
+      const { actions } = await load();
+      if (actions?.default && Object.keys(actions).length > 1) mixed.push(file);
+    }
+    expect(mixed).toEqual([]);
   });
 });
 

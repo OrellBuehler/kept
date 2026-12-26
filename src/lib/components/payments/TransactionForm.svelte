@@ -1,5 +1,8 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import { enhance } from "$app/forms";
+  import FoldChevron from "$lib/components/app/fold-chevron.svelte";
+  import * as Collapsible from "$lib/components/ui/collapsible";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
   import * as NativeSelect from "$lib/components/ui/native-select";
@@ -12,14 +15,22 @@
   import type { FormErrors } from "$lib/form-errors";
   import { submitHandler } from "$lib/form-submit";
   import { cn } from "$lib/utils";
-  import type { PageData } from "./$types";
+  import type { TransactionView } from "$lib/server/ledger/transactions";
 
-  type Tx = PageData["transactions"]["items"][number];
+  /** Folded away until they hold something. */
+  const MORE_FIELDS = [
+    "valueDate",
+    "counterpartyIban",
+    "description",
+    "reference",
+    "note",
+  ] as const;
 
   let {
     action,
     currency,
     transaction = null,
+    top,
     noteOnly = false,
     categories = [],
     submitLabel,
@@ -28,8 +39,11 @@
     onCancel,
   }: {
     action: string;
-    currency: string;
-    transaction?: Tx | null;
+    /** Unknown until an account is chosen. */
+    currency?: string;
+    transaction?: TransactionView | null;
+    /** Rendered above the fields, inside the form. */
+    top?: Snippet;
     /** Imported rows: only the note is editable. */
     noteOnly?: boolean;
     /** Offered for a new payment; an existing one has its own category control. */
@@ -49,7 +63,7 @@
   );
   // svelte-ignore state_referenced_locally
   let amountText = $state(
-    transaction ? minorToInput(transaction.amount, currency) : "",
+    transaction ? minorToInput(transaction.amount, currency!) : "",
   );
 
   const signedAmount = $derived(
@@ -57,6 +71,8 @@
       ? ""
       : (direction === "out" ? "-" : "") + amountText.trim(),
   );
+
+  let moreOpen = $state(MORE_FIELDS.some((key) => !!transaction?.[key]));
 
   function onAmountInput(e: Event & { currentTarget: HTMLInputElement }) {
     const v = e.currentTarget.value.trimStart();
@@ -74,13 +90,29 @@
   }
 </script>
 
+{#snippet noteField()}
+  <FormField label="Note (optional)" for="{uid}-note" errors={errors.note}>
+    <Textarea
+      id="{uid}-note"
+      name="note"
+      rows={3}
+      maxlength={1000}
+      value={transaction?.note ?? ""}
+      aria-invalid={!!errors.note}
+    />
+  </FormField>
+{/snippet}
+
 <form
   method="POST"
   {action}
   class="grid gap-4"
   use:enhance={submitHandler({
     setPending: (v) => (pending = v),
-    setErrors: (e) => (errors = e),
+    setErrors: (e) => {
+      errors = e;
+      if (MORE_FIELDS.some((key) => e[key]?.length)) moreOpen = true;
+    },
     knownFields: noteOnly
       ? ["note"]
       : [
@@ -102,35 +134,24 @@
     <input type="hidden" name="transactionId" value={transaction.id} />
   {/if}
 
-  {#if !noteOnly}
-    <div class="grid gap-4 sm:grid-cols-2">
-      <FormField label="Date" for="{uid}-date" errors={errors.bookingDate}>
-        <Input
-          id="{uid}-date"
-          name="bookingDate"
-          type="date"
-          required
-          value={transaction?.bookingDate ?? todayIso()}
-          aria-invalid={!!errors.bookingDate}
-        />
-      </FormField>
-      <FormField
-        label="Value date (optional)"
-        for="{uid}-value-date"
-        errors={errors.valueDate}
-      >
-        <Input
-          id="{uid}-value-date"
-          name="valueDate"
-          type="date"
-          value={transaction?.valueDate ?? ""}
-          aria-invalid={!!errors.valueDate}
-        />
-      </FormField>
-    </div>
+  {@render top?.()}
 
+  {#if noteOnly}
+    {@render noteField()}
+  {:else}
+    <FormField label="Date" for="{uid}-date" errors={errors.bookingDate}>
+      <Input
+        id="{uid}-date"
+        name="bookingDate"
+        type="date"
+        class="sm:w-56"
+        required
+        value={transaction?.bookingDate ?? todayIso()}
+        aria-invalid={!!errors.bookingDate}
+      />
+    </FormField>
     <FormField
-      label="Amount ({currency})"
+      label={currency ? `Amount (${currency})` : "Amount"}
       for="{uid}-amount"
       errors={errors.amount}
     >
@@ -158,6 +179,7 @@
         </div>
         <Input
           id="{uid}-amount"
+          data-autofocus
           inputmode="decimal"
           autocomplete="off"
           placeholder="0.00"
@@ -182,47 +204,6 @@
         aria-invalid={!!errors.counterpartyName}
       />
     </FormField>
-    <FormField
-      label="Their IBAN (optional)"
-      for="{uid}-cp-iban"
-      errors={errors.counterpartyIban}
-    >
-      <Input
-        id="{uid}-cp-iban"
-        name="counterpartyIban"
-        class="font-mono"
-        autocomplete="off"
-        value={transaction?.counterpartyIban ?? ""}
-        aria-invalid={!!errors.counterpartyIban}
-      />
-    </FormField>
-    <FormField
-      label="Description (optional)"
-      for="{uid}-description"
-      errors={errors.description}
-    >
-      <Input
-        id="{uid}-description"
-        name="description"
-        maxlength={500}
-        value={transaction?.description ?? ""}
-        aria-invalid={!!errors.description}
-      />
-    </FormField>
-    <FormField
-      label="Reference (optional)"
-      for="{uid}-reference"
-      errors={errors.reference}
-    >
-      <Input
-        id="{uid}-reference"
-        name="reference"
-        class="font-mono"
-        maxlength={35}
-        value={transaction?.reference ?? ""}
-        aria-invalid={!!errors.reference}
-      />
-    </FormField>
     {#if !transaction && categories.length > 0}
       <FormField
         label="Category (optional)"
@@ -244,18 +225,89 @@
         </NativeSelect.Root>
       </FormField>
     {/if}
-  {/if}
 
-  <FormField label="Note (optional)" for="{uid}-note" errors={errors.note}>
-    <Textarea
-      id="{uid}-note"
-      name="note"
-      rows={3}
-      maxlength={1000}
-      value={transaction?.note ?? ""}
-      aria-invalid={!!errors.note}
-    />
-  </FormField>
+    <Collapsible.Root bind:open={moreOpen} class="rounded-lg border">
+      <Collapsible.Trigger
+        class="focus-visible:ring-ring/50 flex w-full items-center gap-2 rounded-lg p-3 text-start text-sm outline-none focus-visible:ring-[3px]"
+      >
+        <FoldChevron />
+        <span class="grid min-w-0">
+          <span class="font-medium">More options</span>
+          <span class="text-muted-foreground text-xs">
+            Value date, IBAN, description, reference and note. All optional.
+          </span>
+        </span>
+      </Collapsible.Trigger>
+      <Collapsible.Content forceMount>
+        {#snippet child({ props, open })}
+          <div
+            {...props}
+            class={cn(
+              "grid grid-cols-[minmax(0,1fr)] gap-4 p-3 pt-1",
+              !open && "hidden",
+            )}
+          >
+            <FormField
+              label="Value date (optional)"
+              for="{uid}-value-date"
+              errors={errors.valueDate}
+            >
+              <Input
+                id="{uid}-value-date"
+                name="valueDate"
+                type="date"
+                class="sm:w-56"
+                value={transaction?.valueDate ?? ""}
+                aria-invalid={!!errors.valueDate}
+              />
+            </FormField>
+            <FormField
+              label="Their IBAN (optional)"
+              for="{uid}-cp-iban"
+              errors={errors.counterpartyIban}
+            >
+              <Input
+                id="{uid}-cp-iban"
+                name="counterpartyIban"
+                class="font-mono"
+                autocomplete="off"
+                value={transaction?.counterpartyIban ?? ""}
+                aria-invalid={!!errors.counterpartyIban}
+              />
+            </FormField>
+            <FormField
+              label="Description (optional)"
+              for="{uid}-description"
+              errors={errors.description}
+            >
+              <Input
+                id="{uid}-description"
+                name="description"
+                maxlength={500}
+                value={transaction?.description ?? ""}
+                aria-invalid={!!errors.description}
+              />
+            </FormField>
+            <FormField
+              label="Reference (optional)"
+              for="{uid}-reference"
+              errors={errors.reference}
+            >
+              <Input
+                id="{uid}-reference"
+                name="reference"
+                class="font-mono"
+                maxlength={35}
+                value={transaction?.reference ?? ""}
+                aria-invalid={!!errors.reference}
+              />
+            </FormField>
+            {@render noteField()}
+          </div>
+        {/snippet}
+      </Collapsible.Content>
+    </Collapsible.Root>
+  {/if}
 
   {#if errors.form?.length}
     <p class="text-destructive text-sm" role="alert">{errors.form.join(" ")}</p>

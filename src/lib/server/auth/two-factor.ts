@@ -73,27 +73,29 @@ export async function getTwoFactorStatus(
           .where(eq(passkeys.userId, userId)),
       )
     )?.n ?? 0;
-  const recoveryCodesRemaining = totpEnabled
-    ? ((
-        await first(
-          db
-            .select({ n: count() })
-            .from(recoveryCodes)
-            .where(
-              and(
-                eq(recoveryCodes.userId, userId),
-                isNull(recoveryCodes.usedAt),
-              ),
-            ),
-        )
-      )?.n ?? 0)
-    : 0;
+  const recoveryCodesRemaining =
+    totpEnabled || passkeyCount > 0 ? await unusedRecoveryCodes(db, userId) : 0;
   return {
     totpEnabled,
     passkeyCount,
     enabled: totpEnabled || passkeyCount > 0,
     recoveryCodesRemaining,
   };
+}
+
+async function unusedRecoveryCodes(
+  db: Pick<ReturnType<typeof getDB>, "select">,
+  userId: string,
+): Promise<number> {
+  const row = await first(
+    db
+      .select({ n: count() })
+      .from(recoveryCodes)
+      .where(
+        and(eq(recoveryCodes.userId, userId), isNull(recoveryCodes.usedAt)),
+      ),
+  );
+  return row?.n ?? 0;
 }
 
 export async function hasSecondFactor(userId: string): Promise<boolean> {
@@ -211,6 +213,41 @@ async function replaceRecoveryCodes(tx: Tx, userId: string): Promise<string[]> {
   return codes;
 }
 
+/** Serialises what decides whether an account has recovery codes: its factors and the codes. */
+const recoveryLock = (userId: string) => `recovery-codes:${userId}`;
+
+/** For a new passkey: a first set of codes, or null when the account still has unused ones (or no factor any more). */
+export async function issueMissingRecoveryCodes(
+  userId: string,
+): Promise<string[] | null> {
+  return await transaction(
+    async (tx) => {
+      const status = await getTwoFactorStatus(userId);
+      if (!status.enabled || status.recoveryCodesRemaining > 0) return null;
+      return await replaceRecoveryCodes(tx, userId);
+    },
+    { lock: recoveryLock(userId) },
+  );
+}
+
+/**
+ * Runs `removeFactor` and drops the recovery codes with the account's last
+ * second factor; they stay as long as another one is left.
+ */
+export async function removeSecondFactor(
+  userId: string,
+  removeFactor: (tx: ReturnType<typeof getDB>) => Promise<void>,
+): Promise<void> {
+  await transaction(
+    async (tx) => {
+      await removeFactor(tx);
+      if (await hasSecondFactor(userId)) return;
+      await tx.delete(recoveryCodes).where(eq(recoveryCodes.userId, userId));
+    },
+    { lock: recoveryLock(userId) },
+  );
+}
+
 /**
  * Checks `code` against the stored secret and records the matched time step, so
  * the same code (or an older one) is never accepted twice. The record is a
@@ -287,6 +324,7 @@ export async function confirmTotpEnrolment(
   }
   const codes = await transaction(
     async (tx) => await replaceRecoveryCodes(tx, userId),
+    { lock: recoveryLock(userId) },
   );
   await logAuthEvent("totp_enabled", userId);
   return codes;
@@ -440,7 +478,7 @@ export async function reauthenticatePasswordOnly(
 
 /**
  * Password plus a second-factor code. A user whose only factor is a passkey
- * cannot use this: they must go through the passkey step-up instead.
+ * has no authenticator code: a recovery code, or else the passkey step-up.
  */
 export async function reauthenticate(
   userId: string,
@@ -450,7 +488,7 @@ export async function reauthenticate(
   now: number,
 ): Promise<void> {
   const status = await getTwoFactorStatus(userId);
-  if (!status.totpEnabled && status.passkeyCount > 0) {
+  if (!status.totpEnabled && status.passkeyCount > 0 && !code.trim()) {
     throw new AuthError(
       "passkey_required",
       "Confirm with one of your passkeys.",
@@ -458,17 +496,14 @@ export async function reauthenticate(
   }
   const release = await checkPassword(userId, password, limiter);
   await refundOnFault(release, async () => {
-    if (
-      status.totpEnabled &&
-      !(await verifySecondFactorCode(userId, code, now))
-    ) {
+    if (status.enabled && !(await verifySecondFactorCode(userId, code, now))) {
       throw new AuthError("invalid_code", "That code is not valid.");
     }
   });
   release();
 }
 
-/** Step-up for a session: password (+ code if TOTP is on), then valid for REAUTH_WINDOW_MS. */
+/** Step-up for a session: password (+ code with a second factor), then valid for REAUTH_WINDOW_MS. */
 export async function stepUpSession(
   userId: string,
   sessionId: string,
@@ -477,13 +512,6 @@ export async function stepUpSession(
   limiter: LoginRateLimiter = twoFactorManageLimiter,
   now: number = Date.now(),
 ): Promise<void> {
-  const status = await getTwoFactorStatus(userId);
-  if (!status.totpEnabled && status.passkeyCount > 0) {
-    throw new AuthError(
-      "passkey_required",
-      "Confirm with one of your passkeys.",
-    );
-  }
   await reauthenticate(userId, password, code, limiter, now);
   await markSessionReauthenticated(userId, sessionId, now);
 }
@@ -528,9 +556,8 @@ export async function disableTotp(
     );
   }
   await reauthenticate(userId, password, code, limiter, now);
-  await transaction(async (tx) => {
+  await removeSecondFactor(userId, async (tx) => {
     await tx.delete(totpCredentials).where(eq(totpCredentials.userId, userId));
-    await tx.delete(recoveryCodes).where(eq(recoveryCodes.userId, userId));
   });
   await logAuthEvent("totp_disabled", userId);
 }
@@ -549,8 +576,22 @@ export async function regenerateRecoveryCodes(
     );
   }
   await reauthenticate(userId, password, code, limiter, now);
+  return await renewRecoveryCodes(userId);
+}
+
+/** Replaces the codes of an account with a second factor. The caller has confirmed the user (step-up). */
+export async function renewRecoveryCodes(userId: string): Promise<string[]> {
   const codes = await transaction(
-    async (tx) => await replaceRecoveryCodes(tx, userId),
+    async (tx) => {
+      if (!(await hasSecondFactor(userId))) {
+        throw new AuthError(
+          "no_second_factor",
+          "Add a passkey or an authenticator app first.",
+        );
+      }
+      return await replaceRecoveryCodes(tx, userId);
+    },
+    { lock: recoveryLock(userId) },
   );
   await logAuthEvent("recovery_codes_regenerated", userId);
   return codes;

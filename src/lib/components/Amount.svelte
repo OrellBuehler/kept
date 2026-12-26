@@ -39,7 +39,7 @@
   class={cn(
     "whitespace-nowrap tabular-nums",
     value < 0 && "text-destructive",
-    flow && value > 0 && "text-emerald-600 dark:text-emerald-400",
+    flow && value > 0 && "text-emerald-700 dark:text-emerald-400",
     prefs.blur && [
       "blur-sm transition select-none hover:blur-none focus:blur-none",
       "[:is(a,button,summary):focus-visible_&]:blur-none",

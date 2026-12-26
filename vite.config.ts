@@ -36,6 +36,10 @@ const pgExclude: string[] = [
   "src/lib/server/seq-migration.test.ts",
   // The upgrade of a 0.3.0 SQLite database; PostgreSQL has no release before 0.4.0 to upgrade from.
   "src/lib/server/db/upgrade.test.ts",
+  // Copies one seeded SQLite file for each request; what an app may send does not depend on the database.
+  "src/routes/api/app/v1/requests.test.ts",
+  // Reads types from the source, no database.
+  "src/routes/api/app/v1/compat.test.ts",
 ];
 
 export default defineConfig({

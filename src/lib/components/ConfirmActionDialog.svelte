@@ -17,6 +17,8 @@
     confirmLabel = "Delete",
     successMessage,
     confirmText,
+    onCloseAutoFocus,
+    onDone,
     children,
   }: {
     open?: boolean;
@@ -28,6 +30,10 @@
     successMessage?: string;
     /** When set, the user must type this text to enable the confirm button. */
     confirmText?: string;
+    /** For when the element that opened the dialog is gone after confirming. */
+    onCloseAutoFocus?: (event: Event) => void;
+    /** Runs after a successful action once the page is updated, so focus set here stays. */
+    onDone?: () => void;
     children?: Snippet;
   } = $props();
 
@@ -49,7 +55,7 @@
 </script>
 
 <AlertDialog.Root bind:open>
-  <AlertDialog.Content class="max-h-[90dvh] overflow-y-auto">
+  <AlertDialog.Content class="max-h-[90dvh] overflow-y-auto" {onCloseAutoFocus}>
     <form
       method="POST"
       {action}
@@ -59,6 +65,7 @@
         setErrors: (e) => (errors = e),
         successMessage,
         onSuccess: () => (open = false),
+        onApplied: () => onDone?.(),
       })}
     >
       <AlertDialog.Header>

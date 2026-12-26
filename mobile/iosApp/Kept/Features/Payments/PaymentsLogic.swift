@@ -6,29 +6,148 @@ struct PaymentsSortOption: Identifiable {
     var id: String { value }
 }
 
-/// A filter only a link from a figure sets, shown as a chip that removes it.
+/// A filter or the sort in effect, shown as a chip that removes it.
 struct PaymentsFilterChip: Identifiable {
     let label: String
     /// The query changes that drop it.
     let changes: [String: String]
-    var id: String { label }
+    var id: String { changes.keys.sorted().joined() + label }
+}
+
+/// A category of the "Add payment" form, with the text its picker shows.
+struct PaymentCategoryChoice: Identifiable {
+    let id: String
+    let label: String
+}
+
+/// A new payment as the short form edits it. The amount is typed without sign; `outgoing` says which way it goes.
+struct PaymentDraft: Sendable {
+    var outgoing = true
+    var amount = ""
+    var bookingDate = ""
+    var valueDate = ""
+    var counterpartyName = ""
+    var counterpartyIban = ""
+    var description = ""
+    var reference = ""
+    var note = ""
+    /// "" leaves it to the rules.
+    var categoryId = ""
+
+    /// The sign of the direction in front of what was typed; a typed sign wins.
+    var signedAmount: String {
+        var text = amount.trimmingCharacters(in: .whitespaces)
+        if text.isEmpty { return "" }
+        if text.hasPrefix("-") { return text }
+        if text.hasPrefix("+") {
+            text.removeFirst()
+            return text
+        }
+        return outgoing ? "-" + text : text
+    }
+
+    /// The fields of `addTransaction`, as the web's form sends them.
+    var form: FormFields {
+        var form = FormFields()
+        form.set("bookingDate", bookingDate)
+        form.set("valueDate", valueDate)
+        form.set("amount", signedAmount)
+        form.set("counterpartyName", counterpartyName)
+        form.set("counterpartyIban", counterpartyIban)
+        form.set("description", description)
+        form.set("reference", reference)
+        form.set("note", note)
+        if !categoryId.isEmpty { form.set("categoryId", categoryId) }
+        return form
+    }
+}
+
+/// A date range the filters set with one tap.
+enum PaymentsDatePreset: String, CaseIterable, Identifiable {
+    case thisMonth, lastMonth, thisYear
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .thisMonth: return "This month"
+        case .lastMonth: return "Last month"
+        case .thisYear: return "This year"
+        }
+    }
+
+    /// The first and last day of the preset, seen from `today` ("YYYY-MM-DD"); nil when that is no date.
+    func range(today: String) -> (from: String, to: String)? {
+        let parts = today.split(separator: "-")
+        guard parts.count == 3, var year = Int(parts[0]), var month = Int(parts[1]), (1 ... 12).contains(month) else {
+            return nil
+        }
+        if self == .thisYear {
+            let first = String(format: "%04d-01-01", year)
+            let last = String(format: "%04d-12-31", year)
+            return (first, last)
+        }
+        if self == .lastMonth {
+            month -= 1
+            if month == 0 {
+                month = 12
+                year -= 1
+            }
+        }
+        return PaymentsLogic.monthRange(String(format: "%04d-%02d", year, month))
+    }
+}
+
+/// Rows shown together: the payments of one day, or all of them without a day when the list is not sorted by date.
+struct PaymentsGroup: Identifiable {
+    let day: String?
+    var items: [PaymentsPage.Tx]
+    var id: String { day ?? "all" }
 }
 
 /// Pure helpers of the payments screen (no UI, no state), so tests can call them.
 enum PaymentsLogic {
+    static func groups(_ items: [PaymentsPage.Tx], byDay: Bool) -> [PaymentsGroup] {
+        guard byDay else { return items.isEmpty ? [] : [PaymentsGroup(day: nil, items: items)] }
+        var groups: [PaymentsGroup] = []
+        for item in items {
+            if groups.last?.day == item.bookingDate {
+                groups[groups.count - 1].items.append(item)
+            } else {
+                groups.append(PaymentsGroup(day: item.bookingDate, items: [item]))
+            }
+        }
+        return groups
+    }
+
     /// The query value of the category filter that means "no category".
     static let uncategorized = "uncategorized"
 
-    static let sorts: [PaymentsSortOption] = [
-        PaymentsSortOption(value: "date", label: "Date"),
-        PaymentsSortOption(value: "amount", label: "Amount"),
-        PaymentsSortOption(value: "counterparty", label: "Counterparty"),
-        PaymentsSortOption(value: "account", label: "Account"),
+    /// The sort choices of the filters, worded as the web words them; the value is "key:order".
+    static let orders: [PaymentsSortOption] = [
+        PaymentsSortOption(value: "date:desc", label: "Date, newest first"),
+        PaymentsSortOption(value: "date:asc", label: "Date, oldest first"),
+        PaymentsSortOption(value: "amount:desc", label: "Amount, high to low"),
+        PaymentsSortOption(value: "amount:asc", label: "Amount, low to high"),
+        PaymentsSortOption(value: "counterparty:asc", label: "Name, A to Z"),
+        PaymentsSortOption(value: "counterparty:desc", label: "Name, Z to A"),
+        PaymentsSortOption(value: "account:asc", label: "Account, A to Z"),
+        PaymentsSortOption(value: "account:desc", label: "Account, Z to A"),
     ]
+
+    static let defaultOrder = "date:desc"
+
+    /// The query changes for a sort choice; the default one leaves the query without a sort.
+    static func orderChanges(_ value: String) -> [String: String] {
+        let parts = value.split(separator: ":").map(String.init)
+        if value == defaultOrder || parts.count != 2 { return ["sort": "", "order": ""] }
+        return ["sort": parts[0], "order": parts[1]]
+    }
 
     /// The query keys of the filters, which "Clear" empties; the search text `q` is handled by the search field.
     static let filterKeys = [
         "account", "category", "uncategorized", "direct", "currency", "transfers", "direction", "from", "to", "min", "max",
+        "atLeast", "atMost",
     ]
 
     /// The `account` query value for the selected ids: comma-joined in the accounts' own order, "" for none.
@@ -92,19 +211,32 @@ enum PaymentsLogic {
         return query
     }
 
-    /// The chips for the filters that have no field in the filter sheet, in the web's order.
-    static func linkChips(_ filters: PaymentsPage.Filters) -> [PaymentsFilterChip] {
-        var chips: [PaymentsFilterChip] = []
-        if filters.direct == true {
-            chips.append(PaymentsFilterChip(label: "Without subcategories", changes: ["direct": ""]))
-        }
-        if let currency = filters.currency, !currency.isEmpty {
-            chips.append(PaymentsFilterChip(label: currency, changes: ["currency": ""]))
-        }
-        if filters.transfers == false {
-            chips.append(PaymentsFilterChip(label: "Without own transfers", changes: ["transfers": ""]))
-        }
-        return chips
+    /// The figures to show: without the transfers between own accounts, when the server says how much they are.
+    static func shownFigures(_ total: PaymentsPage.Total) -> (inflow: Int64, outflow: Int64) {
+        guard let transfers = total.transfers, transfers.count > 0 else { return (total.inflow, total.outflow) }
+        return (total.inflow - transfers.inflow, total.outflow - transfers.outflow)
+    }
+
+    /// The small line under the totals; nil when there is nothing to say.
+    static func totalsNote(_ totals: [PaymentsPage.Total], filters: PaymentsPage.Filters) -> String? {
+        let leftOut = totals.reduce(0) { $0 + ($1.transfers?.count ?? 0) }
+        if leftOut > 0 { return "Transfers between your own accounts are left out (\(leftOut))." }
+        let older = totals.allSatisfy { $0.transfers == nil }
+        let excluded = filters.uncategorized || filters.transfers == false
+        return older || excluded ? transfersNote(filters) : nil
+    }
+
+    /// The accounts a new payment can go to: the active ones, or all when every account is archived.
+    static func paymentAccounts(_ accounts: [PaymentsPage.Account]) -> [PaymentsPage.Account] {
+        let active = accounts.filter { !$0.archived }
+        return active.isEmpty ? accounts : active
+    }
+
+    /// The account the form starts with: the one last used there, else the first; "" without accounts.
+    static func defaultAccountId(_ accounts: [PaymentsPage.Account], last: String) -> String {
+        let offered = paymentAccounts(accounts)
+        if offered.contains(where: { $0.id == last }) { return last }
+        return offered.first?.id ?? ""
     }
 
     /// What the totals do with transfers between own accounts.
@@ -173,28 +305,42 @@ enum PaymentsLogic {
         return query
     }
 
-    /// One short phrase per active filter, for the line under the list's header.
-    static func activeFilters(_ page: PaymentsPage, formats: Formats) -> [String] {
+    /// One removable chip per filter in effect, in the web's order, then the sort when it is not the default.
+    static func chips(_ page: PaymentsPage, formats: Formats) -> [PaymentsFilterChip] {
         let filters = page.filters
-        var result: [String] = []
-        let names = filters.account.compactMap { id in page.accounts.first(where: { $0.id == id })?.name }
-        if names.count == 1 {
-            result.append(names[0])
-        } else if names.count > 1 {
-            result.append("\(names.count) accounts")
+        var chips: [PaymentsFilterChip] = []
+        func add(_ label: String, _ keys: [String]) {
+            var changes: [String: String] = [:]
+            for key in keys { changes[key] = "" }
+            chips.append(PaymentsFilterChip(label: label, changes: changes))
         }
-        if filters.direction == "in" { result.append("Money in") }
-        if filters.direction == "out" { result.append("Money out") }
-        if filters.uncategorized {
-            result.append("Uncategorized")
-        } else if let category = page.categories.first(where: { $0.id == filters.category }) {
-            result.append(categoryLabel(category, page.categories))
+        for id in filters.account {
+            let name = page.accounts.first(where: { $0.id == id })?.name ?? "Account"
+            let rest = filters.account.filter { $0 != id }.joined(separator: ",")
+            chips.append(PaymentsFilterChip(label: name, changes: ["account": rest]))
         }
-        if !filters.from.isEmpty { result.append("From " + formats.date(filters.from)) }
-        if !filters.to.isEmpty { result.append("Until " + formats.date(filters.to)) }
-        if !filters.min.isEmpty { result.append("Min " + filters.min) }
-        if !filters.max.isEmpty { result.append("Max " + filters.max) }
-        if !filters.q.isEmpty { result.append("Search: " + filters.q) }
-        return result
+        if filters.direction == "in" { add("Money in", ["direction"]) }
+        if filters.direction == "out" { add("Money out", ["direction"]) }
+        if filters.uncategorized { add("Uncategorized", ["uncategorized"]) }
+        if !filters.category.isEmpty {
+            let category = page.categories.first(where: { $0.id == filters.category })
+            let label = category.map { categoryLabel($0, page.categories) } ?? "Category"
+            add(label, ["category", "direct"])
+        }
+        if filters.direct == true { add("Without subcategories", ["direct"]) }
+        if let currency = filters.currency, !currency.isEmpty { add(currency, ["currency"]) }
+        if filters.transfers == false { add("Without own transfers", ["transfers"]) }
+        if !filters.from.isEmpty { add("From " + formats.date(filters.from), ["from"]) }
+        if !filters.to.isEmpty { add("Until " + formats.date(filters.to), ["to"]) }
+        if !filters.min.isEmpty { add("Min " + filters.min, ["min"]) }
+        if !filters.max.isEmpty { add("Max " + filters.max, ["max"]) }
+        if let atLeast = filters.atLeast, !atLeast.isEmpty { add("At least " + atLeast, ["atLeast"]) }
+        if let atMost = filters.atMost, !atMost.isEmpty { add("At most " + atMost, ["atMost"]) }
+        if !filters.q.isEmpty { add("\u{201C}" + filters.q + "\u{201D}", ["q"]) }
+        let order = page.sort.key + ":" + page.sort.order
+        if order != defaultOrder, let option = orders.first(where: { $0.value == order }) {
+            add("Sorted: " + option.label, ["sort", "order"])
+        }
+        return chips
     }
 }

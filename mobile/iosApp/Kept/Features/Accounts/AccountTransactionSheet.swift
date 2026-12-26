@@ -12,6 +12,8 @@ struct AccountTransactionSheet: View {
     @State private var editing = false
     @State private var confirmDelete = false
     @State private var showIban = false
+    /// Nil until tapped: open when a year is set.
+    @State private var taxOpen: Bool?
     /// Offered once, right after a category was chosen.
     @State private var offer: AccountCategoryAnswer.Offer?
     @State private var ruleNote: String?
@@ -56,30 +58,13 @@ struct AccountTransactionSheet: View {
     private func detail(_ page: AccountPage, _ transaction: AccountPage.Tx) -> some View {
         List {
             summary(page, transaction)
-            details(transaction)
             categorySection(page, transaction)
-            AccountYearSection(
-                store: store,
-                transactionId: transaction.id,
-                title: "Tax payment for year",
-                hint: "For a payment to the tax office. Leave empty for anything else.",
-                action: "setTaxYear",
-                field: "taxYear",
-                initial: transaction.taxYear
-            )
-            AccountYearSection(
-                store: store,
-                transactionId: transaction.id,
-                title: "Deduct in year",
-                hint: "Counts this payment in the tax deductions of that year instead of its booking year. Leave empty to use the booking year. This is not a tax payment.",
-                action: "setDeductionYear",
-                field: "deductionYear",
-                initial: transaction.deductionYear
-            )
+            details(page, transaction)
             AccountTransferSection(store: store, transaction: transaction, onOpenAccount: { accountId in
                 dismiss()
                 router.push(.account(accountId))
             })
+            taxSection(transaction)
             if transaction.source != "import" {
                 deleteSection(transaction)
             }
@@ -88,11 +73,11 @@ struct AccountTransactionSheet: View {
             AccountTransactionFormSheet(store: store, account: page.account, transaction: transaction)
         }
         .confirmationDialog(
-            transaction.source == "mirror" ? "Remove this mirror?" : "Delete this payment?",
+            transaction.source == "mirror" ? "Remove this payment?" : "Delete this payment?",
             isPresented: $confirmDelete,
             titleVisibility: .visible
         ) {
-            Button(transaction.source == "mirror" ? "Remove mirror" : "Delete", role: .destructive) {
+            Button(transaction.source == "mirror" ? "Remove" : "Delete", role: .destructive) {
                 Task { await delete(transaction) }
             }
             Button("Cancel", role: .cancel) {}
@@ -106,20 +91,30 @@ struct AccountTransactionSheet: View {
     private func summary(_ page: AccountPage, _ transaction: AccountPage.Tx) -> some View {
         Section {
             VStack(alignment: .leading, spacing: 6) {
-                Text(formats.date(transaction.bookingDate)).font(.subheadline).foregroundStyle(.secondary)
+                Text(AccountsLogic.title(transaction)).font(.title3.weight(.semibold))
+                HStack(spacing: 4) {
+                    Text(formats.date(transaction.bookingDate)).font(.subheadline).foregroundStyle(.secondary)
+                    if transaction.source == "manual" { Pill("Added by hand") }
+                    if transaction.reversal { Pill("Reversal") }
+                }
                 AmountText(transaction.amount, transaction.currency, tone: .signed, showPlus: true)
                     .font(.largeTitle.weight(.semibold))
-                HStack(spacing: 4) {
-                    Pill(AccountsLogic.sourceLabel(transaction.source))
-                    if transaction.reversal { Pill("reversal") }
-                }
-                if let mirror = transaction.mirrorOf {
-                    Text("Created from a transfer in \(mirror.accountName)").font(.caption).foregroundStyle(.secondary)
+                if page.account.shareBps < AccountsLogic.fullShareBps {
+                    shareLine(transaction, shareBps: page.account.shareBps)
                 }
             }
             .padding(.vertical, 2)
             links(page.transactionLinks[transaction.id] ?? [])
         }
+    }
+
+    private func shareLine(_ transaction: AccountPage.Tx, shareBps: Int) -> some View {
+        HStack(spacing: 4) {
+            Text("My share")
+            AmountText(AccountsLogic.shareOf(transaction.amount, shareBps), transaction.currency, tone: .signed, showPlus: true)
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
     }
 
     @ViewBuilder
@@ -133,18 +128,18 @@ struct AccountTransactionSheet: View {
         }
     }
 
-    private func details(_ transaction: AccountPage.Tx) -> some View {
+    private func details(_ page: AccountPage, _ transaction: AccountPage.Tx) -> some View {
         Section {
-            if let valueDate = transaction.valueDate {
-                LabeledContent("Value date", value: formats.date(valueDate))
-            }
             if let name = transaction.counterpartyName, !name.isEmpty {
-                LabeledContent("Counterparty") { Text(name).multilineTextAlignment(.trailing) }
+                LabeledContent(transaction.amount < 0 ? "Paid to" : "From") { Text(name).multilineTextAlignment(.trailing) }
             }
-            ibanRow(transaction)
             if let description = transaction.description, !description.isEmpty {
                 LabeledContent("Description") { Text(description).multilineTextAlignment(.trailing) }
             }
+            if let valueDate = transaction.valueDate, valueDate != transaction.bookingDate {
+                LabeledContent("Value date", value: formats.date(valueDate))
+            }
+            ibanRow(transaction)
             referenceRow(transaction)
             if let original = transaction.originalAmount, let currency = transaction.originalCurrency {
                 LabeledContent("Original") { AmountText(original, currency) }
@@ -153,11 +148,60 @@ struct AccountTransactionSheet: View {
                 LabeledContent("Note") { Text(note).multilineTextAlignment(.trailing) }
             }
             Button(AccountsLogic.isLocked(transaction) ? "Edit note" : "Edit payment") { editing = true }
-        } footer: {
             if transaction.source == "import" {
-                Text("Imported payments can only have their note changed. Delete the import to remove them.")
-            } else if transaction.source == "mirror" {
-                Text("Kept created this payment from a transfer. Only the note can be changed. It follows the source and is replaced when you import a statement that contains it.")
+                Button("Import history") {
+                    dismiss()
+                    router.push(.accountImports(page.account.id))
+                }
+            }
+        } footer: {
+            sourceNote(transaction)
+        }
+    }
+
+    @ViewBuilder
+    private func sourceNote(_ transaction: AccountPage.Tx) -> some View {
+        if transaction.source == "import" {
+            Text("From a bank statement. To remove it, undo the import in the import history.")
+        } else if transaction.source == "mirror" {
+            let origin: String = transaction.mirrorOf.map { " in " + $0.accountName } ?? ""
+            let missing = transaction.mirrorOf?.noBankCounterpart == true
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Kept added this from a transfer\(origin). A bank statement that contains it will replace it.")
+                if missing {
+                    Text("Your bank statement covers this date but does not contain this payment. Check it with your bank.")
+                        .foregroundStyle(KeptColor.warning)
+                }
+            }
+        }
+    }
+
+    private func taxSection(_ transaction: AccountPage.Tx) -> some View {
+        let hasTax = transaction.taxYear != nil || transaction.deductionYear != nil
+        let expanded = Binding<Bool>(
+            get: { taxOpen ?? hasTax },
+            set: { taxOpen = $0 }
+        )
+        return Section {
+            DisclosureGroup("Tax options", isExpanded: expanded) {
+                AccountYearField(
+                    store: store,
+                    transactionId: transaction.id,
+                    title: "Tax payment for year",
+                    hint: "For a payment to the tax office. Leave empty for anything else.",
+                    action: "setTaxYear",
+                    field: "taxYear",
+                    initial: transaction.taxYear
+                )
+                AccountYearField(
+                    store: store,
+                    transactionId: transaction.id,
+                    title: "Deduct in year",
+                    hint: "Counts this payment in the tax deductions of that year instead of its booking year. Leave empty to use the booking year. This is not a tax payment.",
+                    action: "setDeductionYear",
+                    field: "deductionYear",
+                    initial: transaction.deductionYear
+                )
             }
         }
     }
@@ -220,7 +264,7 @@ struct AccountTransactionSheet: View {
             Button(role: .destructive) {
                 confirmDelete = true
             } label: {
-                Label(transaction.source == "mirror" ? "Remove mirror" : "Delete payment", systemImage: "trash")
+                Label(transaction.source == "mirror" ? "Remove" : "Delete payment", systemImage: "trash")
             }
         }
     }
@@ -257,7 +301,7 @@ struct AccountTransactionSheet: View {
 }
 
 /// The year a transaction counts for: a tax payment ("taxYear") or a deduction ("deductionYear"). Empty clears it.
-struct AccountYearSection: View {
+struct AccountYearField: View {
     let store: PageStore<AccountPage>
     let transactionId: String
     let title: String
@@ -288,18 +332,19 @@ struct AccountYearSection: View {
     }
 
     var body: some View {
-        Section {
-            TextField(title, text: $text)
-                .keyboardType(.numberPad)
-            FieldError(store.formErrors[field])
-            Button("Save") {
-                Task { await save() }
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.subheadline)
+            HStack {
+                TextField("Year", text: $text)
+                    .keyboardType(.numberPad)
+                Button("Save") {
+                    Task { await save() }
+                }
+                .buttonStyle(.borderless)
+                .disabled(store.busy)
             }
-            .disabled(store.busy)
-        } header: {
-            Text(title)
-        } footer: {
-            Text(hint)
+            FieldError(store.formErrors[field])
+            Text(hint).font(.caption).foregroundStyle(.secondary)
         }
     }
 
@@ -311,7 +356,8 @@ struct AccountYearSection: View {
     }
 }
 
-/// Add a manual transaction, or edit one (a full edit for manual rows, the note only for imported and mirrored rows).
+/// Add a manual transaction with the short form, or edit one (a full edit for manual rows, the note only for imported
+/// and mirrored rows).
 struct AccountTransactionFormSheet: View {
     let store: PageStore<AccountPage>
     let account: AccountPage.Account
@@ -326,8 +372,8 @@ struct AccountTransactionFormSheet: View {
     @State private var description: String
     @State private var reference: String
     @State private var note: String
-    /// Only for a new one; "" leaves it to the rules.
-    @State private var categoryId = ""
+    /// What the short form holds while adding.
+    @State private var draft = PaymentDraft(bookingDate: Formats.isoDate(Date()))
 
     init(store: PageStore<AccountPage>, account: AccountPage.Account, transaction: AccountPage.Tx?) {
         self.store = store
@@ -360,11 +406,14 @@ struct AccountTransactionFormSheet: View {
         ) {
             await save()
         } content: {
-            if !noteOnly { fields }
-            if transaction == nil { categoryField }
-            Section("Note") {
-                TextField("Note (optional)", text: $note, axis: .vertical).lineLimit(1 ... 5)
-                FieldError(store.formErrors["note"])
+            if transaction == nil {
+                addFields
+            } else {
+                if !noteOnly { fields }
+                Section("Note") {
+                    TextField("Note (optional)", text: $note, axis: .vertical).lineLimit(1 ... 5)
+                    FieldError(store.formErrors["note"])
+                }
             }
         }
     }
@@ -401,19 +450,13 @@ struct AccountTransactionFormSheet: View {
         }
     }
 
-    @ViewBuilder
-    private var categoryField: some View {
+    private var addFields: some View {
         let categories = store.state.value?.categories ?? []
-        if !categories.isEmpty {
-            Section {
-                Picker("Category (optional)", selection: $categoryId) {
-                    Text("Automatic").tag("")
-                    ForEach(AccountsLogic.sortedCategories(categories)) { category in
-                        Text(AccountsLogic.categoryLabel(category, categories)).tag(category.id)
-                    }
-                }
-                FieldError(store.formErrors["categoryId"])
-            }
+        let choices: [PaymentCategoryChoice] = AccountsLogic.sortedCategories(categories).map { category in
+            PaymentCategoryChoice(id: category.id, label: AccountsLogic.categoryLabel(category, categories))
+        }
+        return AddPaymentFields(draft: $draft, currency: account.currency, categories: choices, errors: store.formErrors) {
+            EmptyView()
         }
     }
 
@@ -432,8 +475,11 @@ struct AccountTransactionFormSheet: View {
     }
 
     private func save() async -> Bool {
+        guard let transaction else {
+            return await store.submit("addTransaction", form: draft.form) != nil
+        }
         var form = FormFields()
-        if let transaction { form.set("transactionId", transaction.id) }
+        form.set("transactionId", transaction.id)
         if !noteOnly {
             form.set("bookingDate", bookingDate)
             form.set("valueDate", valueDate)
@@ -444,9 +490,7 @@ struct AccountTransactionFormSheet: View {
             form.set("reference", reference)
         }
         form.set("note", note)
-        if transaction == nil, !categoryId.isEmpty { form.set("categoryId", categoryId) }
-        let action = transaction == nil ? "addTransaction" : "updateTransaction"
-        let result = await store.submit(action, form: form)
+        let result = await store.submit("updateTransaction", form: form)
         return result != nil
     }
 }

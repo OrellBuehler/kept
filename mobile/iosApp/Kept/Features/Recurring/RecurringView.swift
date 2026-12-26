@@ -4,6 +4,9 @@ import SwiftUI
 struct RecurringView: View {
     @State private var store = PageStore<RecurringPage>(path: "recurring")
     @State private var editing: RecurringPage.Series?
+    @State private var dismissedOpen = false
+    @Environment(Router.self) private var router
+    @Environment(\.formats) private var formats
 
     var body: some View {
         PageView("Recurring", store: store) { page in
@@ -20,12 +23,9 @@ struct RecurringView: View {
             if page.series.isEmpty {
                 emptyState
             } else {
-                ForEach(page.totals) { total in
-                    totalSection(total)
-                }
-                group("To review", "Confirm the ones that are real; dismissed ones are not suggested again.", page, "suggested")
-                group("Confirmed", nil, page, "confirmed")
-                group("Dismissed", nil, page, "dismissed")
+                confirmedSections(page)
+                suggestedSection(page)
+                dismissedSection(page)
             }
         }
     }
@@ -36,47 +36,91 @@ struct RecurringView: View {
                 Label("No recurring payments found", systemImage: "repeat")
             } description: {
                 Text("Import a few months of statements. Anything you pay or receive regularly shows up here.")
+            } actions: {
+                Button("Import statement") { router.push(.importFiles) }
+                    .buttonStyle(.borderedProminent)
             }
-        }
-    }
-
-    private func totalSection(_ total: RecurringPage.Total) -> some View {
-        Section {
-            LabeledContent("Monthly") { AmountText(total.outflowMonthly, total.currency) }
-            LabeledContent("Annual") { AmountText(total.outflowAnnual, total.currency) }
-            if total.inflowAnnual > 0 {
-                LabeledContent("Recurring income, annual") { AmountText(total.inflowAnnual, total.currency) }
-            }
-        } header: {
-            Text(total.currency)
-        } footer: {
-            Text("Confirmed recurring payments")
         }
     }
 
     @ViewBuilder
-    private func group(_ title: String, _ note: String?, _ page: RecurringPage, _ status: String) -> some View {
-        let items = RecurringLogic.series(page.series, status: status)
+    private func confirmedSections(_ page: RecurringPage) -> some View {
+        let out = RecurringLogic.confirmed(page.series, outgoing: true)
+        let income = RecurringLogic.confirmed(page.series, outgoing: false)
+        let both = !out.isEmpty && !income.isEmpty
+        if !out.isEmpty || !income.isEmpty {
+            totalsSection(page.totals)
+        }
+        group(both ? "Money out" : nil, out)
+        group(both ? "Money in" : nil, income)
+    }
+
+    private func totalsSection(_ totals: [RecurringPage.Total]) -> some View {
+        Section {
+            ForEach(totals) { total in
+                totalRow(total)
+            }
+        }
+    }
+
+    private func totalRow(_ total: RecurringPage.Total) -> some View {
+        let annual: String = formats.money(total.outflowAnnual, total.currency)
+        let income: String = formats.money(total.inflowAnnual, total.currency)
+        return VStack(alignment: .leading, spacing: 2) {
+            Text("Confirmed, per month").font(.caption).foregroundStyle(.secondary)
+            AmountText(total.outflowMonthly, total.currency)
+                .font(.title.weight(.semibold))
+            Text("\(annual) a year").font(.caption).foregroundStyle(.secondary)
+            if total.inflowAnnual > 0 {
+                Text("Income \(income) a year").font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func group(_ title: String?, _ items: [RecurringPage.Series]) -> some View {
         if !items.isEmpty {
             Section {
                 ForEach(items) { series in
                     seriesRow(series)
                 }
             } header: {
-                Text(title)
-            } footer: {
-                if let note { Text(note) }
+                if let title { Text(title) }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func suggestedSection(_ page: RecurringPage) -> some View {
+        let items = RecurringLogic.series(page.series, status: "suggested")
+        group("\(items.count) new to check", items)
+    }
+
+    @ViewBuilder
+    private func dismissedSection(_ page: RecurringPage) -> some View {
+        let items = RecurringLogic.series(page.series, status: "dismissed")
+        if !items.isEmpty {
+            Section {
+                DisclosureGroup("Dismissed (\(items.count))", isExpanded: $dismissedOpen) {
+                    ForEach(items) { series in
+                        seriesRow(series)
+                    }
+                }
             }
         }
     }
 
     private func seriesRow(_ series: RecurringPage.Series) -> some View {
-        Button {
-            editing = series
-        } label: {
-            RecurringRow(series: series)
+        VStack(alignment: .leading, spacing: 8) {
+            Button {
+                editing = series
+            } label: {
+                RecurringRow(series: series)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            rowButtons(series)
         }
-        .tint(.primary)
         .swipeActions(edge: .trailing) {
             if series.status == "dismissed" {
                 actionButton("Restore", "restore", "arrow.uturn.backward", series)
@@ -106,6 +150,23 @@ struct RecurringView: View {
         }
     }
 
+    @ViewBuilder
+    private func rowButtons(_ series: RecurringPage.Series) -> some View {
+        if series.status == "suggested" {
+            HStack(spacing: 8) {
+                actionButton("Confirm", "confirm", "checkmark", series)
+                    .buttonStyle(.bordered)
+                actionButton("Dismiss", "dismiss", "xmark", series)
+                    .buttonStyle(.borderless)
+            }
+            .disabled(store.busy)
+        } else if series.status == "dismissed" {
+            actionButton("Restore", "restore", "arrow.uturn.backward", series)
+                .buttonStyle(.bordered)
+                .disabled(store.busy)
+        }
+    }
+
     private func actionButton(_ title: String, _ action: String, _ image: String, _ series: RecurringPage.Series) -> some View {
         Button {
             Task { await run(action, series) }
@@ -121,56 +182,42 @@ struct RecurringView: View {
     }
 }
 
-/// One detected series: name, interval, next date, amount and cost per year.
+/// One detected series: name, interval, next date and amount; what needs attention below.
 struct RecurringRow: View {
     let series: RecurringPage.Series
     @Environment(\.formats) private var formats
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(series.name).lineLimit(2)
-                    pills
+        HStack(alignment: .firstTextBaseline) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(series.name).lineLimit(2)
+                Text(detail).font(.caption).foregroundStyle(.secondary)
+                if series.status != "dismissed", let change = series.priceChange {
+                    Text(priceText(change)).font(.caption).foregroundStyle(KeptColor.warning)
                 }
-                Spacer(minLength: 8)
-                VStack(alignment: .trailing, spacing: 2) {
-                    AmountText(series.amount, series.currency, tone: .signed)
-                    Text(yearText).font(.caption).foregroundStyle(.secondary)
+                if series.overdue && series.status == "confirmed" {
+                    Text("Overdue, not seen yet").font(.caption).foregroundStyle(KeptColor.warning)
                 }
             }
-            Text(detail).font(.caption).foregroundStyle(.secondary)
-            if let change = series.priceChange {
-                Text(priceText(change)).font(.caption).foregroundStyle(KeptColor.negative)
-            }
+            Spacer(minLength: 8)
+            AmountText(series.amount, series.currency, tone: .signed)
         }
         .padding(.vertical, 2)
     }
 
-    private var pills: some View {
-        HStack(spacing: 6) {
-            Pill(RecurringLogic.cadenceLabel(series.cadence))
-            if series.priceChange != nil { Pill("Price changed", color: KeptColor.negative) }
-            if series.overdue && series.status == "confirmed" { Pill("Overdue", color: KeptColor.warning) }
-        }
-    }
-
     private var detail: String {
-        let last = formats.date(series.lastDate)
-        let next = series.accountClosed == true
+        let cadence: String = RecurringLogic.cadenceLabel(series.cadence)
+        if series.status == "dismissed" { return cadence }
+        let next: String = series.accountClosed == true
             ? RecurringLogic.archivedText(series.status)
-            : "next expected " + formats.date(series.nextExpected)
-        return "Last seen \(last) · \(next) · \(series.occurrences) payments"
-    }
-
-    private var yearText: String {
-        formats.money(series.annualCost, series.currency) + " per year"
+            : "next " + formats.date(series.nextExpected)
+        return cadence + " \u{00B7} " + next
     }
 
     private func priceText(_ change: RecurringPage.PriceChange) -> String {
-        let previous = formats.money(change.previous, series.currency)
-        let latest = formats.money(change.latest, series.currency)
-        return "Price changed " + previous + " → " + latest
+        let previous: String = formats.money(abs(change.previous), series.currency)
+        let latest: String = formats.money(abs(change.latest), series.currency)
+        return "Price changed from " + previous + " to " + latest
     }
 }
 
@@ -179,6 +226,8 @@ struct RecurringEditSheet: View {
     let store: PageStore<RecurringPage>
     let series: RecurringPage.Series
 
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.formats) private var formats
     @State private var name: String
     @State private var cadence: String
     @State private var amount: String
@@ -217,6 +266,27 @@ struct RecurringEditSheet: View {
         } footer: {
             Text("Your changes are kept when the payments are scanned again.")
         }
+        history
+    }
+
+    private var history: some View {
+        Section {
+            LabeledContent("Last seen", value: formats.date(series.lastDate))
+            LabeledContent("Payments", value: String(series.occurrences))
+            LabeledContent("A year") { AmountText(series.annualCost, series.currency) }
+            if series.status == "confirmed" {
+                Button("Dismiss", role: .destructive) {
+                    Task { await dismissSeries() }
+                }
+                .disabled(store.busy)
+            }
+        }
+    }
+
+    private func dismissSeries() async {
+        var form = FormFields()
+        form.set("id", series.id)
+        if await store.submit("dismiss", form: form, showRefusal: true) != nil { dismiss() }
     }
 
     private func save() async -> Bool {

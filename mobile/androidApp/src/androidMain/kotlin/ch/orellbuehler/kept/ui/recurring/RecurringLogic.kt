@@ -10,7 +10,10 @@ data class RecurringGroups(
     val suggested: List<RecurringSeries>,
     val confirmed: List<RecurringSeries>,
     val dismissed: List<RecurringSeries>,
-)
+) {
+    val moneyOut: List<RecurringSeries> get() = confirmed.filter { it.amount < 0 }
+    val moneyIn: List<RecurringSeries> get() = confirmed.filter { it.amount >= 0 }
+}
 
 fun groupSeries(series: List<RecurringSeries>): RecurringGroups =
     RecurringGroups(

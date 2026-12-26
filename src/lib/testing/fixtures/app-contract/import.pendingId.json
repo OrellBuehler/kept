@@ -1,8 +1,8 @@
 {
   "data": {
-    "pendingId": "DYWPHEgCbfkLgMzARmPfaLdcWSevJ-iP",
+    "pendingId": "8f4mg5xrHMs9FUN1b34hqqYb75VD1PGe",
     "account": {
-      "id": "09d4adeb-6055-4732-9aa7-55fcf812b195",
+      "id": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
       "name": "Example Checking",
       "currency": "CHF",
       "iban": "CH9300762011623852957"
@@ -32,6 +32,7 @@
         "status": "duplicate",
         "matchedBy": "id",
         "mirrorId": null,
+        "manualId": null,
         "tx": {
           "bookingDate": "2024-07-06",
           "valueDate": "2024-07-06",
@@ -53,6 +54,7 @@
         "status": "duplicate",
         "matchedBy": "id",
         "mirrorId": null,
+        "manualId": null,
         "tx": {
           "bookingDate": "2024-07-07",
           "valueDate": "2024-07-07",
@@ -77,6 +79,7 @@
         "status": "duplicate",
         "matchedBy": "id",
         "mirrorId": null,
+        "manualId": null,
         "tx": {
           "bookingDate": "2024-07-09",
           "valueDate": "2024-07-09",
@@ -98,6 +101,7 @@
         "status": "new",
         "matchedBy": null,
         "mirrorId": null,
+        "manualId": null,
         "tx": {
           "bookingDate": "2024-07-12",
           "valueDate": "2024-07-12",
@@ -119,6 +123,7 @@
         "status": "new",
         "matchedBy": null,
         "mirrorId": null,
+        "manualId": null,
         "tx": {
           "bookingDate": "2024-07-14",
           "valueDate": "2024-07-14",
@@ -136,9 +141,11 @@
         }
       }
     ],
+    "manualMatches": [],
     "counts": {
       "new": 2,
       "replacesMirror": 0,
+      "replacesManual": 0,
       "duplicate": 3,
       "total": 5
     },
@@ -151,6 +158,7 @@
     "pageCount": 1,
     "filteredTotal": 5,
     "needsMapping": false,
-    "canConfirm": true
+    "canConfirm": true,
+    "matchingAccount": null
   }
 }

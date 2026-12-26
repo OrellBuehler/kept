@@ -5,6 +5,7 @@ import ch.orellbuehler.kept.R
 import ch.orellbuehler.kept.model.ApiJson
 import ch.orellbuehler.kept.model.PaymentsCategorized
 import ch.orellbuehler.kept.model.PaymentsCategory
+import ch.orellbuehler.kept.model.PaymentsTotal
 import ch.orellbuehler.kept.model.PaymentsTx
 import ch.orellbuehler.kept.ui.nav.Routes
 import kotlinx.serialization.SerializationException
@@ -25,7 +26,10 @@ enum class PaymentsSort(
 /** Value of the category choice that stands for "no category" (not an id, so it never clashes with one). */
 const val UNCATEGORIZED = "uncategorized"
 
-/** What the list asks the page for: filters, sort and page, as the web reads them from its query string. */
+/** Rows in one card when they are not grouped by day: few enough to draw at once. */
+private const val UNSORTED_GROUP = 25
+
+/** What the list asks the page for: filters and sort, as the web reads them from its query string. */
 data class PaymentsQuery(
     val accountIds: List<String> = emptyList(),
     /** A category id, or empty for any. */
@@ -36,6 +40,9 @@ data class PaymentsQuery(
     val q: String = "",
     val min: String = "",
     val max: String = "",
+    /** Amounts without sign, for money in and out alike. */
+    val atLeast: String = "",
+    val atMost: String = "",
     /** "all", "in" or "out". */
     val direction: String = "all",
     /** A currency code, or empty for any. */
@@ -46,9 +53,8 @@ data class PaymentsQuery(
     val transfers: Boolean = true,
     val sort: PaymentsSort = PaymentsSort.DATE,
     val descending: Boolean = true,
-    val page: Int = 1,
 ) {
-    /** Number of filters in effect (the search text counts); sort and page are not filters. */
+    /** Number of filters in effect (the search text counts); the sort is not a filter. */
     val filterCount: Int
         get() =
             listOf(
@@ -59,6 +65,8 @@ data class PaymentsQuery(
                 q.isNotBlank(),
                 min.isNotBlank(),
                 max.isNotBlank(),
+                atLeast.isNotBlank(),
+                atMost.isNotBlank(),
                 direction != "all",
                 currency.isNotBlank(),
                 direct,
@@ -67,13 +75,15 @@ data class PaymentsQuery(
 
     val hasFilters: Boolean get() = filterCount > 0
 
+    val defaultSort: Boolean get() = sort == PaymentsSort.DATE && descending
+
     /** Without filters, but with the same sort. */
     fun cleared(): PaymentsQuery = PaymentsQuery(sort = sort, descending = descending)
 
     /** Picks a sort and starts it in its natural direction. */
-    fun sortedBy(next: PaymentsSort): PaymentsQuery = copy(sort = next, descending = next.defaultDescending, page = 1)
+    fun sortedBy(next: PaymentsSort): PaymentsQuery = copy(sort = next, descending = next.defaultDescending)
 
-    /** Blank filters and the first page are left out, like the web's form leaves them; the accounts are one comma-separated value. */
+    /** Blank filters are left out, like the web's form leaves them; the accounts are one comma-separated value. */
     fun toParams(): Map<String, String> =
         buildMap {
             if (accountIds.isNotEmpty()) put("account", accountIds.joinToString(","))
@@ -88,12 +98,13 @@ data class PaymentsQuery(
             if (q.isNotBlank()) put("q", q.trim())
             if (min.isNotBlank()) put("min", min.trim())
             if (max.isNotBlank()) put("max", max.trim())
+            if (atLeast.isNotBlank()) put("atLeast", atLeast.trim())
+            if (atMost.isNotBlank()) put("atMost", atMost.trim())
             if (direction != "all") put("direction", direction)
             if (currency.isNotBlank()) put("currency", currency)
             if (!transfers) put("transfers", "false")
             put("sort", sort.param)
             put("order", if (descending) "desc" else "asc")
-            if (page > 1) put("page", page.toString())
         }
 }
 
@@ -117,8 +128,83 @@ fun totalsNote(query: PaymentsQuery): Int =
         else -> R.string.payments_totals_note_no_transfers
     }
 
+/** The sort choices of the filters, worded as the web words them. */
+enum class PaymentsOrder(
+    val sort: PaymentsSort,
+    val descending: Boolean,
+    @param:StringRes val label: Int,
+) {
+    NEWEST(PaymentsSort.DATE, true, R.string.payments_order_newest),
+    OLDEST(PaymentsSort.DATE, false, R.string.payments_order_oldest),
+    HIGHEST(PaymentsSort.AMOUNT, true, R.string.payments_order_highest),
+    LOWEST(PaymentsSort.AMOUNT, false, R.string.payments_order_lowest),
+    NAME(PaymentsSort.COUNTERPARTY, false, R.string.payments_order_name),
+    NAME_REVERSED(PaymentsSort.COUNTERPARTY, true, R.string.payments_order_name_reversed),
+    ACCOUNT(PaymentsSort.ACCOUNT, false, R.string.payments_order_account),
+    ACCOUNT_REVERSED(PaymentsSort.ACCOUNT, true, R.string.payments_order_account_reversed),
+}
+
+fun orderOf(query: PaymentsQuery): PaymentsOrder =
+    PaymentsOrder.entries.first { it.sort == query.sort && it.descending == query.descending }
+
+fun PaymentsQuery.ordered(order: PaymentsOrder): PaymentsQuery = copy(sort = order.sort, descending = order.descending)
+
+/** A date range the filters set with one tap. */
+enum class DatePreset(
+    @param:StringRes val label: Int,
+) {
+    THIS_MONTH(R.string.payments_preset_this_month),
+    LAST_MONTH(R.string.payments_preset_last_month),
+    THIS_YEAR(R.string.payments_preset_this_year),
+}
+
+/** The first and last day of the preset, seen from [today]; null when [today] is no date. */
+fun presetRange(
+    preset: DatePreset,
+    today: String,
+): Pair<String, String>? {
+    if (monthRange(today.take(7)) == null) return null
+    val month = YearMonth.parse(today.take(7))
+    return when (preset) {
+        DatePreset.THIS_MONTH -> monthRange(month.toString())
+        DatePreset.LAST_MONTH -> monthRange(month.minusMonths(1).toString())
+        DatePreset.THIS_YEAR -> "${month.year}-01-01" to "${month.year}-12-31"
+    }
+}
+
+/** The figures to show: without the transfers between own accounts, when the server says how much they are. */
+fun withoutTransfers(total: PaymentsTotal): PaymentsTotal {
+    val transfers = total.transfers?.takeIf { it.count > 0 } ?: return total
+    return total.copy(inflow = total.inflow - transfers.inflow, outflow = total.outflow - transfers.outflow)
+}
+
+/** How many transfers between own accounts [withoutTransfers] leaves out. */
+fun transfersLeftOut(totals: List<PaymentsTotal>): Int = totals.sumOf { it.transfers?.count ?: 0 }
+
+/** Whether [totalsNote] still says something: always for older servers, else only when the query excludes transfers. */
+fun showsTotalsNote(
+    totals: List<PaymentsTotal>,
+    query: PaymentsQuery,
+): Boolean = totals.all { it.transfers == null } || query.uncategorized || !query.transfers
+
 /** Counterparty, else description: what a row is called. Null when there is neither. */
 fun paymentTitle(tx: PaymentsTx): String? = tx.counterpartyName?.takeIf { it.isNotBlank() } ?: tx.description?.takeIf { it.isNotBlank() }
+
+/** Rows shown together: the payments of one [day], or without a day when the list is not sorted by date. */
+data class PaymentGroup(
+    val day: String?,
+    val items: List<PaymentsTx>,
+)
+
+fun paymentGroups(
+    items: List<PaymentsTx>,
+    byDay: Boolean,
+): List<PaymentGroup> =
+    if (byDay) {
+        items.groupBy { it.bookingDate }.map { (day, rows) -> PaymentGroup(day, rows) }
+    } else {
+        items.chunked(UNSORTED_GROUP).map { PaymentGroup(null, it) }
+    }
 
 /** A category with the text the dropdown shows: subcategories are listed under their parent as "Parent / Child". */
 data class CategoryOption(

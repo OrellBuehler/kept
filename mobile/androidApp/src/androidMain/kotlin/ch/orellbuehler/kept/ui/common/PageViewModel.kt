@@ -10,6 +10,7 @@ import ch.orellbuehler.kept.KeptSdk
 import ch.orellbuehler.kept.PageResponse
 import ch.orellbuehler.kept.model.PageRedirect
 import ch.orellbuehler.kept.model.PageSource
+import ch.orellbuehler.kept.model.PagedPage
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -42,6 +43,17 @@ sealed interface Load<out T> {
     ) : Load<T>
 }
 
+/** What the end of a list in parts shows. */
+sealed interface More {
+    data object Idle : More
+
+    data object Loading : More
+
+    data class Failed(
+        val message: String,
+    ) : More
+}
+
 /** One-off things a screen reacts to once: a snackbar, or a navigation after a form was saved. */
 sealed interface UiEvent {
     data class Message(
@@ -66,11 +78,15 @@ sealed interface UiEvent {
  *
  * While the server is slow or out of reach the last answer kept on the device is shown, read by
  * running [fetchCopy] against the copies.
+ *
+ * A page with a long list ([PagedPage]) also passes how to fetch part n of it; its screen ends the
+ * list with `LoadMore`.
  */
 open class PageViewModel<T>(
     protected val sdk: KeptSdk,
     private val fetch: suspend (PageSource) -> T,
     private val fetchCopy: suspend (PageSource) -> T = fetch,
+    private val fetchPart: (suspend (PageSource, Int) -> T)? = null,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow<Load<T>>(Load.Loading)
     val state: StateFlow<Load<T>> = mutableState.asStateFlow()
@@ -86,14 +102,27 @@ open class PageViewModel<T>(
     private val eventChannel = Channel<UiEvent>(Channel.BUFFERED)
     val events: Flow<UiEvent> = eventChannel.receiveAsFlow()
 
+    private val mutableMore = MutableStateFlow<More>(More.Idle)
+    val more: StateFlow<More> = mutableMore.asStateFlow()
+
+    private val server = PageSource { path, query -> sdk.page(path, query) }
+
     private var loadJob: Job? = null
+    private var moreJob: Job? = null
 
     init {
         refresh()
     }
 
-    /** Loads again; data already on screen stays visible meanwhile. */
-    fun refresh() {
+    /** Loads again; data already on screen stays visible meanwhile, and a list keeps the parts it has. */
+    fun refresh() = load(keepParts = true)
+
+    /** Loads another query: a list starts over with its first part. */
+    protected fun restart() = load(keepParts = false)
+
+    private fun load(keepParts: Boolean) {
+        moreJob?.cancel()
+        mutableMore.value = More.Idle
         loadJob?.cancel()
         loadJob =
             viewModelScope.launch {
@@ -108,8 +137,10 @@ open class PageViewModel<T>(
                         }
                     }
                 try {
-                    val value = fetch { path, query -> sdk.page(path, query) }
+                    val parts = if (keepParts) part((mutableState.value as? Load.Ready)?.value) else 1
+                    var value = fetch(server)
                     early.cancel()
+                    while (part(value) < parts) value = next(value) ?: break
                     mutableState.value = Load.Ready(value)
                 } catch (e: PageRedirect) {
                     early.cancel()
@@ -154,6 +185,35 @@ open class PageViewModel<T>(
         } catch (e: KeptException) {
             null
         }
+    }
+
+    /** Fetches the next part of the list. The screen calls it when the end of the list comes into view. */
+    fun loadMore() {
+        if (moreJob?.isActive == true || loadJob?.isActive == true) return
+        moreJob =
+            viewModelScope.launch {
+                mutableMore.value = More.Loading
+                mutableMore.value =
+                    try {
+                        val shown = mutableState.value as? Load.Ready
+                        shown?.let { next(it.value) }?.let { mutableState.value = shown.copy(value = it) }
+                        More.Idle
+                    } catch (e: PageRedirect) {
+                        More.Failed(e.message.orEmpty())
+                    } catch (e: KeptException) {
+                        More.Failed(e.message.orEmpty())
+                    }
+            }
+    }
+
+    private fun part(value: T?): Int = (value as? PagedPage<*>)?.part ?: 1
+
+    /** [value] with its next part, or null when it has none. */
+    private suspend fun next(value: T): T? {
+        @Suppress("UNCHECKED_CAST")
+        val paged = value as? PagedPage<T> ?: return null
+        if (paged.part >= paged.partCount) return null
+        return fetchPart?.let { paged.append(it(server, paged.part + 1)) }
     }
 
     fun clearFormErrors() {

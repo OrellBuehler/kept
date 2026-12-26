@@ -89,7 +89,7 @@ export const matchTools = [
     name: "list_payment_candidates",
     title: "List payments that could be allocated to a bill",
     description:
-      "Lists payments that could be allocated to one bill: same currency, something left unallocated, the right direction (outgoing for invoices, incoming for credit notes), newest first. For each, unallocated is the part of the payment not yet allocated and suggestedAmount the amount to allocate (decimal strings; negative for a refund of an overpayment). Pages by number. Use the payment id with allocate_payment. Only payments this connection can see are listed.",
+      "Lists payments that could be allocated to one bill: same currency, something left unallocated, the right direction (outgoing for invoices, incoming for credit notes), the likeliest first (matching reference, amount or creditor), then newest first. For each, unallocated is the part of the payment not yet allocated and suggestedAmount the amount to allocate (decimal strings; negative for a refund of an overpayment). Pages by number. Use the payment id with allocate_payment. Only payments this connection can see are listed.",
     scopes: ["bills:read", "transactions:read"],
     // Candidates are picked by direction and what is left of their amount.
     unavailableWhen: ["amounts"],

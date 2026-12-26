@@ -6,8 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,6 +27,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,7 +50,6 @@ import ch.orellbuehler.kept.model.load
 import ch.orellbuehler.kept.ui.bills.openLink
 import ch.orellbuehler.kept.ui.common.Load
 import ch.orellbuehler.kept.ui.common.LocalFormats
-import ch.orellbuehler.kept.ui.common.LocalSession
 import ch.orellbuehler.kept.ui.common.PageViewModel
 import ch.orellbuehler.kept.ui.common.UiEvent
 import ch.orellbuehler.kept.ui.common.keptViewModel
@@ -61,10 +59,8 @@ import ch.orellbuehler.kept.ui.components.ConfirmDialog
 import ch.orellbuehler.kept.ui.components.IconBadge
 import ch.orellbuehler.kept.ui.components.MessagePane
 import ch.orellbuehler.kept.ui.components.PageScaffold
-import ch.orellbuehler.kept.ui.components.Pill
 import ch.orellbuehler.kept.ui.components.RowDivider
 import ch.orellbuehler.kept.ui.components.SectionCard
-import ch.orellbuehler.kept.ui.components.SwitchRow
 import ch.orellbuehler.kept.ui.components.parseColor
 import ch.orellbuehler.kept.ui.nav.Navigator
 import ch.orellbuehler.kept.ui.nav.Routes
@@ -132,19 +128,19 @@ fun AccountsScreen(nav: Navigator) {
             }
         },
         actions = {
+            IconButton(
+                onClick = {
+                    vm.clearFormErrors()
+                    dialog = AccountsDialog.AddAccount("")
+                },
+            ) {
+                Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.accounts_add_account))
+            }
             Box {
                 IconButton(onClick = { menu = true }) {
-                    Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.add))
+                    Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.more_actions))
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.accounts_add_account)) },
-                        onClick = {
-                            menu = false
-                            vm.clearFormErrors()
-                            dialog = AccountsDialog.AddAccount("")
-                        },
-                    )
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.accounts_add_institution)) },
                         onClick = {
@@ -228,48 +224,37 @@ private fun AccountList(
     val groups = groupByInstitution(page.institutions, page.accounts, showArchived)
     val now = remember { System.currentTimeMillis() }
     LazyColumn(contentPadding = padding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (totals.isNotEmpty()) {
-            item(key = "totals") {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    totals.forEach { total ->
-                        SectionCard(title = stringResource(R.string.accounts_total, total.currency)) {
-                            AmountText(
-                                total.sum,
-                                total.currency,
-                                tone = AmountTone.NEGATIVE,
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            if (total.shared) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text(
-                                        stringResource(R.string.accounts_my_share),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                    AmountText(total.share, total.currency, style = MaterialTheme.typography.bodySmall)
-                                }
-                            }
-                        }
+        items(totals, key = { "total-${it.currency}" }) { total ->
+            SectionCard {
+                Text(
+                    if (totals.size > 1) {
+                        stringResource(R.string.accounts_total, total.currency)
+                    } else {
+                        stringResource(R.string.accounts_total_label)
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                AmountText(
+                    total.sum,
+                    total.currency,
+                    tone = AmountTone.NEGATIVE,
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                if (total.shared) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            stringResource(R.string.accounts_my_share),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        AmountText(total.share, total.currency, style = MaterialTheme.typography.bodySmall)
                     }
-                    Text(
-                        stringResource(R.string.accounts_totals_note),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                 }
             }
         }
-        if (archivedCount > 0) {
-            item(key = "archived") {
-                SwitchRow(
-                    title = stringResource(R.string.accounts_show_archived, archivedCount),
-                    checked = showArchived,
-                    onCheckedChange = onShowArchived,
-                )
-            }
-        }
-        if (groups.all { it.accounts.isEmpty() } && page.institutions.isEmpty()) {
+        if (!showArchived && archivedCount > 0 && archivedCount == page.accounts.size) {
             item(key = "all-archived") {
                 Text(
                     stringResource(R.string.accounts_all_archived),
@@ -280,6 +265,18 @@ private fun AccountList(
         }
         items(groups, key = { it.institution?.id ?: "other" }) { group ->
             InstitutionSection(group, now, nav, onDialog)
+        }
+        if (archivedCount > 0) {
+            item(key = "archived") {
+                TextButton(onClick = { onShowArchived(!showArchived) }) {
+                    Text(
+                        stringResource(
+                            if (showArchived) R.string.accounts_hide_archived else R.string.accounts_show_archived,
+                            archivedCount,
+                        ),
+                    )
+                }
+            }
         }
     }
 }
@@ -300,34 +297,12 @@ private fun InstitutionSection(
                     style = MaterialTheme.typography.titleSmall,
                     maxLines = 1,
                 )
-                if (institution?.bic != null) {
-                    Text(
-                        institution.bic,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            if (institution?.websiteUrl != null) {
-                val context = LocalContext.current
-                IconButton(onClick = { openWebsite(context, institution.websiteUrl) }) {
-                    Icon(
-                        Icons.AutoMirrored.Outlined.OpenInNew,
-                        contentDescription = stringResource(R.string.accounts_open_institution_website, institution.name),
-                    )
-                }
             }
             if (institution != null) InstitutionMenu(institution, onDialog)
         }
         if (group.accounts.isEmpty()) {
             Text(
-                stringResource(
-                    if (institution != null && institution.accountCount > 0) {
-                        R.string.accounts_group_all_archived
-                    } else {
-                        R.string.accounts_group_empty
-                    },
-                ),
+                stringResource(R.string.accounts_group_empty),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -348,6 +323,7 @@ private fun InstitutionMenu(
     onDialog: (AccountsDialog) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
+    val context = LocalContext.current
     Box {
         IconButton(onClick = { open = true }) {
             Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.accounts_institution_actions, institution.name))
@@ -361,8 +337,18 @@ private fun InstitutionMenu(
                     onDialog(AccountsDialog.AddAccount(institution.id))
                 },
             )
+            institution.websiteUrl?.let { url ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.accounts_website)) },
+                    leadingIcon = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null) },
+                    onClick = {
+                        open = false
+                        openWebsite(context, url)
+                    },
+                )
+            }
             DropdownMenuItem(
-                text = { Text(stringResource(R.string.edit)) },
+                text = { Text(stringResource(R.string.accounts_edit_institution)) },
                 leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
                 onClick = {
                     open = false
@@ -381,21 +367,19 @@ private fun InstitutionMenu(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AccountRow(
     account: AccountsAccount,
     now: Long,
     onClick: () -> Unit,
 ) {
-    val formats = LocalFormats.current
-    val ibanMode = LocalSession.current?.preferences?.ibanDisplay ?: "full"
-    val iban = account.iban?.let { displayIban(it, ibanMode) }
-    val topUpIban = account.depositIban?.takeIf { account.type != "pillar_3a" }?.let { displayIban(it, ibanMode) }
     // Property and long-term debts have no statements to fall behind with.
-    val stale = if (isSpendingAccount(account.type)) staleImportDays(account.lastImportAt, account.lastCheckedAt, now) else null
-    val website = websiteOf(account)
-    val context = LocalContext.current
+    val stale =
+        if (!account.archived && isSpendingAccount(account.type)) {
+            staleImportDays(account.lastImportAt, account.lastCheckedAt, now)
+        } else {
+            null
+        }
     Row(
         Modifier
             .fillMaxWidth()
@@ -407,21 +391,9 @@ private fun AccountRow(
         IconBadge(accountTypeIcon(account.type), tint = parseColor(account.institution?.color, MaterialTheme.colorScheme.primary))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(account.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 2)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                AccountBadges(account)
-            }
-            if (iban != null) {
-                Text(iban, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (topUpIban != null) {
-                Text(
-                    stringResource(R.string.accounts_top_up_via, topUpIban),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            bookingNote(account)?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val details = accountDetails(account)
+            if (details.isNotEmpty()) {
+                Text(details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (stale != null) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -450,29 +422,27 @@ private fun AccountRow(
                 AmountText(account.shareBalance, account.currency, style = MaterialTheme.typography.bodySmall)
             }
         }
-        if (website != null) {
-            IconButton(onClick = { openWebsite(context, website) }, modifier = Modifier.size(36.dp)) {
-                Icon(
-                    Icons.AutoMirrored.Outlined.OpenInNew,
-                    contentDescription = stringResource(R.string.accounts_open_website, account.name),
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-        }
     }
 }
 
-/** The line about the newest payment; property and debts without one miss nothing once they have a balance. */
+/** The line under the name: only what says something about this account. */
 @Composable
-private fun bookingNote(account: AccountsAccount): String? {
-    val date = account.lastBookingDate
-    return when {
-        date != null -> stringResource(R.string.accounts_last_booking, LocalFormats.current.date(date))
-        isSpendingAccount(account.type) -> stringResource(R.string.accounts_no_transactions)
-        account.balance == 0L -> stringResource(R.string.accounts_no_balance)
-        else -> null
-    }
-}
+private fun accountDetails(account: AccountsAccount): String =
+    listOfNotNull(
+        if (account.type == "other") null else accountTypeName(account.type),
+        if (account.shareBps < FULL_SHARE_BPS) {
+            stringResource(R.string.accounts_shared_badge, formatShare(account.shareBps))
+        } else {
+            null
+        },
+        account.noticeMonths?.let { pluralStringResource(R.plurals.accounts_notice, it, it) },
+        if (account.lastBookingDate == null && account.balance == 0L) {
+            stringResource(if (isSpendingAccount(account.type)) R.string.accounts_no_transactions else R.string.accounts_no_balance)
+        } else {
+            null
+        },
+        if (account.archived) stringResource(R.string.accounts_archived) else null,
+    ).joinToString(" · ")
 
 /** Opens a portal link in the browser, and says so when the phone has none. */
 internal fun openWebsite(
@@ -503,29 +473,19 @@ internal fun daysAgo(days: Int): String =
         else -> pluralStringResource(R.plurals.accounts_years_ago, days / 365, days / 365)
     }
 
+/** "3 months' notice", with what can be withdrawn without it; null when the account has no notice period. */
 @Composable
-internal fun AccountBadges(account: AccountsAccount) {
+internal fun noticeText(account: AccountsAccount): String? {
+    val notice = account.noticeMonths ?: return null
     val formats = LocalFormats.current
-    Pill(accountTypeName(account.type))
-    if (account.shareBps < FULL_SHARE_BPS) {
-        Pill(stringResource(R.string.accounts_shared_badge, formatShare(account.shareBps)))
-    }
-    val notice = account.noticeMonths
-    if (notice != null) {
-        val free = account.freeWithdrawal
-        val period = account.freeWithdrawalPeriod
-        val text =
-            if (free != null && period != null && !formats.hideAmounts) {
-                stringResource(
-                    R.string.accounts_notice_free,
-                    pluralStringResource(R.plurals.accounts_notice, notice, notice),
-                    formats.money(free, account.currency),
-                    stringResource(if (period == "month") R.string.accounts_period_month_lower else R.string.accounts_period_year_lower),
-                )
-            } else {
-                pluralStringResource(R.plurals.accounts_notice, notice, notice)
-            }
-        Pill(text)
-    }
-    if (account.archived) Pill(stringResource(R.string.accounts_archived))
+    val months = pluralStringResource(R.plurals.accounts_notice, notice, notice)
+    val free = account.freeWithdrawal
+    val period = account.freeWithdrawalPeriod
+    if (free == null || period == null || formats.hideAmounts) return months
+    return stringResource(
+        R.string.accounts_notice_free,
+        months,
+        formats.money(free, account.currency),
+        stringResource(if (period == "month") R.string.accounts_period_month_lower else R.string.accounts_period_year_lower),
+    )
 }

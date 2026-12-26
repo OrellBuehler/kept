@@ -6,6 +6,7 @@ import { and, asc, count, eq, inArray, max, ne, sql } from "drizzle-orm";
 import type { AccountType, WithdrawalPeriod } from "$lib/ledger-types";
 import { shareOf, type Minor } from "$lib/money";
 import { PENSION_CURRENCY } from "$lib/pension";
+import { isGoalAccountType } from "$lib/savings-goals";
 import {
   accounts,
   balanceSnapshots,
@@ -16,12 +17,14 @@ import {
   isUniqueViolation,
   pensionCertificates,
   portfolios,
+  savingsGoals,
   trades,
   transactions,
   type DB,
   first,
   transaction,
 } from "$lib/server/db";
+import { deleteGoalsOfAccountInTx } from "$lib/server/goals/goals";
 import { assertReferenceFits } from "$lib/server/pillar3a/portfolios";
 import {
   countMirrorsInTx,
@@ -567,6 +570,25 @@ async function updateAccountInTx(
       );
     }
   }
+  if (input.currency !== current.currency || !isGoalAccountType(input.type)) {
+    const goal = await first(
+      tx
+        .select({ id: savingsGoals.id })
+        .from(savingsGoals)
+        .where(
+          and(eq(savingsGoals.userId, userId), eq(savingsGoals.accountId, id)),
+        )
+        .limit(1),
+    );
+    if (goal) {
+      const field = isGoalAccountType(input.type) ? "currency" : "type";
+      throw new LedgerError(
+        "conflict",
+        `The ${field} cannot change while the account has savings goals.`,
+        field,
+      );
+    }
+  }
   if (input.depositIban !== current.depositIban) {
     for (const p of portfolioRows) {
       try {
@@ -841,6 +863,7 @@ export async function deleteAccount(userId: string, id: string): Promise<void> {
         .from(bills)
         .where(and(eq(bills.userId, userId), eq(bills.expectedAccountId, id)))
         .orderBy(asc(bills.id));
+      await deleteGoalsOfAccountInTx(tx, userId, id);
       await tx
         .delete(accounts)
         .where(and(eq(accounts.userId, userId), eq(accounts.id, id)));

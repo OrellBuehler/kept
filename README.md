@@ -48,7 +48,8 @@ suggestion, or by hand — including part payments, overpayments and credit note
 
 **Any bank, no scraping.** ISO 20022 camt.053 and camt.054, SWIFT MT940, and any CSV or Excel
 export through a column mapping you set up once per account. Overlapping files never duplicate
-transactions, a gap in the balance history is pointed out, and every import can be undone.
+transactions, a payment you had already added by hand is recognised and updated instead of added
+again, a gap in the balance history is pointed out, and every import can be undone.
 
 **An assistant that only sees what you allow.** An [MCP server](docs/mcp.md) lets Claude or any
 MCP client read your bills and payments and, if you allow it, match and categorise them. You choose
@@ -61,23 +62,24 @@ iPhone, covering nearly everything the web app does.
 
 ## Features
 
-|                          |                                                                                                                                                                                          |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Accounts**             | Grouped by institution: current, savings, credit card, investment, pension, cash, property, mortgage, loan. Manual balance snapshots for accounts you don't import. Archive closed ones. |
-| **Shared accounts**      | Set "my share" (e.g. 50%) on an account you co-own; dashboard, net worth, budgets and reports can count it at your share. The co-owner needs no account.                                 |
-| **Payments**             | Every payment of every account in one list, with open bills and planned items coming up; filter, sort and total per currency.                                                            |
-| **Bills**                | QR-bill and text extraction from PDFs and photos, automatic and suggested matching, part payments, credit notes, documents attached.                                                     |
-| **Categories & budgets** | Your own categories (one level of subcategories), rules applied on import and re-runnable, monthly budgets per category and currency.                                                    |
-| **Forecast & recurring** | Where each balance is heading with recurring payments and planned items, low-balance warnings, subscriptions and standing orders detected from your payments.                            |
-| **Investments**          | Securities, trades (buy, sell, split), prices entered by hand or fetched, positions and gains. Pillar 3a contributions, limits, portfolios and returns.                                  |
-| **Pension**              | What AHV, your pension fund and pillar 3a pay a month in retirement, from the yearly pension certificate ([how](docs/pension.md)).                                                       |
-| **Taxes**                | Tag payments and bills with a tax year, enter the tax office's statement, and see what you paid against what they counted. Deductions by category.                                       |
-| **Insights**             | Net worth over time per currency, this month's income and spending, year in review, accounts whose last import is getting old.                                                           |
-| **Reports**              | PDF account statement, open bills, net worth and tax reconciliation; a year-end folder for the tax return; payments as CSV.                                                              |
-| **Notifications**        | Bills due, budgets used up, low balances, stale imports, room in pillar 3a — by ntfy, signed webhook or (for administrators) email; on the phone as local reminders.                     |
-| **Integrations**         | Optional [Paperless-ngx](#paperless-ngx) sync, a token [REST API](docs/external-api.md) for companion apps, the [MCP server](docs/mcp.md), a watch-folder import.                        |
-| **Security**             | Local users, an administrator who creates the others, every user sees only their own data, TOTP and passkeys, a change log that can revert.                                              |
-| **Your data**            | SQLite or PostgreSQL, local files or S3, scheduled SQLite backups, installable as a web app that caches nothing personal on the device.                                                  |
+|                          |                                                                                                                                                                                                                                                   |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Accounts**             | Grouped by institution: current, savings, credit card, investment, pension, cash, property, mortgage, loan. Manual balance snapshots for accounts you don't import. Archive closed ones.                                                          |
+| **Shared accounts**      | Set "my share" (e.g. 50%) on an account you co-own; dashboard, net worth, budgets and reports can count it at your share. The co-owner needs no account.                                                                                          |
+| **Payments**             | Every payment of every account in one list, with open bills and planned items coming up; filter, sort and total per currency. Receipts as photos or PDFs on a payment. One payment can be split across categories.                                |
+| **Bills**                | QR-bill and text extraction from PDFs and photos, automatic and suggested matching, part payments, credit notes, documents attached.                                                                                                              |
+| **Categories & budgets** | Your own categories (one level of subcategories), rules applied on import and re-runnable, monthly budgets per category and currency.                                                                                                             |
+| **Forecast & recurring** | Where each balance is heading with recurring payments and planned items, low-balance warnings, subscriptions and standing orders detected from your payments.                                                                                     |
+| **Savings goals**        | A target amount and date on an account, with the progress from its balance and what to put aside each month.                                                                                                                                      |
+| **Investments**          | Securities, trades (buy, sell, split), prices entered by hand or fetched, positions and gains. Pillar 3a contributions, limits, portfolios and returns.                                                                                           |
+| **Pension**              | What AHV, your pension fund and pillar 3a pay a month in retirement, from the yearly pension certificate ([how](docs/pension.md)).                                                                                                                |
+| **Taxes**                | Tag payments and bills with a tax year, enter the tax office's statement, and see what you paid against what they counted. Deductions by category.                                                                                                |
+| **Insights**             | Net worth over time per currency, this month's income and spending, year in review, accounts whose last import is getting old.                                                                                                                    |
+| **Reports**              | PDF account statement, open bills, net worth and tax reconciliation; a year-end folder for the tax return; payments as CSV.                                                                                                                       |
+| **Notifications**        | Bills due, budgets used up, low balances, stale imports, room in pillar 3a — by ntfy, signed webhook or (for administrators) email; on the phone as local reminders. Due dates in your calendar through a private link ([how](docs/calendar.md)). |
+| **Integrations**         | Optional [Paperless-ngx](#paperless-ngx) sync, a token [REST API](docs/external-api.md) for companion apps, the [MCP server](docs/mcp.md), a watch-folder import.                                                                                 |
+| **Security**             | Local users, an administrator who creates the others, every user sees only their own data, TOTP and passkeys, a change log that can revert.                                                                                                       |
+| **Your data**            | SQLite or PostgreSQL, local files or S3, scheduled SQLite backups, installable as a web app that caches nothing personal on the device.                                                                                                           |
 
 eBill invoices can't be received directly by a self-hosted app. Download the invoice PDF in your
 e-banking and upload it as a bill — the QR data is read from it.
@@ -333,10 +335,11 @@ write access to the directory.
   files also need the column mapping saved for that account (map one file by hand once); without
   it the file waits in `review/`. A camt or MT940 file placed in an account folder is imported
   into that account, and the usual IBAN check still applies.
-- Files go through the same preview and confirm path as uploads: duplicates are skipped, and the
-  import shows up in history and can be undone. A file is imported automatically only when the
-  account is unambiguous and the preview has no warnings (for example a balance gap). Otherwise
-  it waits in `review/`; open the Import page and press **Review** to continue as a normal upload.
+- Files go through the same preview and confirm path as uploads: duplicates are skipped, payments
+  you added by hand are updated, and the import shows up in history and can be undone. A file is
+  imported automatically only when the account is unambiguous and the preview has no warnings (for
+  example a balance gap). Otherwise it waits in `review/`; open the Import page and press **Review**
+  to continue as a normal upload.
 - A file is never imported twice into the same account: files are identified by SHA-256. A repeat is
   moved to `processed/`. A file that covers several accounts can be dropped into the folder of each
   of them. A file from `failed/` is retried when you drop it in again, and so is a file
@@ -430,12 +433,17 @@ half-finished login expires after 5 minutes and grants access to nothing.
 
 - **Authenticator app (TOTP, RFC 6238):** scan the QR code or type the key, then confirm with a
   current code before it is switched on. The secret is stored encrypted with `KEPT_SECRET_KEY`.
-  Each code works once (replays within the same 30 second step are refused). Ten one-time
-  recovery codes are shown once, stored hashed, and can be regenerated. Disabling TOTP or
-  regenerating recovery codes needs your password and a code.
+  Each code works once (replays within the same 30 second step are refused). Disabling TOTP
+  needs your password and a code.
 - **Passkeys (WebAuthn):** register as many as you like, name, rename and delete them. A passkey
   can be used as the second step after the password, or on its own with **Sign in with a
   passkey** (passkeys always require user verification, so that counts as full authentication).
+- **Recovery codes:** you get ten with the first factor you set up, authenticator app or passkey.
+  Each works once, after the password, instead of the authenticator code or the passkey. They are
+  shown once, stored hashed, and can be replaced; that needs your password and a code or a passkey.
+  They stay as long as one factor is left; setting up the authenticator app makes a new set that
+  replaces the old one. An account that already used only passkeys before Kept made codes for them
+  has none: make a set under **Settings > Security**.
 - **Rate limiting:** the second step is rate limited like the password step, and five wrong codes
   discard the pending login so the password has to be entered again. An account also accepts at
   most 10 wrong codes in 15 minutes, whatever addresses they come from; after that, codes are
@@ -444,14 +452,16 @@ half-finished login expires after 5 minutes and grants access to nothing.
 - **Lost device:** an administrator can reset a user's two-factor under **Users**. This removes
   the authenticator, recovery codes and passkeys, signs the user out everywhere and records a
   `two_factor_reset` entry (who, whom, when; never any secrets) in the `auth_events` table and
-  the server log. If the only administrator loses their second factor, delete that user's rows
-  in `totp_credentials`, `recovery_codes` and `passkeys` directly in the database.
+  the server log. If the only administrator loses their second factor and has no recovery code
+  left, delete that user's rows in `totp_credentials`, `recovery_codes` and `passkeys` directly
+  in the database.
 - **Administrator confirmation:** creating or deleting users, resetting two-factor and downloading
   a backup ask the acting administrator for their password. With an authenticator app, a current
   code (or a recovery code) is required as well. An administrator whose only second factor is a
-  passkey must first confirm with a passkey on **Settings > Security** (valid for five minutes)
-  and then enter the password. Each action and its audit row are written in one transaction;
-  failed confirmations, rate-limit hits (once per window) and backup links are audited too.
+  passkey must first confirm with it (or a recovery code) on **Settings > Security** (valid for
+  five minutes) and then enter the password. Each action and its audit row are written in one
+  transaction; failed confirmations, rate-limit hits (once per window) and backup links are
+  audited too.
 
 **Passkeys and `ORIGIN`:** a passkey is tied to the relying party ID, which Kept takes from the
 host name of `ORIGIN` (for example `https://kept.example.org` gives `kept.example.org`), and the
@@ -486,7 +496,7 @@ Everything it changes is recorded in the change log and can be reverted. See
 Kept has native apps for Android and iOS that talk to your own server: enter its address on first
 start, then sign in with your Kept account. They do what the web does and can remind you of bills
 that are due, without a push service. On the iPhone you can add a payment, scan a bill and ask what is
-due from Siri, Spotlight, the Shortcuts app and the Action button. The Android app is in beta on Google Play: join the
+due from Siri, Spotlight, the Shortcuts app and the Action button, and payments with Apple Pay can add themselves. The Android app is in beta on Google Play: join the
 [kept-test group](https://groups.google.com/g/kept-test), then [become a tester](https://play.google.com/apps/testing/ch.orellbuehler.kept) with the same Google account.
 The APK is also attached to the [releases](https://github.com/OrellBuehler/kept/releases). The
 iPhone app is on the [App Store](https://apps.apple.com/app/id6837830860). See [mobile/README.md](mobile/README.md) for what they

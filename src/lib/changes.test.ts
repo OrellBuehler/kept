@@ -368,3 +368,16 @@ describe("pension entries", () => {
     ).toMatch(/restored/);
   });
 });
+
+describe("parts of a split payment", () => {
+  it("names each part with its amount", () => {
+    const parts = [
+      { categoryId: "c1", amount: -3000, note: "Soap" },
+      { categoryId: null, amount: -100, note: null },
+    ];
+    expect(formatChangeValue("parts", parts, ctx, "CHF")).toBe(
+      "Groceries CHF 30.00 (Soap); No category CHF 1.00",
+    );
+    expect(formatChangeValue("parts", [], ctx, "CHF")).toBe("–");
+  });
+});

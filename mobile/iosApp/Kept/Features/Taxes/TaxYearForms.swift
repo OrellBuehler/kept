@@ -60,13 +60,13 @@ struct TaxDetailsSheet<Page: Decodable & Sendable>: View {
                     .textInputAutocapitalization(.characters)
                     .autocorrectionDisabled()
                 FieldError(store.formErrors["currency"])
-                AmountField("Assessed total (optional)", text: $assessedTotal, currency: currency.uppercased())
+                AmountField("Final tax amount (optional)", text: $assessedTotal, currency: currency.uppercased())
                 FieldError(store.formErrors["assessedTotal"])
                 TextField("Notes (optional)", text: $notes, axis: .vertical)
                     .lineLimit(2 ... 5)
                 FieldError(store.formErrors["notes"])
             } footer: {
-                Text("The tax authority and, once you have it, the assessed total: what the final assessment says is owed for the year.")
+                Text("The final tax amount is what the final tax bill says is owed for the year.")
             }
         }
     }

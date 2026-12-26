@@ -32,20 +32,22 @@ import kotlinx.serialization.json.put
  * @param secure storage for the session token (keystore / keychain backed)
  * @param prefs storage for everything else (server address, the signed-in user, reminder settings)
  * @param files encrypted storage for the copies of loaded pages
+ * @param waiting encrypted storage, separate from [files], for what the server does not have yet
  * @param engine only set in tests, like [probeAfterMillis] and [probeTimeoutMillis]
  */
 class KeptSdk(
     private val secure: KeyValueStore,
     private val prefs: KeyValueStore,
     files: SecretFiles = KeepsNothing,
+    waiting: SecretFiles = KeepsNothing,
     userAgent: String = "Kept",
     engine: HttpClientEngine? = null,
     private val probeAfterMillis: Long = 5_000,
     private val probeTimeoutMillis: Long = 10_000,
 ) {
     /** For Swift, which has no default arguments. */
-    constructor(secure: KeyValueStore, prefs: KeyValueStore, files: SecretFiles, userAgent: String) :
-        this(secure, prefs, files, userAgent, null)
+    constructor(secure: KeyValueStore, prefs: KeyValueStore, files: SecretFiles, waiting: SecretFiles, userAgent: String) :
+        this(secure, prefs, files, waiting, userAgent, null)
 
     private val transport = Transport(engine ?: defaultEngine(), userAgent)
 
@@ -71,6 +73,8 @@ class KeptSdk(
     val insecure: Boolean get() = serverUrl?.startsWith("http://") == true
 
     val reminders: Reminders = Reminders(this, prefs)
+
+    val cardPayments: CardPayments = CardPayments(this, waiting)
 
     /** "Blur amounts" as the server last said it: for what is on screen before the session answered. */
     val hideAmounts: Boolean get() = prefs.get(KEY_HIDE_AMOUNTS) == "true"
@@ -127,6 +131,7 @@ class KeptSdk(
     /** Forgets the server and everything stored for it. */
     fun disconnect() {
         clearSession()
+        cardPayments.clear()
         prefs.set(KEY_SERVER, null)
         reminders.forget()
         mutableState.value = SessionState.NoServer
@@ -247,6 +252,7 @@ class KeptSdk(
             }
         }
         clearSession()
+        cardPayments.clear()
         mutableState.value = if (server != null) SessionState.SignedOut(server) else SessionState.NoServer
     }
 
