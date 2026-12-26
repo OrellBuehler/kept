@@ -6,6 +6,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/OrellBuehler/kept/server/internal/dates"
 	"github.com/OrellBuehler/kept/server/internal/iban"
 	"github.com/OrellBuehler/kept/server/internal/js"
 	"github.com/OrellBuehler/kept/server/internal/money"
@@ -41,10 +42,13 @@ const (
 // letter" and "not followed by more digits" are checked on each match; "not
 // followed by a letter" is part of the gap that follows a label.
 const (
-	s      = space
-	num    = `(?:\d{1,3}(?:\.\d{3})+,\d{2}|\d{1,3}(?:,\d{3})+\.\d{2}|\d{1,3}(?:[ '’\x{a0}\x{202f}]\d{3})+[.,]\d{2}|\d+[.,]\d{2})`
-	gap    = `(?:[^\d\p{L}][^\d]{0,29}?)??`
-	isDate = `(?:(\d{1,2})[./](\d{1,2})[./](\d{4}|\d{2})|(\d{4})-(\d{2})-(\d{2}))`
+	s   = space
+	num = `(?:\d{1,3}(?:\.\d{3})+,\d{2}|\d{1,3}(?:,\d{3})+\.\d{2}|\d{1,3}(?:[ '’\x{a0}\x{202f}]\d{3})+[.,]\d{2}|\d+[.,]\d{2})`
+	gap = `(?:[^\d\p{L}][^\d]{0,29}?)??`
+	// lineGap is a gap that stays on its line.
+	lineGap = `(?:[^\d\n\p{L}][^\d\n]{0,29}?)??`
+	term    = `(\d{1,3})` + s + `*(tagen?|days|jours|giorni)(?:$|[^\p{L}])`
+	isDate  = `(?:(\d{1,2})[./](\d{1,2})[./](\d{4}|\d{2})|(\d{4})-(\d{2})-(\d{2}))`
 )
 
 var amountKeywords = strings.ReplaceAll(strings.Join([]string{
@@ -82,6 +86,13 @@ var (
 	currencyFirst = regexp.MustCompile(`(CHF|EUR)` + s + `*(` + num + `)`)
 	currencyLast  = regexp.MustCompile(`(` + num + `)` + s + `*(CHF|EUR)`)
 	dueDate       = regexp.MustCompile(`(?i)(?:` + dueKeywords + `)` + gap + isDate)
+	invoiceDate   = regexp.MustCompile(`(?i)(?:rechnungsdatum|belegdatum|datum|invoice` + s + `+date|date` + s + `+de` + s + `+(?:la` + s + `+)?facture|date|data` + s + `+(?:della` + s + `+)?fattura|data)` + lineGap + isDate)
+
+	// "net" terms come first: a shorter term before them is for the cash discount.
+	netAfter  = regexp.MustCompile(`(?i)(\d{1,3})` + s + `*(?:tagen?` + s + `+netto|jours` + s + `+nets?|giorni` + s + `+netto|days` + s + `+net)(?:$|[^\p{L}])`)
+	netBefore = regexp.MustCompile(`(?i)(?:netto|net)` + s + `+` + term)
+	payWithin = regexp.MustCompile(`(?i)(?:zahlbar|zahlungsfrist|zahlungsbedingungen?|zahlungskonditionen|payable|payment` + s + `+terms?|conditions` + s + `+de` + s + `+paiement|délai` + s + `+de` + s + `+paiement|pagabile|termine` + s + `+di` + s + `+pagamento)` + lineGap + term)
+	discount  = regexp.MustCompile(`(?i)^[^\n]{0,20}(?:skonto|escompte|sconto|discount)`)
 
 	invoiceNumber = regexp.MustCompile(`(?i)(?:rechnungs?(?:-|` + s + `)?(?:nummer|nr\.?)|invoice` + s + `*(?:number|no\.?|#)|facture` + s + `*(?:numéro|n°|no\.?)|fattura` + s + `*(?:numero|n°|no\.?)|numéro` + s + `+de` + s + `+facture|numero` + s + `+fattura)` + s + `*[:.]?` + s + `*([A-Z0-9][A-Z0-9\-/.]{2,30})`)
 
@@ -294,26 +305,72 @@ func findAmount(text string) (foundAmount, bool) {
 	return fallback, found
 }
 
+// dateIn is the date that the groups of isDate hold, "" when there is no such day.
+func dateIn(text string, m []int) string {
+	year, month, day := number(group(text, m, 4)), number(group(text, m, 5)), number(group(text, m, 6))
+	if group(text, m, 4) == "" {
+		year, month, day = number(group(text, m, 3)), number(group(text, m, 2)), number(group(text, m, 1))
+	}
+	if year < 100 {
+		year += 2000
+	}
+	return date(year, month, day)
+}
+
 func findDueDate(text string) string {
 	due := ""
 	each(dueDate, text, func(m []int) bool {
 		if letterBefore(text, m[0]) {
 			return false
 		}
-		if due != "" {
-			return true
+		if due == "" {
+			due = dateIn(text, m)
 		}
-		year, month, day := number(group(text, m, 4)), number(group(text, m, 5)), number(group(text, m, 6))
-		if group(text, m, 4) == "" {
-			year, month, day = number(group(text, m, 3)), number(group(text, m, 2)), number(group(text, m, 1))
-		}
-		if year < 100 {
-			year += 2000
-		}
-		due = date(year, month, day)
 		return true
 	})
 	return due
+}
+
+// first is the first match of re that accept takes, or nil.
+func first(re *regexp.Regexp, text string, accept func(m []int) bool) []int {
+	var out []int
+	each(re, text, func(m []int) bool {
+		if out == nil && accept(m) {
+			out = m
+		}
+		return out != nil
+	})
+	return out
+}
+
+// findTermDueDate reads "30 Tage netto" and counts from the invoice date; only
+// used when no due date is printed.
+func findTermDueDate(text string) string {
+	word := func(m []int) bool { return !letterBefore(text, m[0]) }
+	days := 0
+	for _, t := range []struct {
+		re     *regexp.Regexp
+		accept func(m []int) bool
+	}{
+		{netAfter, func(m []int) bool { return m[0] == 0 || !digit(text[m[0]-1]) }},
+		{netBefore, word},
+		{payWithin, func(m []int) bool { return word(m) && !discount.MatchString(text[m[5]:]) }},
+	} {
+		if m := first(t.re, text, t.accept); m != nil && days == 0 {
+			days = number(group(text, m, 1))
+		}
+	}
+	if days < 1 || days > 365 {
+		return ""
+	}
+	issued := ""
+	if m := first(invoiceDate, text, word); m != nil {
+		issued = dateIn(text, m)
+	}
+	if issued == "" {
+		return ""
+	}
+	return dates.AddDays(issued, days)
 }
 
 func findInvoiceNumber(text string) string {
@@ -392,7 +449,11 @@ func ExtractFromText(input string) TextExtraction {
 		f.Amount, f.Currency = &found.amount, nullable(found.currency)
 	}
 
-	f.DueDate = nullable(findDueDate(text))
+	due := findDueDate(text)
+	if due == "" {
+		due = findTermDueDate(text)
+	}
+	f.DueDate = nullable(due)
 	f.InvoiceNumber = nullable(findInvoiceNumber(text))
 	if account != "" {
 		f.CreditorName = nullable(findCreditorName(text, account))
