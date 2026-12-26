@@ -242,7 +242,7 @@ function assertNotBeforeOpening(
 }
 
 /** Shorter fragments such as "ch" or "000" would match almost every IBAN or reference. */
-const MIN_IDENTIFIER_SEARCH = 4;
+export const MIN_IDENTIFIER_SEARCH = 4;
 
 /**
  * Free-text search over a payment. References and IBANs are stored compact but
@@ -250,7 +250,7 @@ const MIN_IDENTIFIER_SEARCH = 4;
  * token surfaces have their own search, which never covers these two: no token
  * is shown them.
  */
-function textCondition(q: string): SQL | undefined {
+export function textCondition(q: string): SQL | undefined {
   const compact = q.replace(/\s+/g, "");
   const identifiers =
     compact.length >= MIN_IDENTIFIER_SEARCH ? [...new Set([q, compact])] : [];

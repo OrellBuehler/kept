@@ -136,6 +136,7 @@ export const newTables = [
   "pillar_3a_years",
   "portfolio_values",
   "portfolios",
+  "savings_goals",
   "securities",
   "security_prices",
   "trades",

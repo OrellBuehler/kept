@@ -4,13 +4,30 @@
 
 ### Added
 
+- **Savings goals**: set a target on an account, see how far you are and how much to put aside each
+  month. Goals on the same account share its balance.
 - **Apps**: pages you opened before stay readable when the server cannot be reached. They are kept
   encrypted on the phone and say from when they are.
 - **iPhone**: widgets for the next bills, what is left of the budget and the money available now, on
   the Home and Lock Screen. Amounts are hidden while the phone is locked.
+- **Web on the phone**: a bar at the bottom with Dashboard, Payments, Bills, Accounts and More.
+- **Search**: payments, bills and accounts in one place, by name, reference, IBAN or amount. Press
+  Ctrl+K, or ⌘K on a Mac.
+- **Payments**: add a payment by hand from the payments page. Filter by this month, last month or
+  this year, and by amount without a minus sign.
+- **Bills**: add a bill from a photo in the browser, too.
+
+### Changed
+
+- **Payments**: money moved between your own accounts no longer counts in the totals. It is shown
+  below them.
+- **Import**: choose the file first. Kept finds the account from the IBAN or the saved columns, and
+  offers the right account when you picked another one.
+- **Bills**: "Find the payment" lists the likely payments first and marks the same amount or creditor.
 
 ### Fixed
 
+- Green amounts, account logos and the menu's group titles are easier to read.
 - **Import**: a payment you had already added by hand is no longer imported a second time. The preview
   lists what it recognised, and you can keep both when they are different payments. The payment keeps
   its category, note and bill, gets the bank's date and text, and undoing the import brings back what

@@ -164,6 +164,22 @@ export const MCP_REDACTIONS: Record<string, readonly Rule[]> = {
     ),
     rule("currencies[].unbudgeted[].spent", "amounts"),
   ],
+  list_savings_goals: [
+    ...all(
+      "items[].",
+      [
+        "target",
+        "saved",
+        "remaining",
+        "percent",
+        "status",
+        "monthsLeft",
+        "monthly",
+      ],
+      "amounts",
+    ),
+    rule("items[].name", "notes"),
+  ],
   list_recurring_payments: [
     rule("items[].name", ["counterparties", "descriptions"]),
     ...all(

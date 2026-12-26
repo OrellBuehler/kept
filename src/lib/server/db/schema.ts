@@ -1210,6 +1210,28 @@ export const plannedItems = table(
   ],
 );
 
+/** A target amount on an account; its currency is the account's. */
+export const savingsGoals = table(
+  "savings_goals",
+  {
+    id: id(),
+    userId: userId(),
+    accountId: text("account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** Minor units of the account's currency, above 0. */
+    target: minor("target").notNull(),
+    targetDate: text("target_date"),
+    seq: seq(),
+    ...timestamps(),
+  },
+  (t) => [
+    index("savings_goals_user_id_idx").on(t.userId),
+    index("savings_goals_account_id_idx").on(t.accountId),
+  ],
+);
+
 /** Per-account forecast preferences: low-balance threshold and default payment account. */
 export const forecastAccountSettings = table(
   "forecast_account_settings",

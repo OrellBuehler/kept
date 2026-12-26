@@ -1,6 +1,7 @@
 <script lang="ts">
   import FoldChevron from "$lib/components/app/fold-chevron.svelte";
   import { enhance } from "$app/forms";
+  import { refreshAll } from "$app/navigation";
   import { resolve } from "$app/paths";
   import { page } from "$app/state";
   import { SvelteSet } from "svelte/reactivity";
@@ -14,10 +15,11 @@
   import PageHeader from "$lib/components/app/page-header.svelte";
   import LocalTime from "$lib/components/import/LocalTime.svelte";
   import { formError } from "$lib/form-errors";
-  import { submitHandler } from "$lib/form-submit";
+  import { foldErrors, submitHandler } from "$lib/form-submit";
   import { FORMAT_LABELS, formatPeriod, plural } from "$lib/import-ui";
   import { usePreferences } from "$lib/preferences.svelte";
   import { cn } from "$lib/utils";
+  import { untrack } from "svelte";
   import type { PreviewRowView, RowStatus } from "$lib/server/imports";
   import Pager from "../../payments/Pager.svelte";
   import PaymentList from "../../payments/PaymentList.svelte";
@@ -26,10 +28,11 @@
   import type { PageProps } from "./$types";
 
   const SAMPLE_SIZE = 5;
+  const barButton = "h-auto min-h-10 w-full break-words whitespace-normal";
 
   const prefs = usePreferences();
 
-  let { data }: PageProps = $props();
+  let { data, form }: PageProps = $props();
 
   let confirming = $state(false);
   let cancelling = $state(false);
@@ -42,7 +45,14 @@
     data.manualMatches.filter((m) => !separate.has(m.manual.id)).length,
   );
 
-  const busy = $derived(confirming || cancelling);
+  let moving = $state(false);
+  let moveErrors = $state<Record<string, string[]>>(
+    untrack(() =>
+      form?.action === "changeAccount" ? foldErrors(form.errors, []) : {},
+    ),
+  );
+
+  const busy = $derived(confirming || cancelling || moving);
   const isTabular = $derived(data.format === "csv" || data.format === "xlsx");
   const mappingHref = $derived(
     resolve("/(app)/import/[pendingId]/mapping", {
@@ -402,14 +412,35 @@
   {/if}
 
   <div
-    class="bg-background/95 sticky bottom-0 z-10 -mx-4 grid gap-2 border-t px-4 py-3 backdrop-blur md:-mx-8 md:px-8"
+    class="bg-background/95 sticky bottom-(--bottom-bar-offset) z-10 -mx-4 grid gap-2 border-t px-4 py-3 backdrop-blur md:-mx-8 md:px-8 md:pb-[max(0.75rem,env(safe-area-inset-bottom))]"
   >
-    <FormAlert message={formError(confirmErrors) ?? formError(cancelErrors)} />
-    <div class="flex flex-wrap items-center justify-between gap-3">
+    <FormAlert
+      message={formError(confirmErrors) ??
+        formError(cancelErrors) ??
+        formError(moveErrors)}
+    />
+    {#if data.matchingAccount}
+      <p class="text-sm break-words">
+        This statement is for <span class="font-medium">
+          {data.matchingAccount.name}
+        </span>.
+      </p>
+    {/if}
+    <div
+      class={cn(
+        "flex flex-wrap items-center gap-3",
+        data.matchingAccount && "max-sm:flex-col-reverse max-sm:items-stretch",
+      )}
+    >
       <form
         method="POST"
         action="?/cancel"
-        class={cn((nothingNew || deadEnd) && "ms-auto")}
+        class={cn(
+          (nothingNew || deadEnd) && !data.matchingAccount
+            ? "ms-auto"
+            : "me-auto",
+          data.matchingAccount && "max-sm:me-0",
+        )}
         use:enhance={submitHandler({
           setPending: (v) => (cancelling = v),
           setErrors: (e) => (cancelErrors = e),
@@ -417,8 +448,10 @@
       >
         <Button
           type="submit"
-          class="h-10"
-          variant={nothingNew || deadEnd ? "default" : "outline"}
+          class={barButton}
+          variant={(nothingNew || deadEnd) && !data.matchingAccount
+            ? "default"
+            : "outline"}
           disabled={busy}
         >
           {#if cancelling}
@@ -432,30 +465,67 @@
           {/if}
         </Button>
       </form>
-      {#if fixColumns}
-        <Button href={mappingHref} class="h-10">
-          {data.needsMapping ? "Set up columns" : "Check column setup"}
-        </Button>
-      {:else if data.canConfirm && !nothingNew}
+      {#if data.canConfirm && !nothingNew}
         <form
           method="POST"
           action="?/confirm"
           use:enhance={submitHandler({
             setPending: (v) => (confirming = v),
-            setErrors: (e) => (confirmErrors = e),
+            setErrors: (e) => {
+              confirmErrors = e;
+              // The preview on screen may be what was refused, so show the current one.
+              if (Object.keys(e).length > 0) void refreshAll();
+            },
+            knownFields: [],
           })}
         >
           {#each separate as id (id)}
             <input type="hidden" name="separate" value={id} />
           {/each}
-          <Button type="submit" class="h-10" disabled={busy}>
+          <input type="hidden" name="accountId" value={data.account.id} />
+          <Button
+            type="submit"
+            class={barButton}
+            variant={data.matchingAccount ? "outline" : "default"}
+            disabled={busy}
+          >
             {#if confirming}
               <Spinner />Importing…
+            {:else if data.matchingAccount}
+              Import into {data.account.name} anyway
             {:else}
               Import {plural(data.counts.new, "payment")}
             {/if}
           </Button>
         </form>
+      {/if}
+      {#if data.matchingAccount}
+        <form
+          method="POST"
+          action="?/changeAccount"
+          use:enhance={submitHandler({
+            setPending: (v) => (moving = v),
+            setErrors: (e) => (moveErrors = e),
+            knownFields: [],
+          })}
+        >
+          <input
+            type="hidden"
+            name="accountId"
+            value={data.matchingAccount.id}
+          />
+          <Button type="submit" class={barButton} disabled={busy}>
+            {#if moving}
+              <Spinner />Moving…
+            {:else}
+              Import into {data.matchingAccount.name}
+            {/if}
+          </Button>
+        </form>
+      {:else if fixColumns}
+        <Button href={mappingHref} class="h-10">
+          {data.needsMapping ? "Set up columns" : "Check column setup"}
+        </Button>
       {/if}
     </div>
   </div>
