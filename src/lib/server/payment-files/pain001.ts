@@ -92,7 +92,11 @@ export interface PaymentFileContent {
 }
 
 const escapeXml = (value: string) =>
-  value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 
 /** An element with text; nothing at all when the text is empty. */
 const leaf = (name: string, value: string, attributes = "") =>
