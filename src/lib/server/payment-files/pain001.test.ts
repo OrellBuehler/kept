@@ -190,7 +190,7 @@ describe("buildPain001", () => {
       }),
     );
     expect(xml).toContain(
-      '<Nm>"A" &amp; &lt;B&gt; - C\'s Shop</Nm><PstlAdr><TwnNm>Sampletown</TwnNm>',
+      "<Nm>&quot;A&quot; &amp; &lt;B&gt; - C's Shop</Nm><PstlAdr><TwnNm>Sampletown</TwnNm>",
     );
     expect(xml).not.toContain("<Ustrd");
     expect(xml).not.toContain("<RmtInf");
