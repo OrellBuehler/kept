@@ -80,10 +80,12 @@ var apiRedactions = Redactions{
 	"GET /bills":      BillRules("items[]."),
 	"GET /bills/[id]": BillRules(""),
 	"GET /transactions": {
-		Hide("items[].amount", "amounts"), Hide("items[].counterpartyName", "counterparties"), Hide("items[].description", "descriptions"),
+		Hide("items[].amount", "amounts"), Hide("items[].splits[].amount", "amounts"),
+		Hide("items[].counterpartyName", "counterparties"), Hide("items[].description", "descriptions"),
 	},
 	"GET /transactions/[id]": {
-		Hide("amount", "amounts"), Hide("counterpartyName", "counterparties"), Hide("description", "descriptions"),
+		Hide("amount", "amounts"), Hide("splits[].amount", "amounts"),
+		Hide("counterpartyName", "counterparties"), Hide("description", "descriptions"),
 	},
 	"GET /recurring-series": append([]Rule{Hide("items[].name", "counterparties|descriptions")},
 		HideAll("items[].", "amounts", "amount", "monthlyCost", "annualCost", "lastAmount")...),

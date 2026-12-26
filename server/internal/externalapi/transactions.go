@@ -23,27 +23,56 @@ type Transaction struct {
 	CounterpartyName *string `json:"counterpartyName"`
 	Description      *string `json:"description"`
 	CategoryID       *string `json:"categoryId"`
+	// Splits are parts filed under other categories; CategoryID covers the rest. Empty when not split.
+	Splits []Split `json:"splits"`
 	// BillIDs are the bills this payment is allocated to.
 	BillIDs   []string `json:"billIds"`
 	URL       string   `json:"url"`
 	UpdatedAt string   `json:"updatedAt"`
 }
 
+type Split struct {
+	CategoryID *string `json:"categoryId"`
+	Amount     int64   `json:"amount"`
+}
+
+type SplitDetail struct {
+	CategoryID *string `json:"categoryId"`
+	Amount     int64   `json:"amount"`
+	Note       *string `json:"note"`
+}
+
+// visibleSplits gives a restricted credential the parts of categories it may
+// see, and no other.
+func visibleSplits(ctx context.Context, userID string, v *visibility.Visibility, ids []string) (map[string][]SplitDetail, error) {
+	all, err := ledger.SplitsOf(ctx, userID, ids)
+	out := map[string][]SplitDetail{}
+	for id, list := range all {
+		for _, s := range list {
+			if v.CategoryAllowed(s.CategoryID) {
+				out[id] = append(out[id], SplitDetail{s.CategoryID, s.Amount, s.Note})
+			}
+		}
+	}
+	return out, err
+}
+
 // TransactionDetail is what the MCP server shows on top of the REST shape: the
 // owner's note (never IBANs or references).
 type TransactionDetail struct {
-	ID               string   `json:"id"`
-	AccountID        string   `json:"accountId"`
-	BookingDate      string   `json:"bookingDate"`
-	Amount           int64    `json:"amount"`
-	Currency         string   `json:"currency"`
-	CounterpartyName *string  `json:"counterpartyName"`
-	Description      *string  `json:"description"`
-	Note             *string  `json:"note"`
-	CategoryID       *string  `json:"categoryId"`
-	BillIDs          []string `json:"billIds"`
-	URL              string   `json:"url"`
-	UpdatedAt        string   `json:"updatedAt"`
+	ID               string        `json:"id"`
+	AccountID        string        `json:"accountId"`
+	BookingDate      string        `json:"bookingDate"`
+	Amount           int64         `json:"amount"`
+	Currency         string        `json:"currency"`
+	CounterpartyName *string       `json:"counterpartyName"`
+	Description      *string       `json:"description"`
+	Note             *string       `json:"note"`
+	CategoryID       *string       `json:"categoryId"`
+	Splits           []SplitDetail `json:"splits"`
+	BillIDs          []string      `json:"billIds"`
+	URL              string        `json:"url"`
+	UpdatedAt        string        `json:"updatedAt"`
 }
 
 const maxSearch = 100
@@ -140,7 +169,7 @@ func allocatedBills(ctx context.Context, userID string, ids []string) (map[strin
 	return out, err
 }
 
-func detailOf(r transactionRow, a *allocated, origin string) TransactionDetail {
+func detailOf(r transactionRow, a *allocated, splits []SplitDetail, origin string) TransactionDetail {
 	bills, updated := []string{}, r.UpdatedAt
 	if a != nil {
 		bills, updated = a.billIDs, max(updated, a.changedAt)
@@ -148,7 +177,7 @@ func detailOf(r transactionRow, a *allocated, origin string) TransactionDetail {
 	return TransactionDetail{
 		ID: r.ID, AccountID: r.AccountID, BookingDate: r.BookingDate, Amount: r.Amount, Currency: r.Currency,
 		CounterpartyName: r.CounterpartyName, Description: r.Description, Note: r.Note, CategoryID: r.CategoryID,
-		BillIDs: bills, URL: TransactionURL(origin, r.AccountID, r.ID), UpdatedAt: updated.ISO(),
+		Splits: append([]SplitDetail{}, splits...), BillIDs: bills, URL: TransactionURL(origin, r.AccountID, r.ID), UpdatedAt: updated.ISO(),
 	}
 }
 
@@ -271,12 +300,21 @@ func ListTransactionDetails(ctx context.Context, userID string, v *visibility.Vi
 		where += " AND " + c
 		args = append(args, values...)
 	}
-	if q.Uncategorized != nil {
-		if *q.Uncategorized {
-			add("t.category_id IS NULL")
+	// matching is the payment's own category, or with a part also one of its parts'.
+	matching := func(own string, ownValues []any, part bool, condition string, values ...any) {
+		if part {
+			exists, partValues := ledger.HasSplit(userID, condition, values...)
+			add("("+own+" OR "+exists+")", append(ownValues, partValues...)...)
 		} else {
-			add("t.category_id IS NOT NULL")
+			add(own, ownValues...)
 		}
+	}
+	if q.Uncategorized != nil {
+		null := "IS NOT NULL"
+		if *q.Uncategorized {
+			null = "IS NULL"
+		}
+		matching("t.category_id "+null, nil, v == nil || v.CategoryIDs == nil, "s.category_id "+null)
 	}
 	const allocation = "EXISTS (SELECT 1 FROM bill_allocations b WHERE b.transaction_id = t.id AND b.user_id = ?"
 	if q.Unmatched != nil {
@@ -287,7 +325,8 @@ func ListTransactionDetails(ctx context.Context, userID string, v *visibility.Vi
 		}
 	}
 	if q.CategoryID != nil {
-		add("t.category_id = ?", *q.CategoryID)
+		// Matching a part the credential may not see would give it away.
+		matching("t.category_id = ?", []any{*q.CategoryID}, v.CategoryAllowed(q.CategoryID), "s.category_id = ?", *q.CategoryID)
 	}
 	if q.AccountID != nil {
 		add("t.account_id = ?", *q.AccountID)
@@ -335,9 +374,13 @@ func ListTransactionDetails(ctx context.Context, userID string, v *visibility.Vi
 	if err != nil {
 		return none, err
 	}
+	splits, err := visibleSplits(ctx, userID, v, ids)
+	if err != nil {
+		return none, err
+	}
 	out := none
 	for _, r := range page {
-		out.Items = append(out.Items, detailOf(r, bills[r.ID], origin))
+		out.Items = append(out.Items, detailOf(r, bills[r.ID], splits[r.ID], origin))
 	}
 	if len(rows) > limit && len(page) > 0 {
 		last := page[len(page)-1]
@@ -365,12 +408,20 @@ func GetTransactionDetail(ctx context.Context, userID string, v *visibility.Visi
 	if err != nil {
 		return none, err
 	}
-	return detailOf(*row, bills[row.ID], origin), nil
+	splits, err := visibleSplits(ctx, userID, v, []string{row.ID})
+	if err != nil {
+		return none, err
+	}
+	return detailOf(*row, bills[row.ID], splits[row.ID], origin), nil
 }
 
 // public is the REST shape: without the owner's note.
 func public(d TransactionDetail) Transaction {
-	return Transaction{d.ID, d.AccountID, d.BookingDate, d.Amount, d.Currency, d.CounterpartyName, d.Description, d.CategoryID, d.BillIDs, d.URL, d.UpdatedAt}
+	splits := make([]Split, len(d.Splits))
+	for i, s := range d.Splits {
+		splits[i] = Split{s.CategoryID, s.Amount}
+	}
+	return Transaction{d.ID, d.AccountID, d.BookingDate, d.Amount, d.Currency, d.CounterpartyName, d.Description, d.CategoryID, splits, d.BillIDs, d.URL, d.UpdatedAt}
 }
 
 func ListTransactions(ctx context.Context, userID string, v *visibility.Visibility, q TransactionsQuery, origin string) (Page[Transaction], error) {

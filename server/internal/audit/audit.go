@@ -102,10 +102,15 @@ func Record(ctx context.Context, e Entry) (string, error) {
 	}
 	kind, token, label := actorFor(ctx, e.UserID)
 	entity, _, _ := strings.Cut(e.Action, ".")
+	// A split keeps other fields than the rest of its entity, in another order.
+	fields := entity
+	if e.Action == "transaction.split" {
+		fields = e.Action
+	}
 	return db.Insert(ctx, "change_log", db.Values{
 		"user_id": e.UserID, "actor_kind": kind, "actor_token_id": token, "actor_label": label,
 		"action": e.Action, "entity_type": entity, "entity_id": e.EntityID, "summary": e.Summary,
-		"before": snapshotJSON(entity, e.Before, e.Context), "after": snapshotJSON(entity, e.After, e.Context), "revert_of_entry_id": e.RevertOf,
+		"before": snapshotJSON(fields, e.Before, e.Context), "after": snapshotJSON(fields, e.After, e.Context), "revert_of_entry_id": e.RevertOf,
 	})
 }
 

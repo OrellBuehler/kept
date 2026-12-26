@@ -10,6 +10,7 @@ import (
 	"github.com/OrellBuehler/kept/server/internal/form"
 	"github.com/OrellBuehler/kept/server/internal/ledger"
 	"github.com/OrellBuehler/kept/server/internal/preferences"
+	"github.com/OrellBuehler/kept/server/internal/receipts"
 	"github.com/OrellBuehler/kept/server/internal/web"
 )
 
@@ -66,6 +67,18 @@ func paymentsLoad(e *web.Event) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	ids := make([]string, len(transactions.Items))
+	for i, t := range transactions.Items {
+		ids[i] = t.ID
+	}
+	counts, err := receipts.Counts(ctx, user.ID, ids)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]listedPayment, len(transactions.Items))
+	for i, t := range transactions.Items {
+		items[i] = listedPayment{t, counts[t.ID]}
+	}
 	totals, err := ledger.PaymentTotals(ctx, user.ID, filters)
 	if err != nil {
 		return nil, err
@@ -76,8 +89,9 @@ func paymentsLoad(e *web.Event) (any, error) {
 		return nil, err
 	}
 	return web.M{
-		"today":        today,
-		"transactions": transactions,
+		"today": today,
+		"transactions": web.M{"items": items, "total": transactions.Total, "page": transactions.Page,
+			"pageSize": transactions.PageSize, "pageCount": transactions.PageCount},
 		// Money in and out of everything the filters match, per currency.
 		"totals":       totals,
 		"upcoming":     upcoming,
@@ -96,9 +110,15 @@ func paymentsLoad(e *web.Event) (any, error) {
 	}, nil
 }
 
+type listedPayment struct {
+	ledger.PaymentView
+	Receipts int `json:"receipts"`
+}
+
 type selection struct {
 	TransactionIDs []string
 	CategoryID     *string
+	Options        ledger.AssignOptions
 }
 
 // parseSelection reads the payments to file (`transactionId` repeats) and their category.
@@ -115,6 +135,8 @@ func parseSelection(f *form.Form) (selection, form.Errors) {
 		p.Fail("transactionId", fmt.Sprintf("Select at most %d payments.", ledger.MaxPageSize))
 	}
 	in.CategoryID = form.OptionalID(p, "categoryId")
+	// Sent by the list of uncategorized payments: a payment with a category keeps it.
+	in.Options.OnlyUncategorized = p.Opt("onlyUncategorized").OneOf([]string{"true"}, `Invalid input: expected "true"`).Ptr() != nil
 	if !p.OK() {
 		return in, p.Errors()
 	}
@@ -132,7 +154,7 @@ func categorize(e *web.Event) (any, error) {
 	if problems != nil {
 		return web.Fail(400, web.M{"action": action, "errors": problems})
 	}
-	n, err := ledger.AssignCategories(e.Ctx, userID, in.TransactionIDs, in.CategoryID)
+	n, err := ledger.AssignCategories(e.Ctx, userID, in.TransactionIDs, in.CategoryID, in.Options)
 	if err != nil {
 		return web.LedgerFailure(action, err, web.M{})
 	}

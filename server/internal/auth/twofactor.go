@@ -47,7 +47,7 @@ func GetTwoFactorStatus(ctx context.Context, userID string) (TwoFactorStatus, er
 	if out.PasskeyCount, err = db.Value[int64](ctx, "SELECT count(*) FROM passkeys WHERE user_id = ?", userID); err != nil {
 		return out, err
 	}
-	if out.TotpEnabled {
+	if out.TotpEnabled || out.PasskeyCount > 0 {
 		out.RecoveryCodesRemaining, err = db.Value[int64](ctx, "SELECT count(*) FROM recovery_codes WHERE user_id = ? AND used_at IS NULL", userID)
 	}
 	out.Enabled = out.TotpEnabled || out.PasskeyCount > 0
@@ -148,6 +148,37 @@ func replaceRecoveryCodes(ctx context.Context, userID string) ([]string, error) 
 	return codes, nil
 }
 
+// recoveryLock serialises what decides whether an account has recovery codes:
+// its factors and the codes.
+func recoveryLock(userID string) string { return "recovery-codes:" + userID }
+
+// IssueMissingRecoveryCodes is for a new passkey: a first set of codes, or nil
+// when the account still has unused ones (or no factor any more).
+func IssueMissingRecoveryCodes(ctx context.Context, userID string) ([]string, error) {
+	return db.TxValue(ctx, recoveryLock(userID), func(ctx context.Context) ([]string, error) {
+		status, err := GetTwoFactorStatus(ctx, userID)
+		if err != nil || !status.Enabled || status.RecoveryCodesRemaining > 0 {
+			return nil, err
+		}
+		return replaceRecoveryCodes(ctx, userID)
+	})
+}
+
+// RemoveSecondFactor runs remove and drops the recovery codes with the account's
+// last second factor; they stay as long as another one is left.
+func RemoveSecondFactor(ctx context.Context, userID string, remove func(ctx context.Context) error) error {
+	return db.TxLock(ctx, recoveryLock(userID), func(ctx context.Context) error {
+		if err := remove(ctx); err != nil {
+			return err
+		}
+		if has, err := HasSecondFactor(ctx, userID); err != nil || has {
+			return err
+		}
+		_, err := db.Delete(ctx, "recovery_codes", "user_id = ?", userID)
+		return err
+	})
+}
+
 // ConsumeTotpCode checks a code against the stored secret and records the
 // matched time step, so the same code (or an older one) is never accepted
 // twice. The record is a compare-and-set on the step that was read: of two
@@ -203,7 +234,9 @@ func ConfirmTotpEnrolment(ctx context.Context, userID, code string, now db.Insta
 	if !ok {
 		return nil, invalidCode()
 	}
-	codes, err := replaceRecoveryCodes(ctx, userID)
+	codes, err := db.TxValue(ctx, recoveryLock(userID), func(ctx context.Context) ([]string, error) {
+		return replaceRecoveryCodes(ctx, userID)
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -313,21 +346,22 @@ func ReauthenticatePasswordOnly(ctx context.Context, userID, password string, li
 
 func passkeyRequired() error { return Err(PasskeyRequired, "Confirm with one of your passkeys.") }
 
-// Reauthenticate is password plus a second-factor code. A user whose only
-// factor is a passkey cannot use this: they go through the passkey step-up.
+// Reauthenticate is password plus a second-factor code. A user whose only factor
+// is a passkey has no authenticator code: a recovery code, or else the passkey
+// step-up.
 func Reauthenticate(ctx context.Context, userID, password, code string, limiter *Limiter, now db.Instant) error {
 	status, err := GetTwoFactorStatus(ctx, userID)
 	if err != nil {
 		return err
 	}
-	if !status.TotpEnabled && status.PasskeyCount > 0 {
+	if !status.TotpEnabled && status.PasskeyCount > 0 && js.Trim(code) == "" {
 		return passkeyRequired()
 	}
 	attempt, err := checkPassword(ctx, userID, password, limiter)
 	if err != nil {
 		return err
 	}
-	if status.TotpEnabled {
+	if status.Enabled {
 		ok, err := VerifySecondFactorCode(ctx, userID, code, now)
 		if err != nil {
 			refundOnFault(attempt, err)
@@ -341,7 +375,7 @@ func Reauthenticate(ctx context.Context, userID, password, code string, limiter 
 	return nil
 }
 
-// StepUpSession is password (and code when the authenticator app is on), valid
+// StepUpSession is password (and code with a second factor), valid
 // for ReauthWindowMs afterwards.
 func StepUpSession(ctx context.Context, userID, sessionID, password, code string, limiter *Limiter) error {
 	now := clock.Now()
@@ -382,11 +416,8 @@ func DisableTotp(ctx context.Context, userID, password, code string, limiter *Li
 	if err := Reauthenticate(ctx, userID, password, code, limiter, clock.Now()); err != nil {
 		return err
 	}
-	err := db.Tx(ctx, func(ctx context.Context) error {
-		if _, err := db.Delete(ctx, "totp_credentials", "user_id = ?", userID); err != nil {
-			return err
-		}
-		_, err := db.Delete(ctx, "recovery_codes", "user_id = ?", userID)
+	err := RemoveSecondFactor(ctx, userID, func(ctx context.Context) error {
+		_, err := db.Delete(ctx, "totp_credentials", "user_id = ?", userID)
 		return err
 	})
 	if err != nil {
@@ -402,7 +433,22 @@ func RegenerateRecoveryCodes(ctx context.Context, userID, password, code string,
 	if err := Reauthenticate(ctx, userID, password, code, limiter, clock.Now()); err != nil {
 		return nil, err
 	}
-	codes, err := replaceRecoveryCodes(ctx, userID)
+	return RenewRecoveryCodes(ctx, userID)
+}
+
+// RenewRecoveryCodes replaces the codes of an account with a second factor. The
+// caller has confirmed the user (step-up).
+func RenewRecoveryCodes(ctx context.Context, userID string) ([]string, error) {
+	codes, err := db.TxValue(ctx, recoveryLock(userID), func(ctx context.Context) ([]string, error) {
+		has, err := HasSecondFactor(ctx, userID)
+		if err != nil {
+			return nil, err
+		}
+		if !has {
+			return nil, Err(NoSecondFactor, "Add a passkey or an authenticator app first.")
+		}
+		return replaceRecoveryCodes(ctx, userID)
+	})
 	if err != nil {
 		return nil, err
 	}

@@ -45,6 +45,7 @@ const (
 	TotpNotPending        = "totp_not_pending"
 	TotpNotEnabled        = "totp_not_enabled"
 	PasskeyNotFound       = "passkey_not_found"
+	NoSecondFactor        = "no_second_factor"
 	Forbidden             = "forbidden"
 )
 

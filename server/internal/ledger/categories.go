@@ -114,6 +114,18 @@ func ListCategoriesWithCounts(ctx context.Context, userID string) ([]CategoryLis
 			n[*c.ID] = c.N
 		}
 	}
+	// A payment also counts for the categories of its parts, once per category.
+	parted, err := db.All[count](ctx, "SELECT s.category_id, count(DISTINCT s.transaction_id) AS n FROM transaction_splits s"+
+		" INNER JOIN transactions t ON t.id = s.transaction_id WHERE s.user_id = ? AND t.user_id = ?"+
+		" AND (t.category_id IS NULL OR t.category_id <> s.category_id) GROUP BY s.category_id", userID, userID)
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range parted {
+		if c.ID != nil {
+			n[*c.ID] += c.N
+		}
+	}
 	list, err := ListCategories(ctx, userID)
 	if err != nil {
 		return nil, err
@@ -303,12 +315,20 @@ func DeleteCategory(ctx context.Context, userID, id string) error {
 		if row == nil {
 			return errs.NotFound("Category")
 		}
+		// A payment being split into this category finishes first and is then seen below.
+		if err := LockCategoryRows(ctx, userID, []string{id}); err != nil {
+			return err
+		}
 		// What the delete takes along or detaches, so the change log can bring it back.
 		children, err := db.All[string](ctx, "SELECT id FROM categories WHERE user_id = ? AND parent_id = ? ORDER BY id", userID, id)
 		if err != nil {
 			return err
 		}
 		categorized, err := db.All[string](ctx, "SELECT id FROM transactions WHERE user_id = ? AND category_id = ? ORDER BY id", userID, id)
+		if err != nil {
+			return err
+		}
+		parts, err := db.All[string](ctx, "SELECT id FROM transaction_splits WHERE user_id = ? AND category_id = ? ORDER BY id", userID, id)
 		if err != nil {
 			return err
 		}
@@ -331,10 +351,13 @@ func DeleteCategory(ctx context.Context, userID, id string) error {
 		before["createdAt"] = int64(row.CreatedAt)
 		before["childIds"] = children
 		// Past the cap only the count is kept and the entry cannot be reverted.
-		if len(categorized) > audit.MaxRevertibleIDs {
+		if len(categorized)+len(parts) > audit.MaxRevertibleIDs {
 			before["transactionCount"], before["tooLarge"] = len(categorized), true
 		} else {
 			before["transactionIds"] = categorized
+			if len(parts) > 0 {
+				before["splitIds"] = parts
+			}
 		}
 		ruleData := []audit.Snapshot{}
 		for _, r := range rules {
@@ -397,10 +420,16 @@ func plural(n int, what string) string {
 	return fmt.Sprintf("%d %ss", n, what)
 }
 
+type AssignOptions struct {
+	// OnlyUncategorized also leaves out payments with a category: the list of
+	// uncategorized payments shows a split one when only a part has none.
+	OnlyUncategorized bool `json:"onlyUncategorized"`
+}
+
 // AssignCategories sets or clears the category of several payments as one
 // change, undone as one. Ids that are not the user's (or are gone) are left
 // out, as are payments that already have it. It returns how many changed.
-func AssignCategories(ctx context.Context, userID string, transactionIDs []string, categoryID *string) (int, error) {
+func AssignCategories(ctx context.Context, userID string, transactionIDs []string, categoryID *string, opts AssignOptions) (int, error) {
 	return db.TxValue(ctx, locks.Categories(userID), func(ctx context.Context) (int, error) {
 		if err := requireCategory(ctx, userID, categoryID); err != nil {
 			return 0, err
@@ -421,7 +450,7 @@ func AssignCategories(ctx context.Context, userID string, transactionIDs []strin
 		// What each payment had before ("" for none), for the change log.
 		byCategory := map[string][]string{}
 		for _, r := range rows {
-			if str(r.CategoryID) != str(categoryID) {
+			if str(r.CategoryID) != str(categoryID) && !(opts.OnlyUncategorized && r.CategoryID != nil) {
 				changed = append(changed, r.ID)
 				byCategory[str(r.CategoryID)] = append(byCategory[str(r.CategoryID)], r.ID)
 			}

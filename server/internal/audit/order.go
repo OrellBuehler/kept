@@ -22,7 +22,7 @@ var fieldOrder = func() map[string]map[string]int {
 		"bill.dismissals":        "id billId transactionId",
 		"bill.extraction":        "source warnings",
 		"budget":                 "categoryId currency amount createdAt",
-		"category":               "name parentId kind color icon createdAt childIds transactionIds rules budgets deductionMappings",
+		"category":               "name parentId kind color icon createdAt childIds transactionIds splitIds rules budgets deductionMappings",
 		"category.budgets":       "id currency amount createdAt",
 		"category.rules":         "id categoryId priority counterpartyContains descriptionContains counterpartyIban amountSign seq createdAt",
 		"category_rule":          "categoryId priority counterpartyContains descriptionContains counterpartyIban amountSign seq createdAt categorized byCategory",
@@ -42,6 +42,7 @@ var fieldOrder = func() map[string]map[string]int {
 		"planned_item":           "accountId date amount currency label",
 		"portfolio":              "accountId name number strategy depositReference openedOn closedOn closeReason sortOrder createdAt",
 		"portfolio_value":        "portfolioId date amount gain gainBps note createdAt",
+		"receipt":                "transactionId documentId fileName createdAt",
 		"preference":             "ibanDisplay blurAmounts locale defaultCurrency pageSize investmentCashLiquid",
 		"recurring_series":       "name cadence amount currency status",
 		"savings_goal":           "accountId name currency target targetDate seq createdAt",
@@ -52,7 +53,8 @@ var fieldOrder = func() map[string]map[string]int {
 		"tax_credit":             "year bookingDate amount reference description currency",
 		"tax_year":               "year authority currency assessedTotal notes statementLines",
 		"trade":                  "accountId securityId date side quantity splitNew splitOld price fees amount note currency securityCurrency createdAt seq",
-		"transaction":            "accountId source currency bookingDate valueDate amount counterpartyName counterpartyIban description reference note categorized categoryId taxYear deductionYear createdAt allocations byCategory deductionExcluded",
+		"transaction":            "accountId source currency bookingDate valueDate amount counterpartyName counterpartyIban description reference note categorized categoryId taxYear deductionYear createdAt allocations parts byCategory deductionExcluded",
+		"transaction.split":      "parts ofAmount currency",
 		"transfer":               "outTransactionId inTransactionId fromAccountId toAccountId status method",
 	} {
 		rank := map[string]int{}

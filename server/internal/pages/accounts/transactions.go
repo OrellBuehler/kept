@@ -77,7 +77,29 @@ func tagged(in tax.TagInput) string { return in.TransactionID }
 
 func itself(id string) string { return id }
 
+// setSplits replaces the parts of a split payment; no rows means it is no longer split.
+func setSplits(s submission) (any, error) {
+	const action = "setSplits"
+	values := s.form.Values("transactionId")
+	var parts []ledger.SplitInput
+	id, problems := parsed(s.form, func(p *form.Parser) string {
+		id := form.ID(p, "transactionId")
+		parts = ledger.ParseSplitParts(p, s.form, s.account.Currency)
+		return id
+	})
+	if problems != nil {
+		return web.Refuse(action, problems, values)
+	}
+	existing, err := ownedTransaction(s.e, s.userID, s.account.ID, id)
+	if err != nil {
+		return nil, err
+	}
+	err = ledger.SetSplits(s.e.Ctx, s.userID, existing.ID, parts)
+	return outcome(action, err, values, web.M{"id": existing.ID})
+}
+
 var transactionActions = map[string]web.Action{
+	"setSplits":         onAccount(setSplits),
 	"addTransaction":    onAccount(addTransaction),
 	"updateTransaction": onAccount(updateTransaction),
 	"setTaxYear": onPayment("setTaxYear", []string{"transactionId", "taxYear"}, tax.ParseTaxTag, tagged,

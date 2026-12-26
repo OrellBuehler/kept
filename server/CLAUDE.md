@@ -96,6 +96,6 @@ Imports go down this list only. Pages never import pages.
 
 `clock errs jsonx js` → `db model money quantity iban reference dates form crypto storage` → `bg events audit locks
 visibility jobs safenet` → `auth web` → `investments` `pillarvalue` → `balances` → `pillar3a` `goals` → `transfers` →
-`ledger` (accounts, transactions, institutions, categories, rules, payments) → `budgets` → `qrbill` `bills` →
+`ledger` (accounts, transactions, institutions, categories, rules, payments) → `budgets` → `qrbill` `pdfread` `bills` → `receipts` →
 `recurring` → `dashboard` → `forecast` `pension` `tax` `review` `search` `calendar` → `importers` `imports` → `reports` `export` →
 `revert` → `externalapi` `oauth` `mcp` `notifications` `paperless` `marketdata` `inbox` `backup` `reminders` → `pages/<area>` → `cmd/kept`

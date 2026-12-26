@@ -85,12 +85,15 @@ func RenamePasskey(ctx context.Context, userID, passkeyID, name string) error {
 }
 
 func DeletePasskey(ctx context.Context, userID, passkeyID string) error {
-	n, err := db.Delete(ctx, "passkeys", "id = ? AND user_id = ?", passkeyID, userID)
+	err := RemoveSecondFactor(ctx, userID, func(ctx context.Context) error {
+		n, err := db.Delete(ctx, "passkeys", "id = ? AND user_id = ?", passkeyID, userID)
+		if err == nil && n != 1 {
+			return passkeyNotFound()
+		}
+		return err
+	})
 	if err != nil {
 		return err
-	}
-	if n != 1 {
-		return passkeyNotFound()
 	}
 	return LogEvent(ctx, "passkey_removed", userID, "")
 }

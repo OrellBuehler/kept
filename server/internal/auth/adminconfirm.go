@@ -11,8 +11,8 @@ import (
 
 // ConfirmAdmin checks the acting person again before a sensitive action:
 //   - with an authenticator app: password plus a current code (or a recovery code);
-//   - with passkeys only: password plus a passkey step-up of this session within
-//     ReauthWindowMs (done on the security page), since a code cannot be typed;
+//   - with passkeys only: password plus a step-up of this session within
+//     ReauthWindowMs (done on the security page, with a passkey or a recovery code);
 //   - without a second factor: password only.
 //
 // The errors are AuthError (invalid_credentials, invalid_code,

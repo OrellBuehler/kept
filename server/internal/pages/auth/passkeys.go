@@ -150,7 +150,16 @@ func registerVerify(e *web.Event) (*web.Response, error) {
 	if passkey == nil {
 		return web.Message(400, passkeyRefused), nil
 	}
-	return web.JSON(201, web.M{"passkey": passkey}), nil
+	codes, err := auth.IssueMissingRecoveryCodes(e.Ctx, user.ID)
+	if err != nil {
+		return nil, err
+	}
+	// null, not an empty list, when no codes were issued.
+	var shown any
+	if codes != nil {
+		shown = codes
+	}
+	return web.JSON(201, web.M{"passkey": passkey, "recoveryCodes": shown}), nil
 }
 
 // stepUpOptions: step-up for passkey-only users, a fresh assertion from one of

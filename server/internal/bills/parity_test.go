@@ -63,6 +63,9 @@ func TestParity(t *testing.T) {
 
 		"bills/held-documents.registerHeldDocumentSweep": func() { stopSweep = StartHeldDocumentSweep() },
 		"bills/held-documents.sweepHeldDocuments":        SweepHeldDocuments,
+		"bills/held-documents.sweepAbandonedDocuments":   SweepAbandonedDocuments,
+		"bills/file-types.extensionMatches":              ExtensionMatches,
+		"bills/file-types.sniffReceiptType":              SniffReceiptType,
 		"bills/held-documents.unregisterHeldDocumentSweep": func() {
 			if stopSweep != nil {
 				stopSweep()
@@ -113,16 +116,16 @@ func TestParity(t *testing.T) {
 		"lib/bill-display.mergeRereadDraft": MergeRereadDraft,
 		"lib/bill-slips.slipsWarning":       qrbill.SlipsWarning,
 	}, parity.Skip{
-		"PQC9eLHAJAE9DUsOtUBzHSwN": "the test forces a database failure inside the insert",
-		"3XoQX3OG8benbuexg_f1KTmm": "a race of the recorder: a running paperless sync timer updates its connection row during the call",
-		"vRZLsjyE8ToGJHmGV836WHM6": "the test spies on the database to attach a bill between the sweep's select and delete",
-		"WM8hYV3PEazo0G6M9BdKbNmh": "the test stubs the store so that the delete fails",
-		"ivXBQwSiym79ZFPWcinM1luT": "the test stubs the store so that every delete fails",
-		"m2-u8wafOxxWFia9yzlMJxjj": "the test stubs the store so that one delete fails",
-		"Xae0AqqzdSPXNFjoWJyUYJdL": "the test stubs the store to delete the row during the dedupe check",
-		"859dqZ86Z1-qL7nTp7AH50i_": "the test stubs the store so that the cleanup after a failed insert fails",
-		"PnYFD4NpTmO8p0aE5E6-8-73": "the test reads from its own directory on disk, whose files are not recorded",
-		"7wpGIfktwyWDHWKOrzeUALB5": "the test writes to its own directory on disk, whose files are not recorded",
-		"Lz5rcIBoUCei_YGWHZ_36DZX": "the test writes to the default store on disk, whose files are not recorded",
+		"bills/bills.createBill @ check-then-write > does not turn other database failures into the duplicate message":                                 "the test forces a database failure inside the insert",
+		"bills/bills.listBills @ scheduler > runs on a timer and can be stopped #2":                                                                    "a race of the recorder: a running paperless sync timer updates its connection row during the call",
+		"bills/bills.sweepUnreferencedDocuments @ documents > a sweep does not delete a document attached after it selected the stale ones":            "the test spies on the database to attach a bill between the sweep's select and delete",
+		"bills/documents.deleteDocument @ document blob cleanup > deleting a document succeeds and logs when the blob cannot be removed":               "the test stubs the store so that the delete fails",
+		"bills/documents.sweepOrphanedDocuments @ document blob cleanup > sweepOrphanedDocuments > stops after 20 consecutive delete failures":         "the test stubs the store so that every delete fails",
+		"bills/documents.sweepOrphanedDocuments @ document blob cleanup > sweepOrphanedDocuments > logs a failed delete and continues":                 "the test stubs the store so that one delete fails",
+		"bills/documents.storeDocument @ documents > re-inserts a document that was deleted while its dedupe hit was being checked #2":                 "the test stubs the store to delete the row during the dedupe check",
+		"bills/documents.storeDocument @ document blob cleanup > keeps the original error when the insert fails and the cleanup fails too":             "the test stubs the store so that the cleanup after a failed insert fails",
+		"bills/documents.readDocument @ documents stored by earlier versions > stay readable at the same path with the default storage configuration":  "the test reads from its own directory on disk, whose files are not recorded",
+		"bills/documents.storeDocument @ documents stored by earlier versions > stay readable at the same path with the default storage configuration": "the test writes to its own directory on disk, whose files are not recorded",
+		"bills/documents.storeDocument @ check-then-write > deletes an unreferenced upload but keeps one a bill references, atomically":                "the test writes to the default store on disk, whose files are not recorded",
 	})
 }

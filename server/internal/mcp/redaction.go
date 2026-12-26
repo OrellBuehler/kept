@@ -16,6 +16,7 @@ func paymentRules(p string) rules {
 	return rules{
 		hide(p+"amount", "amounts"), hide(p+"counterpartyName", "counterparties"),
 		hide(p+"description", "descriptions"), hide(p+"note", "notes"),
+		hide(p+"splits[].amount", "amounts"), hide(p+"splits[].note", "notes"),
 	}
 }
 

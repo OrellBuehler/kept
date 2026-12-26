@@ -190,6 +190,32 @@ func securityPage() web.Page {
 				}
 				return web.M{"recoveryCodes": codes}, nil
 			}),
+			// For accounts that only have passkeys: no code to type, the step-up of the last minutes counts.
+			"renewRecoveryCodes": func(e *web.Event) (any, error) {
+				user, err := e.RequireUser()
+				if err != nil {
+					return nil, err
+				}
+				recent, err := auth.HasRecentReauth(e.Ctx, sessionID(e), db.Now())
+				if err != nil {
+					return nil, err
+				}
+				if !recent {
+					return refused(403, formError("Confirm it is you before making new codes."))
+				}
+				status, err := auth.GetTwoFactorStatus(e.Ctx, user.ID)
+				if err != nil {
+					return nil, err
+				}
+				if status.TotpEnabled {
+					return refused(400, formError("Use your authenticator code."))
+				}
+				codes, err := auth.RenewRecoveryCodes(e.Ctx, user.ID)
+				if err != nil {
+					return reauthFailure(err)
+				}
+				return web.M{"recoveryCodes": codes}, nil
+			},
 			"stepUp": func(e *web.Event) (any, error) {
 				if _, err := e.RequireUser(); err != nil {
 					return nil, err

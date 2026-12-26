@@ -204,11 +204,21 @@ func assertOwnedDocument(ctx context.Context, userID string, documentID *string)
 	if documentID == nil {
 		return nil
 	}
-	found, err := db.First[string](ctx, "SELECT id FROM documents WHERE user_id = ? AND id = ? LIMIT 1", userID, *documentID)
-	if err == nil && found == nil {
+	found, err := db.First[struct {
+		Source   string `db:"source"`
+		MimeType string `db:"mime_type"`
+	}](ctx, "SELECT source, mime_type FROM documents WHERE user_id = ? AND id = ? LIMIT 1", userID, *documentID)
+	if err != nil {
+		return err
+	}
+	if found == nil {
 		return errs.NotFound("Document")
 	}
-	return err
+	// A receipt photo is a document too, but a bill's file is a PDF.
+	if found.Source == "upload" && found.MimeType != PDFMime {
+		return errs.ForField(errs.Invalid, "The file is not a PDF.", "file")
+	}
+	return nil
 }
 
 func (in Input) values() db.Values {
@@ -333,7 +343,7 @@ func Update(ctx context.Context, userID, id string, input Input) (View, error) {
 	return view, nil
 }
 
-// DeleteDocumentIfUnused deletes an uploaded document that no bill references
+// DeleteDocumentIfUnused deletes an uploaded document that nothing references
 // any more. The reference check is part of the delete statement, so a bill
 // attached in the meantime keeps its document. A held document stays for the
 // sweep of held documents: undoing the delete of another bill that shared it
@@ -343,7 +353,7 @@ func DeleteDocumentIfUnused(ctx context.Context, userID string, documentID *stri
 		return false, nil
 	}
 	return DeleteDocumentWhere(ctx, userID, *documentID,
-		"source = 'upload' AND held_until IS NULL AND NOT EXISTS (SELECT 1 FROM bills WHERE bills.document_id = documents.id)")
+		"source = 'upload' AND held_until IS NULL AND "+Unreferenced)
 }
 
 type deletedAllocation struct {
@@ -558,7 +568,7 @@ func SetExtraction(ctx context.Context, userID, billID string, extraction Extrac
 // DocumentSweepAge is how old an unreferenced upload is before it is abandoned, in milliseconds.
 const DocumentSweepAge = 24 * 60 * 60 * 1000
 
-// SweepUnreferencedDocuments removes the user's uploaded documents that no bill
+// SweepUnreferencedDocuments removes the user's uploaded documents that nothing
 // references and that are older than a day (abandoned uploads), and returns how
 // many were removed. now is in epoch milliseconds, the current time when left out.
 func SweepUnreferencedDocuments(ctx context.Context, userID string, now ...int64) (int, error) {
@@ -567,7 +577,7 @@ func SweepUnreferencedDocuments(ctx context.Context, userID string, now ...int64
 		cutoff = db.Instant(now[0])
 	}
 	// A document held for undoing a bill delete is not an abandoned upload.
-	stale, err := db.All[string](ctx, "SELECT id FROM documents WHERE user_id = ? AND source = 'upload' AND created_at < ? AND held_until IS NULL AND NOT EXISTS (SELECT 1 FROM bills WHERE bills.document_id = documents.id)",
+	stale, err := db.All[string](ctx, "SELECT id FROM documents WHERE user_id = ? AND source = 'upload' AND created_at < ? AND held_until IS NULL AND "+Unreferenced,
 		userID, cutoff.Add(-DocumentSweepAge))
 	if err != nil {
 		return 0, err

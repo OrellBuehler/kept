@@ -128,6 +128,66 @@ func PaymentAmountCondition(ctx context.Context, userID string, f PaymentFilters
 	return "(" + strings.Join(parts, " OR ") + ")", args, nil
 }
 
+// categoryIDsOf is the chosen category, with its subcategories unless Direct.
+func categoryIDsOf(ctx context.Context, userID string, f PaymentFilters) ([]string, error) {
+	q, args := "SELECT id FROM categories WHERE user_id = ? AND (id = ?", []any{userID, *f.CategoryID}
+	if f.Direct == nil || !*f.Direct {
+		q, args = q+" OR parent_id = ?", append(args, *f.CategoryID)
+	}
+	return db.All[string](ctx, q+") ORDER BY id", args...)
+}
+
+// matchedAmounts is, of every split payment the filters match, the sum of the
+// parts the category filters are about; nothing without one.
+func matchedAmounts(ctx context.Context, userID string, f PaymentFilters, where *conditions) (func([]transfers.TransferRow) []transfers.TransferRow, error) {
+	keep := func(rows []transfers.TransferRow) []transfers.TransferRow { return rows }
+	if f.CategoryID == nil && f.Uncategorized == nil {
+		return keep, nil
+	}
+	var ids []string
+	if f.CategoryID != nil {
+		var err error
+		if ids, err = categoryIDsOf(ctx, userID, f); err != nil {
+			return nil, err
+		}
+	}
+	splits, err := LoadSplits(ctx, userID, where.sql(), where.args...)
+	if err != nil || len(splits) == 0 {
+		return keep, err
+	}
+	type own struct {
+		ID         string  `db:"id"`
+		CategoryID *string `db:"category_id"`
+	}
+	filed, err := db.All[own](ctx, "SELECT t.id, t.category_id FROM transactions t WHERE "+where.sql(), where.args...)
+	if err != nil {
+		return nil, err
+	}
+	categoryOf := map[string]*string{}
+	for _, r := range filed {
+		categoryOf[r.ID] = r.CategoryID
+	}
+	matches := func(p CategoryPart) bool {
+		return (f.CategoryID == nil || p.CategoryID != nil && slices.Contains(ids, *p.CategoryID)) &&
+			(f.Uncategorized == nil || *f.Uncategorized == (p.CategoryID == nil))
+	}
+	return func(rows []transfers.TransferRow) []transfers.TransferRow {
+		for i, r := range rows {
+			parts, ok := splits[r.ID]
+			if !ok {
+				continue
+			}
+			rows[i].Amount = 0
+			for _, p := range CategoryParts(r.Amount, categoryOf[r.ID], parts) {
+				if matches(p) {
+					rows[i].Amount += p.Amount
+				}
+			}
+		}
+		return rows
+	}, nil
+}
+
 func paymentWhere(ctx context.Context, userID string, f PaymentFilters) (*conditions, error) {
 	c := &conditions{}
 	c.add("t.user_id = ?", userID)
@@ -149,26 +209,31 @@ func paymentWhere(ctx context.Context, userID string, f PaymentFilters) (*condit
 	if f.AccountIDs != nil {
 		in("t.account_id", f.AccountIDs)
 	}
+	// A payment matches by its own category or by one of its parts.
+	orPart := func(own string, ownArgs []any, part string, partArgs ...any) {
+		exists, args := HasSplit(userID, part, partArgs...)
+		c.add("("+own+" OR "+exists+")", append(ownArgs, args...)...)
+	}
 	if f.CategoryID != nil {
-		q, args := "SELECT id FROM categories WHERE user_id = ? AND (id = ?", []any{userID, *f.CategoryID}
-		if f.Direct == nil || !*f.Direct {
-			q, args = q+" OR parent_id = ?", append(args, *f.CategoryID)
-		}
-		ids, err := db.All[string](ctx, q+") ORDER BY id", args...)
+		ids, err := categoryIDsOf(ctx, userID, f)
 		if err != nil {
 			return nil, err
 		}
-		in("t.category_id", ids)
+		if len(ids) == 0 {
+			c.add(nothing)
+		} else {
+			orPart("t.category_id IN (?)", []any{ids}, "s.category_id IN (?)", ids)
+		}
 	}
 	if f.Currency != nil {
 		c.add("t.currency = ?", *f.Currency)
 	}
 	if f.Uncategorized != nil {
+		null := "IS NOT NULL"
 		if *f.Uncategorized {
-			c.add("t.category_id IS NULL")
-		} else {
-			c.add("t.category_id IS NOT NULL")
+			null = "IS NULL"
 		}
+		orPart("t.category_id "+null, nil, "s.category_id "+null)
 	}
 	switch str(f.Direction) {
 	case "in":
@@ -271,9 +336,14 @@ func ListAllTransactions(ctx context.Context, userID string, opts PaymentOptions
 }
 
 // PaymentTotals is money in and out of everything the filters match (not just a
-// page), per currency, by currency code.
+// page), per currency, by currency code. With a category filter, a split payment
+// counts with the matching parts only.
 func PaymentTotals(ctx context.Context, userID string, filters PaymentFilters) ([]CurrencyTotal, error) {
 	where, err := paymentWhere(ctx, userID, filters)
+	if err != nil {
+		return nil, err
+	}
+	matchedOnly, err := matchedAmounts(ctx, userID, filters, where)
 	if err != nil {
 		return nil, err
 	}
@@ -288,6 +358,7 @@ func PaymentTotals(ctx context.Context, userID string, filters PaymentFilters) (
 	if filters.leavesOutTransfers() {
 		rows = slices.DeleteFunc(rows, exclusion.IsTransfer)
 	}
+	rows = matchedOnly(rows)
 	sums := map[string]*CurrencyTotal{}
 	for _, r := range rows {
 		s := sums[r.Currency]

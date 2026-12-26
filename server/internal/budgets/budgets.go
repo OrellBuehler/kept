@@ -14,8 +14,8 @@ import (
 	"github.com/OrellBuehler/kept/server/internal/form"
 	"github.com/OrellBuehler/kept/server/internal/js"
 	"github.com/OrellBuehler/kept/server/internal/jsonx"
+	"github.com/OrellBuehler/kept/server/internal/ledger"
 	"github.com/OrellBuehler/kept/server/internal/locks"
-	"github.com/OrellBuehler/kept/server/internal/money"
 	"github.com/OrellBuehler/kept/server/internal/transfers"
 )
 
@@ -178,45 +178,89 @@ type ownSpent struct {
 	spent int64
 }
 
+type payment struct {
+	transfers.TransferRow
+	parts    []ledger.CategoryPart
+	shareBps int64
+}
+
+// monthPayments are the month's payments with what counts their parts,
+// transfers left out.
+func monthPayments(ctx context.Context, userID, month string, exclusion *transfers.TransferExclusion) ([]payment, error) {
+	first, last := dates.MonthBounds(month)
+	splits, err := ledger.LoadSplits(ctx, userID, "t.booking_date >= ? AND t.booking_date <= ?", first, last)
+	if err != nil {
+		return nil, err
+	}
+	type row struct {
+		transfers.TransferRow
+		CategoryID *string `db:"category_id"`
+		ShareBps   int64   `db:"share_bps"`
+	}
+	rows, err := db.All[row](ctx, "SELECT "+db.Cols[transfers.TransferRow]("t")+", t.category_id, a.share_bps FROM transactions t"+
+		" INNER JOIN accounts a ON a.id = t.account_id"+
+		" WHERE t.user_id = ? AND a.user_id = ? AND t.booking_date >= ? AND t.booking_date <= ?",
+		userID, userID, first, last)
+	if err != nil {
+		return nil, err
+	}
+	var out []payment
+	for _, r := range rows {
+		if !exclusion.IsTransfer(r.TransferRow) {
+			out = append(out, payment{r.TransferRow, ledger.CategoryParts(r.Amount, r.CategoryID, splits[r.ID]), r.ShareBps})
+		}
+	}
+	return out, nil
+}
+
 // ownSpend is the spending booked directly on each expense category in a
 // "YYYY-MM" month. Transfers between the user's own accounts do not count,
 // linked or not: the same definition as the month totals.
 // With basis "share" every transaction is scaled by the ownership share of its
-// account (rounded per transaction, see money.ShareOf); stored amounts stay at
-// 100%.
+// account (rounded per transaction, see ledger.ShareParts); stored amounts stay
+// at 100%.
 func ownSpend(ctx context.Context, userID, month, basis string, exclusion *transfers.TransferExclusion) ([]ownSpent, error) {
-	first, last := dates.MonthBounds(month)
-	type row struct {
-		transfers.TransferRow
-		CategoryID string  `db:"category_id"`
-		ParentID   *string `db:"parent_id"`
-		ShareBps   int64   `db:"share_bps"`
+	type parent struct {
+		ID       string  `db:"id"`
+		ParentID *string `db:"parent_id"`
 	}
-	rows, err := db.All[row](ctx, "SELECT "+db.Cols[transfers.TransferRow]("t")+", t.category_id, c.parent_id, a.share_bps FROM transactions t"+
-		" INNER JOIN categories c ON c.id = t.category_id INNER JOIN accounts a ON a.id = t.account_id"+
-		" WHERE t.user_id = ? AND c.user_id = ? AND a.user_id = ? AND c.kind = 'expense' AND t.booking_date >= ? AND t.booking_date <= ?",
-		userID, userID, userID, first, last)
+	categories, err := db.All[parent](ctx, "SELECT id, parent_id FROM categories WHERE user_id = ? AND kind = 'expense'", userID)
+	if err != nil {
+		return nil, err
+	}
+	expense := map[string]*string{}
+	for _, c := range categories {
+		expense[c.ID] = c.ParentID
+	}
+	payments, err := monthPayments(ctx, userID, month, exclusion)
 	if err != nil {
 		return nil, err
 	}
 	var out []ownSpent
 	at := map[key]int{}
-	for _, r := range rows {
-		if exclusion.IsTransfer(r.TransferRow) {
-			continue
-		}
-		k := key{r.CategoryID, r.Currency}
-		i, ok := at[k]
-		if !ok {
-			i = len(out)
-			at[k] = i
-			out = append(out, ownSpent{categoryID: r.CategoryID, parentID: r.ParentID, currency: r.Currency})
-		}
-		amount := r.Amount
+	for _, r := range payments {
+		parts := r.parts
 		if basis == "share" {
-			amount = money.ShareOf(amount, r.ShareBps)
+			parts = ledger.ShareParts(parts, r.Amount, r.shareBps)
 		}
-		out[i].spent -= amount
+		for _, part := range parts {
+			if part.CategoryID == nil {
+				continue
+			}
+			id := *part.CategoryID
+			parentID, ok := expense[id]
+			if !ok {
+				continue
+			}
+			k := key{id, r.Currency}
+			i, ok := at[k]
+			if !ok {
+				i = len(out)
+				at[k] = i
+				out = append(out, ownSpent{categoryID: id, parentID: parentID, currency: r.Currency})
+			}
+			out[i].spent -= part.Amount
+		}
 	}
 	return out, nil
 }
@@ -403,7 +447,7 @@ type CurrencySpending struct {
 type SpendingSummary struct {
 	Month      string             `json:"month"`
 	Currencies []CurrencySpending `json:"currencies"`
-	// UncategorizedCount is the number of expense transactions in the month without a category.
+	// UncategorizedCount is the number of expense transactions in the month without a category, for all or a part of them.
 	UncategorizedCount int `json:"uncategorizedCount"`
 }
 
@@ -458,14 +502,12 @@ func SpendingByCategory(ctx context.Context, userID, month, basis string) (*Spen
 		}
 	}
 
-	first, last := dates.MonthBounds(month)
-	uncategorized, err := db.All[transfers.TransferRow](ctx, "SELECT "+db.Cols[transfers.TransferRow]("t")+
-		" FROM transactions t WHERE t.user_id = ? AND t.category_id IS NULL AND t.amount < 0 AND t.booking_date >= ? AND t.booking_date <= ?", userID, first, last)
+	payments, err := monthPayments(ctx, userID, month, exclusion)
 	if err != nil {
 		return nil, err
 	}
-	for _, t := range uncategorized {
-		if !exclusion.IsTransfer(t) {
+	for _, t := range payments {
+		if t.Amount < 0 && slices.ContainsFunc(t.parts, func(p ledger.CategoryPart) bool { return p.CategoryID == nil }) {
 			out.UncategorizedCount++
 		}
 	}

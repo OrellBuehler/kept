@@ -41,6 +41,8 @@ type TransactionView struct {
 	MirrorOf *transfers.MirrorRef `json:"mirrorOf"`
 	// Transfer is the one between two of the user's accounts this row belongs to (not when dismissed).
 	Transfer *transfers.TransferRef `json:"transfer"`
+	// Splits are parts filed under other categories; CategoryID covers the rest. Empty when not split.
+	Splits []SplitView `json:"splits"`
 }
 
 type TransactionPage struct {
@@ -52,7 +54,7 @@ type TransactionPage struct {
 }
 
 // TransactionRow is a transaction as TransactionColumns selects it, without the
-// transfer and mirror references Decorate adds.
+// parts and the transfer and mirror references Decorate adds.
 type TransactionRow struct {
 	TransactionView
 	Created    db.Instant `db:"created_at" json:"-"`
@@ -69,7 +71,7 @@ func (r TransactionRow) View() TransactionView {
 	return v
 }
 
-// Decorate adds the transfer and mirror references.
+// Decorate adds the parts and the transfer and mirror references.
 func Decorate(ctx context.Context, userID string, rows []TransactionRow) ([]TransactionView, error) {
 	ids := make([]string, len(rows))
 	var mirrors []transfers.MirrorSource
@@ -78,6 +80,10 @@ func Decorate(ctx context.Context, userID string, rows []TransactionRow) ([]Tran
 		if r.Source == "mirror" {
 			mirrors = append(mirrors, transfers.MirrorSource{ID: r.ID, MirrorOfID: r.MirrorOfID})
 		}
+	}
+	splits, err := SplitsOf(ctx, userID, ids)
+	if err != nil {
+		return nil, err
 	}
 	transfer, err := transfers.TransferRefs(ctx, userID, ids)
 	if err != nil {
@@ -90,6 +96,7 @@ func Decorate(ctx context.Context, userID string, rows []TransactionRow) ([]Tran
 	out := make([]TransactionView, len(rows))
 	for i, r := range rows {
 		v := r.View()
+		v.Splits = append([]SplitView{}, splits[r.ID]...)
 		if m, ok := mirror[r.ID]; ok {
 			v.MirrorOf = &m
 		}
@@ -410,6 +417,9 @@ func UpdateTransaction(ctx context.Context, userID, id string, in TransactionInp
 				if err := assertCoversAllocations(ctx, userID, previous, in.Amount); err != nil {
 					return err
 				}
+				if err := assertCoversParts(ctx, userID, id, in.Amount); err != nil {
+					return err
+				}
 			}
 			account, err := findAccountRow(ctx, userID, previous.AccountID)
 			if err != nil {
@@ -481,6 +491,10 @@ func removeRow(ctx context.Context, userID, id, source string) error {
 		if err != nil {
 			return err
 		}
+		parts, err := SplitStates(ctx, userID, id)
+		if err != nil {
+			return err
+		}
 		billIDs, err := billsAllocatedIn(ctx, userID, "t.user_id = ? AND t.id = ?", userID, id)
 		if err != nil {
 			return err
@@ -490,6 +504,9 @@ func removeRow(ctx context.Context, userID, id, source string) error {
 		}
 		snapshot := TransactionFields(before.View())
 		snapshot["allocations"] = slices.Clip(allocations)
+		if len(parts) > 0 {
+			snapshot["parts"] = parts
+		}
 		if _, err := audit.Record(ctx, audit.Entry{UserID: userID, Action: "transaction.delete", EntityID: id,
 			Summary: audit.TransactionSummary(before.CounterpartyName, before.BookingDate), Before: snapshot}); err != nil {
 			return err

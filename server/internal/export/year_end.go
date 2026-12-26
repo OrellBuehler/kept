@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"log"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -267,7 +268,7 @@ func YearEndFolder(ctx context.Context, userID string, year int, options YearEnd
 	if err != nil {
 		return nil, err
 	}
-	add("deductions-"+y+".csv", "the deductions, one payment per row", []byte(table))
+	add("deductions-"+y+".csv", "the deductions, one row per payment or part of a split payment", []byte(table))
 	if table, err = balancesCsv(ctx, userID, balanceDate, prefs.Locale); err != nil {
 		return nil, err
 	}
@@ -292,10 +293,27 @@ func YearEndFolder(ctx context.Context, userID string, year int, options YearEnd
 	if err != nil {
 		return nil, err
 	}
+	paymentLines, err := tax.PaymentLines(ctx, userID, int64(year))
+	if err != nil {
+		return nil, err
+	}
+	payments := maps.Clone(deductible)
+	for _, line := range paymentLines {
+		payments.Add(line.ID)
+	}
+	filed := jsonx.Set{}
+	for _, d := range found.Documents {
+		filed.Add(d.DocumentID)
+	}
+	receipts, err := YearReceipts(ctx, userID, payments.Sorted(), filed)
+	if err != nil {
+		return nil, err
+	}
+
 	var included []YearDocument
 	var tooMuch []string
 	var size int64
-	for _, document := range found.Documents {
+	for _, document := range append(slices.Clone(found.Documents), receipts...) {
 		if size+document.Size > maxBytes {
 			tooMuch = append(tooMuch, document.Path)
 			continue
@@ -324,8 +342,19 @@ func YearEndFolder(ctx context.Context, userID string, year int, options YearEnd
 			}
 		}
 		readme := []string{"Year-end folder " + y, "Made by Kept on " + today + "."}
-		readme = append(readme, section("In this folder", append(slices.Clone(contents),
-			"documents: "+strconv.Itoa(len(included)-len(unreadable))+" from bills for tax payments or deductions"))...)
+		read := func(folder string) (n int) {
+			for _, d := range included {
+				if strings.HasPrefix(d.Path, folder) && !slices.Contains(unreadable, d.Path) {
+					n++
+				}
+			}
+			return n
+		}
+		listed := append(slices.Clone(contents), "documents: "+strconv.Itoa(read("documents/"))+" from bills for tax payments or deductions")
+		if n := read("receipts/"); n > 0 {
+			listed = append(listed, "receipts: "+strconv.Itoa(n)+" attached to those payments")
+		}
+		readme = append(readme, section("In this folder", listed)...)
 		readme = append(readme, section("Notes", notes)...)
 		readme = append(readme, section("Missing: these documents could not be read", unreadable)...)
 		megabytes := strconv.FormatInt(int64(js.Round(float64(maxBytes)/(1<<20))), 10)

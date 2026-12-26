@@ -95,12 +95,13 @@ type Impact struct {
 	Mirrors         int `json:"mirrors"`
 	// Restored are payments added by hand that the import confirmed: they stay,
 	// as they were added.
-	Restored int `json:"restored"`
+	Restored     int `json:"restored"`
+	WithReceipts int `json:"withReceipts"`
 }
 
 // HasImportImpact tells whether undoing loses more than the payments themselves.
 func HasImportImpact(i Impact) bool {
-	return max(i.Categorized, i.Notes, i.TaxYears, i.DeductionYears, i.BillAllocations, i.Pillar3a, i.TransferLinks, i.Mirrors) > 0
+	return max(i.Categorized, i.Notes, i.TaxYears, i.DeductionYears, i.BillAllocations, i.Pillar3a, i.TransferLinks, i.Mirrors, i.WithReceipts) > 0
 }
 
 // GetImportImpacts tells what undoing each of the user's imports would touch, in
@@ -159,6 +160,12 @@ func GetImportImpacts(ctx context.Context, userID string, importIDs []string) (m
 		i.Transactions, i.Categorized, i.Notes, i.TaxYears, i.DeductionYears = r.Transactions, r.Categorized, r.Notes, r.TaxYears, r.DeductionYears
 	}
 
+	// A payment filed only through its parts counts as categorized too.
+	if err := count(func(i *Impact, n int) { i.Categorized += n },
+		`SELECT t.import_id, count(DISTINCT x.transaction_id) AS n FROM transaction_splits x
+			JOIN transactions t ON t.id = x.transaction_id WHERE x.user_id = ? AND `+mine+" AND t.category_id IS NULL AND x.category_id IS NOT NULL", userID, userID, ids); err != nil {
+		return nil, err
+	}
 	if err := count(func(i *Impact, n int) { i.BillAllocations = n },
 		`SELECT t.import_id, count(DISTINCT x.transaction_id) AS n FROM bill_allocations x
 			JOIN transactions t ON t.id = x.transaction_id WHERE x.user_id = ? AND `+mine, userID, userID, ids); err != nil {
@@ -166,6 +173,11 @@ func GetImportImpacts(ctx context.Context, userID string, importIDs []string) (m
 	}
 	if err := count(func(i *Impact, n int) { i.Pillar3a = n },
 		`SELECT t.import_id, count(DISTINCT x.transaction_id) AS n FROM pillar_3a_contributions x
+			JOIN transactions t ON t.id = x.transaction_id WHERE x.user_id = ? AND `+mine, userID, userID, ids); err != nil {
+		return nil, err
+	}
+	if err := count(func(i *Impact, n int) { i.WithReceipts = n },
+		`SELECT t.import_id, count(DISTINCT x.transaction_id) AS n FROM transaction_documents x
 			JOIN transactions t ON t.id = x.transaction_id WHERE x.user_id = ? AND `+mine, userID, userID, ids); err != nil {
 		return nil, err
 	}

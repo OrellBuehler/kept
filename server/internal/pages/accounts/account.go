@@ -102,7 +102,7 @@ func init() {
 		},
 		"enableFillFromTransfers": onAccount(enableFillFromTransfers),
 	}
-	for _, group := range []map[string]web.Action{transactionActions, transferActions, snapshotActions, tradeActions, portfolioActions} {
+	for _, group := range []map[string]web.Action{transactionActions, receiptActions, transferActions, snapshotActions, tradeActions, portfolioActions} {
 		for name, action := range group {
 			actions[name] = action
 		}

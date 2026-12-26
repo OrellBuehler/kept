@@ -13,6 +13,7 @@ import (
 	"github.com/OrellBuehler/kept/server/internal/db"
 	"github.com/OrellBuehler/kept/server/internal/js"
 	"github.com/OrellBuehler/kept/server/internal/jsonx"
+	"github.com/OrellBuehler/kept/server/internal/ledger"
 	"github.com/OrellBuehler/kept/server/internal/transfers"
 )
 
@@ -233,12 +234,17 @@ func YearReview(ctx context.Context, userID string, opts Options) (*Report, erro
 	}
 
 	out := &Report{Year: year, From: from, To: to, Partial: to < yearEnd, Currencies: []CurrencyReview{}}
-	load := func(from, to string, countExcluded bool) (map[string][]classified, error) {
+	splits, err := ledger.LoadSplits(ctx, userID, "t.booking_date >= ? AND t.booking_date <= ?", fmt.Sprintf("%d-01-01", year-1), to)
+	if err != nil {
+		return nil, err
+	}
+	// load is, per currency, the payments that count, each as its category parts with the rest first.
+	load := func(from, to string, countExcluded bool) (map[string][][]classified, error) {
 		rows, err := loadRows(ctx, userID, from, to)
 		if err != nil {
 			return nil, err
 		}
-		byCurrency := map[string][]classified{}
+		byCurrency := map[string][][]classified{}
 		for _, r := range rows {
 			currency, ok := currencyOf[r.AccountID]
 			if !ok {
@@ -250,28 +256,32 @@ func YearReview(ctx context.Context, userID string, opts Options) (*Report, erro
 				}
 				continue
 			}
-			c := classified{row: r, currency: currency, side: "expense"}
-			if r.CategoryID != nil {
-				c.own = categories[*r.CategoryID]
+			var parts []classified
+			for _, part := range ledger.CategoryParts(r.Amount, r.CategoryID, splits[r.ID]) {
+				c := classified{row: r, currency: currency, side: "expense"}
+				if part.CategoryID != nil {
+					c.own = categories[*part.CategoryID]
+				}
+				c.top = c.own
+				if c.own != nil && c.own.ParentID != nil && categories[*c.own.ParentID] != nil {
+					c.top = categories[*c.own.ParentID]
+				}
+				if c.own != nil {
+					c.side = c.own.Kind
+				} else if r.Amount > 0 {
+					c.side = "income"
+				}
+				c.flow = part.Amount
+				if c.side == "expense" {
+					c.flow = -part.Amount
+				}
+				c.key = c.side + "|"
+				if c.top != nil {
+					c.key += c.top.ID
+				}
+				parts = append(parts, c)
 			}
-			c.top = c.own
-			if c.own != nil && c.own.ParentID != nil && categories[*c.own.ParentID] != nil {
-				c.top = categories[*c.own.ParentID]
-			}
-			if c.own != nil {
-				c.side = c.own.Kind
-			} else if r.Amount > 0 {
-				c.side = "income"
-			}
-			c.flow = r.Amount
-			if c.side == "expense" {
-				c.flow = -r.Amount
-			}
-			c.key = c.side + "|"
-			if c.top != nil {
-				c.key += c.top.ID
-			}
-			byCurrency[currency] = append(byCurrency[currency], c)
+			byCurrency[currency] = append(byCurrency[currency], parts)
 		}
 		return byCurrency, nil
 	}
@@ -305,7 +315,8 @@ func YearReview(ctx context.Context, userID string, opts Options) (*Report, erro
 
 func abs(v int64) int64 { return max(v, -v) }
 
-func reviewCurrency(year int, cur, prev []classified) CurrencyReview {
+func reviewCurrency(year int, payments, previous [][]classified) CurrencyReview {
+	cur, prev := slices.Concat(payments...), slices.Concat(previous...)
 	now, before := bucketsOf(cur), bucketsOf(prev)
 	r := CurrencyReview{HasPreviousYear: len(prev) > 0, Changes: []CategoryChange{}, Counterparties: []CounterpartySpend{}}
 	var income, expenses []SankeyItem
@@ -365,12 +376,19 @@ func reviewCurrency(year int, cur, prev []classified) CurrencyReview {
 
 	spends := map[string]*CounterpartySpend{}
 	order := []*CounterpartySpend{}
-	for _, c := range cur {
-		if c.row.CounterpartyName == nil || c.side != "expense" {
+	for _, parts := range payments {
+		if parts[0].row.CounterpartyName == nil {
 			continue
 		}
-		name := js.Trim(*c.row.CounterpartyName)
-		if name == "" {
+		name := js.Trim(*parts[0].row.CounterpartyName)
+		var spent int64
+		spending := false
+		for _, c := range parts {
+			if c.side == "expense" {
+				spent, spending = spent+c.flow, true
+			}
+		}
+		if name == "" || !spending {
 			continue
 		}
 		key := js.Lower(name)
@@ -379,7 +397,7 @@ func reviewCurrency(year int, cur, prev []classified) CurrencyReview {
 			s = &CounterpartySpend{Name: name}
 			spends[key], order = s, append(order, s)
 		}
-		s.Spent += c.flow
+		s.Spent += spent
 		s.Count++
 	}
 	slices.SortStableFunc(order, func(a, b *CounterpartySpend) int {
@@ -391,7 +409,11 @@ func reviewCurrency(year int, cur, prev []classified) CurrencyReview {
 		}
 	}
 
-	r.LargestExpenses, r.LargestIncome = largest(cur, -1), largest(cur, 1)
+	whole := make([]classified, len(payments))
+	for i, parts := range payments {
+		whole[i] = parts[0]
+	}
+	r.LargestExpenses, r.LargestIncome = largest(whole, -1), largest(whole, 1)
 
 	var in, out [12]int64
 	for _, c := range cur {

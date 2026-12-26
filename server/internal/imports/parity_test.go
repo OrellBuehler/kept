@@ -54,17 +54,16 @@ func TestParity(t *testing.T) {
 			return SaveCsvProfile(ctx, userID, accountID, name, profile)
 		},
 	}, parity.Skip{
-		"5TnzFZ5t5JmsF2Wi3Ba-UxLI": "counts cache entries made by unrecorded calls with the test's own compute function",
-		"qpYLbeJ7yNeTd0-TLDCvb31G": "the test made the blob delete fail",
-		"b9yDZme14VO2SIq1OGKWGQRc": "the test made the blob delete fail",
-		"JU1Adk9O9pdLy2Qcg84ycVjU": "the test made the blob delete fail",
-		"HylYbjhX2onHSmw89trnFYs5": "the test made the blob delete fail",
-		"fh4rkfc1Cih3ZkfCu6raVJ2T": "the test made one blob delete fail",
-		"8o2DRO-fyoOjKT9G0Ma_7OcM": "the test made the blob delete fail",
-		"iGX7VhnMhDNqHp5SL7mVtNlL": "recorded without the upload's blob",
-		"ultkb_vgE5jDtE2jb3JEFGY7": "recorded without the upload's blob",
-		"g0S9HtDUNroRXKdDROUepGzP": "recorded without the upload's blob",
-		"hd-oKAEfnnNQqFkURhy2pcXx": "recorded without the upload's blob",
+		"imports/cache.parseCacheSize @ parse cache > computes once per key and keeps at most 4 entries (LRU)":                                        "counts cache entries made by unrecorded calls with the test's own compute function",
+		"imports/pending.deletePending @ pending uploads > treats a failing blob delete on cancel as success":                                         "the test made the blob delete fail",
+		"imports/pending.purgeExpired @ purgeExpired > drops the row even when its blob cannot be deleted, leaving the blob to the orphan sweep":      "the test made the blob delete fail",
+		"imports/pending.purgeExpired @ purgeExpired > still purges newer expired rows when the store's deletes always fail":                          "the test made the blob delete fail",
+		"imports/pending.sweepOrphanedPending @ sweepOrphanedPending > keeps sweeping when one delete fails":                                          "the test made one blob delete fail",
+		"imports/pending.storePending @ pending uploads > rethrows the insert error when removing the blob fails too":                                 "the test made the blob delete fail",
+		"imports/confirm.confirmImport @ what the log keeps of everyday changes > records one entry per import and per undo, not one per transaction": "recorded without the upload's blob",
+		"imports/confirm.confirmImport @ transfers > take the user's ledger lock > confirmImport and undoImport":                                      "recorded without the upload's blob",
+		"imports/pending.storePending @ what the log keeps of everyday changes > records one entry per import and per undo, not one per transaction":  "recorded without the upload's blob",
+		"imports/pending.storePending @ transfers > take the user's ledger lock > confirmImport and undoImport":                                       "recorded without the upload's blob",
 	})
 }
 

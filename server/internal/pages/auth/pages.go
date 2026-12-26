@@ -179,7 +179,8 @@ func verifyLoad(e *web.Event) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return web.M{"redirectTo": to, "totp": status.TotpEnabled, "passkeys": status.PasskeyCount > 0}, nil
+	return web.M{"redirectTo": to, "totp": status.TotpEnabled, "passkeys": status.PasskeyCount > 0,
+		"recoveryCodes": status.RecoveryCodesRemaining > 0}, nil
 }
 
 func verify(e *web.Event) (any, error) {

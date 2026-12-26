@@ -2,6 +2,7 @@ package accounts
 
 import (
 	"context"
+	"slices"
 
 	"github.com/OrellBuehler/kept/server/internal/balances"
 	"github.com/OrellBuehler/kept/server/internal/clock"
@@ -12,6 +13,7 @@ import (
 	"github.com/OrellBuehler/kept/server/internal/ledger"
 	"github.com/OrellBuehler/kept/server/internal/pillar3a"
 	"github.com/OrellBuehler/kept/server/internal/preferences"
+	"github.com/OrellBuehler/kept/server/internal/receipts"
 	"github.com/OrellBuehler/kept/server/internal/transfers"
 	"github.com/OrellBuehler/kept/server/internal/web"
 )
@@ -85,7 +87,26 @@ func load(e *web.Event) (any, error) {
 	if focused != nil {
 		shown = append(shown, focused.ID)
 	}
+	// Shown payments that move money between the user's own accounts; they cannot be split.
+	exclusion, err := transfers.LoadTransferExclusion(ctx, user.ID)
+	if err != nil {
+		return nil, err
+	}
+	ownTransferIDs := []string{}
+	listed := page.Items
+	if focused != nil {
+		listed = append(slices.Clip(listed), *focused)
+	}
+	for _, t := range listed {
+		if exclusion.IsTransfer(t.TransferRow()) {
+			ownTransferIDs = append(ownTransferIDs, t.ID)
+		}
+	}
 	links, err := transactionLinks(ctx, user.ID, shown)
+	if err != nil {
+		return nil, err
+	}
+	attached, err := receipts.ByPayment(ctx, user.ID, shown)
 	if err != nil {
 		return nil, err
 	}
@@ -167,7 +188,9 @@ func load(e *web.Event) (any, error) {
 		"institutions":     names,
 		"transactions":     page,
 		"focused":          focused,
+		"ownTransferIds":   ownTransferIDs,
 		"transactionLinks": links,
+		"receipts":         attached,
 		"snapshots":        snapshots,
 		"transfers": web.M{
 			// Mirrored transactions on this account, for the confirm dialog when filling is turned off.

@@ -132,6 +132,15 @@ func TestSignInParity(t *testing.T) {
 		},
 		"auth/two-factor.getPendingTotpEnrolment": auth.GetPendingTotpEnrolment,
 		"auth/two-factor.getTwoFactorStatus":      auth.GetTwoFactorStatus,
+		// null when no codes were issued.
+		"auth/two-factor.issueMissingRecoveryCodes": func(ctx context.Context, userID string) (any, error) {
+			codes, err := auth.IssueMissingRecoveryCodes(ctx, userID)
+			if codes == nil {
+				return nil, err
+			}
+			return codes, err
+		},
+		"auth/two-factor.renewRecoveryCodes": auth.RenewRecoveryCodes,
 		"auth/two-factor.hasRecentReauth": func(ctx context.Context, sessionID string, now db.Instant) (bool, error) {
 			return auth.HasRecentReauth(ctx, sessionID, momentOr(now))
 		},
@@ -154,8 +163,8 @@ func TestSignInParity(t *testing.T) {
 		"auth/users.findUserByUsername": auth.FindUserByUsername,
 		"auth/users.listUsers":          auth.ListUsers,
 	}, parity.Skip{
-		"j3AZso8U46S-6oEqFqx6IbJ0": "needs what an earlier call in the recorded process issued; it has a test of its own",
-		"nqbeB9Vdes5RS6YvIpgBDoPq": "the limiter was filled by earlier calls in the recorded process; TestPasswordChangeLimit covers it",
+		"auth/admin-confirm.consumeDownloadToken @ download tokens > work once, for their user, within the ttl #1":    "needs what an earlier call in the recorded process issued; it has a test of its own",
+		"auth/users.changePassword @ users > changePassword > rate limits wrong current-password guesses per user #2": "the limiter was filled by earlier calls in the recorded process; TestPasswordChangeLimit covers it",
 	})
 }
 

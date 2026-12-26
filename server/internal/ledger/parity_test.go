@@ -28,6 +28,15 @@ func TestParity(t *testing.T) {
 		"categories/rules.listRules":                     ListRules,
 		"categories/rules.loadRules":                     LoadRules,
 		"categories/rules.ruleMatches":                   RuleMatches,
+		"ledger/set-splits.setSplits":                    SetSplits,
+		"ledger/splits.categoryParts": func(_ context.Context, p struct {
+			Amount     int64   `json:"amount"`
+			CategoryID *string `json:"categoryId"`
+		}, splits []SplitView) []CategoryPart {
+			return CategoryParts(p.Amount, p.CategoryID, splits)
+		},
+		"ledger/splits.shareParts": func(_ context.Context, parts []CategoryPart, total, shareBps int64) []CategoryPart {
+			return ShareParts(parts, total, shareBps)
+		},
 	}, nil)
-	_ = context.Background
 }

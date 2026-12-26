@@ -105,7 +105,7 @@ func TestYearEndFolder(t *testing.T) {
 		"In this folder",
 		"- tax-payments-2025.pdf: tax payments and what the tax office counted",
 		"- deductions-2025.pdf: deductions by type",
-		"- deductions-2025.csv: the deductions, one payment per row",
+		"- deductions-2025.csv: the deductions, one row per payment or part of a split payment",
 		"- balances-2025-07-01.csv: the balance of each account on 2025-07-01",
 		"- pillar-3a-2025.csv: contributions to pillar 3a",
 		"- documents: 2 from bills for tax payments or deductions",

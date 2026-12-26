@@ -1,7 +1,9 @@
 package export
 
 import (
+	"cmp"
 	"context"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -109,6 +111,56 @@ func YearDocuments(ctx context.Context, userID string, year int64, deductible js
 		}
 		path := "documents/" + UniqueName(names, SafeFileName(b.date+" "+title, 0), ExtensionOf(*b.MimeType, *b.FileName))
 		result.Documents = append(result.Documents, YearDocument{DocumentID: *b.DocumentID, Path: path, Size: *b.Size})
+	}
+	return result, nil
+}
+
+const receiptChunk = 400
+
+// YearReceipts are the receipts of the given payments, oldest payment first. A
+// file in skip (it is in the folder as a bill's document) is left out.
+func YearReceipts(ctx context.Context, userID string, transactionIDs []string, skip jsonx.Set) ([]YearDocument, error) {
+	type receipt struct {
+		DocumentID string  `db:"id"`
+		FileName   string  `db:"file_name"`
+		MimeType   string  `db:"mime_type"`
+		Size       int64   `db:"size"`
+		Date       string  `db:"booking_date"`
+		Payee      *string `db:"counterparty_name"`
+		Seq        int64   `db:"seq"`
+	}
+	var rows []receipt
+	for _, part := range db.Chunks(transactionIDs, receiptChunk) {
+		found, err := db.All[receipt](ctx, "SELECT d.id, d.file_name, d.mime_type, d.size, t.booking_date, t.counterparty_name, r.seq"+
+			" FROM transaction_documents r INNER JOIN transactions t ON t.id = r.transaction_id AND t.user_id = ?"+
+			" INNER JOIN documents d ON d.id = r.document_id AND d.user_id = ?"+
+			" WHERE r.user_id = ? AND r.transaction_id IN (?)", userID, userID, userID, part)
+		if err != nil {
+			return nil, err
+		}
+		rows = append(rows, found...)
+	}
+	slices.SortStableFunc(rows, func(a, b receipt) int { return cmp.Or(js.Compare(a.Date, b.Date), cmp.Compare(a.Seq, b.Seq)) })
+
+	seen, names := maps.Clone(skip), jsonx.Set{}
+	if seen == nil {
+		seen = jsonx.Set{}
+	}
+	result := []YearDocument{}
+	for _, r := range rows {
+		if seen.Has(r.DocumentID) {
+			continue
+		}
+		seen.Add(r.DocumentID)
+		title := ""
+		if r.Payee != nil {
+			title = js.Trim(*r.Payee)
+		}
+		if title == "" {
+			title = lastExtension.ReplaceAllString(r.FileName, "")
+		}
+		path := "receipts/" + UniqueName(names, SafeFileName(r.Date+" "+title, 0), ExtensionOf(r.MimeType, r.FileName))
+		result = append(result, YearDocument{DocumentID: r.DocumentID, Path: path, Size: r.Size})
 	}
 	return result, nil
 }

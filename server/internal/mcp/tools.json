@@ -839,7 +839,7 @@
    "tool": {
     "name": "list_transactions",
     "title": "List payments",
-    "description": "Lists bank payments (transactions), newest booking date first unless sorted by sort/order. Amounts are decimal strings in the payment's currency, signed from the account holder's view: outgoing is negative (\"-12.50\"). Each payment has its account id, category id (null when uncategorized), the owner's note and, when the connection may read bills, the ids of the bills it is allocated to (billIds). Filter by account, category, date range, free text, uncategorized and, with bills:read, unmatched (no bill allocated). Use the ids with get_transaction, update_transactions, allocate_payment. A connection limited to some accounts or categories only sees payments inside them.",
+    "description": "Lists bank payments (transactions), newest booking date first unless sorted by sort/order. Amounts are decimal strings in the payment's currency, signed from the account holder's view: outgoing is negative (\"-12.50\"). Each payment has its account id, category id (null when uncategorized), splits (parts of the amount filed under other categories; categoryId covers the rest), the owner's note and, when the connection may read bills, the ids of the bills it is allocated to (billIds). Filter by account, category, date range, free text, uncategorized and, with bills:read, unmatched (no bill allocated). Use the ids with get_transaction, update_transactions, allocate_payment. A connection limited to some accounts or categories only sees payments inside them, and of splits only the parts in its categories, so the rest can include parts it does not see.",
     "inputSchema": {
      "$schema": "http://json-schema.org/draft-07/schema#",
      "type": "object",
@@ -928,7 +928,7 @@
    "tool": {
     "name": "get_transaction",
     "title": "Get a payment",
-    "description": "Returns one payment by id: account, booking date, signed decimal amount and currency, counterparty, description, the owner's note, category id and, when the connection may read bills, the bills it is allocated to.",
+    "description": "Returns one payment by id: account, booking date, signed decimal amount and currency, counterparty, description, the owner's note, category id, the parts of a split payment (splits; categoryId covers the rest, which for a connection limited to some categories can include parts it does not see) and, when the connection may read bills, the bills it is allocated to.",
     "inputSchema": {
      "$schema": "http://json-schema.org/draft-07/schema#",
      "type": "object",
@@ -962,7 +962,7 @@
    "tool": {
     "name": "update_transaction",
     "title": "Set a payment's category or note",
-    "description": "Sets the category and/or the note of one payment (omit a field to keep it, null clears it). This is all it can change: a payment's amount, date, counterparty and existence are never touched. Categories come from list_categories. A category set by hand is never overwritten by category rules. Returns the payment (the full payment when the connection may also read transactions, else only its id, categoryId and note). The change is recorded in Kept's change log and can be reverted there.",
+    "description": "Sets the category and/or the note of one payment (omit a field to keep it, null clears it). This is all it can change: a payment's amount, date, counterparty and existence are never touched. Categories come from list_categories. A category set by hand is never overwritten by category rules. On a split payment this is the category of the rest; the parts stay as they are. Returns the payment (the full payment when the connection may also read transactions, else only its id, categoryId and note). The change is recorded in Kept's change log and can be reverted there.",
     "inputSchema": {
      "$schema": "http://json-schema.org/draft-07/schema#",
      "type": "object",

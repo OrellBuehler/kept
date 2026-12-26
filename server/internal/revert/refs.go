@@ -65,6 +65,14 @@ func CollectReferenceIDs(entries []Entry) map[string]jsonx.Set {
 			ids[own].Add(e.EntityID)
 		}
 		for _, snap := range []*Snapshot{e.Before, e.After} {
+			parts, _ := snap.Get("parts").([]any)
+			for _, p := range parts {
+				if part, ok := p.(jsonx.Object); ok {
+					if v, ok := part.Get("categoryId").(string); ok {
+						ids["category"].Add(v)
+					}
+				}
+			}
 			for _, f := range referenceFields {
 				if v := snap.str(f.key); v != "" {
 					ids[f.kind].Add(v)

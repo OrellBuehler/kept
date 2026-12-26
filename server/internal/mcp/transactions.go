@@ -14,7 +14,10 @@ import (
 // billIds is bill data: it is left out unless the connection may read bills.
 func (c *toolContext) paymentOut(t externalapi.TransactionDetail) jsonx.Object {
 	out := object("id", t.ID, "accountId", t.AccountID, "bookingDate", t.BookingDate, "amount", decimal(t.Amount, t.Currency),
-		"currency", t.Currency, "counterpartyName", t.CounterpartyName, "description", t.Description, "note", t.Note, "categoryId", t.CategoryID)
+		"currency", t.Currency, "counterpartyName", t.CounterpartyName, "description", t.Description, "note", t.Note, "categoryId", t.CategoryID,
+		"splits", each(t.Splits, func(p externalapi.SplitDetail) jsonx.Object {
+			return object("categoryId", p.CategoryID, "amount", decimal(p.Amount, t.Currency), "note", p.Note)
+		}))
 	if c.holds("bills:read") {
 		out = append(out, object("billIds", t.BillIDs)...)
 	}

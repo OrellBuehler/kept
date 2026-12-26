@@ -4,9 +4,11 @@ import (
 	"context"
 	"net/url"
 	"slices"
+	"strings"
 
 	"github.com/OrellBuehler/kept/server/internal/db"
 	"github.com/OrellBuehler/kept/server/internal/ledger"
+	"github.com/OrellBuehler/kept/server/internal/money"
 	"github.com/OrellBuehler/kept/server/internal/preferences"
 	"github.com/OrellBuehler/kept/server/internal/reference"
 )
@@ -52,7 +54,19 @@ func paymentCells(p ledger.PaymentView) []any {
 	if p.OriginalAmount != nil && p.OriginalCurrency != nil {
 		original = CsvAmount(*p.OriginalAmount, *p.OriginalCurrency)
 	}
-	return []any{p.BookingDate, p.AccountName, p.CounterpartyName, p.CounterpartyIBAN, p.Description, ref, p.CategoryName,
+	var parts any
+	if len(p.Splits) > 0 {
+		list := make([]string, len(p.Splits))
+		for i, s := range p.Splits {
+			name := "Uncategorized"
+			if s.CategoryName != nil {
+				name = *s.CategoryName
+			}
+			list[i] = name + " " + money.Decimal(max(s.Amount, -s.Amount), money.Exponent(p.Currency))
+		}
+		parts = strings.Join(list, "; ")
+	}
+	return []any{p.BookingDate, p.AccountName, p.CounterpartyName, p.CounterpartyIBAN, p.Description, ref, p.CategoryName, parts,
 		CsvAmount(p.Amount, p.Currency), p.Currency, original, p.OriginalCurrency}
 }
 
@@ -86,6 +100,6 @@ func PaymentsCsv(ctx context.Context, userID string, params url.Values) (string,
 	if err != nil {
 		return "", err
 	}
-	return ToCsv([]string{"Date", "Account", "Payee", "IBAN", "Description", "Reference", "Category", "Amount", "Currency",
+	return ToCsv([]string{"Date", "Account", "Payee", "IBAN", "Description", "Reference", "Category", "Parts", "Amount", "Currency",
 		"Original amount", "Original currency"}, rows, prefs.Locale), nil
 }

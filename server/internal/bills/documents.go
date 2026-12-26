@@ -222,10 +222,15 @@ var (
 	unsafeInName  = regexp.MustCompile(`[\x00-\x1f\x7f"]`)
 )
 
-func SanitizeFileName(input string) string {
+// SanitizeFileName is the name without a path or control characters;
+// "document.pdf" or the given fallback when nothing is left.
+func SanitizeFileName(input string, fallback ...string) string {
 	parts := pathSeparator.Split(input, -1)
 	name := js.Head(js.Trim(unsafeInName.ReplaceAllString(parts[len(parts)-1], "")), 200)
 	if name == "" || name == "." || name == ".." {
+		if len(fallback) > 0 {
+			return fallback[0]
+		}
 		return "document.pdf"
 	}
 	return name
@@ -243,23 +248,44 @@ func findBySha256(ctx context.Context, userID, sum string) (*DocumentMeta, error
 	return findDocument(ctx, true, "user_id = ? AND sha256 = ?", userID, sum)
 }
 
-// StoreDocument stores a file for the user; source is "upload" when left out.
-// Uploads must be PDFs (checked by content, the declared type is ignored).
-// Identical content (same sha256) is stored once per user.
-func StoreDocument(ctx context.Context, userID string, data []byte, fileName, mimeType string, source ...string) (DocumentMeta, error) {
+// receiptFileName always ends the way the content does, whatever the upload said.
+func receiptFileName(input, mimeType string) string {
+	extension := FileExtensions[mimeType]
+	name := SanitizeFileName(input, "receipt"+extension)
+	if ExtensionMatches(name, mimeType) {
+		return name
+	}
+	return js.Head(name, 200-len(extension)) + extension
+}
+
+// StoreDocument stores a file for the user. The optional arguments are the
+// source ("upload" when left out) and what an upload may be: "pdf" (the default)
+// or "receipt", which also takes photos. The content decides, the declared type
+// is ignored. Identical content (same sha256) is stored once per user.
+func StoreDocument(ctx context.Context, userID string, data []byte, fileName, mimeType string, options ...string) (DocumentMeta, error) {
 	var none DocumentMeta
 	from := "upload"
-	if len(source) > 0 && source[0] != "" {
-		from = source[0]
+	if len(options) > 0 && options[0] != "" {
+		from = options[0]
 	}
+	receipt := len(options) > 1 && options[1] == "receipt"
 	if len(data) == 0 {
 		return none, errs.ForField(errs.Invalid, "The file is empty.", "file")
 	}
 	if len(data) > MaxDocumentBytes {
 		return none, errs.ForField(errs.Invalid, fmt.Sprintf("The file is larger than %d MB.", MaxDocumentBytes/(1024*1024)), "file")
 	}
-	if from == "upload" && !HasPDFMagic(data) {
-		return none, errs.ForField(errs.Invalid, "The file is not a PDF.", "file")
+	uploadType := PDFMime
+	if from == "upload" {
+		if receipt {
+			sniffed, err := SniffReceiptType(data)
+			if err != nil {
+				return none, err
+			}
+			uploadType = sniffed
+		} else if !HasPDFMagic(data) {
+			return none, errs.ForField(errs.Invalid, "The file is not a PDF.", "file")
+		}
 	}
 
 	detachMaintenance(ctx)
@@ -271,7 +297,7 @@ func StoreDocument(ctx context.Context, userID string, data []byte, fileName, mi
 	}
 	storedType := mimeType
 	if from == "upload" {
-		storedType = PDFMime
+		storedType = uploadType
 	}
 	existing, err := findBySha256(ctx, userID, sum)
 	if err != nil {
@@ -315,8 +341,12 @@ func StoreDocument(ctx context.Context, userID string, data []byte, fileName, mi
 	if err := store.Put(ctx, key, data, storedType); err != nil {
 		return none, err
 	}
+	name := SanitizeFileName(fileName)
+	if receipt {
+		name = receiptFileName(fileName, storedType)
+	}
 	row, err := db.InsertRow[documentRow](ctx, "documents", db.Values{
-		"id": id, "user_id": userID, "file_name": SanitizeFileName(fileName), "mime_type": storedType,
+		"id": id, "user_id": userID, "file_name": name, "mime_type": storedType,
 		"size": len(data), "sha256": sum, "storage_key": storageKey, "source": from,
 	})
 	if err != nil {

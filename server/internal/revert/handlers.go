@@ -23,6 +23,7 @@ var handlers = map[string]handler{
 	"allocation":      allocationHandler,
 	"match_dismissal": dismissalHandler,
 	"transaction":     transactionHandler,
+	"receipt":         receiptHandler,
 	"category":        categoryHandler,
 	"category_rule":   ruleHandler,
 
@@ -549,10 +550,71 @@ func revertCategorize(c *revertCtx) (inverse, error) {
 	return inverse{action: "transaction.categorize", entityID: "*", summary: &summary, after: audit.Snapshot{"categorized": restored}}, nil
 }
 
+// revertSplit puts the parts of a split payment back to what they were.
+func revertSplit(c *revertCtx) (inverse, error) {
+	var out inverse
+	userID, id := c.userID, c.entry.EntityID
+	before, after, err := bothSnapshots(c.entry)
+	if err != nil {
+		return out, err
+	}
+	parts, err := into[[]ledger.SplitState](before.Get("parts"))
+	if err != nil {
+		return out, err
+	}
+	var categoryIDs []string
+	for _, p := range parts {
+		if p.CategoryID != nil {
+			categoryIDs = append(categoryIDs, *p.CategoryID)
+		}
+	}
+	if err := ledger.LockCategoryRows(c, userID, categoryIDs); err != nil {
+		return out, err
+	}
+	if err := locks.TransactionRows(c, userID, []string{id}); err != nil {
+		return out, err
+	}
+	row, err := db.First[struct {
+		Amount           int64   `db:"amount"`
+		CounterpartyName *string `db:"counterparty_name"`
+		BookingDate      string  `db:"booking_date"`
+	}](c, "SELECT amount, counterparty_name, booking_date FROM transactions WHERE user_id = ? AND id = ? LIMIT 1", userID, id)
+	if err != nil {
+		return out, err
+	}
+	if row == nil {
+		return out, conflict("The payment no longer exists.")
+	}
+	current, err := ledger.SplitStates(c, userID, id)
+	if err != nil {
+		return out, err
+	}
+	if err := assertUnchanged(audit.Snapshot{"parts": current, "ofAmount": row.Amount}, after.without("currency"), "The payment"); err != nil {
+		return out, err
+	}
+	for _, categoryID := range categoryIDs {
+		ok, err := exists(c, "categories", userID, categoryID)
+		if err != nil {
+			return out, err
+		}
+		if !ok {
+			return out, conflict("A category of these parts no longer exists.")
+		}
+	}
+	if !ledger.PartsFit(row.Amount, parts) {
+		return out, conflict("These parts no longer fit the payment.")
+	}
+	if err := ledger.WriteSplits(c, userID, id, parts); err != nil {
+		return out, err
+	}
+	return inverse{action: "transaction.split", entityID: id, summary: audit.TransactionSummary(row.CounterpartyName, row.BookingDate),
+		before: after.values(), after: before.values()}, nil
+}
+
 var transactionHandler = handler{
 	lock: lockedBy(locks.Ledger),
 	blocker: func(e Entry) string {
-		if e.Action == "transaction.categorize" {
+		if e.Action == "transaction.categorize" || e.Action == "transaction.split" {
 			return ""
 		}
 		if e.Action != "transaction.update" {
@@ -571,6 +633,9 @@ var transactionHandler = handler{
 	revert: func(c *revertCtx) (inverse, error) {
 		if c.entry.Action == "transaction.categorize" {
 			return revertCategorize(c)
+		}
+		if c.entry.Action == "transaction.split" {
+			return revertSplit(c)
 		}
 		var out inverse
 		userID, id := c.userID, c.entry.EntityID
@@ -631,7 +696,7 @@ func findCategory(ctx context.Context, userID, id string) (*ledger.CategoryView,
 
 func categoryUsage(ctx context.Context, userID, id string) (int64, error) {
 	var total int64
-	for _, u := range [][2]string{{"categories", "parent_id"}, {"transactions", "category_id"}, {"category_rules", "category_id"},
+	for _, u := range [][2]string{{"categories", "parent_id"}, {"transactions", "category_id"}, {"transaction_splits", "category_id"}, {"category_rules", "category_id"},
 		{"budgets", "category_id"}, {"deduction_mappings", "category_id"}} {
 		n, err := count(ctx, u[0], u[1], userID, id)
 		if err != nil {
@@ -828,6 +893,22 @@ func revertCategoryDelete(c *revertCtx) (inverse, error) {
 	}
 	if moved > 0 {
 		return out, conflict(plural(moved, "payment") + " of this category were filed elsewhere since.")
+	}
+	splitIDs, err := into[[]string](saved.Get("splitIds"))
+	if err != nil {
+		return out, err
+	}
+	for _, ids := range db.Chunks(splitIDs, 400) {
+		filed, err := db.Value[int](c, "SELECT count(category_id) FROM transaction_splits WHERE user_id = ? AND id IN (?)", userID, ids)
+		if err != nil {
+			return out, err
+		}
+		if filed > 0 {
+			return out, conflict("Parts of split payments were filed elsewhere since.")
+		}
+		if _, err := db.Update(c, "transaction_splits", db.Values{"category_id": id}, "user_id = ? AND id IN (?)", userID, ids); err != nil {
+			return out, err
+		}
 	}
 	rules, err := into[[]savedRule](saved.Get("rules"))
 	if err != nil {

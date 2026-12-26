@@ -13,6 +13,7 @@ import (
 	"github.com/OrellBuehler/kept/server/internal/errs"
 	"github.com/OrellBuehler/kept/server/internal/form"
 	"github.com/OrellBuehler/kept/server/internal/js"
+	"github.com/OrellBuehler/kept/server/internal/ledger"
 	"github.com/OrellBuehler/kept/server/internal/locks"
 	"github.com/OrellBuehler/kept/server/internal/pillar3a"
 	"github.com/OrellBuehler/kept/server/internal/transfers"
@@ -62,7 +63,8 @@ type MappingView struct {
 }
 
 type DeductionLine struct {
-	// Key is unique within a summary: `tx:<id>` for a transaction, `c:<id>` for a manual 3a contribution.
+	// Key is unique within a summary: `tx:<id>` for a transaction, `tx:<id>:<part id>`
+	// for a part of a split one, `c:<id>` for a manual 3a contribution.
 	Key string `json:"key"`
 	// TransactionID is nil for a manual pillar 3a contribution.
 	TransactionID *string `json:"transactionId"`
@@ -282,27 +284,40 @@ func Deductions(ctx context.Context, userID string, year int) (*DeductionSummary
 			CounterpartyName *string `db:"counterparty_name"`
 			Amount           int64   `db:"amount"`
 			Currency         string  `db:"currency"`
-			CategoryID       string  `db:"category_id"`
+			CategoryID       *string `db:"category_id"`
 			DeductionYear    *int64  `db:"deduction_year"`
 			Excluded         bool    `db:"deduction_excluded"`
 		}
-		rows, err := db.All[row](ctx, "SELECT "+db.Cols[row]("")+` FROM transactions
-			WHERE user_id = ? AND source <> 'mirror' AND category_id IS NOT NULL
-			AND (deduction_year = ? OR (deduction_year IS NULL AND booking_date >= ? AND booking_date <= ?))
-			ORDER BY booking_date, seq, id`, userID, year, fmt.Sprintf("%04d-01-01", year), fmt.Sprintf("%04d-12-31", year))
+		const inYear = "t.source <> 'mirror' AND (t.deduction_year = ? OR (t.deduction_year IS NULL AND t.booking_date >= ? AND t.booking_date <= ?))"
+		bounds := []any{year, fmt.Sprintf("%04d-01-01", year), fmt.Sprintf("%04d-12-31", year)}
+		splits, err := ledger.LoadSplits(ctx, userID, inYear, bounds...)
+		if err != nil {
+			return nil, err
+		}
+		rows, err := db.All[row](ctx, "SELECT "+db.Cols[row]("t")+" FROM transactions t WHERE t.user_id = ? AND "+inYear+
+			" ORDER BY t.booking_date, t.seq, t.id", append([]any{userID}, bounds...)...)
 		if err != nil {
 			return nil, err
 		}
 		for _, r := range rows {
-			deductionType := typeOf(r.CategoryID)
-			if deductionType == "" || deductionType == "pillar_3a" && detected[r.ID] {
-				continue
+			for _, part := range ledger.CategoryParts(r.Amount, r.CategoryID, splits[r.ID]) {
+				if part.CategoryID == nil {
+					continue
+				}
+				deductionType := typeOf(*part.CategoryID)
+				if deductionType == "" || deductionType == "pillar_3a" && detected[r.ID] {
+					continue
+				}
+				key := "tx:" + r.ID
+				if part.SplitID != nil {
+					key += ":" + *part.SplitID
+				}
+				add(deductionType, DeductionLine{
+					Key: key, TransactionID: &r.ID, Source: "category", AccountID: r.AccountID, Date: r.BookingDate,
+					Label: r.CounterpartyName, Amount: -part.Amount, Currency: r.Currency, CategoryID: part.CategoryID,
+					Excluded: r.Excluded, ExplicitYear: r.DeductionYear != nil,
+				})
 			}
-			add(deductionType, DeductionLine{
-				Key: "tx:" + r.ID, TransactionID: &r.ID, Source: "category", AccountID: r.AccountID, Date: r.BookingDate,
-				Label: r.CounterpartyName, Amount: -r.Amount, Currency: r.Currency, CategoryID: &r.CategoryID,
-				Excluded: r.Excluded, ExplicitYear: r.DeductionYear != nil,
-			})
 		}
 	}
 
