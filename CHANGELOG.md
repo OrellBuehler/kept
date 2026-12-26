@@ -43,6 +43,9 @@
   app; on the web, show its QR code and scan it from the screen.
 - **Apps**: a bill's reminder has buttons to copy the IBAN and to be reminded again tomorrow, and
   the iPhone's app icon shows how many bills are overdue. Copying the IBAN needs the updated server.
+- **Apps**: on the iPhone a Focus filter hides amounts while a Focus such as Work is on, and amounts
+  are always hidden in the app switcher. On Android 13 and newer the recent apps show no picture of
+  Kept.
 
 ### Changed
 
