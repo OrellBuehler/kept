@@ -266,19 +266,21 @@ describe("the OAuth endpoints", () => {
     }
   });
 
-  it("exempts only the three client endpoints and the exact MCP path from the form-post origin check", () => {
+  it("exempts only the three client endpoints, the exact MCP path and the token API from the form-post origin check", () => {
     expect(
       ["/oauth/register", "/oauth/token", "/oauth/revoke"].every(
         isCrossOriginPath,
       ),
     ).toBe(true);
     expect(isCrossOriginPath("/api/mcp")).toBe(true);
+    expect(isCrossOriginPath("/api/external/v1/links/x")).toBe(true);
+    expect(isCrossOriginPath("/api/%65xternal/v1/links/x")).toBe(true);
     for (const path of [
       "/oauth/authorize",
       "/login",
       "/api/mcp/",
       "/api/mcp/x",
-      "/api/external/v1/bills",
+      "/api/external/v1x",
       "/api/app/v1/pages/x",
       "/oauth/token/",
     ]) {

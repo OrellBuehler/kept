@@ -51,10 +51,15 @@ export function isPublicPath(pathname: string): boolean {
  * reads a cookie: the OAuth client endpoints take what the client presents, and
  * `/api/mcp` (matched exactly, as the SDK clients call it) takes a bearer token
  * only, so an MCP client ending its session with a bodiless `DELETE` reaches
- * the gate and gets its 405.
+ * the gate and gets its 405. The token API takes a bearer token only as well, and
+ * `DELETE /links/{linkId}` has no body and so no content type.
  */
 export function isCrossOriginPath(pathname: string): boolean {
-  return OAUTH_CLIENT_PATHS.has(pathname) || pathname === MCP_PATH;
+  return (
+    OAUTH_CLIENT_PATHS.has(pathname) ||
+    pathname === MCP_PATH ||
+    isExternalApiPath(pathname)
+  );
 }
 
 export const EXTERNAL_API_PREFIX = "/api/external/v1";
