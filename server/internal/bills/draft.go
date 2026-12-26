@@ -13,6 +13,13 @@ type Draft struct {
 	Kind         string `json:"kind"`
 	CreditorName string `json:"creditorName"`
 	CreditorIBAN string `json:"creditorIban"`
+
+	CreditorStreet      string `json:"creditorStreet"`
+	CreditorHouseNumber string `json:"creditorHouseNumber"`
+	CreditorPostalCode  string `json:"creditorPostalCode"`
+	CreditorTown        string `json:"creditorTown"`
+	CreditorCountry     string `json:"creditorCountry"`
+
 	// Amount is a decimal string, "" for an open amount.
 	Amount        string `json:"amount"`
 	Currency      string `json:"currency"`
@@ -51,6 +58,8 @@ func FromExtraction(extraction pdfread.BillExtraction) DraftResult {
 	}
 	if qr := extraction.QR; qr != nil {
 		d.IssueDate, d.Message = deref(qr.InvoiceDate), deref(qr.Message)
+		d.CreditorStreet, d.CreditorHouseNumber = deref(qr.Creditor.Street), deref(qr.Creditor.HouseNumber)
+		d.CreditorPostalCode, d.CreditorTown, d.CreditorCountry = deref(qr.Creditor.PostalCode), deref(qr.Creditor.Town), qr.Creditor.Country
 	}
 	return DraftResult{d, slices.Clip(warnings)}
 }

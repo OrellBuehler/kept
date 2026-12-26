@@ -46,6 +46,7 @@ var handlers = map[string]handler{
 	"csv_profile": csvProfileEntity.handler(),
 
 	"savings_goal": goalEntity.handler(),
+	"payment_file": paymentFileHandler,
 }
 
 func unblocked(Entry) string { return "" }
@@ -57,7 +58,9 @@ func unblocked(Entry) string { return "" }
 const systemBillField = "externalUrl"
 
 var billColumns = map[string]string{
-	"kind": "kind", "creditorName": "creditor_name", "creditorIban": "creditor_iban", "amount": "amount",
+	"kind": "kind", "creditorName": "creditor_name", "creditorIban": "creditor_iban", "creditorStreet": "creditor_street",
+	"creditorHouseNumber": "creditor_house_number", "creditorPostalCode": "creditor_postal_code", "creditorTown": "creditor_town",
+	"creditorCountry": "creditor_country", "amount": "amount",
 	"currency": "currency", "issueDate": "issue_date", "dueDate": "due_date", "reference": "reference",
 	"referenceType": "reference_type", "message": "message", "invoiceNumber": "invoice_number",
 	"cancelled": "cancelled", "documentId": "document_id", "expectedAccountId": "expected_account_id",
@@ -195,6 +198,21 @@ func revertBillUpdate(c *revertCtx) (inverse, error) {
 			}
 		}
 	}
+	// An address belongs to one IBAN. One this entry says nothing about may have
+	// been entered for the IBAN that goes away now.
+	if before.strPtr("creditorIban") != nil && !slices.ContainsFunc(bills.AddressFields[:], after.has) {
+		removed := false
+		for i, v := range current.Address.Fields() {
+			if v != nil {
+				after.set(bills.AddressFields[i], *v)
+				before.set(bills.AddressFields[i], nil)
+				removed = true
+			}
+		}
+		if removed {
+			c.warnings = append(c.warnings, "The creditor's address was removed: it may belong to the other IBAN.")
+		}
+	}
 	if _, err := db.Update(c, "bills", billValues(before), "user_id = ? AND id = ?", userID, current.ID); err != nil {
 		return out, err
 	}
@@ -219,6 +237,22 @@ type savedAllocation struct {
 type savedDismissal struct {
 	ID            string `json:"id"`
 	TransactionID string `json:"transactionId"`
+}
+
+// savedFileItem is a bill in a payment file; an entry of a file leaves PaymentFileID out.
+type savedFileItem struct {
+	ID            string `json:"id"`
+	PaymentFileID string `json:"paymentFileId"`
+	BillID        string `json:"billId"`
+	Amount        int64  `json:"amount"`
+	Currency      string `json:"currency"`
+	ExecutionDate string `json:"executionDate"`
+	EndToEndID    string `json:"endToEndId"`
+}
+
+func (i savedFileItem) values(userID, fileID, billID string) db.Values {
+	return db.Values{"id": i.ID, "user_id": userID, "payment_file_id": fileID, "bill_id": billID, "amount": i.Amount,
+		"currency": i.Currency, "execution_date": i.ExecutionDate, "end_to_end_id": i.EndToEndID}
 }
 
 func revertBillDelete(c *revertCtx) (inverse, error) {
@@ -304,6 +338,22 @@ func revertBillDelete(c *revertCtx) (inverse, error) {
 		}
 		if _, err := db.InsertOn(c, "match_dismissals", db.Values{"id": d.ID, "user_id": userID, "bill_id": id, "transaction_id": d.TransactionID},
 			"ON CONFLICT DO NOTHING"); err != nil {
+			return out, err
+		}
+	}
+	items, err := into[[]savedFileItem](saved.Get("fileItems"))
+	if err != nil {
+		return out, err
+	}
+	for _, i := range items {
+		ok, err := exists(c, "payment_files", userID, i.PaymentFileID)
+		if err != nil {
+			return out, err
+		}
+		if !ok {
+			continue
+		}
+		if _, err := db.InsertOn(c, "payment_file_items", i.values(userID, i.PaymentFileID, id), "ON CONFLICT DO NOTHING"); err != nil {
 			return out, err
 		}
 	}

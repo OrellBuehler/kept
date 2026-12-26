@@ -14,12 +14,23 @@ import (
 	"github.com/OrellBuehler/kept/server/internal/reference"
 )
 
+// The longest value of each address part a payment file can carry.
+const (
+	MaxStreet      = 70
+	MaxHouseNumber = 16
+	MaxPostalCode  = 16
+	MaxTown        = 35
+)
+
 type Party struct {
 	Name         string   `json:"name"`
 	AddressLines []string `json:"addressLines"`
-	PostalCode   *string  `json:"postalCode"`
-	Town         *string  `json:"town"`
-	Country      string   `json:"country"`
+	// Street is without the house number; nil when absent or too long for a payment.
+	Street      *string `json:"street"`
+	HouseNumber *string `json:"houseNumber"`
+	PostalCode  *string `json:"postalCode"`
+	Town        *string `json:"town"`
+	Country     string  `json:"country"`
 }
 
 type Bill struct {
@@ -59,6 +70,8 @@ var (
 	lineBreak   = regexp.MustCompile(`\r\n|\n|\r`)
 	countryCode = regexp.MustCompile(`^[A-Z]{2}$`)
 	combined    = regexp.MustCompile(`^(\d{3,10})` + space + `+(.+)$`)
+	// Only a last word such as "12" or "4b" is clearly a house number.
+	numbered    = regexp.MustCompile(`^(.*[^` + space[1:] + `)` + space + `+(\d+[a-zA-Z]?)$`)
 	swissIBAN   = regexp.MustCompile(`^(CH|LI)`)
 	amountField = regexp.MustCompile(`^\d{1,9}(\.\d{1,2})?$`)
 	yymmdd      = regexp.MustCompile(`^(\d{2})(\d{2})(\d{2})$`)
@@ -70,6 +83,14 @@ func nullable(s string) *string {
 		return nil
 	}
 	return &s
+}
+
+// fitting is nil for a longer value too: a cut-off town or street would be a wrong one.
+func fitting(s string, max int) *string {
+	if js.Len(s) > max {
+		return nil
+	}
+	return nullable(s)
 }
 
 // parseParty reads the seven address lines at start; nil for an optional, empty block.
@@ -113,7 +134,8 @@ func parseParty(lines []string, start int, field string, required bool) (*Party,
 		if len(street) > 0 {
 			party.AddressLines = []string{strings.Join(street, " ")}
 		}
-		party.PostalCode, party.Town = nullable(postalCode), &town
+		party.Street, party.HouseNumber = fitting(l1, MaxStreet), fitting(l2, MaxHouseNumber)
+		party.PostalCode, party.Town = nullable(postalCode), fitting(town, MaxTown)
 		return party, nil
 	}
 
@@ -124,8 +146,13 @@ func parseParty(lines []string, start int, field string, required bool) (*Party,
 	if l1 != "" {
 		party.AddressLines = append(party.AddressLines, l1)
 	}
+	if m := numbered.FindStringSubmatch(l1); m != nil {
+		party.Street, party.HouseNumber = fitting(m[1], MaxStreet), fitting(m[2], MaxHouseNumber)
+	} else {
+		party.Street = fitting(l1, MaxStreet)
+	}
 	if m := combined.FindStringSubmatch(l2); m != nil {
-		party.PostalCode, party.Town = &m[1], &m[2]
+		party.PostalCode, party.Town = &m[1], fitting(m[2], MaxTown)
 	} else {
 		party.AddressLines = append(party.AddressLines, l2)
 	}

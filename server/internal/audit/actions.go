@@ -112,6 +112,8 @@ var Actions = []Action{
 	{"integration.create", Create},
 	{"integration.update", Update},
 	{"integration.delete", Delete},
+	{"payment_file.create", Create},
+	{"payment_file.delete", Delete},
 }
 
 var ops = func() map[string]string {

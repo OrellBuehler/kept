@@ -25,10 +25,11 @@ type Extraction struct {
 
 // View is a stored bill.
 type View struct {
-	ID                string      `json:"id"`
-	Kind              string      `json:"kind"`
-	CreditorName      *string     `json:"creditorName"`
-	CreditorIBAN      *string     `json:"creditorIban"`
+	ID           string  `json:"id"`
+	Kind         string  `json:"kind"`
+	CreditorName *string `json:"creditorName"`
+	CreditorIBAN *string `json:"creditorIban"`
+	Address
 	Amount            *int64      `json:"amount"`
 	Currency          string      `json:"currency"`
 	IssueDate         *string     `json:"issueDate"`
@@ -49,6 +50,27 @@ type View struct {
 	CreatedAt         int64       `json:"createdAt"`
 	UpdatedAt         int64       `json:"updatedAt"`
 }
+
+// Address is the creditor's postal address, as a payment file carries it.
+type Address struct {
+	CreditorStreet      *string `json:"creditorStreet"`
+	CreditorHouseNumber *string `json:"creditorHouseNumber"`
+	CreditorPostalCode  *string `json:"creditorPostalCode"`
+	CreditorTown        *string `json:"creditorTown"`
+	// CreditorCountry is ISO 3166 alpha-2.
+	CreditorCountry *string `json:"creditorCountry"`
+}
+
+// Fields are the parts of the address in the order of AddressFields.
+func (a Address) Fields() [5]*string {
+	return [5]*string{a.CreditorStreet, a.CreditorHouseNumber, a.CreditorPostalCode, a.CreditorTown, a.CreditorCountry}
+}
+
+// AddressFields are the address parts by field name, addressColumns by column.
+var (
+	AddressFields  = [5]string{"creditorStreet", "creditorHouseNumber", "creditorPostalCode", "creditorTown", "creditorCountry"}
+	addressColumns = [5]string{"creditor_street", "creditor_house_number", "creditor_postal_code", "creditor_town", "creditor_country"}
+)
 
 // External identifies a bill taken over from another system.
 type External struct {
@@ -92,7 +114,8 @@ func parseExtraction(raw *string) *Extraction {
 func toView(row model.Bill) View {
 	return View{
 		ID: row.ID, Kind: row.Kind, CreditorName: row.CreditorName, CreditorIBAN: row.CreditorIBAN,
-		Amount: row.Amount, Currency: row.Currency, IssueDate: row.IssueDate, DueDate: row.DueDate,
+		Address: Address{row.CreditorStreet, row.CreditorHouseNumber, row.CreditorPostalCode, row.CreditorTown, row.CreditorCountry},
+		Amount:  row.Amount, Currency: row.Currency, IssueDate: row.IssueDate, DueDate: row.DueDate,
 		Reference: row.Reference, ReferenceType: row.ReferenceType, Message: row.Message,
 		InvoiceNumber: row.InvoiceNumber, Cancelled: row.Cancelled, DocumentID: row.DocumentID,
 		ExpectedAccountID: row.ExpectedAccountID, Notes: row.Notes, TaxYear: row.TaxYear,
@@ -123,7 +146,7 @@ func Fields(bill View) audit.Snapshot {
 	if bill.Extraction != nil {
 		extraction = *bill.Extraction
 	}
-	return audit.Snapshot{
+	s := audit.Snapshot{
 		"kind": bill.Kind, "creditorName": bill.CreditorName, "creditorIban": bill.CreditorIBAN,
 		"amount": bill.Amount, "currency": bill.Currency, "issueDate": bill.IssueDate, "dueDate": bill.DueDate,
 		"reference": bill.Reference, "referenceType": bill.ReferenceType, "message": bill.Message,
@@ -132,6 +155,10 @@ func Fields(bill View) audit.Snapshot {
 		"externalSource": bill.ExternalSource, "externalRef": bill.ExternalRef, "externalUrl": bill.ExternalURL,
 		"extraction": extraction,
 	}
+	for i, v := range bill.Address.Fields() {
+		s[AddressFields[i]] = v
+	}
+	return s
 }
 
 // Snapshot is a whole bill, for a create or a delete (a revert of the delete restores createdAt too).
@@ -221,13 +248,20 @@ func assertOwnedDocument(ctx context.Context, userID string, documentID *string)
 	return nil
 }
 
+// values are the columns an input sets; an address part it leaves out is not among them.
 func (in Input) values() db.Values {
-	return db.Values{
+	v := db.Values{
 		"kind": in.Kind, "creditor_name": in.CreditorName, "creditor_iban": in.CreditorIBAN, "amount": in.Amount,
 		"currency": in.Currency, "issue_date": in.IssueDate, "due_date": in.DueDate, "reference": in.Reference,
 		"reference_type": in.ReferenceType, "message": in.Message, "invoice_number": in.InvoiceNumber,
 		"expected_account_id": in.ExpectedAccountID, "notes": in.Notes, "tax_year": in.TaxYear,
 	}
+	for i, p := range in.AddressInput.fields() {
+		if p.Set {
+			v[addressColumns[i]] = p.Value
+		}
+	}
+	return v
 }
 
 func extractionText(e *Extraction) *string {
@@ -330,7 +364,17 @@ func Update(ctx context.Context, userID, id string, input Input) (View, error) {
 				return View{}, errs.ForField(errs.Conflict, "Remove the linked payments before changing the type or currency.", field)
 			}
 		}
-		updated, err := update(ctx, userID, id, input.values())
+		set := input.values()
+		// An address part the input leaves out stays, but it belongs to the old
+		// creditor when the IBAN changes: then it is cleared.
+		if current.CreditorIBAN != nil && (input.CreditorIBAN == nil || *input.CreditorIBAN != *current.CreditorIBAN) {
+			for i, p := range input.AddressInput.fields() {
+				if !p.Set {
+					set[addressColumns[i]] = nil
+				}
+			}
+		}
+		updated, err := update(ctx, userID, id, set)
 		if err != nil {
 			return View{}, err
 		}
@@ -341,6 +385,26 @@ func Update(ctx context.Context, userID, id string, input Input) (View, error) {
 	}
 	announce(ctx, userID, id)
 	return view, nil
+}
+
+// SetCreditorAddress sets the creditor's address and nothing else, and reports
+// whether it did. unless is checked against the bill as it is inside the transaction.
+func SetCreditorAddress(ctx context.Context, userID, id string, address Address, unless func(current View) bool) (bool, error) {
+	return db.TxValue(ctx, locks.Bills(userID), func(ctx context.Context) (bool, error) {
+		current, err := Get(ctx, userID, id)
+		if err != nil || unless(current) {
+			return false, err
+		}
+		set := db.Values{}
+		for i, v := range address.Fields() {
+			set[addressColumns[i]] = v
+		}
+		updated, err := update(ctx, userID, id, set)
+		if err != nil {
+			return false, err
+		}
+		return true, recordBillUpdate(ctx, userID, current, updated)
+	})
 }
 
 // DeleteDocumentIfUnused deletes an uploaded document that nothing references
@@ -369,6 +433,15 @@ type deletedDismissal struct {
 	TransactionID string `db:"transaction_id"`
 }
 
+type deletedFileItem struct {
+	ID            string `db:"id"`
+	PaymentFileID string `db:"payment_file_id"`
+	Amount        int64  `db:"amount"`
+	Currency      string `db:"currency"`
+	ExecutionDate string `db:"execution_date"`
+	EndToEndID    string `db:"end_to_end_id"`
+}
+
 // Delete removes the bill, its allocations (cascade) and its uploaded document
 // when nothing else uses it. When the delete is made through the API or MCP the
 // document is kept (held) for HeldDocumentTTL instead, so that undoing the
@@ -388,6 +461,11 @@ func Delete(ctx context.Context, userID, id string) error {
 			return nil, err
 		}
 		dismissals, err := db.All[deletedDismissal](ctx, "SELECT id, transaction_id FROM match_dismissals WHERE user_id = ? AND bill_id = ? ORDER BY created_at, id", userID, id)
+		if err != nil {
+			return nil, err
+		}
+		// Without these a restored bill would look as if it had never been in a file.
+		fileItems, err := db.All[deletedFileItem](ctx, "SELECT id, payment_file_id, amount, currency, execution_date, end_to_end_id FROM payment_file_items WHERE user_id = ? AND bill_id = ? ORDER BY id", userID, id)
 		if err != nil {
 			return nil, err
 		}
@@ -425,6 +503,14 @@ func Delete(ctx context.Context, userID, id string) error {
 			list = append(list, s)
 		}
 		before["dismissals"] = list
+		if len(fileItems) > 0 {
+			list = []audit.Snapshot{}
+			for _, i := range fileItems {
+				list = append(list, audit.Snapshot{"id": i.ID, "paymentFileId": i.PaymentFileID, "billId": id, "amount": i.Amount,
+					"currency": i.Currency, "executionDate": i.ExecutionDate, "endToEndId": i.EndToEndID})
+			}
+			before["fileItems"] = list
+		}
 		_, err = audit.Record(ctx, audit.Entry{UserID: userID, Action: "bill.delete", EntityID: id, Summary: Summary(current), Before: before})
 		return documentID, err
 	})

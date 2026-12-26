@@ -11,6 +11,8 @@ import (
 	"github.com/OrellBuehler/kept/server/internal/form"
 	"github.com/OrellBuehler/kept/server/internal/iban"
 	"github.com/OrellBuehler/kept/server/internal/js"
+	"github.com/OrellBuehler/kept/server/internal/ledger"
+	"github.com/OrellBuehler/kept/server/internal/qrbill"
 	"github.com/OrellBuehler/kept/server/internal/reference"
 )
 
@@ -30,9 +32,10 @@ const (
 
 // Input is what a person or an import says about a bill. A nil amount is an open-amount bill.
 type Input struct {
-	Kind              string  `json:"kind"`
-	CreditorName      *string `json:"creditorName"`
-	CreditorIBAN      *string `json:"creditorIban"`
+	Kind         string  `json:"kind"`
+	CreditorName *string `json:"creditorName"`
+	CreditorIBAN *string `json:"creditorIban"`
+	AddressInput
 	Amount            *int64  `json:"amount"`
 	Currency          string  `json:"currency"`
 	IssueDate         *string `json:"issueDate"`
@@ -46,12 +49,27 @@ type Input struct {
 	TaxYear           *int64  `json:"taxYear"`
 }
 
+// AddressInput is the creditor's address in an Input. An update may leave parts
+// out, for callers that do not know about them; see Update.
+type AddressInput struct {
+	CreditorStreet      ledger.Patch `json:"creditorStreet"`
+	CreditorHouseNumber ledger.Patch `json:"creditorHouseNumber"`
+	CreditorPostalCode  ledger.Patch `json:"creditorPostalCode"`
+	CreditorTown        ledger.Patch `json:"creditorTown"`
+	CreditorCountry     ledger.Patch `json:"creditorCountry"`
+}
+
+func (a AddressInput) fields() [5]ledger.Patch {
+	return [5]ledger.Patch{a.CreditorStreet, a.CreditorHouseNumber, a.CreditorPostalCode, a.CreditorTown, a.CreditorCountry}
+}
+
 var FormFields = []string{
-	"kind", "creditorName", "creditorIban", "amount", "currency", "issueDate", "dueDate",
-	"reference", "referenceType", "message", "invoiceNumber", "expectedAccountId", "notes", "taxYear",
+	"kind", "creditorName", "creditorIban", "creditorStreet", "creditorHouseNumber", "creditorPostalCode", "creditorTown",
+	"creditorCountry", "amount", "currency", "issueDate", "dueDate", "reference", "referenceType", "message", "invoiceNumber", "expectedAccountId", "notes", "taxYear",
 }
 
 var (
+	countryCode = regexp.MustCompile(`^[A-Z]{2}$`)
 	yearPattern = regexp.MustCompile(`^\d{4}$`)
 	qrrShape    = regexp.MustCompile(`^\d{27}$`)
 )
@@ -66,6 +84,25 @@ func inferReferenceType(ref string) *string {
 	return nil
 }
 
+// ParseAddress reads the parts of the creditor's address.
+func ParseAddress(p *form.Parser) Address {
+	return Address{
+		CreditorStreet:      form.OptionalText(p, "creditorStreet", qrbill.MaxStreet, "Street"),
+		CreditorHouseNumber: form.OptionalText(p, "creditorHouseNumber", qrbill.MaxHouseNumber, "House number"),
+		CreditorPostalCode:  form.OptionalText(p, "creditorPostalCode", qrbill.MaxPostalCode, "Postal code"),
+		CreditorTown:        form.OptionalText(p, "creditorTown", qrbill.MaxTown, "Town"),
+		CreditorCountry:     p.Opt("creditorCountry").Trim().Upper().Match(countryCode, "Enter a two-letter country code, e.g. CH.").Ptr(),
+	}
+}
+
+func parseAddressInput(p *form.Parser) AddressInput {
+	var set [5]ledger.Patch
+	for i, v := range ParseAddress(p).Fields() {
+		set[i] = ledger.Patch{Set: p.Has(AddressFields[i]), Value: v}
+	}
+	return AddressInput{set[0], set[1], set[2], set[3], set[4]}
+}
+
 func ParseBill(p *form.Parser) Input {
 	var in Input
 	if v, ok := p.Raw("kind"); !ok || v == "" {
@@ -75,6 +112,7 @@ func ParseBill(p *form.Parser) Input {
 	}
 	in.CreditorName = form.OptionalText(p, "creditorName", 140, "Creditor")
 	in.CreditorIBAN = p.Opt("creditorIban").IBAN().Ptr()
+	in.AddressInput = parseAddressInput(p)
 	rawAmount := p.Maybe("amount").Get()
 	in.Currency = p.Str("currency").Currency().Get()
 	in.IssueDate = form.OptionalDate(p, "issueDate")

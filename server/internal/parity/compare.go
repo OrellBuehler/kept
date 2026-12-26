@@ -58,7 +58,8 @@ var (
 		regexp.MustCompile(`^/import/[A-Za-z0-9_-]{32}$`),
 		regexp.MustCompile(`^/import/[A-Za-z0-9_-]{32}/mapping$`),
 	}
-	embedded = regexp.MustCompile(`[A-Za-z0-9_-]{43}`)
+	// Random or clock values inside a longer text: a token, and what a payment file is told apart by.
+	embedded = regexp.MustCompile(`[A-Za-z0-9_-]{43}|KEPT-[0-9a-f]{24}|E-[0-9a-f]{32}|<CreDtTm>[0-9T:-]{19}<`)
 	// The random secret inside an authenticator enrolment address.
 	enrolment = regexp.MustCompile(`^(otpauth://totp/.*[?&]secret=)[A-Z2-7]{32}`)
 )
