@@ -5,6 +5,9 @@ Payment Standards). You choose the bills and the account to pay from, download t
 upload it in your e-banking. Kept never sends anything to a bank itself, and nothing is paid
 until you upload the file and release it there.
 
+The page is under Bills, Pay bills, on the web and in the apps. An app opens the share sheet with the
+file, so you can save it, send it to your computer or open it in your bank's app if that takes such files.
+
 ## Which bills work
 
 Unpaid invoices with something left to pay, where Kept knows:
