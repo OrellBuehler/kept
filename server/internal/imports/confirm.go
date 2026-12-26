@@ -14,6 +14,7 @@ import (
 	"github.com/OrellBuehler/kept/server/internal/jsonx"
 	"github.com/OrellBuehler/kept/server/internal/ledger"
 	"github.com/OrellBuehler/kept/server/internal/locks"
+	"github.com/OrellBuehler/kept/server/internal/manualmatch"
 	"github.com/OrellBuehler/kept/server/internal/transfers"
 )
 
@@ -226,7 +227,7 @@ func ConfirmImport(ctx context.Context, userID, pendingID string, options Confir
 		if err != nil {
 			return nil, err
 		}
-		var unmirrored []StatementRow
+		var unmirrored []manualmatch.Row
 		for _, t := range incoming {
 			if _, ok := mirrors[t.ExternalID]; !ok {
 				unmirrored = append(unmirrored, statementRow(t.ExternalID, t))

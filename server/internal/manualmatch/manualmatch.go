@@ -1,4 +1,6 @@
-package imports
+// Package manualmatch tells which rows of a statement are payments the user
+// already added by hand (or an app logged for them).
+package manualmatch
 
 import (
 	"cmp"
@@ -18,35 +20,32 @@ import (
 	"github.com/OrellBuehler/kept/server/internal/transfers"
 )
 
-// Which rows of a statement are payments the user already added by hand (or an
-// app logged for them).
-
 // Statement and typed date may lie this far apart when nothing else ties the two together.
 const unrelatedWindowDays = 3
 
-type paymentText struct {
+type Payment struct {
 	BookingDate      string  `json:"bookingDate"`
 	Amount           int64   `json:"amount"`
 	CounterpartyName *string `json:"counterpartyName"`
-	CounterpartyIban *string `json:"counterpartyIban"`
+	CounterpartyIBAN *string `json:"counterpartyIban"`
 	Description      *string `json:"description"`
 	Reference        *string `json:"reference"`
 }
 
-type StatementRow struct {
-	paymentText
+type Row struct {
+	Payment
 	Key       string  `json:"key"`
 	ValueDate *string `json:"valueDate"`
 }
 
-type ManualRow struct {
-	paymentText
+type Manual struct {
+	Payment
 	ID string `json:"id"`
 }
 
 type pair struct {
-	row    *StatementRow
-	manual *ManualRow
+	row    *Row
+	manual *Manual
 	// likeness is how much ties the two together: shared words, or infinite for
 	// the same reference or IBAN.
 	likeness float64
@@ -108,7 +107,8 @@ func sameWord(a, b string) bool {
 	return js.Len(short) >= 4 && strings.Contains(long, short)
 }
 
-func sharedWords(a, b jsonx.Set) int {
+// SharedWords counts the words of a that b has too.
+func SharedWords(a, b jsonx.Set) int {
 	n := 0
 	for word := range a {
 		for other := range b {
@@ -124,7 +124,7 @@ func sharedWords(a, b jsonx.Set) int {
 func structured(ref string) bool { return reference.ValidQRR(ref) || reference.ValidSCOR(ref) }
 
 // likenessOf is false when an IBAN or a structured reference shows they are different payments.
-func likenessOf(row *StatementRow, rowWords jsonx.Set, manual *ManualRow, manualWords jsonx.Set) (float64, bool) {
+func likenessOf(row *Row, rowWords jsonx.Set, manual *Manual, manualWords jsonx.Set) (float64, bool) {
 	if row.Reference != nil && manual.Reference != nil {
 		if reference.Normalize(*row.Reference) == reference.Normalize(*manual.Reference) {
 			return math.Inf(1), true
@@ -133,13 +133,13 @@ func likenessOf(row *StatementRow, rowWords jsonx.Set, manual *ManualRow, manual
 			return 0, false
 		}
 	}
-	if row.CounterpartyIban != nil && manual.CounterpartyIban != nil {
-		if iban.Normalize(*row.CounterpartyIban) == iban.Normalize(*manual.CounterpartyIban) {
+	if row.CounterpartyIBAN != nil && manual.CounterpartyIBAN != nil {
+		if iban.Normalize(*row.CounterpartyIBAN) == iban.Normalize(*manual.CounterpartyIBAN) {
 			return math.Inf(1), true
 		}
 		return 0, false
 	}
-	return float64(sharedWords(manualWords, rowWords)), true
+	return float64(SharedWords(manualWords, rowWords)), true
 }
 
 func daysApart(a, b string) int {
@@ -147,9 +147,9 @@ func daysApart(a, b string) int {
 	return max(d, -d)
 }
 
-func possiblePairs(rows []StatementRow, manuals []ManualRow) []*pair {
+func possiblePairs(rows []Row, manuals []Manual) []*pair {
 	type entry struct {
-		manual *ManualRow
+		manual *Manual
 		words  jsonx.Set
 	}
 	byAmount := map[int64][]entry{}
@@ -194,12 +194,12 @@ func byMatch(a, b *pair) int {
 	)
 }
 
-// MatchManual maps a row key to the id of the payment added by hand that the row
+// Match maps a row key to the id of the payment added by hand that the row
 // stands for: the same amount within a few days, one to one. Shared words, the
 // same IBAN or the same reference decide first, then the closest date. Names may
 // differ entirely (a brand and the company behind it, "Lunch" and a restaurant);
 // such a pair has to be closer in time.
-func MatchManual(rows []StatementRow, manuals []ManualRow) map[string]string {
+func Match(rows []Row, manuals []Manual) map[string]string {
 	pairs := possiblePairs(rows, manuals)
 	slices.SortStableFunc(pairs, byMatch)
 	byManual := map[string]*pair{}

@@ -10,6 +10,7 @@ import (
 	"github.com/OrellBuehler/kept/server/internal/errs"
 	"github.com/OrellBuehler/kept/server/internal/js"
 	"github.com/OrellBuehler/kept/server/internal/locks"
+	"github.com/OrellBuehler/kept/server/internal/manualmatch"
 	"github.com/OrellBuehler/kept/server/internal/model"
 	"github.com/OrellBuehler/kept/server/internal/transfers"
 )
@@ -302,13 +303,75 @@ func assertStillManual(row *TransactionRow) error {
 	return nil
 }
 
+// alreadySaved is for a payment a phone sends late or a second time: the row that
+// already stands for it, "" when there is none. That is what an earlier call saved
+// under externalID (an import that has taken it over keeps that id in
+// manual_original), or a row of a statement imported before the phone got through.
+func alreadySaved(ctx context.Context, userID, accountID, externalID string, in TransactionInput) (string, error) {
+	type saved struct {
+		ID               string  `db:"id"`
+		ExternalID       string  `db:"external_id"`
+		ManualOriginal   db.JSON `db:"manual_original"`
+		Source           string  `db:"source"`
+		BookingDate      string  `db:"booking_date"`
+		ValueDate        *string `db:"value_date"`
+		Amount           int64   `db:"amount"`
+		CounterpartyName *string `db:"counterparty_name"`
+		CounterpartyIBAN *string `db:"counterparty_iban"`
+		Description      *string `db:"description"`
+		Reference        *string `db:"reference"`
+	}
+	rows, err := db.All[saved](ctx, "SELECT "+db.Cols[saved]("")+` FROM transactions
+		WHERE user_id = ? AND account_id = ? AND (external_id = ? OR booking_date >= ?)`,
+		userID, accountID, externalID, transfers.ShiftDate(in.BookingDate, -transfers.LinkWindowDays))
+	if err != nil {
+		return "", err
+	}
+	var booked []manualmatch.Row
+	for _, r := range rows {
+		typed := struct {
+			ExternalID string `json:"externalId"`
+		}{r.ExternalID}
+		if err := r.ManualOriginal.Into(&typed); err != nil {
+			return "", err
+		}
+		if typed.ExternalID == externalID {
+			return r.ID, nil
+		}
+		// A bank does not book a card payment before the day it was made.
+		if r.Source == "import" && r.ManualOriginal == nil && r.BookingDate >= in.BookingDate {
+			booked = append(booked, manualmatch.Row{Key: r.ID, ValueDate: r.ValueDate, Payment: manualmatch.Payment{
+				BookingDate: r.BookingDate, Amount: r.Amount, CounterpartyName: r.CounterpartyName,
+				CounterpartyIBAN: r.CounterpartyIBAN, Description: r.Description, Reference: r.Reference,
+			}})
+		}
+	}
+	for id := range manualmatch.Match(booked, []manualmatch.Manual{{ID: externalID, Payment: manualmatch.Payment{
+		BookingDate: in.BookingDate, Amount: in.Amount, CounterpartyName: in.CounterpartyName,
+		CounterpartyIBAN: in.CounterpartyIBAN, Description: in.Description, Reference: in.Reference,
+	}}}) {
+		return id, nil
+	}
+	return "", nil
+}
+
 // CreateManualTransaction adds a payment by hand. Without chosenCategoryID the
-// user's rules pick the category, as they do for imports.
-func CreateManualTransaction(ctx context.Context, userID, accountID string, in TransactionInput, chosenCategoryID *string) (*TransactionView, error) {
+// user's rules pick the category, as they do for imports. With a requestID a
+// payment that is there already is not saved again (alreadySaved).
+func CreateManualTransaction(ctx context.Context, userID, accountID string, in TransactionInput, chosenCategoryID, requestID *string) (*TransactionView, error) {
+	externalID := "manual:" + db.ID()
+	if requestID != nil {
+		externalID = "manual:" + *requestID
+	}
 	id, err := db.TxValue(ctx, locks.Ledger(userID), func(ctx context.Context) (string, error) {
 		account, err := findAccountRow(ctx, userID, accountID)
 		if err != nil {
 			return "", err
+		}
+		if requestID != nil {
+			if saved, err := alreadySaved(ctx, userID, accountID, externalID, in); err != nil || saved != "" {
+				return saved, err
+			}
 		}
 		if err := assertNotBeforeOpening(account, in.BookingDate); err != nil {
 			return "", err
@@ -328,7 +391,7 @@ func CreateManualTransaction(ctx context.Context, userID, accountID string, in T
 		}
 		v := in.values()
 		v["category_id"], v["user_id"], v["account_id"], v["currency"] = categoryID, userID, accountID, account.Currency
-		v["source"], v["external_id"], v["reversal"] = "manual", "manual:"+db.ID(), false
+		v["source"], v["external_id"], v["reversal"] = "manual", externalID, false
 		id, err := db.Insert(ctx, "transactions", v)
 		if err != nil {
 			return "", err

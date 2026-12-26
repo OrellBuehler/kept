@@ -249,6 +249,14 @@ func ParseTransaction(currency string) func(p *form.Parser) TransactionInput {
 	}
 }
 
+var requestIDPattern = regexp.MustCompile(`^(?:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|0{8}-0{4}-0{4}-0{4}-0{12}|f{8}-f{4}-f{4}-f{4}-f{12})$`)
+
+// ParseRequestID reads what a client sets that may send the same payment again,
+// so that it is saved once.
+func ParseRequestID(p *form.Parser) *string {
+	return p.Maybe("requestId").Match(requestIDPattern, "This is not a request id.").Ptr()
+}
+
 // ParseTransactionNote is all an imported row accepts.
 func ParseTransactionNote(p *form.Parser) TransactionInput {
 	return TransactionInput{Note: transactionNote(p)}

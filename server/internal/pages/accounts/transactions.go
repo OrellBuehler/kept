@@ -12,18 +12,19 @@ var transactionFields = []string{"bookingDate", "valueDate", "amount", "counterp
 type newTransaction struct {
 	Input      ledger.TransactionInput
 	CategoryID *string
+	RequestID  *string
 }
 
 func addTransaction(s submission) (any, error) {
 	const action = "addTransaction"
 	values := s.form.Values(append(transactionFields, "categoryId")...)
 	in, problems := parsed(s.form, func(p *form.Parser) newTransaction {
-		return newTransaction{ledger.ParseTransaction(s.account.Currency)(p), form.OptionalID(p, "categoryId")}
+		return newTransaction{ledger.ParseTransaction(s.account.Currency)(p), form.OptionalID(p, "categoryId"), ledger.ParseRequestID(p)}
 	})
 	if problems != nil {
 		return web.Refuse(action, problems, values)
 	}
-	created, err := ledger.CreateManualTransaction(s.e.Ctx, s.userID, s.account.ID, in.Input, in.CategoryID)
+	created, err := ledger.CreateManualTransaction(s.e.Ctx, s.userID, s.account.ID, in.Input, in.CategoryID, in.RequestID)
 	if err != nil {
 		return web.LedgerFailure(action, err, values)
 	}
