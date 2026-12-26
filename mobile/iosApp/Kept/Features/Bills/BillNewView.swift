@@ -2,22 +2,26 @@ import SwiftUI
 
 /// Add a bill: optionally upload a document first (the server reads the QR-bill from it), then check the form and save.
 /// With `documentId` it starts from a document the server already has, with `shared` it uploads a file shared into
-/// the app first.
+/// the app first. `startScanning` opens the QR code scanner at once.
 struct BillNewView: View {
     @State private var store: PageStore<BillNewPage>
+    @State private var scan = BillCodeScan()
     private let shared: UUID?
+    private let startScanning: Bool
 
-    init(documentId: String? = nil, shared: UUID? = nil) {
+    init(documentId: String? = nil, shared: UUID? = nil, startScanning: Bool = false) {
         let query = documentId.map { ["document": $0] } ?? [:]
         _store = State(initialValue: PageStore<BillNewPage>(path: "bills/new", query: query))
         self.shared = shared
+        self.startScanning = startScanning
     }
 
     var body: some View {
         PageView("Add bill", store: store) { page in
-            BillNewContent(store: store, page: page, shared: shared)
+            BillNewContent(store: store, page: page, shared: shared, scan: $scan)
                 .id("\(page.documentId ?? "none"):\(page.slips?.first { $0.selected }?.number ?? 0)")
         }
+        .modifier(BillCodeScanning(scan: $scan, startAtOnce: startScanning))
     }
 }
 
@@ -25,6 +29,7 @@ private struct BillNewContent: View {
     let store: PageStore<BillNewPage>
     let page: BillNewPage
     let shared: UUID?
+    @Binding var scan: BillCodeScan
 
     @State private var values: BillFormValues
     @State private var manual = false
@@ -37,15 +42,17 @@ private struct BillNewContent: View {
     @Environment(\.session) private var session
     @Environment(AppModel.self) private var model
 
-    init(store: PageStore<BillNewPage>, page: BillNewPage, shared: UUID?) {
+    init(store: PageStore<BillNewPage>, page: BillNewPage, shared: UUID?, scan: Binding<BillCodeScan>) {
         self.store = store
         self.page = page
         self.shared = shared
-        _values = State(initialValue: BillFormValues.from(draft: page.draft, currency: "CHF"))
+        _scan = scan
+        let draft = scan.wrappedValue.result?.draft ?? page.draft
+        _values = State(initialValue: BillFormValues.from(draft: draft, currency: "CHF"))
     }
 
     private var showForm: Bool {
-        manual || page.documentId != nil
+        manual || page.documentId != nil || scan.result != nil
     }
 
     var body: some View {
@@ -67,6 +74,9 @@ private struct BillNewContent: View {
             applyDefaultCurrency()
             sendShared()
         }
+        .onChange(of: scan.readings) {
+            values = BillFormValues.from(draft: scan.result?.draft, currency: values.currency)
+        }
     }
 
     /// A file shared into the app goes the same way as one picked here.
@@ -81,12 +91,13 @@ private struct BillNewContent: View {
     private func applyDefaultCurrency() {
         guard !currencyApplied else { return }
         currencyApplied = true
-        guard page.draft == nil, let currency = session?.preferences.defaultCurrency, !currency.isEmpty else { return }
+        guard page.draft == nil, scan.result == nil, let currency = session?.preferences.defaultCurrency, !currency.isEmpty else { return }
         values.currency = currency
     }
 
     @ViewBuilder
     private var uploadSections: some View {
+        BillCodeScanSection(scan: $scan, disabled: uploading)
         Section {
             BillDocumentButtons(showFiles: $showFiles, showPhotos: $showPhotos, showScanner: $showScanner, disabled: uploading)
             if uploading {
@@ -145,8 +156,9 @@ private struct BillNewContent: View {
 
     @ViewBuilder
     private var sourceNotice: some View {
-        let source = page.extraction?.source
-        let warnings = BillText.warningsBesidesSlips(page.extraction?.warnings ?? [], slips: page.slips?.count ?? 0)
+        let extraction = scan.result?.extraction ?? page.extraction
+        let source = extraction?.source
+        let warnings = BillText.warningsBesidesSlips(extraction?.warnings ?? [], slips: page.slips?.count ?? 0)
         if source != nil || !warnings.isEmpty {
             Section {
                 if source == "qr" {

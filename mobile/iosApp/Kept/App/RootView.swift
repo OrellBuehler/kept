@@ -106,6 +106,7 @@ struct MainView: View {
         case let .accountImports(id): AccountImportsView(id: id)
         case let .bill(id): BillView(id: id)
         case .billNew: BillNewView()
+        case .billScan: BillNewView(startScanning: true)
         case let .billFromDocument(id): BillNewView(documentId: id)
         case let .billShared(id): BillNewView(shared: id).id(id)
         case let .paymentsFiltered(query): PaymentsView(query: query)

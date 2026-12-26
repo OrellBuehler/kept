@@ -280,7 +280,7 @@ function emptyFields(): BillFields {
   };
 }
 
-function fieldsFromQr(qr: QrBill): BillFields {
+export function fieldsFromQr(qr: QrBill): BillFields {
   return {
     creditorName: qr.creditor.name,
     creditorIban: qr.creditorIban,

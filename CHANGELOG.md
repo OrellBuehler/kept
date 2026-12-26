@@ -32,6 +32,10 @@
   and subscribe to it on the iPhone, in Google Calendar or on the computer ([how](docs/calendar.md)).
 - **Apps**: share a bank statement (camt XML, MT940, CSV or Excel) from your files, mail or bank app
   into Kept. The import opens with the file already read, ready to review.
+- **iPhone**: scan the QR code of a Swiss QR-bill with the camera and the new bill is filled in at
+  once, without a photo or upload. It needs a server of this release.
+- **iPhone**: "Add a payment", "Scan a bill" and "What is due?" work from Siri, Spotlight, the
+  Shortcuts app and the Action button.
 
 ### Changed
 
