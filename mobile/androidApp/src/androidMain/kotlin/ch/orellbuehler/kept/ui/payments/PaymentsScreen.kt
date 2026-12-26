@@ -38,6 +38,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -59,6 +60,8 @@ import ch.orellbuehler.kept.R
 import ch.orellbuehler.kept.model.PaymentsPage
 import ch.orellbuehler.kept.model.PaymentsTx
 import ch.orellbuehler.kept.model.load
+import ch.orellbuehler.kept.ui.accounts.CategoryLine
+import ch.orellbuehler.kept.ui.accounts.ReceiptClip
 import ch.orellbuehler.kept.ui.common.Load
 import ch.orellbuehler.kept.ui.common.LocalFormats
 import ch.orellbuehler.kept.ui.common.PageViewModel
@@ -459,13 +462,17 @@ private fun PaymentRow(
     ) {
         if (checked != null) Checkbox(checked = checked, onCheckedChange = null)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                paymentTitle(tx) ?: stringResource(R.string.payments_no_description),
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    paymentTitle(tx) ?: stringResource(R.string.payments_no_description),
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (tx.receipts > 0) ReceiptClip(tx.receipts)
+            }
             Text(
                 detail,
                 style = MaterialTheme.typography.bodySmall,
@@ -473,15 +480,8 @@ private fun PaymentRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            tx.categoryName?.takeIf { it.isNotBlank() }?.let {
-                Text(
-                    it,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            val uncategorised = if (tx.splits.isEmpty()) null else stringResource(R.string.accounts_uncategorized)
+            (tx.categoryName?.takeIf { it.isNotBlank() } ?: uncategorised)?.let { CategoryLine(it, tx.splits.size) }
         }
         AmountText(tx.amount, tx.currency, tone = AmountTone.SIGNED, showPlus = true, style = MaterialTheme.typography.bodyLarge)
     }

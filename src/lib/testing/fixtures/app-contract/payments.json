@@ -4,11 +4,11 @@
     "transactions": {
       "items": [
         {
-          "id": "26840893-437c-42e1-839f-56ec29448b90",
-          "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
+          "id": "90f88bda-eda7-411e-9d5d-62aefe24d3e7",
+          "accountId": "435eff3d-2377-48ae-96b8-06c23966fecb",
           "importId": null,
           "source": "import",
-          "externalId": "ext-e4d6cff5-6ca7-4d6d-8eb2-615b544c3100",
+          "externalId": "ext-7849cfcc-4e47-47a6-a598-816d550a12a3",
           "bookingDate": "2026-12-25",
           "valueDate": null,
           "amount": -194975,
@@ -28,16 +28,18 @@
           "accountName": "Example Checking",
           "accountType": "current",
           "categoryName": null,
-          "createdAt": 1798256861833,
+          "createdAt": 1798263661097,
           "mirrorOf": null,
-          "transfer": null
+          "transfer": null,
+          "splits": [],
+          "receipts": 0
         },
         {
-          "id": "2fa38a99-91fa-483e-a81f-f87659ab68fc",
-          "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
+          "id": "6fc71a67-c2e6-4cf0-9358-041d0e8660c7",
+          "accountId": "435eff3d-2377-48ae-96b8-06c23966fecb",
           "importId": null,
           "source": "import",
-          "externalId": "ext-af7cb79e-5f45-4c8e-a8ff-162c64585b23",
+          "externalId": "ext-ce7e3aba-251d-41df-92ab-a2e502368dc9",
           "bookingDate": "2026-12-25",
           "valueDate": null,
           "amount": -3480,
@@ -51,20 +53,37 @@
           "referenceType": null,
           "reversal": false,
           "note": "Paid with the loyalty card",
-          "categoryId": "2fb92b86-d905-49b7-b26f-5b54d99d437d",
+          "categoryId": "aed23cf9-277c-4aaf-b6f4-1aaba46a9578",
           "taxYear": null,
           "deductionYear": null,
           "accountName": "Example Checking",
           "accountType": "current",
           "categoryName": "Groceries",
-          "createdAt": 1798256861751,
+          "createdAt": 1798263661055,
           "mirrorOf": null,
-          "transfer": null
+          "transfer": null,
+          "splits": [
+            {
+              "id": "ee14db23-0742-492e-97f4-0df433caec31",
+              "categoryId": "7305dd00-8997-4301-814c-0ddcc2a966aa",
+              "categoryName": "Health",
+              "amount": -420,
+              "note": "Vitamins"
+            },
+            {
+              "id": "1c0d32bb-e600-4647-83b6-6cc156ae06a4",
+              "categoryId": "b5041d8a-3a69-4954-babc-2b5c1f5801a3",
+              "categoryName": "Transport",
+              "amount": -500,
+              "note": null
+            }
+          ],
+          "receipts": 1
         },
         {
-          "id": "42e10ef0-7141-421e-aa08-2dea25ebc065",
-          "accountId": "1eb54b1e-79b3-4cd0-becd-470ba01556ad",
-          "importId": "a32f0289-8266-4967-8447-a2f11531a385",
+          "id": "6a890540-f775-47f0-ae42-afc00257df44",
+          "accountId": "3f62e808-23ec-4198-80c3-dc96ccfcf70e",
+          "importId": "8629e5a3-4908-4a53-a562-b0071375db84",
           "source": "import",
           "externalId": "acsr:INBOX-1",
           "bookingDate": "2026-12-24",
@@ -86,16 +105,18 @@
           "accountName": "Example Euro Account",
           "accountType": "current",
           "categoryName": null,
-          "createdAt": 1798256864682,
+          "createdAt": 1798263661703,
           "mirrorOf": null,
-          "transfer": null
+          "transfer": null,
+          "splits": [],
+          "receipts": 0
         },
         {
-          "id": "42b03478-4064-4489-8e71-76325cb93240",
-          "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
+          "id": "faf504d0-6e8f-434f-9502-f8e961fa8805",
+          "accountId": "435eff3d-2377-48ae-96b8-06c23966fecb",
           "importId": null,
           "source": "import",
-          "externalId": "ext-8005a7b8-1049-4eb0-9f15-481c297f6b23",
+          "externalId": "ext-00b6ce4d-4187-45a2-a5ac-e44614751e09",
           "bookingDate": "2026-12-23",
           "valueDate": null,
           "amount": -194975,
@@ -115,16 +136,18 @@
           "accountName": "Example Checking",
           "accountType": "current",
           "categoryName": null,
-          "createdAt": 1798256861833,
+          "createdAt": 1798263661097,
           "mirrorOf": null,
-          "transfer": null
+          "transfer": null,
+          "splits": [],
+          "receipts": 0
         },
         {
-          "id": "d441c27c-a582-4a03-a2a5-c8effea92a47",
-          "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
+          "id": "fd0fe41b-e7d1-453d-8903-dd76e6a72025",
+          "accountId": "435eff3d-2377-48ae-96b8-06c23966fecb",
           "importId": null,
           "source": "import",
-          "externalId": "ext-8d0fa038-1f38-445c-b7cf-c58b61979cee",
+          "externalId": "ext-183b88af-fe2c-4d11-90ed-e51d7c607a6b",
           "bookingDate": "2026-12-22",
           "valueDate": null,
           "amount": -25000,
@@ -144,16 +167,18 @@
           "accountName": "Example Checking",
           "accountType": "current",
           "categoryName": null,
-          "createdAt": 1798256861845,
+          "createdAt": 1798263661110,
           "mirrorOf": null,
-          "transfer": null
+          "transfer": null,
+          "splits": [],
+          "receipts": 0
         },
         {
-          "id": "347d082b-012a-4ce8-9588-7c040c81476d",
-          "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
+          "id": "c4cdc780-fc8f-4177-a47b-57f903fb9059",
+          "accountId": "435eff3d-2377-48ae-96b8-06c23966fecb",
           "importId": null,
           "source": "import",
-          "externalId": "ext-0d4261f6-42af-4126-bb44-9dcca2b63173",
+          "externalId": "ext-1aed0070-c35d-41b2-8105-b56dee112d71",
           "bookingDate": "2026-12-22",
           "valueDate": null,
           "amount": -2740,
@@ -167,22 +192,24 @@
           "referenceType": null,
           "reversal": false,
           "note": null,
-          "categoryId": "dadfa958-4ace-43ef-a488-919445cdf476",
+          "categoryId": "35d3c196-a3f3-4173-87b0-9006463ec55e",
           "taxYear": null,
           "deductionYear": null,
           "accountName": "Example Checking",
           "accountType": "current",
           "categoryName": "Restaurants",
-          "createdAt": 1798256861751,
+          "createdAt": 1798263661055,
           "mirrorOf": null,
-          "transfer": null
+          "transfer": null,
+          "splits": [],
+          "receipts": 0
         },
         {
-          "id": "4c11b70b-f06b-4ee9-801d-a317b10b48c7",
-          "accountId": "1eb54b1e-79b3-4cd0-becd-470ba01556ad",
+          "id": "894c6bef-9dfe-4ace-9b1b-e917ca0a4017",
+          "accountId": "3f62e808-23ec-4198-80c3-dc96ccfcf70e",
           "importId": null,
           "source": "import",
-          "externalId": "ext-4d740091-718a-4eb3-b024-1b2291f8fde6",
+          "externalId": "ext-6b392178-5b6e-4df6-939c-ba1b2926aef3",
           "bookingDate": "2026-12-21",
           "valueDate": null,
           "amount": 21000,
@@ -196,22 +223,24 @@
           "referenceType": null,
           "reversal": false,
           "note": null,
-          "categoryId": "f40218a3-00e7-4602-9dcb-082d0a0098ee",
+          "categoryId": "2900eb9e-01d5-4aeb-b01e-07a0cbb468d5",
           "taxYear": null,
           "deductionYear": null,
           "accountName": "Example Euro Account",
           "accountType": "current",
           "categoryName": "Salary",
-          "createdAt": 1798256861810,
+          "createdAt": 1798263661074,
           "mirrorOf": null,
-          "transfer": null
+          "transfer": null,
+          "splits": [],
+          "receipts": 0
         },
         {
-          "id": "2ea11185-47e8-449e-80dc-8c5217df9d5b",
-          "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
+          "id": "ab530ed9-9d51-4ee8-9e4a-734bd9f6bcb6",
+          "accountId": "435eff3d-2377-48ae-96b8-06c23966fecb",
           "importId": null,
           "source": "import",
-          "externalId": "ext-47185327-5aba-46e1-a9e3-d40e29d37d82",
+          "externalId": "ext-40857dd7-6555-4eb6-a6a7-e94647deae24",
           "bookingDate": "2026-12-21",
           "valueDate": null,
           "amount": -25000,
@@ -231,16 +260,18 @@
           "accountName": "Example Checking",
           "accountType": "current",
           "categoryName": null,
-          "createdAt": 1798256861770,
+          "createdAt": 1798263661070,
           "mirrorOf": null,
-          "transfer": null
+          "transfer": null,
+          "splits": [],
+          "receipts": 0
         },
         {
-          "id": "130b59bb-c812-432f-be58-e15e45907343",
-          "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
+          "id": "9572c0a3-ed0a-4f48-8d3d-ea2014ebf5f3",
+          "accountId": "435eff3d-2377-48ae-96b8-06c23966fecb",
           "importId": null,
           "source": "import",
-          "externalId": "ext-808fd1e0-9596-4127-a011-8e534afaeffc",
+          "externalId": "ext-5caa7b89-8da7-4f60-b8ed-4082a2c3269a",
           "bookingDate": "2026-12-20",
           "valueDate": null,
           "amount": -20000,
@@ -260,24 +291,26 @@
           "accountName": "Example Checking",
           "accountType": "current",
           "categoryName": null,
-          "createdAt": 1798256861770,
+          "createdAt": 1798263661070,
           "mirrorOf": null,
           "transfer": {
-            "id": "04f8b623-1aed-413e-83fa-ecb6162e9280",
+            "id": "9a2e4e85-5702-4f26-9e5f-cc03673754ab",
             "status": "needs_amount",
             "method": "mirrored",
             "direction": "out",
-            "peerAccountId": "1eb54b1e-79b3-4cd0-becd-470ba01556ad",
+            "peerAccountId": "3f62e808-23ec-4198-80c3-dc96ccfcf70e",
             "peerAccountName": "Example Euro Account",
             "peerTransactionId": null
-          }
+          },
+          "splits": [],
+          "receipts": 0
         },
         {
-          "id": "b95d3821-5fd7-438c-a8a3-5134d911a55a",
-          "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
+          "id": "b6b0e17c-5970-4e58-accd-d9982f5adabf",
+          "accountId": "435eff3d-2377-48ae-96b8-06c23966fecb",
           "importId": null,
           "source": "manual",
-          "externalId": "manual:54f57c0a-24d4-4f84-93b1-7bc1c8f9771a",
+          "externalId": "manual:42066b53-6f8e-4e38-8d61-99e5a4861737",
           "bookingDate": "2026-12-20",
           "valueDate": null,
           "amount": 5000,
@@ -291,22 +324,24 @@
           "referenceType": null,
           "reversal": false,
           "note": "Cash from relatives",
-          "categoryId": "1d04d2e8-601c-4546-ab0a-b8d6360fa470",
+          "categoryId": "3d2863a3-4ff8-40ed-85d3-8b87db0efb58",
           "taxYear": null,
           "deductionYear": null,
           "accountName": "Example Checking",
           "accountType": "current",
           "categoryName": "Gifts received",
-          "createdAt": 1798256861759,
+          "createdAt": 1798263661059,
           "mirrorOf": null,
-          "transfer": null
+          "transfer": null,
+          "splits": [],
+          "receipts": 0
         },
         {
-          "id": "256fcf02-49a1-430b-bea4-fee8f40018c5",
-          "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
+          "id": "616a4f96-a287-4a10-ae03-3ddcd4d390ff",
+          "accountId": "435eff3d-2377-48ae-96b8-06c23966fecb",
           "importId": null,
           "source": "import",
-          "externalId": "ext-ae1dc860-22c8-42e6-89c1-3aa30cff338a",
+          "externalId": "ext-ef2ca8c9-8da9-4172-b634-f5c3423029ba",
           "bookingDate": "2026-12-18",
           "valueDate": null,
           "amount": -12000,
@@ -320,22 +355,24 @@
           "referenceType": "QRR",
           "reversal": false,
           "note": null,
-          "categoryId": "14fa2402-9217-4762-b0a9-e33a351f6a03",
+          "categoryId": "335037a0-e49d-4787-a956-34251d58bd79",
           "taxYear": null,
           "deductionYear": null,
           "accountName": "Example Checking",
           "accountType": "current",
           "categoryName": "Insurance",
-          "createdAt": 1798256861838,
+          "createdAt": 1798263661104,
           "mirrorOf": null,
-          "transfer": null
+          "transfer": null,
+          "splits": [],
+          "receipts": 0
         },
         {
-          "id": "305763f8-927c-4bf3-98ba-b5f2fc73d995",
-          "accountId": "e472b62e-0c5b-4965-a28e-d76ca180e5a2",
+          "id": "3e0e215a-8a03-4bdb-8625-d0964f3cda06",
+          "accountId": "1f4b6a43-82c4-4670-afb1-48da91b49b71",
           "importId": null,
           "source": "import",
-          "externalId": "ext-d5b75941-a2d8-4172-975f-4445159a41aa",
+          "externalId": "ext-517e2171-b0cc-4ed3-ac17-b7381f41323b",
           "bookingDate": "2026-12-18",
           "valueDate": null,
           "amount": 4500,
@@ -349,22 +386,24 @@
           "referenceType": null,
           "reversal": true,
           "note": null,
-          "categoryId": "f40218a3-00e7-4602-9dcb-082d0a0098ee",
+          "categoryId": "2900eb9e-01d5-4aeb-b01e-07a0cbb468d5",
           "taxYear": null,
           "deductionYear": null,
           "accountName": "Example Credit Card",
           "accountType": "credit_card",
           "categoryName": "Salary",
-          "createdAt": 1798256861765,
+          "createdAt": 1798263661065,
           "mirrorOf": null,
-          "transfer": null
+          "transfer": null,
+          "splits": [],
+          "receipts": 0
         },
         {
-          "id": "77f513fb-bf54-4e94-8565-bfccbc1a7cb6",
-          "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
+          "id": "f8a509e5-0394-4d0d-ac66-b78635c8fac0",
+          "accountId": "435eff3d-2377-48ae-96b8-06c23966fecb",
           "importId": null,
           "source": "manual",
-          "externalId": "manual:9dc1ae12-bfdb-4904-b00a-8d8f400c9528",
+          "externalId": "manual:ca73bd50-f874-4b02-9aa5-2ddbf4d7cf63",
           "bookingDate": "2026-12-18",
           "valueDate": "2026-12-19",
           "amount": -1850,
@@ -384,16 +423,18 @@
           "accountName": "Example Checking",
           "accountType": "current",
           "categoryName": null,
-          "createdAt": 1798256861762,
+          "createdAt": 1798263661062,
           "mirrorOf": null,
-          "transfer": null
+          "transfer": null,
+          "splits": [],
+          "receipts": 0
         },
         {
-          "id": "805a3e28-a7b3-4177-b4aa-eb0454cbf7cf",
-          "accountId": "e472b62e-0c5b-4965-a28e-d76ca180e5a2",
+          "id": "5e0ababc-61e9-44b2-8ebc-1f3dfc6a9b21",
+          "accountId": "1f4b6a43-82c4-4670-afb1-48da91b49b71",
           "importId": null,
           "source": "import",
-          "externalId": "ext-a2e24399-f17b-4651-ad6c-6989dce0faca",
+          "externalId": "ext-364c8eb6-1bb1-4636-bcd1-50307acd704e",
           "bookingDate": "2026-12-17",
           "valueDate": null,
           "amount": -4500,
@@ -413,16 +454,18 @@
           "accountName": "Example Credit Card",
           "accountType": "credit_card",
           "categoryName": null,
-          "createdAt": 1798256861765,
+          "createdAt": 1798263661065,
           "mirrorOf": null,
-          "transfer": null
+          "transfer": null,
+          "splits": [],
+          "receipts": 0
         },
         {
-          "id": "53681b1e-a4c8-4965-86c4-200dfb2a5147",
-          "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
+          "id": "85f64f92-70d9-4dc5-bd9c-1008af790dcb",
+          "accountId": "435eff3d-2377-48ae-96b8-06c23966fecb",
           "importId": null,
           "source": "import",
-          "externalId": "ext-5a0002f3-62cd-4227-8943-c574aac15a88",
+          "externalId": "ext-d380544c-288a-4588-8029-09f9c2f5c6e3",
           "bookingDate": "2026-12-16",
           "valueDate": null,
           "amount": -120000,
@@ -442,16 +485,18 @@
           "accountName": "Example Checking",
           "accountType": "current",
           "categoryName": null,
-          "createdAt": 1798256861836,
+          "createdAt": 1798263661100,
           "mirrorOf": null,
-          "transfer": null
+          "transfer": null,
+          "splits": [],
+          "receipts": 0
         },
         {
-          "id": "b144a1c0-90f3-4fcd-9b92-f6aca4171738",
-          "accountId": "01b90ca2-b556-442b-aecd-628033885984",
+          "id": "aec98567-2ebd-49c7-b819-193d4eb0e36d",
+          "accountId": "ccecab52-2ee1-42bf-84ea-370e3aceeca3",
           "importId": null,
           "source": "import",
-          "externalId": "ext-d0681595-2694-4547-89c0-8c9246c50617",
+          "externalId": "ext-611cda82-119e-4649-9d0e-758755c1c2b3",
           "bookingDate": "2026-12-15",
           "valueDate": null,
           "amount": -12000,
@@ -465,22 +510,24 @@
           "referenceType": null,
           "reversal": false,
           "note": null,
-          "categoryId": "2fb92b86-d905-49b7-b26f-5b54d99d437d",
+          "categoryId": "aed23cf9-277c-4aaf-b6f4-1aaba46a9578",
           "taxYear": null,
           "deductionYear": null,
           "accountName": "Example Joint Account",
           "accountType": "current",
           "categoryName": "Groceries",
-          "createdAt": 1798256861765,
+          "createdAt": 1798263661066,
           "mirrorOf": null,
-          "transfer": null
+          "transfer": null,
+          "splits": [],
+          "receipts": 0
         },
         {
-          "id": "7a407b86-c718-4943-8881-fb7a93c181fc",
-          "accountId": "e472b62e-0c5b-4965-a28e-d76ca180e5a2",
+          "id": "1edfd9d8-29cf-496a-a2d5-29329406a0f3",
+          "accountId": "1f4b6a43-82c4-4670-afb1-48da91b49b71",
           "importId": null,
           "source": "import",
-          "externalId": "ext-20d3fd92-de14-4bdc-b39d-ff5d90c1afdc",
+          "externalId": "ext-624222de-ee12-49b7-9381-814b3beffa46",
           "bookingDate": "2026-12-14",
           "valueDate": null,
           "amount": -31000,
@@ -500,16 +547,18 @@
           "accountName": "Example Credit Card",
           "accountType": "credit_card",
           "categoryName": null,
-          "createdAt": 1798256861765,
+          "createdAt": 1798263661065,
           "mirrorOf": null,
-          "transfer": null
+          "transfer": null,
+          "splits": [],
+          "receipts": 0
         },
         {
-          "id": "f22fe968-249c-4e5a-a151-5be43b11e37f",
-          "accountId": "01b90ca2-b556-442b-aecd-628033885984",
+          "id": "2c632598-8dc8-4d2e-8984-eefc9a0da61d",
+          "accountId": "ccecab52-2ee1-42bf-84ea-370e3aceeca3",
           "importId": null,
           "source": "import",
-          "externalId": "ext-3f1dbce1-5882-42dc-8f06-a2ec375faec7",
+          "externalId": "ext-ec44be06-e825-4c60-b78d-2a1fab023390",
           "bookingDate": "2026-12-12",
           "valueDate": null,
           "amount": 30000,
@@ -523,30 +572,32 @@
           "referenceType": null,
           "reversal": false,
           "note": null,
-          "categoryId": "f40218a3-00e7-4602-9dcb-082d0a0098ee",
+          "categoryId": "2900eb9e-01d5-4aeb-b01e-07a0cbb468d5",
           "taxYear": null,
           "deductionYear": null,
           "accountName": "Example Joint Account",
           "accountType": "current",
           "categoryName": "Salary",
-          "createdAt": 1798256861770,
+          "createdAt": 1798263661070,
           "mirrorOf": null,
           "transfer": {
-            "id": "1063de7b-59db-4282-8d09-438f3e7dc8ef",
+            "id": "1f4a2bcd-4d5e-4aa1-ada1-0633f5c5e125",
             "status": "linked",
             "method": "paired",
             "direction": "in",
-            "peerAccountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
+            "peerAccountId": "435eff3d-2377-48ae-96b8-06c23966fecb",
             "peerAccountName": "Example Checking",
-            "peerTransactionId": "7d5b816c-c2a8-49b0-8fb6-2d8e175f12fa"
-          }
+            "peerTransactionId": "1f941663-0942-4cd6-8137-ebe74cd23a87"
+          },
+          "splits": [],
+          "receipts": 0
         },
         {
-          "id": "7d5b816c-c2a8-49b0-8fb6-2d8e175f12fa",
-          "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
+          "id": "1f941663-0942-4cd6-8137-ebe74cd23a87",
+          "accountId": "435eff3d-2377-48ae-96b8-06c23966fecb",
           "importId": null,
           "source": "import",
-          "externalId": "ext-474e53c4-2db9-4382-a30c-a1cce54ca7a8",
+          "externalId": "ext-0c69c8fe-8c91-4591-b773-d578954e52a0",
           "bookingDate": "2026-12-12",
           "valueDate": null,
           "amount": -30000,
@@ -566,24 +617,26 @@
           "accountName": "Example Checking",
           "accountType": "current",
           "categoryName": null,
-          "createdAt": 1798256861769,
+          "createdAt": 1798263661070,
           "mirrorOf": null,
           "transfer": {
-            "id": "1063de7b-59db-4282-8d09-438f3e7dc8ef",
+            "id": "1f4a2bcd-4d5e-4aa1-ada1-0633f5c5e125",
             "status": "linked",
             "method": "paired",
             "direction": "out",
-            "peerAccountId": "01b90ca2-b556-442b-aecd-628033885984",
+            "peerAccountId": "ccecab52-2ee1-42bf-84ea-370e3aceeca3",
             "peerAccountName": "Example Joint Account",
-            "peerTransactionId": "f22fe968-249c-4e5a-a151-5be43b11e37f"
-          }
+            "peerTransactionId": "2c632598-8dc8-4d2e-8984-eefc9a0da61d"
+          },
+          "splits": [],
+          "receipts": 0
         },
         {
-          "id": "dce9b3c3-501d-4941-9995-6299753fbd03",
-          "accountId": "1eb54b1e-79b3-4cd0-becd-470ba01556ad",
+          "id": "a14864a5-646d-45ec-877e-55c52de7b983",
+          "accountId": "3f62e808-23ec-4198-80c3-dc96ccfcf70e",
           "importId": null,
           "source": "import",
-          "externalId": "ext-05194ff7-70ba-4973-a1f4-e3c8d1aebe76",
+          "externalId": "ext-5bd8d9dc-0c61-4bda-8422-7c2862eeda4f",
           "bookingDate": "2026-12-11",
           "valueDate": null,
           "amount": -2350,
@@ -603,16 +656,18 @@
           "accountName": "Example Euro Account",
           "accountType": "current",
           "categoryName": null,
-          "createdAt": 1798256861765,
+          "createdAt": 1798263661066,
           "mirrorOf": null,
-          "transfer": null
+          "transfer": null,
+          "splits": [],
+          "receipts": 0
         },
         {
-          "id": "7ee5aa04-b75a-44e9-907c-4ee313db20f7",
-          "accountId": "9e070049-f1b5-4f37-8c5b-9da22dba06a6",
+          "id": "6a2fce31-9cf5-4242-a7e7-a494bbd53deb",
+          "accountId": "bdae326c-a471-4961-b2c1-59605a3ada51",
           "importId": null,
           "source": "mirror",
-          "externalId": "mirror:97c41bd9-bbc4-4360-9d4d-a1a28b63e5e2",
+          "externalId": "mirror:f9ab62f1-c223-4407-a847-e6ca6084efe6",
           "bookingDate": "2026-12-06",
           "valueDate": null,
           "amount": 50000,
@@ -632,29 +687,31 @@
           "accountName": "Example Savings",
           "accountType": "savings",
           "categoryName": null,
-          "createdAt": 1798256861810,
+          "createdAt": 1798263661073,
           "mirrorOf": {
-            "transactionId": "97c41bd9-bbc4-4360-9d4d-a1a28b63e5e2",
-            "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
+            "transactionId": "f9ab62f1-c223-4407-a847-e6ca6084efe6",
+            "accountId": "435eff3d-2377-48ae-96b8-06c23966fecb",
             "accountName": "Example Checking",
             "noBankCounterpart": false
           },
           "transfer": {
-            "id": "ada80930-cebc-4d0b-a579-0ffc6eb530ab",
+            "id": "609a2a10-4da4-46e3-bdd6-881949faffd6",
             "status": "linked",
             "method": "mirrored",
             "direction": "in",
-            "peerAccountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
+            "peerAccountId": "435eff3d-2377-48ae-96b8-06c23966fecb",
             "peerAccountName": "Example Checking",
-            "peerTransactionId": "97c41bd9-bbc4-4360-9d4d-a1a28b63e5e2"
-          }
+            "peerTransactionId": "f9ab62f1-c223-4407-a847-e6ca6084efe6"
+          },
+          "splits": [],
+          "receipts": 0
         },
         {
-          "id": "97c41bd9-bbc4-4360-9d4d-a1a28b63e5e2",
-          "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
+          "id": "f9ab62f1-c223-4407-a847-e6ca6084efe6",
+          "accountId": "435eff3d-2377-48ae-96b8-06c23966fecb",
           "importId": null,
           "source": "import",
-          "externalId": "ext-ad22a5e7-c591-4814-874a-74afbe969c98",
+          "externalId": "ext-a9346490-3d39-4f89-a00f-091e495935f7",
           "bookingDate": "2026-12-06",
           "valueDate": null,
           "amount": -50000,
@@ -674,24 +731,26 @@
           "accountName": "Example Checking",
           "accountType": "current",
           "categoryName": null,
-          "createdAt": 1798256861769,
+          "createdAt": 1798263661070,
           "mirrorOf": null,
           "transfer": {
-            "id": "ada80930-cebc-4d0b-a579-0ffc6eb530ab",
+            "id": "609a2a10-4da4-46e3-bdd6-881949faffd6",
             "status": "linked",
             "method": "mirrored",
             "direction": "out",
-            "peerAccountId": "9e070049-f1b5-4f37-8c5b-9da22dba06a6",
+            "peerAccountId": "bdae326c-a471-4961-b2c1-59605a3ada51",
             "peerAccountName": "Example Savings",
-            "peerTransactionId": "7ee5aa04-b75a-44e9-907c-4ee313db20f7"
-          }
+            "peerTransactionId": "6a2fce31-9cf5-4242-a7e7-a494bbd53deb"
+          },
+          "splits": [],
+          "receipts": 0
         },
         {
-          "id": "e0ef141a-de8d-40a1-a43a-847749197da5",
-          "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
+          "id": "e08d4f29-891c-449b-91cc-6f766ca70e28",
+          "accountId": "435eff3d-2377-48ae-96b8-06c23966fecb",
           "importId": null,
           "source": "import",
-          "externalId": "ext-6e8fcdc8-985c-4fc6-891b-c78baea019da",
+          "externalId": "ext-899125f6-de4c-4c9a-ae52-5d2cdcc30a15",
           "bookingDate": "2026-12-01",
           "valueDate": null,
           "amount": -180000,
@@ -705,22 +764,24 @@
           "referenceType": "SCOR",
           "reversal": false,
           "note": null,
-          "categoryId": "b14a03fe-d546-4ad1-b058-f7f48c261d71",
+          "categoryId": "4a8cdaef-e30f-4aab-88ef-a47001cd8026",
           "taxYear": null,
           "deductionYear": null,
           "accountName": "Example Checking",
           "accountType": "current",
           "categoryName": "Housing",
-          "createdAt": 1798256861749,
+          "createdAt": 1798263661053,
           "mirrorOf": null,
-          "transfer": null
+          "transfer": null,
+          "splits": [],
+          "receipts": 0
         },
         {
-          "id": "06ba4176-2cc3-4c3d-a51c-ea6413c1d01b",
-          "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
+          "id": "1c5332d6-858d-4955-8dce-87ffb99c90f3",
+          "accountId": "435eff3d-2377-48ae-96b8-06c23966fecb",
           "importId": null,
           "source": "import",
-          "externalId": "ext-a2d71bdd-e0c1-4a13-a2ba-592a06ef148a",
+          "externalId": "ext-728e0a16-e4f4-4fcf-acf8-dbacff54dd0a",
           "bookingDate": "2026-11-27",
           "valueDate": null,
           "amount": -4820,
@@ -734,22 +795,24 @@
           "referenceType": null,
           "reversal": false,
           "note": null,
-          "categoryId": "2fb92b86-d905-49b7-b26f-5b54d99d437d",
+          "categoryId": "aed23cf9-277c-4aaf-b6f4-1aaba46a9578",
           "taxYear": null,
           "deductionYear": null,
           "accountName": "Example Checking",
           "accountType": "current",
           "categoryName": "Groceries",
-          "createdAt": 1798256861749,
+          "createdAt": 1798263661054,
           "mirrorOf": null,
-          "transfer": null
+          "transfer": null,
+          "splits": [],
+          "receipts": 0
         },
         {
-          "id": "8543594d-da86-4800-b5ce-c3c7646e29cf",
-          "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
+          "id": "964572bb-c55c-45d4-aa63-172e8f2c2602",
+          "accountId": "435eff3d-2377-48ae-96b8-06c23966fecb",
           "importId": null,
           "source": "import",
-          "externalId": "ext-b895ee83-257d-4599-9ab9-cc71c1205a51",
+          "externalId": "ext-c1191741-a0e0-474b-a2aa-600bc5c42284",
           "bookingDate": "2026-11-25",
           "valueDate": "2026-11-25",
           "amount": 950000,
@@ -763,15 +826,17 @@
           "referenceType": null,
           "reversal": false,
           "note": null,
-          "categoryId": "f40218a3-00e7-4602-9dcb-082d0a0098ee",
+          "categoryId": "2900eb9e-01d5-4aeb-b01e-07a0cbb468d5",
           "taxYear": null,
           "deductionYear": null,
           "accountName": "Example Checking",
           "accountType": "current",
           "categoryName": "Salary",
-          "createdAt": 1798256861748,
+          "createdAt": 1798263661052,
           "mirrorOf": null,
-          "transfer": null
+          "transfer": null,
+          "splits": [],
+          "receipts": 0
         }
       ],
       "total": 71,
@@ -808,91 +873,91 @@
         "date": "2026-12-26",
         "amount": -8550,
         "currency": "CHF",
-        "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
+        "accountId": "435eff3d-2377-48ae-96b8-06c23966fecb",
         "accountName": "Example Checking",
         "source": "bill",
         "label": "Example Utilities GmbH",
-        "ref": "70ea541e-1c21-411d-b768-f177a5d5faf1"
+        "ref": "196812a7-f3eb-42b3-83b8-1c9efb1bec79"
       },
       {
         "date": "2026-12-26",
         "amount": 950000,
         "currency": "CHF",
-        "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
+        "accountId": "435eff3d-2377-48ae-96b8-06c23966fecb",
         "accountName": "Example Checking",
         "source": "recurring",
         "label": "Example Employer AG",
-        "ref": "75b8b2a8-155e-4efe-a931-31efa9a0e024"
+        "ref": "4b06670c-a0f5-406c-9dfa-b41ceff11fb0"
       },
       {
         "date": "2026-12-29",
         "amount": -2500000,
         "currency": "CHF",
-        "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
+        "accountId": "435eff3d-2377-48ae-96b8-06c23966fecb",
         "accountName": "Example Checking",
         "source": "planned",
         "label": "Kitchen renovation",
-        "ref": "e86ff2fb-5fe7-4475-8c38-49f9c81b3827"
+        "ref": "14edd24c-ccbf-4b6c-ab03-902d7e13450d"
       },
       {
         "date": "2026-12-31",
         "amount": -35000,
         "currency": "CHF",
-        "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
+        "accountId": "435eff3d-2377-48ae-96b8-06c23966fecb",
         "accountName": "Example Checking",
         "source": "bill",
         "label": "Example Dental Clinic",
-        "ref": "9a1145a0-ab8f-44c3-a020-d7ca877d2782"
+        "ref": "41b37b8a-4bce-4168-8472-8e1b8c4736e9"
       },
       {
         "date": "2027-01-01",
         "amount": -180000,
         "currency": "CHF",
-        "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
+        "accountId": "435eff3d-2377-48ae-96b8-06c23966fecb",
         "accountName": "Example Checking",
         "source": "recurring",
         "label": "Example Property Management AG",
-        "ref": "8132f48b-6cbf-4410-8859-924d3a304de6"
+        "ref": "2011f3c2-6f91-4501-b489-5665e92370f8"
       },
       {
         "date": "2027-01-05",
         "amount": -45000,
         "currency": "CHF",
-        "accountId": "b8629ec1-be59-432e-ac1d-aa660c6a5dc2",
+        "accountId": "418bd115-cdc5-4cb7-a329-274ce0a0c9d6",
         "accountName": "Example Wallet",
         "source": "planned",
         "label": "Car service",
-        "ref": "cce19f06-0adc-463f-b22a-d34a9ea6d869"
+        "ref": "2b710aa7-8f78-4a49-b38a-3b5e11f3afc6"
       },
       {
         "date": "2027-01-07",
         "amount": -194975,
         "currency": "CHF",
-        "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
+        "accountId": "435eff3d-2377-48ae-96b8-06c23966fecb",
         "accountName": "Example Checking",
         "source": "bill",
         "label": "Example Supplier AG",
-        "ref": "9450331f-aa75-4303-8b95-16d563c0795e"
+        "ref": "c9578894-2bf3-4c3d-8a73-c7f34a424466"
       },
       {
         "date": "2027-01-20",
         "amount": -90000,
         "currency": "CHF",
-        "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
+        "accountId": "435eff3d-2377-48ae-96b8-06c23966fecb",
         "accountName": "Example Checking",
         "source": "planned",
         "label": "Holiday booking",
-        "ref": "4e98ebc2-32cf-4ce3-9724-3fe827d2ae67"
+        "ref": "afe39a15-52ed-4395-9192-dfa4a20a295c"
       },
       {
         "date": "2027-01-25",
         "amount": 950000,
         "currency": "CHF",
-        "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
+        "accountId": "435eff3d-2377-48ae-96b8-06c23966fecb",
         "accountName": "Example Checking",
         "source": "recurring",
         "label": "Example Employer AG",
-        "ref": "75b8b2a8-155e-4efe-a931-31efa9a0e024"
+        "ref": "4b06670c-a0f5-406c-9dfa-b41ceff11fb0"
       },
       {
         "date": "2027-01-28",
@@ -902,126 +967,126 @@
         "accountName": null,
         "source": "planned",
         "label": "Conference fee",
-        "ref": "a369ef19-dc3b-4f6c-a4b3-334aba36ee29"
+        "ref": "e58ad140-cd28-4c79-9c36-1ac991f92ad3"
       },
       {
         "date": "2027-02-01",
         "amount": -180000,
         "currency": "CHF",
-        "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
+        "accountId": "435eff3d-2377-48ae-96b8-06c23966fecb",
         "accountName": "Example Checking",
         "source": "recurring",
         "label": "Example Property Management AG",
-        "ref": "8132f48b-6cbf-4410-8859-924d3a304de6"
+        "ref": "2011f3c2-6f91-4501-b489-5665e92370f8"
       },
       {
         "date": "2027-02-04",
         "amount": 30000,
         "currency": "CHF",
-        "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
+        "accountId": "435eff3d-2377-48ae-96b8-06c23966fecb",
         "accountName": "Example Checking",
         "source": "planned",
         "label": "Tax refund",
-        "ref": "561ce2b7-4890-47aa-afb8-da99307fddd0"
+        "ref": "72b6581f-5496-4404-bdee-0af88fcc0c65"
       },
       {
         "date": "2027-02-25",
         "amount": 950000,
         "currency": "CHF",
-        "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
+        "accountId": "435eff3d-2377-48ae-96b8-06c23966fecb",
         "accountName": "Example Checking",
         "source": "recurring",
         "label": "Example Employer AG",
-        "ref": "75b8b2a8-155e-4efe-a931-31efa9a0e024"
+        "ref": "4b06670c-a0f5-406c-9dfa-b41ceff11fb0"
       },
       {
         "date": "2027-03-01",
         "amount": -180000,
         "currency": "CHF",
-        "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
+        "accountId": "435eff3d-2377-48ae-96b8-06c23966fecb",
         "accountName": "Example Checking",
         "source": "recurring",
         "label": "Example Property Management AG",
-        "ref": "8132f48b-6cbf-4410-8859-924d3a304de6"
+        "ref": "2011f3c2-6f91-4501-b489-5665e92370f8"
       },
       {
         "date": "2027-03-25",
         "amount": 950000,
         "currency": "CHF",
-        "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
+        "accountId": "435eff3d-2377-48ae-96b8-06c23966fecb",
         "accountName": "Example Checking",
         "source": "recurring",
         "label": "Example Employer AG",
-        "ref": "75b8b2a8-155e-4efe-a931-31efa9a0e024"
+        "ref": "4b06670c-a0f5-406c-9dfa-b41ceff11fb0"
       }
     ],
     "upcomingDays": 90,
     "accounts": [
       {
-        "id": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
+        "id": "435eff3d-2377-48ae-96b8-06c23966fecb",
         "name": "Example Checking",
         "type": "current",
         "currency": "CHF",
         "archived": false
       },
       {
-        "id": "9e070049-f1b5-4f37-8c5b-9da22dba06a6",
+        "id": "bdae326c-a471-4961-b2c1-59605a3ada51",
         "name": "Example Savings",
         "type": "savings",
         "currency": "CHF",
         "archived": false
       },
       {
-        "id": "e472b62e-0c5b-4965-a28e-d76ca180e5a2",
+        "id": "1f4b6a43-82c4-4670-afb1-48da91b49b71",
         "name": "Example Credit Card",
         "type": "credit_card",
         "currency": "CHF",
         "archived": false
       },
       {
-        "id": "76d1dd96-13e0-40f6-972a-2206a9cf5b79",
+        "id": "f5c80bf6-b2b0-49de-acac-5476041afae2",
         "name": "Example Brokerage",
         "type": "investment",
         "currency": "CHF",
         "archived": false
       },
       {
-        "id": "55939878-4160-4f58-9677-204832b7b6be",
+        "id": "889a3676-f8a4-48d1-99e8-8a88edea5c83",
         "name": "Example Pillar 3a",
         "type": "pillar_3a",
         "currency": "CHF",
         "archived": false
       },
       {
-        "id": "f59db82c-c111-4dca-90df-8ecb74bb6dbe",
+        "id": "747b5afa-d261-43ea-b387-46118fae0f44",
         "name": "Example Pension Fund",
         "type": "pension",
         "currency": "CHF",
         "archived": false
       },
       {
-        "id": "1eb54b1e-79b3-4cd0-becd-470ba01556ad",
+        "id": "3f62e808-23ec-4198-80c3-dc96ccfcf70e",
         "name": "Example Euro Account",
         "type": "current",
         "currency": "EUR",
         "archived": false
       },
       {
-        "id": "01b90ca2-b556-442b-aecd-628033885984",
+        "id": "ccecab52-2ee1-42bf-84ea-370e3aceeca3",
         "name": "Example Joint Account",
         "type": "current",
         "currency": "CHF",
         "archived": false
       },
       {
-        "id": "b8629ec1-be59-432e-ac1d-aa660c6a5dc2",
+        "id": "418bd115-cdc5-4cb7-a329-274ce0a0c9d6",
         "name": "Example Wallet",
         "type": "cash",
         "currency": "CHF",
         "archived": false
       },
       {
-        "id": "c6cbb1b9-23e0-4af0-9a18-9f73f9eda939",
+        "id": "8417f488-5b36-4109-a1fa-e58a4f0f8122",
         "name": "Example Old Account",
         "type": "other",
         "currency": "CHF",
@@ -1030,7 +1095,7 @@
     ],
     "categories": [
       {
-        "id": "8d625c46-7339-4c2f-9a3f-34233a429c57",
+        "id": "3e36a0a3-b983-4ea4-8a2e-5e3e609d29ed",
         "name": "Donations",
         "parentId": null,
         "kind": "expense",
@@ -1038,7 +1103,7 @@
         "icon": "gift"
       },
       {
-        "id": "5e8bae64-c58e-444d-a299-3c08fabfd33a",
+        "id": "6826ae7b-9809-4a8d-9c03-c8baeeab556f",
         "name": "Food",
         "parentId": null,
         "kind": "expense",
@@ -1046,23 +1111,23 @@
         "icon": "utensils"
       },
       {
-        "id": "2fb92b86-d905-49b7-b26f-5b54d99d437d",
+        "id": "aed23cf9-277c-4aaf-b6f4-1aaba46a9578",
         "name": "Groceries",
-        "parentId": "5e8bae64-c58e-444d-a299-3c08fabfd33a",
+        "parentId": "6826ae7b-9809-4a8d-9c03-c8baeeab556f",
         "kind": "expense",
         "color": "#ef6c00",
         "icon": "shopping-cart"
       },
       {
-        "id": "dadfa958-4ace-43ef-a488-919445cdf476",
+        "id": "35d3c196-a3f3-4173-87b0-9006463ec55e",
         "name": "Restaurants",
-        "parentId": "5e8bae64-c58e-444d-a299-3c08fabfd33a",
+        "parentId": "6826ae7b-9809-4a8d-9c03-c8baeeab556f",
         "kind": "expense",
         "color": null,
         "icon": null
       },
       {
-        "id": "1d04d2e8-601c-4546-ab0a-b8d6360fa470",
+        "id": "3d2863a3-4ff8-40ed-85d3-8b87db0efb58",
         "name": "Gifts received",
         "parentId": null,
         "kind": "income",
@@ -1070,7 +1135,7 @@
         "icon": "gift"
       },
       {
-        "id": "f92ae02e-3cae-4cb3-9420-4b5650c3f0ce",
+        "id": "7305dd00-8997-4301-814c-0ddcc2a966aa",
         "name": "Health",
         "parentId": null,
         "kind": "expense",
@@ -1078,15 +1143,15 @@
         "icon": "heart-pulse"
       },
       {
-        "id": "106b44ad-9b72-495a-87fe-62f0fb9de380",
+        "id": "4b705bed-73a6-40d4-9b5e-bf9e5905247e",
         "name": "Pharmacy",
-        "parentId": "f92ae02e-3cae-4cb3-9420-4b5650c3f0ce",
+        "parentId": "7305dd00-8997-4301-814c-0ddcc2a966aa",
         "kind": "expense",
         "color": "#ad1457",
         "icon": "heart-pulse"
       },
       {
-        "id": "b14a03fe-d546-4ad1-b058-f7f48c261d71",
+        "id": "4a8cdaef-e30f-4aab-88ef-a47001cd8026",
         "name": "Housing",
         "parentId": null,
         "kind": "expense",
@@ -1094,7 +1159,7 @@
         "icon": "house"
       },
       {
-        "id": "14fa2402-9217-4762-b0a9-e33a351f6a03",
+        "id": "335037a0-e49d-4787-a956-34251d58bd79",
         "name": "Insurance",
         "parentId": null,
         "kind": "expense",
@@ -1102,7 +1167,7 @@
         "icon": "shield"
       },
       {
-        "id": "f40218a3-00e7-4602-9dcb-082d0a0098ee",
+        "id": "2900eb9e-01d5-4aeb-b01e-07a0cbb468d5",
         "name": "Salary",
         "parentId": null,
         "kind": "income",
@@ -1110,7 +1175,7 @@
         "icon": "wallet"
       },
       {
-        "id": "86f7e66e-1e1b-4818-b7b9-eeac6363a33b",
+        "id": "c24b5c34-16fc-448f-a223-4688e808440c",
         "name": "Subscriptions",
         "parentId": null,
         "kind": "expense",
@@ -1118,7 +1183,7 @@
         "icon": null
       },
       {
-        "id": "0c1b8672-dd5d-48e6-b32d-70f1ec0a9333",
+        "id": "b5041d8a-3a69-4954-babc-2b5c1f5801a3",
         "name": "Transport",
         "parentId": null,
         "kind": "expense",

@@ -9,7 +9,11 @@ import {
 } from "$lib/server/auth/api-tokens";
 import { recordAdminAction } from "$lib/server/auth/admin-audit";
 import { allocate, allocateFromInput } from "$lib/server/bills/allocations";
-import { cancelBill, createBill } from "$lib/server/bills/bills";
+import {
+  cancelBill,
+  createBill,
+  setCreditorAddress,
+} from "$lib/server/bills/bills";
 import { storeDocument } from "$lib/server/bills/documents";
 import {
   dismissSuggestion,
@@ -22,9 +26,14 @@ import {
   createCategory,
   createRule,
 } from "$lib/server/categories";
+import {
+  createCalendarLink,
+  verifyCalendarToken,
+} from "$lib/server/calendar/links";
 import { getDB, users } from "$lib/server/db";
 import { createLink } from "$lib/server/external-api/links";
 import { createPlannedItem, saveAccountSettings } from "$lib/server/forecast";
+import { createGoal } from "$lib/server/goals/goals";
 import { confirmImport, saveCsvProfile } from "$lib/server/imports";
 import { upsertFxRates } from "$lib/server/investments";
 import {
@@ -36,6 +45,7 @@ import {
   setInstitutionLogo,
   updateTransaction,
 } from "$lib/server/ledger";
+import { setSplits } from "$lib/server/ledger/set-splits";
 import {
   saveChannel,
   recordChannelResult,
@@ -49,7 +59,9 @@ import {
   updateDetectedContribution,
 } from "$lib/server/pillar3a";
 import { saveCertificate, saveProfile } from "$lib/server/pension";
+import { createPaymentFile } from "$lib/server/payment-files/payment-files";
 import { updatePreferences } from "$lib/server/preferences";
+import { addReceipt } from "$lib/server/receipts/receipts";
 import {
   listRecurring,
   syncRecurring,
@@ -1250,6 +1262,44 @@ export async function seedContractData(userId: string): Promise<ContractIds> {
     details: "role=admin",
   });
 
+  // --- goals, a split payment, receipts, a payment file, a calendar link -------
+
+  for (const [name, accountId, target, targetDate] of [
+    ["Example Holiday", savings.id, "20000.00", addDays(today, 200)],
+    ["Example Reserve", savings.id, "15000.00", null],
+    ["Example Euro Trip", euro.id, "100.00", addDays(today, 60)],
+  ] as const) {
+    await createGoal(userId, { name, accountId, target, targetDate });
+  }
+  await setSplits(userId, recentGrocer.id, [
+    { categoryId: health.id, amount: amount("4.20"), note: "Vitamins" },
+    { categoryId: transport.id, amount: amount("5.00"), note: null },
+  ]);
+  await addReceipt(userId, recentGrocer.id, {
+    bytes: fixture("bills/scanned-qr-bill.pdf"),
+    fileName: "receipt.pdf",
+  });
+  await setCreditorAddress(userId, openBill.id, {
+    creditorStreet: "Example Street",
+    creditorHouseNumber: "7",
+    creditorPostalCode: "8000",
+    creditorTown: "Example Town",
+    creditorCountry: "CH",
+  });
+  await createPaymentFile(userId, {
+    accountId: checking.id,
+    billIds: [openBill.id],
+    repeatBillIds: [],
+    debtorName: "Alice Example",
+    when: "date",
+    date: addDays(today, 5),
+  });
+  const calendar = await createCalendarLink(userId, {
+    name: "Example phone",
+    showAmounts: true,
+  });
+  await verifyCalendarToken(calendar.token);
+
   // --- pending imports --------------------------------------------------------
 
   const statement = await uploadFixture(
@@ -1348,4 +1398,14 @@ export async function seedOtherUserData(userId: string): Promise<void> {
     name: `${OTHER_USER_MARKER} Pension Fund`,
   });
   await saveCertificate(userId, certificateInput(pension.id));
+  await createGoal(userId, {
+    name: `${OTHER_USER_MARKER} Goal`,
+    accountId: checking.id,
+    target: "31337.00",
+    targetDate: null,
+  });
+  await createCalendarLink(userId, {
+    name: `${OTHER_USER_MARKER} Link`,
+    showAmounts: false,
+  });
 }

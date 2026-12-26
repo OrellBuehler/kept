@@ -37,6 +37,10 @@ struct PaymentsPage: Decodable, Sendable {
         let categoryId: String?
         let categoryName: String?
         let transfer: Transfer?
+        /// The parts of a split payment; nil from older servers.
+        let splits: [AccountPage.Split]?
+        /// How many files are attached; nil from older servers.
+        let receipts: Int?
 
         struct Transfer: Decodable, Sendable {
             let direction: String

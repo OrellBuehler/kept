@@ -285,4 +285,53 @@ describe("runEndpoint", () => {
     expect(seen?.headers.get("x-other")).toBe("kept");
     expect(seen?.headers.get("origin")).toBe("http://localhost");
   });
+
+  describe("of a route that takes a form", () => {
+    const send = async (type: string, body: string) => {
+      let form: FormData | undefined;
+      const mod: EndpointModule = {
+        POST: async ({ request }: { request: Request }) => {
+          form = await request.formData();
+          return new Response("<file/>");
+        },
+      };
+      const res = await runEndpoint(
+        fakeEvent(
+          {
+            headers: {
+              "content-type": type,
+              "content-length": String(body.length),
+            },
+          },
+          body,
+        ),
+        {
+          route: { ...route("x"), form: true, module: async () => mod },
+          params: {},
+        },
+        "POST",
+      );
+      return { res, form };
+    };
+
+    it("hands the JSON body to the handler as a form", async () => {
+      const { res, form } = await send(
+        "application/json",
+        JSON.stringify({ when: "due", billIds: ["a", "b"], date: null }),
+      );
+      expect(await res.text()).toBe("<file/>");
+      expect(form?.getAll("billIds")).toEqual(["a", "b"]);
+      expect(form?.get("when")).toBe("due");
+      expect(form?.has("date")).toBe(false);
+    });
+
+    it("refuses anything else without calling the handler", async () => {
+      const text = await send("text/plain", "when=due");
+      expect(text.res.status).toBe(415);
+      expect(text.form).toBeUndefined();
+      const broken = await send("application/json", "{");
+      expect(broken.res.status).toBe(400);
+      expect(broken.form).toBeUndefined();
+    });
+  });
 });

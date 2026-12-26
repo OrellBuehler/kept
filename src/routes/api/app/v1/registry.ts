@@ -35,9 +35,11 @@ export const pages: readonly Route<PageModule>[] = [
   ),
   page("bills", () => import("../../../(app)/bills/+page.server")),
   page("bills/new", () => import("../../../(app)/bills/new/+page.server")),
+  page("bills/pay", () => import("../../../(app)/bills/pay/+page.server")),
   page("bills/[id]", () => import("../../../(app)/bills/[id]/+page.server")),
   page("budgets", () => import("../../../(app)/budgets/+page.server")),
   page("forecast", () => import("../../../(app)/forecast/+page.server")),
+  page("goals", () => import("../../../(app)/goals/+page.server")),
   page("import", () => import("../../../(app)/import/+page.server")),
   page(
     "import/[pendingId]",
@@ -64,6 +66,10 @@ export const pages: readonly Route<PageModule>[] = [
     () => import("../../../(app)/settings/account/+page.server"),
   ),
   page(
+    "settings/calendar",
+    () => import("../../../(app)/settings/calendar/+page.server"),
+  ),
+  page(
     "settings/categories",
     () => import("../../../(app)/settings/categories/+page.server"),
   ),
@@ -85,11 +91,13 @@ const endpoint = (
   api: string,
   routeId: string,
   module: () => Promise<EndpointModule>,
+  options: { form?: true } = {},
 ): Route<EndpointModule> => ({
   api,
   web: routeId.replace("/(app)", ""),
   routeId,
   module,
+  ...options,
 });
 
 /** `+server.ts` handlers passed through as they are: documents, reports, logos and the JSON previews. */
@@ -98,6 +106,17 @@ export const endpoints: readonly Route<EndpointModule>[] = [
     "bills/[id]/document",
     "/(app)/bills/[id]/document",
     () => import("../../../(app)/bills/[id]/document/+server"),
+  ),
+  endpoint(
+    "bills/pay/file",
+    "/(app)/bills/pay/file",
+    () => import("../../../(app)/bills/pay/file/+server"),
+    { form: true },
+  ),
+  endpoint(
+    "payments/[id]/receipts/[receiptId]",
+    "/(app)/payments/[id]/receipts/[receiptId]",
+    () => import("../../../(app)/payments/[id]/receipts/[receiptId]/+server"),
   ),
   endpoint(
     "reports/[kind]",

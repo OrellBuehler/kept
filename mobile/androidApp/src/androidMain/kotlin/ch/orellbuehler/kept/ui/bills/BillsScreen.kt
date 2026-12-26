@@ -22,6 +22,7 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -224,6 +225,13 @@ private fun LazyListScope.toPay(
 ) {
     val bills = billsToPay(page)
     val suggested = page.suggestions.map { it.billId }.toSet()
+    if (bills.any { !it.isCreditNote }) {
+        item {
+            OutlinedButton(onClick = { nav.open(Routes.BILLS_PAY) }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.pay_bills_title))
+            }
+        }
+    }
     item {
         if (bills.isEmpty()) {
             SectionCard { HintText(stringResource(R.string.bills_nothing_to_pay)) }

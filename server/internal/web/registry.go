@@ -28,8 +28,10 @@ type Handler func(e *Event) (*Response, error)
 
 // Endpoint is what a `+server.ts` was; Methods by name ("GET", "POST", …).
 type Endpoint struct {
-	Route   string
-	App     string
+	Route string
+	App   string
+	// AppForm: the POST takes a form, which the apps send as JSON like an action's.
+	AppForm bool
 	Methods map[string]Handler
 }
 

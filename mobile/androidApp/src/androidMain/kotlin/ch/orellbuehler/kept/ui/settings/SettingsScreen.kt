@@ -85,6 +85,7 @@ fun SettingsScreen(
                         Routes.SETTINGS_CATEGORIES to R.string.settings_categories,
                         Routes.SETTINGS_PREFERENCES to R.string.settings_preferences,
                         Routes.SETTINGS_NOTIFICATIONS to R.string.settings_notifications,
+                        Routes.SETTINGS_CALENDAR to R.string.calendar_title,
                         Routes.SETTINGS_MARKET_DATA to R.string.settings_market_data,
                         Routes.SETTINGS_ACCOUNT to R.string.settings_account,
                     )

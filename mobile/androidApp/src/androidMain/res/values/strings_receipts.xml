@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="receipts_title">Receipts</string>
+    <string name="receipts_add">Add receipt</string>
+    <string name="receipts_take_photo">Take a photo</string>
+    <string name="receipts_choose_file">Choose a file</string>
+    <string name="receipts_adding">Adding…</string>
+    <string name="receipts_open">Open receipt</string>
+    <string name="receipts_remove">Remove</string>
+    <string name="receipts_remove_file">Remove %1$s</string>
+    <string name="receipts_remove_title">Remove the receipt?</string>
+    <string name="receipts_remove_text">%1$s is deleted from this payment.</string>
+    <string name="receipts_full">This payment has %1$d files, the most it can have. Remove one to add another.</string>
+    <string name="receipts_too_large">The file is larger than 20 MB.</string>
+    <string name="receipts_not_supported">Choose a PDF or a photo.</string>
+    <string name="receipts_unreadable">Could not read the file. Please try again.</string>
+    <string name="receipts_no_app">No app on this phone can open this file.</string>
+    <string name="receipts_open_failed">Could not open the file. Please try again.</string>
+    <plurals name="receipts_count">
+        <item quantity="one">%1$d receipt</item>
+        <item quantity="other">%1$d receipts</item>
+    </plurals>
+</resources>

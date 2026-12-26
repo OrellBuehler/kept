@@ -45,6 +45,41 @@ final class AccountsContractTests: XCTestCase {
         XCTAssertFalse(page.showPortfolios)
     }
 
+    func testAccountCheckingSplitsAndReceipts() throws {
+        let page = try ContractTests.decode(AccountPage.self, "accounts.id.checking")
+        let split = try XCTUnwrap(page.transactions.items.first { !($0.splits ?? []).isEmpty })
+        let parts = try XCTUnwrap(split.splits)
+        XCTAssertTrue(parts.allSatisfy { $0.categoryId != nil && $0.categoryName != nil && $0.amount < 0 })
+        XCTAssertTrue(parts.contains { $0.note != nil })
+        XCTAssertTrue(parts.contains { $0.note == nil })
+        XCTAssertNotNil(page.ownTransferIds)
+        XCTAssertFalse(page.ownTransferIds?.contains(split.id) ?? true)
+        XCTAssertTrue(TransactionSplitLogic.offered(split, page: page))
+        XCTAssertLessThan(TransactionSplitLogic.savedRest(split.amount, parts: parts), 0)
+        let own = try XCTUnwrap(page.transactions.items.first { page.ownTransferIds?.contains($0.id) == true })
+        XCTAssertFalse(TransactionSplitLogic.offered(own, page: page))
+
+        let rows = TransactionSplitLogic.rows(of: parts, currency: page.account.currency)
+        let check = TransactionSplitLogic.checkSplit(
+            amount: split.amount,
+            categoryId: split.categoryId,
+            rows: rows,
+            currency: page.account.currency
+        )
+        XCTAssertTrue(TransactionSplitLogic.canSave(check, rowCount: rows.count))
+        XCTAssertEqual(-check.rest, TransactionSplitLogic.savedRest(split.amount, parts: parts))
+
+        let file = try XCTUnwrap(page.receipts?[split.id]?.first)
+        XCTAssertEqual(file.mimeType, "application/pdf")
+        XCTAssertFalse(file.fileName.isEmpty)
+        XCTAssertGreaterThan(file.size, 0)
+
+        // The next part of the list brings its files and own transfers with it.
+        let both = page.appending(page)
+        XCTAssertEqual(both.receipts?[split.id]?.count, page.receipts?[split.id]?.count)
+        XCTAssertTrue(both.ownTransferIds?.contains(own.id) ?? false)
+    }
+
     func testAccountCheckingTax() throws {
         let page = try ContractTests.decode(AccountPage.self, "accounts.id.checking.tax")
         XCTAssertEqual(page.filters.q, "Example Tax Office")

@@ -33,6 +33,13 @@
 - **Bills**: add a bill from a photo in the browser, too.
 - **Bills**: due dates of open bills in your calendar. Create a private link under Settings, Calendar
   and subscribe to it on the iPhone, in Google Calendar or on the computer ([how](docs/calendar.md)).
+- **Apps**: savings goals, under More.
+- **Apps**: pay open bills with one file. Choose the bills under Bills, Pay bills, and share or save the
+  payment file for your e-banking.
+- **Apps**: due dates in your calendar, under Settings, Calendar. On the iPhone one tap adds them to the
+  Calendar app.
+- **Apps**: split a payment across several categories, and attach receipts to it, from a photo, a scan or
+  a file.
 - **Apps**: share a bank statement (camt XML, MT940, CSV or Excel) from your files, mail or bank app
   into Kept. The import opens with the file already read, ready to review.
 - **iPhone**: scan the QR code of a Swiss QR-bill with the camera and the new bill is filled in at

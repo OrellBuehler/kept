@@ -8,6 +8,7 @@ import androidx.compose.material.icons.outlined.Chair
 import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.FileUpload
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.Savings
@@ -51,6 +52,7 @@ private val groups =
         ),
         Group(
             R.string.more_wealth,
+            Entry(Routes.GOALS, R.string.goals_title, Icons.Outlined.Flag),
             Entry(Routes.INVESTMENTS, R.string.more_investments, Icons.AutoMirrored.Outlined.ShowChart),
             Entry(Routes.PILLAR_3A, R.string.more_pillar3a, Icons.Outlined.Lock),
             Entry(Routes.PENSION, R.string.more_pension, Icons.Outlined.Chair),
