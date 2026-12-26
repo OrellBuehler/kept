@@ -128,6 +128,8 @@ export const newTables = [
   "oauth_tokens",
   "paperless_instances",
   "paperless_pending",
+  "payment_file_items",
+  "payment_files",
   "pending_imports",
   "pension_certificates",
   "pension_early_values",
@@ -167,6 +169,13 @@ export const expected: Expected = {
       "trades_move_cash",
       "website_url",
     ],
+    bills: [
+      "creditor_country",
+      "creditor_house_number",
+      "creditor_postal_code",
+      "creditor_street",
+      "creditor_town",
+    ],
     category_rules: ["seq"],
     documents: ["held_until"],
     institutions: ["website_url"],
@@ -194,6 +203,14 @@ export const expected: Expected = {
           notice_months: none,
           trades_move_cash: int(0),
           website_url: none,
+        };
+      case "bills":
+        return {
+          creditor_country: none,
+          creditor_house_number: none,
+          creditor_postal_code: none,
+          creditor_street: none,
+          creditor_town: none,
         };
       case "institutions":
         return { website_url: none };
@@ -297,6 +314,8 @@ export interface PageCheck {
   status: number;
   /** Substrings the HTML must contain. */
   includes?: string[];
+  /** Behind a text of the page (not data): the field of its data that is above zero when it shows. */
+  positive?: string;
 }
 
 export const pages: PageCheck[] = [
@@ -325,6 +344,7 @@ export const pages: PageCheck[] = [
     path: "/taxes/2023",
     status: 200,
     includes: ["as a deduction instead of a tax payment"],
+    positive: "deductionMoves",
   },
   { as: "alice", path: "/budgets", status: 200, includes: ["Groceries"] },
   {
@@ -363,6 +383,7 @@ export const pages: PageCheck[] = [
     path: "/taxes/2023",
     status: 200,
     includes: ["as a deduction instead of a tax payment"],
+    positive: "deductionMoves",
   },
   { as: "bob", path: "/settings/notifications", status: 200 },
   { as: "bob", path: "/admin/users", status: 403 },

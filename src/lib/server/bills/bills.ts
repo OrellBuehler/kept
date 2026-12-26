@@ -11,6 +11,7 @@ import {
   getDB,
   isUniqueViolation,
   matchDismissals,
+  paymentFileItems,
   type DB,
   afterCommit,
   transaction,
@@ -28,7 +29,12 @@ import { DOCUMENT_SWEEP_AGE_MS, documentUnreferenced } from "./document-refs";
 import { deleteDocumentWhere, PDF_MIME } from "./documents";
 import { HELD_DOCUMENT_TTL_MS, holdsDocumentOnDelete } from "./held-documents";
 import type { MatchBill } from "./matching";
-import { NOTES_MAX_LENGTH, type BillInput } from "./schemas";
+import {
+  CREDITOR_ADDRESS_FIELDS,
+  NOTES_MAX_LENGTH,
+  type BillInput,
+  type CreditorAddress,
+} from "./schemas";
 
 export interface BillExtractionMeta {
   source: "qr" | "text" | "none";
@@ -40,6 +46,11 @@ export interface BillView {
   kind: BillKind;
   creditorName: string | null;
   creditorIban: string | null;
+  creditorStreet: string | null;
+  creditorHouseNumber: string | null;
+  creditorPostalCode: string | null;
+  creditorTown: string | null;
+  creditorCountry: string | null;
   amount: Minor | null;
   currency: string;
   issueDate: string | null;
@@ -93,6 +104,11 @@ function toView(row: Row): BillView {
     kind: row.kind,
     creditorName: row.creditorName,
     creditorIban: row.creditorIban,
+    creditorStreet: row.creditorStreet,
+    creditorHouseNumber: row.creditorHouseNumber,
+    creditorPostalCode: row.creditorPostalCode,
+    creditorTown: row.creditorTown,
+    creditorCountry: row.creditorCountry,
     amount: row.amount,
     currency: row.currency,
     issueDate: row.issueDate,
@@ -314,6 +330,62 @@ async function allocationCountInTx(
 }
 
 /**
+ * The stored address for the fields an update leaves out. It belongs to the
+ * old creditor when the IBAN changes, so then they are cleared instead.
+ */
+function keptAddress(current: BillView, input: BillInput): CreditorAddress {
+  const otherCreditor =
+    current.creditorIban !== null &&
+    input.creditorIban !== current.creditorIban;
+  return Object.fromEntries(
+    CREDITOR_ADDRESS_FIELDS.map((field) => [
+      field,
+      input[field] !== undefined
+        ? input[field]
+        : otherCreditor
+          ? null
+          : current[field],
+    ]),
+  ) as unknown as CreditorAddress;
+}
+
+/**
+ * Sets the creditor's address and nothing else. `unless` is checked against the
+ * bill as it is inside the transaction.
+ */
+export async function setCreditorAddress(
+  userId: string,
+  id: string,
+  address: CreditorAddress,
+  unless: (current: BillView) => boolean = () => false,
+): Promise<boolean> {
+  return await transaction(async (tx) => {
+    const current = await getBillInTx(tx, userId, id);
+    if (unless(current)) return false;
+    const row = await first(
+      tx
+        .update(bills)
+        .set(address)
+        .where(and(eq(bills.userId, userId), eq(bills.id, id)))
+        .returning(),
+    );
+    if (!row) throw notFound("Bill");
+    const updated = toView(row);
+    await recordUpdate(
+      {
+        userId,
+        action: "bill.update",
+        entityId: id,
+        summary: billSummary(updated),
+      },
+      billFields(current),
+      billFields(updated),
+    );
+    return true;
+  }, billsLock(userId));
+}
+
+/**
  * Updates the editable fields. Kind and currency are fixed once payments are
  * allocated, because allocations are signed and checked in the bill's direction.
  * The allocation check and the update share one transaction.
@@ -339,7 +411,7 @@ export async function updateBill(
     const row = await first(
       tx
         .update(bills)
-        .set(input)
+        .set({ ...input, ...keptAddress(current, input) })
         .where(and(eq(bills.userId, userId), eq(bills.id, id)))
         .returning(),
     );
@@ -419,6 +491,25 @@ export async function deleteBill(userId: string, id: string): Promise<void> {
         and(eq(matchDismissals.userId, userId), eq(matchDismissals.billId, id)),
       )
       .orderBy(asc(matchDismissals.createdAt), asc(matchDismissals.id));
+    // Without these a restored bill would look as if it had never been in a file.
+    const fileItems = await tx
+      .select({
+        id: paymentFileItems.id,
+        paymentFileId: paymentFileItems.paymentFileId,
+        billId: paymentFileItems.billId,
+        amount: paymentFileItems.amount,
+        currency: paymentFileItems.currency,
+        executionDate: paymentFileItems.executionDate,
+        endToEndId: paymentFileItems.endToEndId,
+      })
+      .from(paymentFileItems)
+      .where(
+        and(
+          eq(paymentFileItems.userId, userId),
+          eq(paymentFileItems.billId, id),
+        ),
+      )
+      .orderBy(asc(paymentFileItems.id));
     const [deleted] = await tx
       .delete(bills)
       .where(and(eq(bills.userId, userId), eq(bills.id, id)))
@@ -457,6 +548,7 @@ export async function deleteBill(userId: string, id: string): Promise<void> {
           id: d.id,
           ...dismissalSnapshot({ billId: id, transactionId: d.transactionId }),
         })),
+        ...(fileItems.length > 0 ? { fileItems } : {}),
       },
     });
     return deleted.documentId;

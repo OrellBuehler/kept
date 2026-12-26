@@ -40,7 +40,7 @@ export function withServiceWorkerHeaders(source) {
  * @param {import("@sveltejs/kit").Builder} builder
  * @param {Record<string, unknown>} workbox
  */
-async function generateServiceWorker(builder, workbox) {
+export async function generateServiceWorker(builder, workbox) {
   const client = builder.getClientDirectory();
   if (existsSync(join(client, "sw.js"))) return;
   const mod = await import("workbox-build");

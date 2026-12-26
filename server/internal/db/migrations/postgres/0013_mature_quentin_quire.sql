@@ -1,0 +1,2 @@
+ALTER TABLE "notification_settings" ADD COLUMN "low_balance_enabled" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "notification_settings" ADD COLUMN "pillar3a_enabled" boolean DEFAULT false NOT NULL;

@@ -1,0 +1,2 @@
+ALTER TABLE `notification_settings` ADD `low_balance_enabled` integer DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE `notification_settings` ADD `pillar3a_enabled` integer DEFAULT false NOT NULL;

@@ -116,6 +116,8 @@ export const ACTION_LABELS: Record<string, string> = {
   "integration.create": "Connected an integration",
   "integration.update": "Changed an integration",
   "integration.delete": "Disconnected an integration",
+  "payment_file.create": "Created a payment file",
+  "payment_file.delete": "Discarded a payment file",
 };
 
 /** Falls back to the raw action so a new one is readable (and the test fails) rather than blank. */
@@ -179,6 +181,7 @@ export const ENTITY_LABELS: Record<string, { one: string; many: string }> = {
   transfer: { one: "Transfer", many: "Transfers" },
   csv_profile: { one: "CSV column mapping", many: "CSV column mappings" },
   integration: { one: "Integration", many: "Integrations" },
+  payment_file: { one: "Payment file", many: "Payment files" },
 };
 
 export function entityLabel(type: string): string {
@@ -237,6 +240,16 @@ export const FIELD_LABELS: Record<string, string> = {
   kind: "Kind",
   creditorName: "From",
   creditorIban: "IBAN to pay to",
+  creditorStreet: "Street",
+  creditorHouseNumber: "House number",
+  creditorPostalCode: "Postal code",
+  creditorTown: "Town",
+  creditorCountry: "Country",
+  messageId: "File number",
+  executionDate: "Payment date",
+  debtorName: "Your name in the file",
+  count: "Number of payments",
+  items: "Bills",
   amount: "Amount",
   currency: "Currency",
   issueDate: "Issue date",
@@ -247,6 +260,7 @@ export const FIELD_LABELS: Record<string, string> = {
   invoiceNumber: "Invoice number",
   cancelled: "Cancelled",
   documentId: "Attached document",
+  fileItems: "Payment files",
   expectedAccountId: "Expected account",
   notes: "Notes",
   note: "Note",
@@ -695,6 +709,17 @@ export function formatChangeValue(
           .join("; "),
       );
     }
+    // The bills of a payment file, each with what it was paid with.
+    if (field === "items") {
+      return clip(
+        (value as { billId: string; amount: number; currency: string }[])
+          .map(
+            (i) =>
+              `${reference("billId", i.billId, ctx)} ${ctx.amount(i.amount as Minor, i.currency)}`,
+          )
+          .join("; "),
+      );
+    }
     // The early values of a pension certificate: age, savings and pension.
     if (field === "early") {
       const money = (v: unknown) =>
@@ -801,6 +826,9 @@ export function diffRows(entry: DiffEntry, ctx: FormatContext): DiffRow[] {
 /** What a revert of this entry does, for the confirmation text. */
 export function revertEffect(action: string, entityLabelText: string): string {
   const what = entityLabelText.toLowerCase();
+  if (action === "payment_file.create") {
+    return "Kept will forget that these bills were in a payment file. A file you already uploaded to your bank is not affected.";
+  }
   if (action === "category_rule.apply" || action === "transaction.categorize") {
     return "The payments this filed will go back to how they were.";
   }

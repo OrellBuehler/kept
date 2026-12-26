@@ -1,0 +1,2 @@
+ALTER TABLE "paperless_documents" ADD COLUMN "source_unverified" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "paperless_documents" ADD COLUMN "stale_flagged_at" timestamp (3) with time zone;

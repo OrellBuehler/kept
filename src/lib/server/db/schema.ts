@@ -848,6 +848,12 @@ export const bills = table(
     kind: text("kind", { enum: BILL_KINDS }).notNull().default("invoice"),
     creditorName: text("creditor_name"),
     creditorIban: text("creditor_iban"),
+    creditorStreet: text("creditor_street"),
+    creditorHouseNumber: text("creditor_house_number"),
+    creditorPostalCode: text("creditor_postal_code"),
+    creditorTown: text("creditor_town"),
+    /** ISO 3166 alpha-2. */
+    creditorCountry: text("creditor_country"),
     /** Minor units, > 0 when set; null is an open-amount bill. */
     amount: minor("amount"),
     currency: text("currency").notNull(),
@@ -1897,5 +1903,59 @@ export const changeLog = table(
       t.entityId,
       t.seq,
     ),
+  ],
+);
+
+/**
+ * What went into a downloaded payment file (pain.001). The file itself is not
+ * kept: uploading it twice would pay twice. These rows only warn that a bill
+ * was in one before.
+ */
+export const paymentFiles = table(
+  "payment_files",
+  {
+    id: id(),
+    userId: userId(),
+    accountId: text("account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "cascade" }),
+    messageId: text("message_id").notNull(),
+    /** null: each payment on its bill's due date. */
+    executionDate: text("execution_date"),
+    debtorName: text("debtor_name").notNull(),
+    count: int("count").notNull(),
+    seq: seq(),
+    ...timestamps(),
+  },
+  (t) => [
+    index("payment_files_user_id_idx").on(t.userId),
+    index("payment_files_account_id_idx").on(t.accountId),
+  ],
+);
+
+export const paymentFileItems = table(
+  "payment_file_items",
+  {
+    id: id(),
+    userId: userId(),
+    paymentFileId: text("payment_file_id")
+      .notNull()
+      .references(() => paymentFiles.id, { onDelete: "cascade" }),
+    billId: text("bill_id")
+      .notNull()
+      .references(() => bills.id, { onDelete: "cascade" }),
+    amount: minor("amount").notNull(),
+    currency: text("currency").notNull(),
+    executionDate: text("execution_date").notNull(),
+    endToEndId: text("end_to_end_id").notNull(),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex("payment_file_items_file_bill_uq").on(
+      t.paymentFileId,
+      t.billId,
+    ),
+    index("payment_file_items_user_id_idx").on(t.userId),
+    index("payment_file_items_bill_id_idx").on(t.billId),
   ],
 );

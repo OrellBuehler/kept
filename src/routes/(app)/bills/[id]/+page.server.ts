@@ -29,6 +29,7 @@ import {
   billInputSchema,
   dismissForBillFormSchema,
   removeAllocationFormSchema,
+  withoutAbsentAddress,
 } from "$lib/server/bills/schemas";
 import { billsOfDocument } from "$lib/server/bills/slips";
 import { billView } from "$lib/server/bills/status";
@@ -122,7 +123,11 @@ export const actions: Actions = {
       return fail(400, { action: "update", errors: parsed.errors, values });
     }
     try {
-      await updateBill(user.id, params.id, parsed.data);
+      await updateBill(
+        user.id,
+        params.id,
+        withoutAbsentAddress(parsed.data, form),
+      );
       await autoMatchQuietly(user.id);
       return { success: true as const, action: "update" as const };
     } catch (err) {

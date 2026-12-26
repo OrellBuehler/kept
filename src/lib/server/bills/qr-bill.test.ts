@@ -39,6 +39,8 @@ describe("parseQrBillPayload", () => {
       creditor: {
         name: "Example Energy Ltd",
         addressLines: ["Samplestrasse 1"],
+        street: "Samplestrasse",
+        houseNumber: "1",
         postalCode: "8000",
         town: "Zürich",
         country: "CH",
@@ -48,6 +50,8 @@ describe("parseQrBillPayload", () => {
       debtor: {
         name: "Erika Muster",
         addressLines: ["Beispielweg 7"],
+        street: "Beispielweg",
+        houseNumber: "7",
         postalCode: "3000",
         town: "Bern",
         country: "CH",
@@ -296,5 +300,43 @@ describe("parseBillInformation", () => {
   it("ignores service periods and impossible dates", () => {
     expect(parseBillInformation("//S1/11/240101240131").invoiceDate).toBeNull();
     expect(parseBillInformation("//S1/11/240230").invoiceDate).toBeNull();
+  });
+});
+
+describe("creditor address parts", () => {
+  const creditor = (over: Parameters<typeof buildPayload>[0]) =>
+    parseQrBillPayload(buildPayload(over)).creditor;
+
+  it("keeps street and house number of a structured address apart", () => {
+    expect(creditor({ line1: "Sample Street", line2: "7a" })).toMatchObject({
+      street: "Sample Street",
+      houseNumber: "7a",
+    });
+  });
+
+  it.each([
+    ["Sample Street 12b", "Sample Street", "12b"],
+    ["Sample Street", "Sample Street", null],
+    ["Sample Street 12-14", "Sample Street 12-14", null],
+    ["12", "12", null],
+  ])("splits the combined line %s", (line1, street, houseNumber) => {
+    expect(
+      creditor({
+        addressType: "K",
+        line1,
+        line2: "8000 Sampletown",
+        postalCode: "",
+        town: "",
+      }),
+    ).toMatchObject({
+      street,
+      houseNumber,
+      postalCode: "8000",
+      town: "Sampletown",
+    });
+  });
+
+  it("leaves a town that is too long out instead of cutting it", () => {
+    expect(creditor({ town: "x".repeat(36) }).town).toBeNull();
   });
 });

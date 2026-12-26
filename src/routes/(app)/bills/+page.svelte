@@ -10,6 +10,7 @@
   import type { FormErrors } from "$lib/form-errors";
   import { submitHandler } from "$lib/form-submit";
   import { SvelteURLSearchParams } from "svelte/reactivity";
+  import BanknoteIcon from "@lucide/svelte/icons/banknote";
   import PlusIcon from "@lucide/svelte/icons/plus";
   import ReceiptIcon from "@lucide/svelte/icons/receipt";
   import SearchIcon from "@lucide/svelte/icons/search";
@@ -123,6 +124,11 @@
 <div class="grid grid-cols-[minmax(0,1fr)] gap-6">
   <PageHeader title="Bills">
     {#snippet actions()}
+      {#if toPay.some((b) => b.kind === "invoice")}
+        <Button variant="outline" href={resolve("/(app)/bills/pay")}>
+          <BanknoteIcon /> Pay bills
+        </Button>
+      {/if}
       {#if data.counts.total > 0}
         <Button href={resolve("/(app)/bills/new")}>
           <PlusIcon /> Add bill

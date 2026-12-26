@@ -6,6 +6,7 @@ import BillDetails from "./BillDetails.svelte";
 
 const bill = {
   id: "b1",
+  kind: "invoice",
   status: "open",
   amount: minor(194975),
   remaining: minor(194975),
@@ -72,6 +73,20 @@ describe("bill details", () => {
     expect(html({ status: "partially_paid" })).toContain("Example warning");
     expect(html({ status: "paid" })).not.toContain("Example warning");
     expect(html({ status: "cancelled" })).not.toContain("Example warning");
+  });
+
+  it("shows the address and offers a payment file while unpaid", () => {
+    const address = {
+      creditorStreet: "Sample Street",
+      creditorHouseNumber: "7a",
+      creditorPostalCode: "8000",
+      creditorTown: "Sampletown",
+      creditorCountry: "CH",
+    };
+    expect(html(address)).toContain("Sample Street 7a, 8000 Sampletown, CH");
+    expect(html()).toContain("/bills/pay?bill=b1");
+    expect(html({ status: "paid" })).not.toContain("Pay with a file");
+    expect(html({ kind: "credit_note" })).not.toContain("Pay with a file");
   });
 
   it("links to the payment slips that have no bill yet", () => {

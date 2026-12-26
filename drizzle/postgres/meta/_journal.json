@@ -141,6 +141,13 @@
       "when": 1798250652272,
       "tag": "0019_slim_moon_knight",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798250716956,
+      "tag": "0020_shocking_rocket_racer",
+      "breakpoints": true
     }
   ]
 }
