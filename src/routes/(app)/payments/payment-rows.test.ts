@@ -60,3 +60,23 @@ describe("the receipt mark of a payment row", () => {
     expect(row().receipt).toBe(false);
   });
 });
+
+describe("the category of a split payment", () => {
+  const row = (splits: unknown[]) =>
+    toPaymentRow({ ...tx, splits } as TransactionView, {
+      categories: [],
+      currency: "CHF",
+      accountName: "Everyday",
+      displayIban: formatIban,
+    });
+
+  it("counts the parts after the main category", () => {
+    const split = row([{}, {}]);
+    expect(split.meta).toEqual(["Uncategorized", "Everyday"]);
+    expect(split.more).toEqual({ at: 0, count: 2 });
+  });
+
+  it("says nothing extra when not split", () => {
+    expect(row([]).more).toBeUndefined();
+  });
+});

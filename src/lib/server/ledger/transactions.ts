@@ -44,6 +44,8 @@ import {
 import { resyncSource } from "$lib/server/transfers/sync";
 import { announceBills, billsAllocatedIn } from "./allocated-bills";
 import { LedgerError, notFound } from "./errors";
+import { partsFit, splitStatesInTx } from "./set-splits";
+import { splitsOf, type SplitView } from "./splits";
 import type {
   TransactionFilters,
   TransactionInput,
@@ -73,6 +75,8 @@ export interface TransactionView {
   taxYear: number | null;
   deductionYear: number | null;
   createdAt: number;
+  /** Parts filed under other categories; `categoryId` covers the rest. Empty when not split. */
+  splits: SplitView[];
   /** Mirrors only: the transaction on another account this row was created from. */
   mirrorOf: MirrorRef | null;
   /** The transfer between two of the user's accounts this row belongs to (not when dismissed). */
@@ -113,7 +117,7 @@ export const transactionColumns = {
   mirrorOfId: transactions.mirrorOfId,
 };
 
-type Row = Omit<TransactionView, "mirrorOf" | "transfer"> & {
+type Row = Omit<TransactionView, "mirrorOf" | "transfer" | "splits"> & {
   mirrorOfId: string | null;
 };
 
@@ -133,8 +137,13 @@ export async function decorate<R extends Row>(
   userId: string,
   rows: readonly R[],
 ): Promise<
-  (Omit<R, "mirrorOfId"> & Pick<TransactionView, "mirrorOf" | "transfer">)[]
+  (Omit<R, "mirrorOfId"> &
+    Pick<TransactionView, "mirrorOf" | "transfer" | "splits">)[]
 > {
+  const splits = await splitsOf(
+    userId,
+    rows.map((r) => r.id),
+  );
   const transfer = await transferRefs(
     userId,
     rows.map((r) => r.id),
@@ -147,6 +156,7 @@ export async function decorate<R extends Row>(
     ...r,
     mirrorOf: mirrors.get(r.id) ?? null,
     transfer: transfer.get(r.id) ?? null,
+    splits: splits.get(r.id) ?? [],
   }));
 }
 
@@ -458,6 +468,22 @@ function assertStillManual(row: Row): void {
   }
 }
 
+/** A split payment must keep something for its own category, and its parts its direction. */
+async function assertCoversParts(
+  userId: string,
+  transactionId: string,
+  amount: Minor,
+): Promise<void> {
+  const parts = await splitStatesInTx(userId, transactionId);
+  if (!partsFit(amount, parts)) {
+    throw new LedgerError(
+      "conflict",
+      "The parts add up to more than that. Change the parts first.",
+      "amount",
+    );
+  }
+}
+
 /** Without `chosenCategoryId` the user's rules pick the category, as they do for imports. */
 export async function createManualTransaction(
   userId: string,
@@ -586,6 +612,7 @@ export async function updateTransaction(
         // Only a changed amount can break an allocation; legacy over-allocated rows stay editable otherwise.
         if (input.amount !== previous.amount) {
           await assertCoversAllocationsInTx(tx, userId, previous, input.amount);
+          await assertCoversParts(userId, id, input.amount);
         }
         assertNotBeforeOpening(
           await ownedAccountInTx(tx, userId, previous.accountId),
@@ -685,6 +712,7 @@ async function removeRow(
           ),
         )
         .orderBy(asc(billAllocations.billId));
+      const parts = await splitStatesInTx(userId, id);
       const billIds = await billsAllocatedIn(
         tx,
         userId,
@@ -698,7 +726,11 @@ async function removeRow(
         action: "transaction.delete",
         entityId: id,
         summary: transactionSummary(before),
-        before: { ...rowSnapshot(before), allocations },
+        before: {
+          ...rowSnapshot(before),
+          allocations,
+          ...(parts.length > 0 ? { parts } : {}),
+        },
       });
       announceBills(userId, billIds);
     },

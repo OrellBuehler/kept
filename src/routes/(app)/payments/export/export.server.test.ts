@@ -82,9 +82,9 @@ describe("payments CSV export", () => {
     expect(response.headers.get("Cache-Control")).toBe("private, no-store");
     expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
     expect(lines).toEqual([
-      '"Date","Account","Payee","IBAN","Description","Reference","Category","Amount","Currency","Original amount","Original currency"',
-      `"2026-03-10","Daily","'=HYPERLINK(""x"")","${IBAN}","'-50% deal; spring","${formatReference(makeQrr(31))}","Food",-1949.75,"CHF",,`,
-      '"2026-03-09","Holiday","Example Payer",,,,,25.00,"EUR",23.50,"CHF"',
+      '"Date","Account","Payee","IBAN","Description","Reference","Category","Parts","Amount","Currency","Original amount","Original currency"',
+      `"2026-03-10","Daily","'=HYPERLINK(""x"")","${IBAN}","'-50% deal; spring","${formatReference(makeQrr(31))}","Food",,-1949.75,"CHF",,`,
+      '"2026-03-09","Holiday","Example Payer",,,,,,25.00,"EUR",23.50,"CHF"',
       "",
     ]);
   });

@@ -208,11 +208,17 @@ a keyset, for the other sorts an offset (a payment added in between can shift a 
   "counterpartyName": "Example Supplier AG",
   "description": "Invoice INV-2026-17",
   "categoryId": "…",
+  "splits": [{ "categoryId": "…", "amount": -1500 }],
   "billIds": ["…"],
   "url": "https://kept.example.org/accounts/…?tx=…",
   "updatedAt": "2026-09-20T08:15:00.000Z"
 }
 ```
+
+`splits` are the parts of a split payment filed under other categories (signed like `amount`);
+`categoryId` covers the rest, and the `categoryId` and `uncategorized` filters also match a part. A
+category-restricted token only gets the parts of its categories; for it, what `splits` leaves of `amount`
+can include parts it does not see.
 
 `billIds` are the bills the transaction is allocated to. `updatedAt` also moves when a payment is
 allocated to a bill (removing an allocation does not move it). The counterparty's IBAN, references and

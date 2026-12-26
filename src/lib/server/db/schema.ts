@@ -679,6 +679,34 @@ export const transactions = table(
 );
 
 /**
+ * Parts of a payment filed under other categories. The payment's own category
+ * covers the rest, so the parts always add up to less than the payment.
+ */
+export const transactionSplits = table(
+  "transaction_splits",
+  {
+    id: id(),
+    userId: userId(),
+    transactionId: text("transaction_id")
+      .notNull()
+      .references(() => transactions.id, { onDelete: "cascade" }),
+    categoryId: text("category_id").references(() => categories.id, {
+      onDelete: "set null",
+    }),
+    /** Same sign as the payment, never zero. */
+    amount: minor("amount").notNull(),
+    note: text("note"),
+    seq: seq(),
+    ...timestamps(),
+  },
+  (t) => [
+    index("transaction_splits_user_id_idx").on(t.userId),
+    index("transaction_splits_transaction_id_idx").on(t.transactionId),
+    index("transaction_splits_category_id_idx").on(t.categoryId),
+  ],
+);
+
+/**
  * A payment between two of the user's own accounts. `linked` ties the two
  * booked sides together (out = the debit, in = the credit); `needs_amount` has
  * only the source side because the other account's currency differs and the
