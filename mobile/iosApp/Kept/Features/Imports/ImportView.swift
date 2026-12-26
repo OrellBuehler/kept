@@ -2,37 +2,52 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct ImportPickedFile: Sendable {
+    /// Tells one choice from the next, so that each file is sent once by itself.
+    let id = UUID()
     let name: String
     let data: Data
 }
 
-/// Upload a statement: pick the account and the file, then review it.
+/// Upload a statement: choose the file, then review it.
 struct ImportView: View {
     @State private var store = PageStore<ImportPage>(path: "import")
-    @State private var accountId = ""
+    @State private var chosenAccount = ""
     @State private var picked: ImportPickedFile?
+    @State private var sentFile: UUID?
     @State private var picking = false
     @State private var fileError: String?
+    @State private var showAllRecent = false
+    @State private var showWatchFolder = false
 
     @Environment(Router.self) private var router
     @Environment(\.formats) private var formats
 
+    private static let recentShown = 5
+
     var body: some View {
         PageView("Import", store: store) { page in
-            List {
-                if page.accounts.isEmpty {
-                    noAccounts()
-                } else {
-                    uploadSection(page)
-                }
-                if page.inbox.enabled {
-                    inboxSection(page.inbox)
-                }
-                recentSection(page.recentImports)
-            }
+            list(page)
         }
         .fileImporter(isPresented: $picking, allowedContentTypes: Self.contentTypes()) { result in
             pick(result)
+        }
+    }
+
+    private func list(_ page: ImportPage) -> some View {
+        List {
+            if page.accounts.isEmpty {
+                noAccounts()
+            } else {
+                uploadSection(page)
+            }
+            waitingSection(page.inbox.entries.filter { $0.status == "review" })
+            recentSection(page)
+            if page.inbox.enabled {
+                watchFolderSection(page.inbox)
+            }
+        }
+        .onChange(of: picked?.id, initial: true) {
+            sendNewFile(page)
         }
     }
 
@@ -44,60 +59,90 @@ struct ImportView: View {
         return types
     }
 
-    private func effectiveAccount(_ page: ImportPage) -> String {
-        if !accountId.isEmpty { return accountId }
-        if let selected = page.selectedAccountId { return selected }
-        if page.accounts.count == 1 { return page.accounts[0].id }
-        return ""
-    }
-
     @ViewBuilder
     private func noAccounts() -> some View {
         Section {
             ContentUnavailableView {
-                Label("No accounts to import into", systemImage: "building.columns")
+                Label("Add an account first", systemImage: "building.columns")
             } description: {
-                Text("Create an account first, then upload a statement for it.")
+                Text("A file is always imported into one of your accounts.")
             } actions: {
                 Button("Go to accounts") { router.tab = .accounts }
             }
         }
     }
 
+    // MARK: Upload
+
     @ViewBuilder
     private func uploadSection(_ page: ImportPage) -> some View {
         Section {
-            Picker("Account", selection: accountBinding(page)) {
-                Text("Choose an account").tag("")
-                ForEach(page.accounts) { account in
-                    Text(accountLabel(account)).tag(account.id)
-                }
+            if let picked {
+                pickedRow(picked)
             }
-            FieldError(store.formErrors["accountId"])
-            fileRow()
             FieldError(fileError ?? store.formErrors["file"])
             FieldError(store.formErrors["form"])
-            Button {
-                Task { await upload(page) }
-            } label: {
-                if store.busy {
-                    ProgressView()
-                } else {
-                    Label("Upload and review", systemImage: "square.and.arrow.up")
-                }
+            if let error = store.formErrors["accountId"] {
+                accountChoice(page, error: error)
             }
-            .disabled(store.busy || picked == nil || effectiveAccount(page).isEmpty)
-        } header: {
-            Text("Upload a statement")
+            if let picked {
+                continueRow(page, file: picked)
+            }
+            chooseButton()
         } footer: {
-            Text("ISO 20022 camt.053 or camt.054 XML, SWIFT MT940, CSV or Excel exports, up to 20 MB. For CSV and Excel you map the columns once per account; the mapping is remembered.")
+            Text("CAMT (.xml), MT940, CSV or Excel, up to 20 MB. You check everything before it is saved.")
         }
+    }
+
+    private func pickedRow(_ file: ImportPickedFile) -> some View {
+        HStack {
+            Image(systemName: "doc.text")
+            VStack(alignment: .leading, spacing: 2) {
+                Text(file.name).lineLimit(2)
+                Text(ImportText.bytes(file.data.count)).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func accountChoice(_ page: ImportPage, error: String) -> some View {
+        Picker("Into account", selection: accountBinding(page)) {
+            Text("Choose an account").tag("")
+            ForEach(page.accounts) { account in
+                Text(accountLabel(account)).tag(account.id)
+            }
+        }
+        FieldError(error)
+    }
+
+    @ViewBuilder
+    private func continueRow(_ page: ImportPage, file: ImportPickedFile) -> some View {
+        if store.busy {
+            HStack(spacing: 12) {
+                ProgressView()
+                Text("Reading \(file.name)…")
+            }
+        } else {
+            Button("Continue") {
+                Task { await upload(file, account: ImportText.uploadAccount(page, chosen: chosenAccount)) }
+            }
+            .disabled(store.formErrors["accountId"] != nil && ImportText.uploadAccount(page, chosen: chosenAccount).isEmpty)
+        }
+    }
+
+    private func chooseButton() -> some View {
+        Button {
+            picking = true
+        } label: {
+            Label(picked == nil ? "Choose file" : "Choose another file", systemImage: "folder")
+        }
+        .disabled(store.busy)
     }
 
     private func accountBinding(_ page: ImportPage) -> Binding<String> {
         Binding(
-            get: { effectiveAccount(page) },
-            set: { accountId = $0 }
+            get: { ImportText.uploadAccount(page, chosen: chosenAccount) },
+            set: { chosenAccount = $0 }
         )
     }
 
@@ -109,29 +154,9 @@ struct ImportView: View {
         return label
     }
 
-    @ViewBuilder
-    private func fileRow() -> some View {
-        Button {
-            picking = true
-        } label: {
-            HStack {
-                Image(systemName: "doc.text")
-                if let picked {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(picked.name).lineLimit(1)
-                        Text(ImportText.bytes(picked.data.count)).font(.caption).foregroundStyle(.secondary)
-                    }
-                } else {
-                    Text("Choose a file")
-                }
-                Spacer()
-                Text(picked == nil ? "Browse" : "Change").foregroundStyle(Color.accentColor)
-            }
-        }
-    }
-
     private func pick(_ result: Result<URL, Error>) {
         fileError = nil
+        store.formErrors = [:]
         switch result {
         case let .failure(error):
             fileError = error.localizedDescription
@@ -158,140 +183,161 @@ struct ImportView: View {
         }
     }
 
-    private func upload(_ page: ImportPage) async {
-        guard let picked else {
-            fileError = "Choose a file to upload."
-            return
-        }
-        let account = effectiveAccount(page)
-        if account.isEmpty { return }
+    /// Sends a file as soon as it is chosen.
+    private func sendNewFile(_ page: ImportPage) {
+        guard let file = picked, file.id != sentFile, !page.accounts.isEmpty else { return }
+        sentFile = file.id
+        chosenAccount = ""
+        Task { await upload(file, account: ImportText.uploadAccount(page, chosen: "")) }
+    }
+
+    private func upload(_ file: ImportPickedFile, account: String) async {
         var form = FormFields()
-        form.set("accountId", account)
+        if !account.isEmpty { form.set("accountId", account) }
         form.file(
             "file",
-            name: picked.name,
-            contentType: ImportText.contentType(forFileName: picked.name),
-            data: picked.data
+            name: file.name,
+            contentType: ImportText.contentType(forFileName: file.name),
+            data: file.data
         )
         await store.submit("upload", form: form, reload: false)
     }
 
-    // MARK: Watch folder
+    // MARK: Waiting
 
     @ViewBuilder
-    private func inboxSection(_ inbox: ImportPage.Inbox) -> some View {
-        Section {
-            if inbox.entries.isEmpty {
-                Text("Nothing picked up from the inbox yet.").foregroundStyle(.secondary)
+    private func waitingSection(_ entries: [ImportPage.InboxEntry]) -> some View {
+        if !entries.isEmpty {
+            Section("Waiting for you") {
+                ForEach(entries) { entry in
+                    waitingRow(entry)
+                }
             }
-            ForEach(inbox.entries) { entry in
-                inboxRow(entry)
+        }
+    }
+
+    private func waitingRow(_ entry: ImportPage.InboxEntry) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(entry.fileName).lineLimit(2)
+                Text(waitingDetail(entry)).font(.caption).foregroundStyle(.secondary)
             }
-        } header: {
-            Text("Watch folder")
-        } footer: {
-            Text(inboxFooter(inbox))
+            Spacer(minLength: 8)
+            Button("Review") {
+                Task {
+                    await store.submit(
+                        "reviewInbox",
+                        form: FormFields(["entryId": entry.id]),
+                        showRefusal: true,
+                        reload: false
+                    )
+                }
+            }
+            .buttonStyle(.bordered)
+            .disabled(store.busy)
         }
     }
 
-    private func inboxFooter(_ inbox: ImportPage.Inbox) -> String {
-        let intro = "Files dropped into your inbox folder are imported automatically when they match one of your accounts and the preview has no warnings."
-        if let scan = inbox.lastScan {
-            return intro + " Last scan: " + ImportText.dateTime(scan.at, locale: formats.locale) + "."
-        }
-        return intro + " No scan has run yet."
-    }
-
-    private func inboxStatusLabel(_ status: String) -> String {
-        switch status {
-        case "imported": return "Imported"
-        case "review": return "Needs review"
-        case "failed": return "Failed"
-        default: return "Already imported"
-        }
-    }
-
-    private func inboxStatusColor(_ status: String) -> Color {
-        switch status {
-        case "imported": return KeptColor.positive
-        case "review": return KeptColor.warning
-        case "failed": return KeptColor.negative
-        default: return .secondary
-        }
-    }
-
-    private func inboxDetail(_ entry: ImportPage.InboxEntry) -> String {
+    private func waitingDetail(_ entry: ImportPage.InboxEntry) -> String {
         var parts: [String] = []
         if let account = entry.accountName { parts.append(account) }
-        if entry.status == "imported" {
-            parts.append("\(entry.newCount ?? 0) new · \(entry.duplicateCount ?? 0) duplicate")
-        } else if let reason = entry.reason {
-            parts.append(reason)
-        }
+        if let reason = entry.reason { parts.append(reason) }
         parts.append(ImportText.dateTime(entry.updatedAt, locale: formats.locale))
-        return parts.joined(separator: "\n")
-    }
-
-    @ViewBuilder
-    private func inboxRow(_ entry: ImportPage.InboxEntry) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text(entry.fileName).lineLimit(1)
-                Spacer(minLength: 8)
-                Pill(inboxStatusLabel(entry.status), color: inboxStatusColor(entry.status))
-            }
-            Text(inboxDetail(entry)).font(.caption).foregroundStyle(.secondary)
-            if entry.status == "review" {
-                Button("Review") {
-                    Task {
-                        await store.submit(
-                            "reviewInbox",
-                            form: FormFields(["entryId": entry.id]),
-                            showRefusal: true,
-                            reload: false
-                        )
-                    }
-                }
-                .buttonStyle(.bordered)
-                .disabled(store.busy)
-            }
-        }
+        return parts.joined(separator: " · ")
     }
 
     // MARK: Recent
 
     @ViewBuilder
-    private func recentSection(_ recent: [ImportPage.Recent]) -> some View {
-        Section("Recent imports") {
-            if recent.isEmpty {
-                Text("No imports yet. Completed imports show up here.").foregroundStyle(.secondary)
+    private func recentSection(_ page: ImportPage) -> some View {
+        let recent: [ImportPage.Recent] = page.recentImports
+        if !recent.isEmpty {
+            Section("Recent imports") {
+                ForEach(showAllRecent ? recent : Array(recent.prefix(Self.recentShown))) { item in
+                    NavigationLink(value: Route.accountImports(item.accountId)) {
+                        recentRow(item)
+                    }
+                }
+                if !showAllRecent, recent.count > Self.recentShown {
+                    Button("Show \(recent.count - Self.recentShown) more") { showAllRecent = true }
+                }
             }
-            ForEach(recent) { item in
-                NavigationLink(value: Route.accountImports(item.accountId)) {
-                    recentRow(item)
+        } else if !page.accounts.isEmpty {
+            Section {
+                Text("No imports yet.").foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func recentRow(_ item: ImportPage.Recent) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(item.fileName).lineLimit(1)
+            Text("\(item.accountName) · \(ImportText.counts(new: item.newCount, duplicate: item.duplicateCount))")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            if !item.warnings.isEmpty {
+                Text(ImportText.plural(item.warnings.count, "warning"))
+                    .font(.caption)
+                    .foregroundStyle(KeptColor.warning)
+            }
+            Text(ImportText.dateTime(item.createdAt, locale: formats.locale))
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
+        }
+    }
+
+    // MARK: Watch folder
+
+    private func watchFolderSection(_ inbox: ImportPage.Inbox) -> some View {
+        let handled: [ImportPage.InboxEntry] = inbox.entries.filter { $0.status != "review" }
+        let failed: Int = handled.filter { $0.status == "failed" }.count
+        return Section {
+            DisclosureGroup(isExpanded: $showWatchFolder) {
+                Text(watchFolderText(inbox)).font(.caption).foregroundStyle(.secondary)
+                ForEach(handled) { entry in
+                    handledRow(entry)
+                }
+            } label: {
+                HStack {
+                    Text("Watch folder")
+                    Spacer(minLength: 8)
+                    if failed > 0 {
+                        Pill("\(failed) failed", color: KeptColor.negative)
+                    }
                 }
             }
         }
     }
 
-    private func recentDetail(_ item: ImportPage.Recent) -> String {
-        let period = ImportText.period(item.statementFrom, item.statementTo, formats: formats)
-        let counts = "\(item.newCount) new · \(item.duplicateCount) duplicate"
-        return item.accountName + "\n" + period + "\n" + counts
+    private func watchFolderText(_ inbox: ImportPage.Inbox) -> String {
+        let intro = "Files you put into your inbox folder are imported by themselves when they match an account and nothing needs checking."
+        if let scan = inbox.lastScan {
+            let checked: String = ImportText.dateTime(scan.at, locale: formats.locale)
+            return "\(intro) Last checked: \(checked)."
+        }
+        return "\(intro) Not checked yet."
     }
 
-    @ViewBuilder
-    private func recentRow(_ item: ImportPage.Recent) -> some View {
+    private func handledDetail(_ entry: ImportPage.InboxEntry) -> String {
+        var parts: [String] = []
+        if entry.status == "imported" {
+            if let account = entry.accountName { parts.append(account) }
+            parts.append(ImportText.counts(new: entry.newCount ?? 0, duplicate: entry.duplicateCount ?? 0))
+        } else {
+            parts.append(entry.status == "failed" ? "Failed" : "Already imported")
+            if let account = entry.accountName { parts.append(account) }
+            if let reason = entry.reason { parts.append(reason) }
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    private func handledRow(_ entry: ImportPage.InboxEntry) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text(item.fileName).lineLimit(1)
-                Pill(ImportText.formatLabel(item.format))
-                if !item.warnings.isEmpty {
-                    Pill(ImportText.plural(item.warnings.count, "warning"), color: KeptColor.warning)
-                }
-            }
-            Text(recentDetail(item)).font(.caption).foregroundStyle(.secondary)
-            Text(ImportText.dateTime(item.createdAt, locale: formats.locale))
+            Text(entry.fileName).lineLimit(1)
+            Text(handledDetail(entry))
+                .font(.caption)
+                .foregroundStyle(entry.status == "failed" ? KeptColor.negative : Color.secondary)
+            Text(ImportText.dateTime(entry.updatedAt, locale: formats.locale))
                 .font(.caption2)
                 .foregroundStyle(.tertiary)
         }

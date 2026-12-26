@@ -38,6 +38,43 @@ final class ImportsContractTests: XCTestCase {
         XCTAssertTrue(page.rows.isEmpty)
     }
 
+    func testPendingPageWithPaymentsAddedByHand() throws {
+        let json = """
+        {"pendingId": "p", "account": {"id": "a", "name": "Example", "currency": "CHF"}, "format": "camt053", "fileName": "x.xml",
+         "rows": [{"index": 1, "status": "replaces_manual", "manualId": "m",
+                   "tx": {"bookingDate": "2025-01-02", "amount": -500, "currency": "CHF"}}],
+         "counts": {"new": 1, "replacesMirror": 0, "replacesManual": 1, "duplicate": 0, "total": 1},
+         "warnings": [], "balanceWarnings": [], "errors": [], "filter": "all", "page": 1, "pageSize": 100, "pageCount": 2,
+         "filteredTotal": 1, "needsMapping": false, "canConfirm": true,
+         "matchingAccount": {"id": "b", "name": "Example Savings"},
+         "manualMatches": [{"index": 1,
+           "manual": {"id": "m", "bookingDate": "2025-01-01", "amount": -500, "currency": "CHF", "description": "Lunch"},
+           "tx": {"bookingDate": "2025-01-02", "amount": -500, "currency": "CHF"}}]}
+        """
+        let page = try JSONDecoder().decode(ImportPendingPage.self, from: Data(json.utf8))
+        XCTAssertEqual(page.rows.first?.manualId, "m")
+        XCTAssertEqual(page.counts.replacesManual, 1)
+        XCTAssertEqual(page.matchingAccount?.id, "b")
+        XCTAssertEqual(page.step, .importPayments(1))
+        XCTAssertEqual(page.sampleRows.count, 1)
+        XCTAssertEqual(page.separateIds(["m", "gone"]), ["m"])
+        XCTAssertTrue(page.separateIds([]).isEmpty)
+        XCTAssertEqual(page.appending(page).rows.count, 1)
+    }
+
+    func testPreviewStepsAndUploadAccount() throws {
+        let preview = try ContractTests.decode(ImportPendingPage.self, "import.pendingId")
+        XCTAssertNil(preview.manualMatches)
+        XCTAssertEqual(preview.step, .importPayments(2))
+        let mapping = try ContractTests.decode(ImportPendingPage.self, "import.pendingId.needs-mapping")
+        XCTAssertEqual(mapping.step, .setUpColumns)
+        let page = try ContractTests.decode(ImportPage.self, "import")
+        XCTAssertEqual(ImportText.uploadAccount(page, chosen: "x"), "x")
+        XCTAssertEqual(ImportText.uploadAccount(page, chosen: ""), page.selectedAccountId)
+        XCTAssertEqual(ImportText.counts(new: 2, duplicate: 0), "2 new")
+        XCTAssertEqual(ImportText.counts(new: 2, duplicate: 3), "2 new, 3 already there")
+    }
+
     func testMappingPage() throws {
         let page = try ContractTests.decode(ImportMappingPage.self, "import.pendingId.mapping")
         XCTAssertEqual(page.format, "csv")

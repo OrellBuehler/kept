@@ -213,4 +213,46 @@ class ImportsContractTest {
         assertEquals(1, result.errors.size)
         assertEquals("0", MappingForm.fromProfile(result.draft).column("bookingDate"))
     }
+
+    @Test
+    fun decodesPaymentsAddedByHandAndTheMatchingAccount() {
+        val page =
+            decodePage<ImportPendingPage>(
+                """
+                {"pendingId":"p","account":{"id":"a","name":"Example","currency":"CHF"},
+                 "rows":[{"index":1,"status":"replaces_manual","manualId":"m","tx":{"bookingDate":"2025-01-02","amount":-500,"currency":"CHF"}}],
+                 "counts":{"new":1,"replacesMirror":0,"replacesManual":1,"duplicate":0,"total":1},
+                 "matchingAccount":{"id":"b","name":"Example Savings"},
+                 "manualMatches":[{"index":1,
+                   "manual":{"id":"m","bookingDate":"2025-01-01","amount":-500,"currency":"CHF","counterpartyName":null,"description":"Lunch"},
+                   "tx":{"bookingDate":"2025-01-02","amount":-500,"currency":"CHF"}}]}
+                """.trimIndent(),
+            )
+        assertEquals("m", page.rows.single().manualId)
+        assertEquals(1, page.counts.replacesManual)
+        assertEquals("b", page.matchingAccount?.id)
+        assertEquals(
+            "Lunch",
+            page.manualMatches
+                .single()
+                .manual.description,
+        )
+    }
+
+    @Test
+    fun anOlderServerSendsNoMatches() {
+        val page = Contract.page<ImportPendingPage>("import.pendingId")
+        assertNull(page.matchingAccount)
+        assertTrue(page.manualMatches.isEmpty())
+        assertEquals(0, page.counts.replacesManual)
+    }
+
+    @Test
+    fun undoingMayRestorePaymentsAddedByHand() {
+        val page =
+            decodePage<AccountImportsPage>(
+                """{"account":{"id":"a","name":"Example","currency":"CHF"},"impacts":{"i":{"transactions":2,"restored":1}}}""",
+            )
+        assertEquals(1, page.impacts["i"]?.restored)
+    }
 }
