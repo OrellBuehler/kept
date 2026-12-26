@@ -161,6 +161,47 @@ describe("a payment added by hand is in the statement", () => {
     expect(await rowsOf(account.id)).toHaveLength(1);
   });
 
+  it("stays one payment when the phone sends it again after the import", async () => {
+    const { user, account } = await setup();
+    const requestId = crypto.randomUUID();
+    const send = () =>
+      createManualTransaction(user.id, account.id, typed(), null, requestId);
+    const mine = await send();
+    await confirmImport(user.id, await upload(user.id, account.id, SHOP));
+    expect((await send()).id).toBe(mine.id);
+    expect(await rowsOf(account.id)).toHaveLength(1);
+  });
+
+  it("is not added when the phone first gets through after the import", async () => {
+    const { user, account } = await setup();
+    await confirmImport(
+      user.id,
+      await upload(
+        user.id,
+        account.id,
+        "2024-03-09,EXAMPLE SHOP 4321 BASEL,Card purchase,-19.90,CHF",
+        SHOP,
+      ),
+    );
+    const rows = await rowsOf(account.id);
+    const send = (over: Partial<TransactionInput> = {}) =>
+      createManualTransaction(
+        user.id,
+        account.id,
+        typed(over),
+        null,
+        crypto.randomUUID(),
+      );
+    const booked = rows.find((r) => r.bookingDate === "2024-03-12")!;
+    expect((await send()).id).toBe(booked.id);
+    expect(await rowsOf(account.id)).toEqual(rows);
+
+    // Booked before this payment was made, and another amount.
+    await send({ bookingDate: "2024-03-13" });
+    await send({ amount: minor(-1995) });
+    expect(await rowsOf(account.id)).toHaveLength(4);
+  });
+
   it("keeps its bill, category, note and tax year", async () => {
     const { user, account } = await setup();
     const category = await createCategory(user.id, {

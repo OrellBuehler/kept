@@ -49,6 +49,18 @@ final class PageCopyTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
     }
 
+    /// The copies go with every session, what waits for the server does not.
+    func testClearLeavesAnotherStoreAlone() {
+        let copies = EncryptedFiles(directory: directory.appending(path: "copies"), keys: keys, keyName: "test-copies.key")
+        let waiting = EncryptedFiles(directory: directory.appending(path: "waiting"), keys: keys, keyName: "test-waiting.key")
+        XCTAssertTrue(copies.write(name: "a", text: "one"))
+        XCTAssertTrue(waiting.write(name: "a", text: "two"))
+        copies.clear()
+        XCTAssertNil(copies.read(name: "a"))
+        XCTAssertEqual(waiting.read(name: "a"), "two")
+        waiting.clear()
+    }
+
     func testClearForgetsTheKey() throws {
         let files = EncryptedFiles(directory: directory, keys: keys)
         XCTAssertTrue(files.write(name: "a", text: "one"))

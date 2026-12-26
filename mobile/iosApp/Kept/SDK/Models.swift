@@ -50,6 +50,21 @@ enum LoginOutcome: Sendable {
     case codeRequired(totp: Bool)
 }
 
+/// A payment by card that the server does not have yet.
+struct WaitingCardPayment: Identifiable, Sendable, Equatable {
+    let id: String
+    let accountName: String
+    let currency: String
+    /// In `currency`; nil when it was paid in another one.
+    let minor: Int64?
+    /// The amount as the phone wrote it.
+    let paid: String
+    let merchant: String
+    let date: String
+    /// Why the user has to look at it. Nil while it only waits for the server.
+    let problem: String?
+}
+
 /// Why a call to the server failed, coarse enough for the UI to decide what to show.
 struct KeptError: Error, LocalizedError, Sendable {
     enum Kind: Sendable {

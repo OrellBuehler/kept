@@ -14,6 +14,7 @@ final class SDKClient: @unchecked Sendable {
             secure: KeychainStore(),
             prefs: DefaultsStore(),
             files: EncryptedFiles(),
+            waiting: EncryptedFiles.waiting(),
             userAgent: "Kept-iOS/\(version)"
         )
     }
@@ -235,6 +236,64 @@ final class SDKClient: @unchecked Sendable {
         let body = jsonBody.flatMap { String(data: $0, encoding: .utf8) }
         let json = try await call { try await self.sdk.endpoint(path: path, query: query, jsonBody: body) }
         return try Self.decode(T.self, from: Data(json.utf8))
+    }
+
+    // MARK: Payments by card
+
+    /// Keeps a payment by card on the device and sends it. Nil when the server has it, else what waits.
+    /// `amount` is what the phone wrote, in the format of its region.
+    func logCardPayment(amount: String, merchant: String, date: String, account: KeptAccountEntity) async throws -> WaitingCardPayment? {
+        let region = Locale.current
+        let waiting: WaitingCardPayment? = try await call {
+            let payment = try await self.sdk.cardPayments.log(
+                accountId: account.id,
+                accountName: account.name,
+                currency: account.currency,
+                amount: amount,
+                merchant: merchant,
+                date: date,
+                localSymbol: region.currencySymbol,
+                localCurrency: region.currency?.identifier
+            )
+            return payment.map(Self.waiting)
+        }
+        if waiting == nil { await WidgetFeed.shared.saved() }
+        return waiting
+    }
+
+    /// What the server does not have yet, the oldest first.
+    func waitingCardPayments() async -> [WaitingCardPayment] {
+        let payments = try? await sdk.cardPayments.list()
+        return (payments ?? []).map(Self.waiting)
+    }
+
+    func sendCardPayments() async {
+        // Only a cancelled task throws here; what was not sent keeps waiting.
+        try? await sdk.cardPayments.send()
+    }
+
+    /// Sends a payment that has a problem with the amount the user typed.
+    func completeCardPayment(_ payment: WaitingCardPayment, amount: String) async throws {
+        try await call {
+            try await self.sdk.cardPayments.complete(id: payment.id, currency: payment.currency, amount: amount)
+        }
+    }
+
+    func removeCardPayment(_ id: String) async {
+        try? await sdk.cardPayments.remove(id: id)
+    }
+
+    private static func waiting(_ payment: CardPayment) -> WaitingCardPayment {
+        WaitingCardPayment(
+            id: payment.id,
+            accountName: payment.accountName,
+            currency: payment.currency,
+            minor: payment.minor?.int64Value,
+            paid: payment.paid,
+            merchant: payment.merchant,
+            date: payment.date,
+            problem: payment.problem
+        )
     }
 
     // MARK: Reminders

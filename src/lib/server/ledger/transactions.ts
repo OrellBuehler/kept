@@ -15,6 +15,7 @@ import {
 import type { RowSource } from "$lib/ledger-types";
 import { recordChange, recordUpdate } from "$lib/server/audit/record";
 import { categorize, loadRules } from "$lib/server/categories/rules";
+import { matchManual } from "$lib/server/imports/manual-match";
 import { transactionSummary } from "$lib/server/audit/snapshots";
 import type { Snapshot } from "$lib/server/audit/types";
 import { minor, type Minor } from "$lib/money";
@@ -41,6 +42,7 @@ import {
   findReplacementsInTx,
   takeOverMirror,
 } from "$lib/server/transfers/replace";
+import { LINK_WINDOW_DAYS, shiftDate } from "$lib/server/transfers/plan";
 import { resyncSource } from "$lib/server/transfers/sync";
 import { announceBills, billsAllocatedIn } from "./allocated-bills";
 import { LedgerError, notFound } from "./errors";
@@ -484,13 +486,77 @@ async function assertCoversParts(
   }
 }
 
-/** Without `chosenCategoryId` the user's rules pick the category, as they do for imports. */
+/**
+ * For a payment a phone sends late or a second time: the row that already
+ * stands for it. That is what an earlier call saved under `externalId` (an
+ * import that has taken it over keeps that id in `manualOriginal`), or a row of
+ * a statement imported before the phone got through.
+ */
+async function alreadySaved(
+  tx: Pick<DB, "select">,
+  userId: string,
+  accountId: string,
+  externalId: string,
+  input: TransactionInput,
+): Promise<string | undefined> {
+  const rows = await tx
+    .select({
+      id: transactions.id,
+      externalId: transactions.externalId,
+      manualOriginal: transactions.manualOriginal,
+      source: transactions.source,
+      bookingDate: transactions.bookingDate,
+      valueDate: transactions.valueDate,
+      amount: transactions.amount,
+      counterpartyName: transactions.counterpartyName,
+      counterpartyIban: transactions.counterpartyIban,
+      description: transactions.description,
+      reference: transactions.reference,
+    })
+    .from(transactions)
+    .where(
+      and(
+        eq(transactions.userId, userId),
+        eq(transactions.accountId, accountId),
+        or(
+          eq(transactions.externalId, externalId),
+          gte(
+            transactions.bookingDate,
+            shiftDate(input.bookingDate, -LINK_WINDOW_DAYS),
+          ),
+        ),
+      ),
+    );
+  const same = rows.find(
+    (r) => (r.manualOriginal?.externalId ?? r.externalId) === externalId,
+  );
+  if (same) return same.id;
+  // A bank does not book a card payment before the day it was made.
+  const booked = rows.filter(
+    (r) =>
+      r.source === "import" &&
+      r.manualOriginal === null &&
+      r.bookingDate >= input.bookingDate,
+  );
+  const [match] = matchManual(
+    booked.map((r) => ({ ...r, key: r.id })),
+    [{ ...input, id: externalId }],
+  ).keys();
+  return match;
+}
+
+/**
+ * Without `chosenCategoryId` the user's rules pick the category, as they do for imports.
+ * With a `requestId` a payment that is there already is not saved again (`alreadySaved`).
+ */
 export async function createManualTransaction(
   userId: string,
   accountId: string,
   input: TransactionInput,
   chosenCategoryId: string | null = null,
+  requestId?: string,
 ): Promise<TransactionView> {
+  const externalId = `manual:${requestId ?? crypto.randomUUID()}`;
   const id = await transaction(
     async (tx) => {
       const { currency, openingDate } = await ownedAccountInTx(
@@ -498,6 +564,16 @@ export async function createManualTransaction(
         userId,
         accountId,
       );
+      if (requestId !== undefined) {
+        const saved = await alreadySaved(
+          tx,
+          userId,
+          accountId,
+          externalId,
+          input,
+        );
+        if (saved !== undefined) return saved;
+      }
       assertNotBeforeOpening({ openingDate }, input.bookingDate);
       if (chosenCategoryId !== null) {
         await assertOwnCategoryInTx(tx, userId, chosenCategoryId);
@@ -514,7 +590,7 @@ export async function createManualTransaction(
             accountId,
             currency,
             source: "manual",
-            externalId: `manual:${crypto.randomUUID()}`,
+            externalId,
             reversal: false,
           })
           .returning({ id: transactions.id }),
