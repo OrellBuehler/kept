@@ -2,7 +2,7 @@
  * Writes the Go description of the database schema (`server/internal/model/tables_gen.go`) from the
  * Drizzle schema, so both servers agree on every column.
  *
- *   bun server/parity/schema.ts
+ *   bun --tsconfig-override='node_modules/$app/tsconfig.json' server/parity/schema.ts
  */
 import { getTableColumns, getTableName, is } from "drizzle-orm";
 import { SQLiteTable } from "drizzle-orm/sqlite-core";

@@ -47,6 +47,18 @@ func TestMigrationsAreDrizzles(t *testing.T) {
 
 func TestEveryColumnIsKnown(t *testing.T) {
 	d := open(t, ":memory:")
+	rows, err := d.Raw().Query(`select name from sqlite_master where type = 'table' and name not like 'sqlite_%' and name <> '__drizzle_migrations'`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for rows.Next() {
+		var table string
+		_ = rows.Scan(&table)
+		if _, ok := db.Tables()[table]; !ok {
+			t.Errorf("table %s is not in the model: run server/parity/schema.ts", table)
+		}
+	}
+	rows.Close()
 	for table, cols := range db.Tables() {
 		rows, err := d.Raw().Query(`select name from pragma_table_info(?)`, table)
 		if err != nil {
