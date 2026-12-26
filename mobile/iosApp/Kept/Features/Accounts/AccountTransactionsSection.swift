@@ -25,7 +25,7 @@ struct AccountTransactionsSection: View {
 
     private var header: some View {
         HStack {
-            Text("Transactions")
+            Text("Payments")
             Spacer()
             Button {
                 sheet = .filters
@@ -40,13 +40,13 @@ struct AccountTransactionsSection: View {
             } label: {
                 Image(systemName: "plus")
             }
-            .accessibilityLabel("Add transaction")
+            .accessibilityLabel("Add payment")
         }
     }
 
     private var summary: some View {
         let total = page.transactions.total
-        let noun = total == 1 ? "transaction" : "transactions"
+        let noun = total == 1 ? "payment" : "payments"
         let suffix = page.filters.isActive ? " match the filters" : ""
         return HStack {
             Text("\(total) \(noun)\(suffix)").font(.footnote).foregroundStyle(.secondary)
@@ -62,8 +62,8 @@ struct AccountTransactionsSection: View {
         if page.filters.isActive {
             Text("Nothing matches these filters. Try a wider range or clear them.").foregroundStyle(.secondary)
         } else {
-            Text("No transactions yet. Import a statement, or add a transaction by hand.").foregroundStyle(.secondary)
-            Button("Add transaction") { sheet = .addTransaction }
+            Text("No payments yet. Import a statement, or add a payment by hand.").foregroundStyle(.secondary)
+            Button("Add payment") { sheet = .addTransaction }
         }
     }
 
@@ -102,7 +102,7 @@ struct AccountTransactionsSection: View {
             action: "deleteTransaction",
             field: "transactionId",
             targetId: transaction.id,
-            title: mirror ? "Remove this mirror?" : "Delete this transaction?",
+            title: mirror ? "Remove this mirror?" : "Delete this payment?",
             message: AccountTransactionSheet.deleteMessage(mirror: mirror),
             button: mirror ? "Remove mirror" : "Delete"
         )

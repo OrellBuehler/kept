@@ -121,7 +121,7 @@ struct ImportPendingView: View {
         if let at = page.alreadyImportedAt {
             Section {
                 Label {
-                    Text("An identical file was imported on \(ImportText.dateTime(at, locale: formats.locale)). Importing it again adds only transactions that are not in the account yet.")
+                    Text("An identical file was imported on \(ImportText.dateTime(at, locale: formats.locale)). Importing it again adds only payments that are not in the account yet.")
                 } icon: {
                     Image(systemName: "checkmark.circle")
                 }
@@ -162,7 +162,7 @@ struct ImportPendingView: View {
         let file = formats.money(warning.fileAmount, warning.currency)
         let ledger = formats.money(warning.ledgerAmount, warning.currency)
         let date = formats.date(warning.date)
-        let tail = " This usually means a gap between imports or missing transactions."
+        let tail = " This usually means a gap between imports or missing payments."
         if formats.hideAmounts {
             return "The balances in this file do not match the ledger around \(date)." + tail
         }
@@ -205,15 +205,15 @@ struct ImportPendingView: View {
                 pager(page)
             }
         } header: {
-            Text("Transactions")
+            Text("Payments")
         }
     }
 
     private func emptyText(_ page: ImportPendingPage) -> String {
-        if page.counts.total == 0 { return "No transactions could be read from this file." }
+        if page.counts.total == 0 { return "No payments could be read from this file." }
         switch page.filter {
-        case "new": return "No new transactions in this file."
-        case "replaces_mirror": return "No transactions that replace a mirror in this file."
+        case "new": return "No new payments in this file."
+        case "replaces_mirror": return "No payments that replace a mirror in this file."
         default: return "No duplicates in this file."
         }
     }
@@ -270,7 +270,7 @@ struct ImportPendingView: View {
 
     private func confirmLabel(_ page: ImportPendingPage) -> String {
         if page.canConfirm, page.counts.new == 0 { return "Nothing new to import" }
-        return "Import " + ImportText.plural(page.counts.new, "transaction")
+        return "Import " + ImportText.plural(page.counts.new, "payment")
     }
 
     @ViewBuilder
@@ -338,7 +338,7 @@ struct ImportPendingRow: View {
 
     private var note: String? {
         if row.status == "replaces_mirror" {
-            return "Takes over a transaction Kept created from a transfer."
+            return "Replaces a payment Kept created from a transfer."
         }
         if row.status == "duplicate", row.matchedBy == "legacy_id" {
             return "Matched an earlier import by its old id."

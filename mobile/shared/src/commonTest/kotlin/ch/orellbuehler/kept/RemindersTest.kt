@@ -13,6 +13,7 @@ import kotlinx.datetime.toInstant
 import kotlinx.serialization.encodeToString
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -413,5 +414,19 @@ class RemindersTest {
         sdk.reminders.markShown(listOf("a", "b"))
         sdk.reminders.markShown(listOf("b", "c"))
         assertEquals("""["a","b","c"]""", prefs.values["reminders.shown"])
+    }
+
+    @Test
+    fun remindersAreOfferedUntilAnswered() {
+        val turnedDown = Device().sdk.reminders
+        assertTrue(turnedDown.offerDue)
+        turnedDown.answerOffer()
+        assertFalse(turnedDown.offerDue)
+
+        val switchedOn = Device().sdk.reminders
+        switchedOn.settings = ReminderSettings(enabled = true)
+        assertFalse(switchedOn.offerDue)
+        switchedOn.settings = ReminderSettings(enabled = false)
+        assertFalse(switchedOn.offerDue)
     }
 }

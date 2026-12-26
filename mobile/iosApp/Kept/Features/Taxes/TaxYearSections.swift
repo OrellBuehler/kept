@@ -111,7 +111,7 @@ struct TaxReconciliationSections: View {
     private var rowsSection: some View {
         Section {
             if reconciliation.rows.isEmpty {
-                Text("Nothing to compare yet. Add the lines from the tax office's statement below, and mark your payments with this tax year in the transaction details.")
+                Text("Nothing to compare yet. Add the lines from the tax office's statement below, and mark your payments with this tax year in the payment details.")
                     .foregroundStyle(.secondary)
             }
             ForEach(reconciliation.rows) { row in
@@ -280,7 +280,7 @@ private struct TaxPaymentLine: View {
                     Text(label).font(.subheadline).lineLimit(2)
                 }
                 TaxReference(reference: payment.reference)
-                Text(payment.via == "bill" ? "Via a tagged bill" : "Tagged transaction")
+                Text(payment.via == "bill" ? "Via a tagged bill" : "Tagged payment")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

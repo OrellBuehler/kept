@@ -95,7 +95,7 @@ private struct BillsContent: View {
         } else if page.suggestionsTruncated {
             Section {
                 Label(
-                    "Only the most recent transactions were checked for matches. Older payments can be matched from the bill's page.",
+                    "Only the most recent payments were checked for matches. Older payments can be matched from the bill's page.",
                     systemImage: "exclamationmark.triangle"
                 )
                 .font(.footnote)

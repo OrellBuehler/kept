@@ -7,7 +7,9 @@ import kotlin.test.assertNull
 
 class ReminderRouteTest {
     @Test
-    fun aTapOnABalanceOrPillarNoticeOpensItsScreen() {
+    fun aTapOnANoticeOpensItsScreen() {
+        assertEquals(Routes.BUDGETS, reminderRoute("budget"))
+        assertEquals(Routes.IMPORT, reminderRoute("stale-import"))
         assertEquals(Routes.FORECAST, reminderRoute("low-balance"))
         assertEquals(Routes.PILLAR_3A, reminderRoute("pillar3a"))
         assertNull(reminderRoute("bill-due"))

@@ -9,8 +9,8 @@ import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.Repeat
+import androidx.compose.material.icons.outlined.Savings
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -32,31 +32,39 @@ private data class Entry(
     val icon: ImageVector,
 )
 
-private val money =
-    listOf(
-        Entry(Routes.PAYMENTS, R.string.more_payments, Icons.Outlined.Payments),
-    )
+private class Group(
+    val title: Int?,
+    vararg val entries: Entry,
+)
 
-private val planning =
+private val groups =
     listOf(
-        Entry(Routes.FORECAST, R.string.more_forecast, Icons.AutoMirrored.Outlined.TrendingUp),
-        Entry(Routes.RECURRING, R.string.more_recurring, Icons.Outlined.Repeat),
-        Entry(Routes.REVIEW, R.string.more_review, Icons.Outlined.DateRange),
-        Entry(Routes.REPORTS, R.string.more_reports, Icons.Outlined.Description),
-    )
-
-private val wealth =
-    listOf(
-        Entry(Routes.INVESTMENTS, R.string.more_investments, Icons.AutoMirrored.Outlined.ShowChart),
-        Entry(Routes.PILLAR_3A, R.string.more_pillar3a, Icons.Outlined.Lock),
-        Entry(Routes.PENSION, R.string.more_pension, Icons.Outlined.Chair),
-        Entry(Routes.TAXES, R.string.more_taxes, Icons.Outlined.Balance),
-    )
-
-private val manage =
-    listOf(
-        Entry(Routes.IMPORT, R.string.more_import, Icons.Outlined.FileUpload),
-        Entry(Routes.SETTINGS, R.string.more_settings, Icons.Outlined.Settings),
+        Group(
+            null,
+            Entry(Routes.BUDGETS, R.string.nav_budgets, Icons.Outlined.Savings),
+            Entry(Routes.IMPORT, R.string.more_import, Icons.Outlined.FileUpload),
+        ),
+        Group(
+            R.string.more_planning,
+            Entry(Routes.FORECAST, R.string.more_forecast, Icons.AutoMirrored.Outlined.TrendingUp),
+            Entry(Routes.RECURRING, R.string.more_recurring, Icons.Outlined.Repeat),
+        ),
+        Group(
+            R.string.more_wealth,
+            Entry(Routes.INVESTMENTS, R.string.more_investments, Icons.AutoMirrored.Outlined.ShowChart),
+            Entry(Routes.PILLAR_3A, R.string.more_pillar3a, Icons.Outlined.Lock),
+            Entry(Routes.PENSION, R.string.more_pension, Icons.Outlined.Chair),
+        ),
+        Group(
+            R.string.more_year_end,
+            Entry(Routes.TAXES, R.string.more_taxes, Icons.Outlined.Balance),
+            Entry(Routes.REVIEW, R.string.more_review, Icons.Outlined.DateRange),
+            Entry(Routes.REPORTS, R.string.more_reports, Icons.Outlined.Description),
+        ),
+        Group(
+            null,
+            Entry(Routes.SETTINGS, R.string.more_settings, Icons.Outlined.Settings),
+        ),
     )
 
 /** Everything that has no tab of its own. */
@@ -64,9 +72,9 @@ private val manage =
 fun MoreScreen(nav: Navigator) {
     PageScaffold(title = stringResource(R.string.nav_more), state = Load.Ready(Unit), onRefresh = {}) { _, padding ->
         ScrollColumn(padding) {
-            listOf(money, planning, wealth, manage).forEach { group ->
-                SectionCard(contentPadding = false) {
-                    group.forEachIndexed { index, entry ->
+            groups.forEach { group ->
+                SectionCard(title = group.title?.let { stringResource(it) }, contentPadding = false) {
+                    group.entries.forEachIndexed { index, entry ->
                         if (index > 0) RowDivider()
                         ListRow(
                             title = stringResource(entry.label),

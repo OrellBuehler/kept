@@ -40,12 +40,12 @@ struct AccountImportsView: View {
 
     private func undoMessage() -> String {
         guard let target, let page = store.state.value else { return "" }
-        var text = "Removes the \(AccountsLogic.plural(target.newCount, "transaction")) this import added. "
-        text += "Transactions also contained in later imports are removed too because they were first added by this import."
+        var text = "Removes the \(AccountsLogic.plural(target.newCount, "payment")) this import added. "
+        text += "Payments also contained in later imports are removed too because they were first added by this import."
         if let impact = page.impacts[target.id] {
             let lost = AccountsLogic.describeImpact(impact)
             if !lost.isEmpty {
-                text += "\n\nYour edits on these transactions are lost too: " + lost.joined(separator: ", ") + "."
+                text += "\n\nYour edits on these payments are lost too: " + lost.joined(separator: ", ") + "."
             }
         }
         return text
@@ -85,7 +85,7 @@ struct AccountImportsView: View {
         guard let result else { return }
         var removed = 0
         if let decoded = try? result.decode(AccountUndoResult.self) { removed = decoded.removedTransactions }
-        store.message = "Import undone. \(AccountsLogic.plural(removed, "transaction")) removed."
+        store.message = "Import undone. \(AccountsLogic.plural(removed, "payment")) removed."
     }
 }
 

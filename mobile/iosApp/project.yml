@@ -57,7 +57,8 @@ targets:
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
         NSCameraUsageDescription: Kept uses the camera to scan a bill you want to add.
-        # "Share" and "Open with": a PDF or picture starts a new bill (Features/Bills/SharedBill.swift).
+        # "Share" and "Open with": a PDF or picture starts a new bill (Features/Bills/SharedBill.swift),
+        # a bank statement opens the import (Features/Imports/SharedStatement.swift).
         CFBundleDocumentTypes:
           - CFBundleTypeName: PDF or image
             CFBundleTypeRole: Viewer
@@ -65,6 +66,26 @@ targets:
             LSItemContentTypes:
               - com.adobe.pdf
               - public.image
+          - CFBundleTypeName: Bank statement
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - public.comma-separated-values-text
+              - public.xml
+              - public.plain-text
+              - org.openxmlformats.spreadsheetml.sheet
+              - ch.orellbuehler.kept.mt940
+        # MT940 has no system type.
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: ch.orellbuehler.kept.mt940
+            UTTypeDescription: MT940 bank statement
+            UTTypeConformsTo:
+              - public.plain-text
+            UTTypeTagSpecification:
+              public.filename-extension:
+                - sta
+                - mt940
+                - '940'
         LSSupportsOpeningDocumentsInPlace: true
         # Reminders: a periodic background refresh asks the server what is due.
         UIBackgroundModes:

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="imports_title">Import transactions</string>
+    <string name="imports_title">Import payments</string>
     <string name="imports_no_accounts_title">No accounts to import into</string>
     <string name="imports_no_accounts_text">Create an account first, then upload a statement for it.</string>
     <string name="imports_go_accounts">Go to accounts</string>
@@ -53,32 +53,32 @@
     <string name="imports_count_duplicates">Duplicates</string>
     <string name="imports_count_total">Total</string>
     <string name="imports_already_title">This file was imported before</string>
-    <string name="imports_already_text">An identical file was imported %1$s. Importing it again adds only transactions that are not in the account yet.</string>
+    <string name="imports_already_text">An identical file was imported %1$s. Importing it again adds only payments that are not in the account yet.</string>
     <plurals name="imports_warnings_title">
         <item quantity="one">%1$d warning</item>
         <item quantity="other">%1$d warnings</item>
     </plurals>
-    <string name="imports_balance_opening">The file\'s opening balance (%1$s on %2$s) does not match the ledger balance at the end of the previous day (%3$s). This usually means a gap between imports or missing transactions.</string>
-    <string name="imports_balance_closing">After this import the ledger balance on %1$s would be %2$s, but the file\'s closing balance is %3$s. This usually means a gap between imports or missing transactions.</string>
+    <string name="imports_balance_opening">The file\'s opening balance (%1$s on %2$s) does not match the ledger balance at the end of the previous day (%3$s). This usually means a gap between imports or missing payments.</string>
+    <string name="imports_balance_closing">After this import the ledger balance on %1$s would be %2$s, but the file\'s closing balance is %3$s. This usually means a gap between imports or missing payments.</string>
     <string name="imports_errors_title">This file cannot be imported yet</string>
     <string name="imports_needs_mapping">This file needs a column mapping before it can be imported.</string>
     <string name="imports_map_columns">Map columns</string>
     <string name="imports_edit_mapping">Edit column mapping</string>
-    <string name="imports_transactions">Transactions</string>
+    <string name="imports_transactions">Payments</string>
     <string name="imports_filter_all">All</string>
     <string name="imports_filter_new">New</string>
     <string name="imports_filter_mirror">Replaces mirror</string>
     <string name="imports_filter_duplicates">Duplicates</string>
     <string name="imports_filter_count">%1$s (%2$d)</string>
-    <string name="imports_rows_none">No transactions could be read from this file.</string>
-    <string name="imports_rows_none_new">No new transactions in this file.</string>
-    <string name="imports_rows_none_mirror">No transactions that replace a mirror in this file.</string>
+    <string name="imports_rows_none">No payments could be read from this file.</string>
+    <string name="imports_rows_none_new">No new payments in this file.</string>
+    <string name="imports_rows_none_mirror">No payments that replace a mirror in this file.</string>
     <string name="imports_rows_none_duplicate">No duplicates in this file.</string>
     <string name="imports_status_new">New</string>
     <string name="imports_status_mirror">Replaces mirror</string>
     <string name="imports_status_duplicate">Duplicate</string>
     <string name="imports_status_duplicate_in_file">Duplicate in file</string>
-    <string name="imports_status_mirror_note">Takes over a transaction Kept created from a transfer.</string>
+    <string name="imports_status_mirror_note">Replaces a payment Kept created from a transfer.</string>
     <string name="imports_status_legacy_note">Matched an earlier import by its old id.</string>
     <string name="imports_pager_range">%1$d–%2$d of %3$d</string>
     <string name="imports_pager_page">%1$d / %2$d</string>
@@ -88,8 +88,8 @@
     <string name="imports_discard_text">The uploaded file is deleted and nothing is imported.</string>
     <string name="imports_discard">Discard</string>
     <plurals name="imports_confirm">
-        <item quantity="one">Import %1$d transaction</item>
-        <item quantity="other">Import %1$d transactions</item>
+        <item quantity="one">Import %1$d payment</item>
+        <item quantity="other">Import %1$d payments</item>
     </plurals>
     <string name="imports_confirm_nothing">Nothing new to import</string>
     <string name="imports_confirm_blocked">Cannot import yet</string>

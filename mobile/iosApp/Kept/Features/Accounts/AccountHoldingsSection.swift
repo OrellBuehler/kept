@@ -64,7 +64,7 @@ struct AccountHoldingsSection: View {
     private var trades: some View {
         Section {
             if page.trades.isEmpty {
-                Text("No trades. Trades do not create cash transactions: your imported statements already contain the cash side.")
+                Text("No trades. Trades do not add payments: your imported statements already contain the money side.")
                     .foregroundStyle(.secondary)
             }
             ForEach(page.trades) { trade in
@@ -134,7 +134,7 @@ struct AccountHoldingsSection: View {
             field: "tradeId",
             targetId: trade.id,
             title: "Delete this trade?",
-            message: "\(what) on \(formats.date(trade.date)) will be removed and the holdings recalculated. Your transactions are not affected.",
+            message: "\(what) on \(formats.date(trade.date)) will be removed and the holdings recalculated. Your payments are not affected.",
             button: "Delete"
         )
     }
@@ -271,7 +271,7 @@ struct AccountTradeSheet: View {
         } footer: {
             Text(isSplit
                 ? "A split changes the number of shares you hold, not what you paid."
-                : "A trade changes the holdings, not the cash. Kept does not create a cash transaction for it.")
+                : "A trade changes the holdings, not the cash. Kept does not create a cash payment for it.")
         }
     }
 

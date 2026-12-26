@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="recurring_title">Recurring</string>
-    <string name="recurring_intro">Subscriptions, rent, salary and other payments that repeat. Detected from your transactions.</string>
+    <string name="recurring_intro">Subscriptions, rent, salary and whatever else repeats, detected from your payments.</string>
     <string name="recurring_empty_title">No recurring payments found</string>
-    <string name="recurring_empty_text">Import a few months of transactions. Payments to the same counterparty at a regular interval show up here.</string>
+    <string name="recurring_empty_text">Import a few months of statements. Anything you pay or receive regularly shows up here.</string>
     <string name="recurring_totals_text">Confirmed recurring payments</string>
     <string name="recurring_monthly">Monthly</string>
     <string name="recurring_annual">Annual</string>
@@ -30,7 +30,7 @@
     <string name="recurring_dismiss">Dismiss</string>
     <string name="recurring_restore">Restore</string>
     <string name="recurring_edit_title">Edit recurring payment</string>
-    <string name="recurring_edit_text">Your changes are kept when the transactions are scanned again.</string>
+    <string name="recurring_edit_text">Your changes are kept when the payments are scanned again.</string>
     <string name="recurring_field_name">Name</string>
     <string name="recurring_field_repeats">Repeats</string>
     <string name="recurring_field_amount">Amount</string>

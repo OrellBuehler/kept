@@ -26,7 +26,7 @@ struct AccountTransferSection: View {
             } else if !isMirror {
                 unlinked
             } else {
-                Text("This mirrored transaction has no source any more.").foregroundStyle(.secondary)
+                Text("This mirrored payment has no source any more.").foregroundStyle(.secondary)
             }
         } header: {
             Text("Transfer")
@@ -57,7 +57,7 @@ struct AccountTransferSection: View {
                     }
                     Button("Cancel", role: .cancel) {}
                 } message: {
-                    Text("The two transactions count as income and expense again.")
+                    Text("The two payments count as income and expense again.")
                 }
         }
     }
@@ -68,13 +68,13 @@ struct AccountTransferSection: View {
         }
         if transfer.method == "mirrored" {
             return isMirror
-                ? "Kept created this transaction from the transfer on that account."
+                ? "Kept created this payment from the transfer on that account."
                 : "Kept created the other side on that account."
         }
         if transfer.method == "manual" {
             return "Linked by hand. It does not count as income or expense."
         }
-        return "Matched with a transaction on that account. It does not count as income or expense."
+        return "Matched with a payment on that account. It does not count as income or expense."
     }
 
     private func unlink() async {
@@ -113,7 +113,7 @@ struct AccountTransferSection: View {
     @ViewBuilder
     private func candidateList(_ candidates: [AccountTransferCandidates.Candidate]) -> some View {
         if candidates.isEmpty {
-            Text("No transaction in your other accounts is within ten days with the opposite sign and is not already linked.")
+            Text("No payment in your other accounts is within ten days with the opposite sign and is not already linked.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         } else {
@@ -211,7 +211,7 @@ struct AccountNeedsAmountSection: View {
         } header: {
             Text("Needs amount")
         } footer: {
-            Text("\(AccountsLogic.plural(items.count, "transfer")) in another currency. Enter the amount this account booked and Kept creates the transaction.")
+            Text("\(AccountsLogic.plural(items.count, "transfer")) in another currency. Enter the amount this account booked and Kept creates the payment.")
         }
     }
 }
@@ -247,7 +247,7 @@ struct AccountNeedsAmountRow: View {
     private var candidate: some View {
         if let candidate = item.linkCandidate {
             VStack(alignment: .leading, spacing: 4) {
-                Text("This account has a transaction on \(formats.date(candidate.bookingDate)) that may be the other side:")
+                Text("This account has a payment on \(formats.date(candidate.bookingDate)) that may be the other side:")
                     .font(.caption)
                 AmountText(candidate.amount, candidate.currency, tone: .signed, showPlus: true)
                     .font(.caption)

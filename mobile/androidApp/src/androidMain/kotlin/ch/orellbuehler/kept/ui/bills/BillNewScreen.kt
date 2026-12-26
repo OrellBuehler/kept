@@ -165,13 +165,15 @@ private fun SharedFile(
     val context = LocalContext.current.applicationContext
     val messages = uploadMessages()
     val several = stringResource(R.string.bills_share_several)
+    val unsupported = stringResource(R.string.share_not_supported)
     LaunchedEffect(shared) {
-        when (val document = if (shared != null) app.takeShared() else null) {
-            is SharedDocument.File ->
+        val wanted = { it: SharedDocument -> it !is SharedDocument.File && it !is SharedDocument.Statement }
+        when (val document = if (shared != null) app.takeShared(wanted) else null) {
+            is SharedDocument.Bill ->
                 vm.receive({ prepareUpload(context, Uri.parse(document.uri)) }) { prep -> vm.take(prep, messages) }
             SharedDocument.Several -> vm.notify(several)
-            SharedDocument.NotSupported -> vm.notify(messages.notSupported)
-            null -> Unit
+            SharedDocument.NotSupported -> vm.notify(unsupported)
+            is SharedDocument.File, is SharedDocument.Statement, null -> Unit
         }
     }
 }

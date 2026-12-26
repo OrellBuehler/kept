@@ -45,7 +45,7 @@ object Routes {
     const val SETTINGS_ACCOUNT = "settings/account"
     const val SETTINGS_MARKET_DATA = "settings/market-data"
 
-    val tabs = listOf(OVERVIEW, ACCOUNTS, BILLS, BUDGETS, MORE)
+    val tabs = listOf(OVERVIEW, PAYMENTS, BILLS, ACCOUNTS, MORE)
 
     fun account(id: String) = "accounts/$id"
 

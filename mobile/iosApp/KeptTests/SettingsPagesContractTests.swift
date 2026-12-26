@@ -128,7 +128,7 @@ final class SettingsPagesContractTests: XCTestCase {
         XCTAssertEqual(ReminderScheduler.webPath(kind: "low-balance"), "/forecast")
         XCTAssertEqual(ReminderScheduler.webPath(kind: "pillar3a"), "/pillar-3a")
         XCTAssertNil(ReminderScheduler.webPath(kind: "bill-overdue"))
-        XCTAssertNil(ReminderScheduler.webPath(kind: "budget"))
+        XCTAssertEqual(ReminderScheduler.webPath(kind: "budget"), "/budgets")
         let router = Router()
         router.openFromReminder(webPath: "/pillar-3a")
         XCTAssertEqual(router.tab, .more)
@@ -212,6 +212,6 @@ final class SettingsPagesContractTests: XCTestCase {
         let rule = try XCTUnwrap(page.rules.first { $0.counterpartyContains == "Grocer" })
         XCTAssertEqual(CategoriesLogic.conditions(rule), "counterparty contains \"Grocer\" and money out")
         let applied = CategoriesApplyResult(categorized: 1, scanned: 1)
-        XCTAssertEqual(CategoriesLogic.appliedMessage(applied), "Categorized 1 of 1 uncategorized transaction.")
+        XCTAssertEqual(CategoriesLogic.appliedMessage(applied), "Categorized 1 of 1 uncategorized payment.")
     }
 }

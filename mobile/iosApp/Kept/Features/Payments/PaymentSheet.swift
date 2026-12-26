@@ -36,7 +36,7 @@ struct PaymentSheet: View {
     private var placeholder: some View {
         NavigationStack {
             status
-                .navigationTitle("Transaction")
+                .navigationTitle("Payment")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {

@@ -32,15 +32,15 @@ struct MainView: View {
             Tab("Overview", systemImage: "square.grid.2x2", value: AppTab.overview) {
                 stack(.overview) { DashboardView() }
             }
-            Tab("Accounts", systemImage: "building.columns", value: AppTab.accounts) {
-                stack(.accounts) { AccountsView() }
+            Tab("Payments", systemImage: "list.bullet.rectangle", value: AppTab.payments) {
+                stack(.payments) { PaymentsView() }
             }
             Tab("Bills", systemImage: "doc.text", value: AppTab.bills) {
                 stack(.bills) { BillsView() }
             }
             .badge(model.session?.overdueBills ?? 0)
-            Tab("Budgets", systemImage: "chart.pie", value: AppTab.budgets) {
-                stack(.budgets) { BudgetsView() }
+            Tab("Accounts", systemImage: "building.columns", value: AppTab.accounts) {
+                stack(.accounts) { AccountsView() }
             }
             Tab("More", systemImage: "ellipsis", value: AppTab.more) {
                 stack(.more) { MoreView() }
@@ -64,10 +64,11 @@ struct MainView: View {
         case let .accountImports(id): AccountImportsView(id: id)
         case let .bill(id): BillView(id: id)
         case .billNew: BillNewView()
+        case .billScan: BillNewView(startScanning: true)
         case let .billFromDocument(id): BillNewView(documentId: id)
         case let .billShared(id): BillNewView(shared: id).id(id)
-        case .payments: PaymentsView()
         case let .paymentsFiltered(query): PaymentsView(query: query)
+        case .budgets: BudgetsView()
         case .forecast: ForecastView()
         case .recurring: RecurringView()
         case .review: ReviewView()
@@ -78,6 +79,7 @@ struct MainView: View {
         case .taxes: TaxesView()
         case let .taxYear(year): TaxYearView(year: year)
         case .importFiles: ImportView()
+        case let .importShared(id): ImportView(shared: id).id(id)
         case let .importPending(id): ImportPendingView(pendingId: id)
         case let .importMapping(id): ImportMappingView(pendingId: id)
         case .settings: SettingsView()

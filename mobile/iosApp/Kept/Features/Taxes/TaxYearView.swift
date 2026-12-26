@@ -77,7 +77,7 @@ struct TaxYearView: View {
                 Task { await deleteYear() }
             }
         } message: {
-            Text("The authority, assessed total and the tax office's statement lines are removed. Transactions and bills you tagged with this year keep their tag.")
+            Text("The authority, assessed total and the tax office's statement lines are removed. Payments and bills you tagged with this year keep their tag.")
         }
     }
 
@@ -136,8 +136,8 @@ struct TaxYearView: View {
             Text("Reclassified during the update")
         } footer: {
             Text(count == 1
-                ? "1 transaction was moved from tax payment to deduction year."
-                : "\(count) transactions were moved from tax payment to deduction year.")
+                ? "1 payment was moved from tax payment to deduction year."
+                : "\(count) payments were moved from tax payment to deduction year.")
         }
     }
 

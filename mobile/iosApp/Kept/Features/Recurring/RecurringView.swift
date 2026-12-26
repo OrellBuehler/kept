@@ -35,7 +35,7 @@ struct RecurringView: View {
             ContentUnavailableView {
                 Label("No recurring payments found", systemImage: "repeat")
             } description: {
-                Text("Import a few months of transactions. Payments to the same counterparty at a regular interval show up here.")
+                Text("Import a few months of statements. Anything you pay or receive regularly shows up here.")
             }
         }
     }
@@ -215,7 +215,7 @@ struct RecurringEditSheet: View {
             AmountField("Amount", text: $amount, currency: series.currency)
             FieldError(store.formErrors["amount"])
         } footer: {
-            Text("Your changes are kept when the transactions are scanned again.")
+            Text("Your changes are kept when the payments are scanned again.")
         }
     }
 

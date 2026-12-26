@@ -13,9 +13,16 @@ struct ImportView: View {
     @State private var picked: ImportPickedFile?
     @State private var picking = false
     @State private var fileError: String?
+    @State private var fromShare: SharedStatement?
+    private let shared: UUID?
 
     @Environment(Router.self) private var router
     @Environment(\.formats) private var formats
+    @Environment(AppModel.self) private var model
+
+    init(shared: UUID? = nil) {
+        self.shared = shared
+    }
 
     var body: some View {
         PageView("Import", store: store) { page in
@@ -34,6 +41,18 @@ struct ImportView: View {
         .fileImporter(isPresented: $picking, allowedContentTypes: Self.contentTypes()) { result in
             pick(result)
         }
+        .onAppear { takeShared() }
+    }
+
+    private func takeShared() {
+        guard let shared, let statement = model.takeSharedStatement(shared) else { return }
+        fromShare = statement
+        picked = statement.file
+    }
+
+    private func dropShared() {
+        if let fromShare { _ = model.takeSharedStatement(fromShare.id) }
+        fromShare = nil
     }
 
     private static func contentTypes() -> [UTType] {
@@ -132,6 +151,7 @@ struct ImportView: View {
 
     private func pick(_ result: Result<URL, Error>) {
         fileError = nil
+        dropShared()
         switch result {
         case let .failure(error):
             fileError = error.localizedDescription
@@ -173,7 +193,14 @@ struct ImportView: View {
             contentType: ImportText.contentType(forFileName: picked.name),
             data: picked.data
         )
-        await store.submit("upload", form: form, reload: false)
+        let result = await store.submit("upload", form: form, reload: false)
+        guard let fromShare else { return }
+        if result == nil {
+            // Waits again, so that signing in again after a lost session does not lose it.
+            model.keepSharedStatement(fromShare)
+        } else {
+            dropShared()
+        }
     }
 
     // MARK: Watch folder

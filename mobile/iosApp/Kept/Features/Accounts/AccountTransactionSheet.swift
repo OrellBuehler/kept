@@ -18,9 +18,9 @@ struct AccountTransactionSheet: View {
 
     static func deleteMessage(mirror: Bool) -> String {
         if mirror {
-            return "Kept stops mirroring this transfer and removes the transaction, so the balance is recalculated. It is not created again."
+            return "Kept stops mirroring this transfer and removes the payment, so the balance is recalculated. It is not created again."
         }
-        return "This manual transaction will be removed and the balance recalculated."
+        return "This manual payment will be removed and the balance recalculated."
     }
 
     private var messageBinding: Binding<String?> {
@@ -33,7 +33,7 @@ struct AccountTransactionSheet: View {
     var body: some View {
         NavigationStack {
             content
-                .navigationTitle("Transaction")
+                .navigationTitle("Payment")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
@@ -49,7 +49,7 @@ struct AccountTransactionSheet: View {
         if let page = store.state.value, let transaction = page.transaction(withId: transactionId) {
             detail(page, transaction)
         } else {
-            ContentUnavailableView("Transaction not found", systemImage: "questionmark.circle")
+            ContentUnavailableView("Payment not found", systemImage: "questionmark.circle")
         }
     }
 
@@ -62,7 +62,7 @@ struct AccountTransactionSheet: View {
                 store: store,
                 transactionId: transaction.id,
                 title: "Tax payment for year",
-                hint: "Counts this transaction as paid to the tax office. Leave empty if it is not a tax payment.",
+                hint: "For a payment to the tax office. Leave empty for anything else.",
                 action: "setTaxYear",
                 field: "taxYear",
                 initial: transaction.taxYear
@@ -71,7 +71,7 @@ struct AccountTransactionSheet: View {
                 store: store,
                 transactionId: transaction.id,
                 title: "Deduct in year",
-                hint: "Counts this transaction in the tax deductions of that year instead of its booking year. Leave empty to use the booking year. This is not a tax payment.",
+                hint: "Counts this payment in the tax deductions of that year instead of its booking year. Leave empty to use the booking year. This is not a tax payment.",
                 action: "setDeductionYear",
                 field: "deductionYear",
                 initial: transaction.deductionYear
@@ -88,7 +88,7 @@ struct AccountTransactionSheet: View {
             AccountTransactionFormSheet(store: store, account: page.account, transaction: transaction)
         }
         .confirmationDialog(
-            transaction.source == "mirror" ? "Remove this mirror?" : "Delete this transaction?",
+            transaction.source == "mirror" ? "Remove this mirror?" : "Delete this payment?",
             isPresented: $confirmDelete,
             titleVisibility: .visible
         ) {
@@ -152,12 +152,12 @@ struct AccountTransactionSheet: View {
             if let note = transaction.note, !note.isEmpty {
                 LabeledContent("Note") { Text(note).multilineTextAlignment(.trailing) }
             }
-            Button(AccountsLogic.isLocked(transaction) ? "Edit note" : "Edit transaction") { editing = true }
+            Button(AccountsLogic.isLocked(transaction) ? "Edit note" : "Edit payment") { editing = true }
         } footer: {
             if transaction.source == "import" {
-                Text("Imported transactions can only have their note changed. Delete the import to remove them.")
+                Text("Imported payments can only have their note changed. Delete the import to remove them.")
             } else if transaction.source == "mirror" {
-                Text("Kept created this transaction from a transfer. Only the note can be changed. It follows the source and is replaced when you import a statement that contains it.")
+                Text("Kept created this payment from a transfer. Only the note can be changed. It follows the source and is replaced when you import a statement that contains it.")
             }
         }
     }
@@ -220,7 +220,7 @@ struct AccountTransactionSheet: View {
             Button(role: .destructive) {
                 confirmDelete = true
             } label: {
-                Label(transaction.source == "mirror" ? "Remove mirror" : "Delete transaction", systemImage: "trash")
+                Label(transaction.source == "mirror" ? "Remove mirror" : "Delete payment", systemImage: "trash")
             }
         }
     }
@@ -353,7 +353,7 @@ struct AccountTransactionFormSheet: View {
 
     var body: some View {
         FormSheet(
-            transaction == nil ? "Add transaction" : (noteOnly ? "Edit note" : "Edit transaction"),
+            transaction == nil ? "Add payment" : (noteOnly ? "Edit note" : "Edit payment"),
             busy: store.busy,
             error: store.formErrors["form"],
             submitLabel: transaction == nil ? "Add" : "Save"

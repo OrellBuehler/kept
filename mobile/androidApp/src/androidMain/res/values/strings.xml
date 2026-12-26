@@ -19,12 +19,15 @@
 
     <!-- Navigation -->
     <string name="nav_overview">Overview</string>
+    <string name="nav_payments">Payments</string>
     <string name="nav_accounts">Accounts</string>
     <string name="nav_bills">Bills</string>
     <string name="nav_budgets">Budgets</string>
     <string name="nav_more">More</string>
 
-    <string name="more_payments">Payments</string>
+    <string name="more_planning">Planning</string>
+    <string name="more_wealth">Wealth</string>
+    <string name="more_year_end">Year-end</string>
     <string name="more_forecast">Forecast</string>
     <string name="more_recurring">Recurring</string>
     <string name="more_review">Year in review</string>

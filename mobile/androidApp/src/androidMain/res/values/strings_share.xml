@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="share_not_supported">Kept takes PDF files, images and bank statements (camt XML, MT940, CSV or Excel).</string>
+</resources>

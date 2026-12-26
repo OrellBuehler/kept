@@ -9,7 +9,7 @@ import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Menu
-import androidx.compose.material.icons.outlined.Savings
+import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
@@ -40,6 +40,8 @@ import ch.orellbuehler.kept.ui.accounts.AccountsScreen
 import ch.orellbuehler.kept.ui.bills.BillNewScreen
 import ch.orellbuehler.kept.ui.bills.BillScreen
 import ch.orellbuehler.kept.ui.bills.BillsScreen
+import ch.orellbuehler.kept.ui.bills.SharedDocument
+import ch.orellbuehler.kept.ui.bills.classifyShared
 import ch.orellbuehler.kept.ui.budgets.BudgetsScreen
 import ch.orellbuehler.kept.ui.common.LocalSdk
 import ch.orellbuehler.kept.ui.common.LocalSession
@@ -75,9 +77,9 @@ private data class Tab(
 private val tabs =
     listOf(
         Tab(Routes.OVERVIEW, R.string.nav_overview, Icons.Outlined.Dashboard),
-        Tab(Routes.ACCOUNTS, R.string.nav_accounts, Icons.Outlined.AccountBalance),
+        Tab(Routes.PAYMENTS, R.string.nav_payments, Icons.Outlined.Payments),
         Tab(Routes.BILLS, R.string.nav_bills, Icons.AutoMirrored.Outlined.ReceiptLong),
-        Tab(Routes.BUDGETS, R.string.nav_budgets, Icons.Outlined.Savings),
+        Tab(Routes.ACCOUNTS, R.string.nav_accounts, Icons.Outlined.AccountBalance),
         Tab(Routes.MORE, R.string.nav_more, Icons.Outlined.Menu),
     )
 
@@ -100,10 +102,15 @@ fun MainScreen(app: AppViewModel) {
         }
     }
 
-    // The new-bill screen takes it from there.
+    // The new-bill or the import screen takes it from there.
     val shared by app.shared.collectAsStateWithLifecycle()
     LaunchedEffect(shared) {
-        if (shared != null) nav.open(Routes.BILL_NEW)
+        when (val document = shared?.let(SharedDocument::decode)) {
+            null -> Unit
+            is SharedDocument.File -> app.classified(document, classifyShared(context.applicationContext, document.uri))
+            is SharedDocument.Statement -> nav.open(Routes.IMPORT)
+            else -> nav.open(Routes.BILL_NEW)
+        }
     }
 
     val pendingPath by app.pendingPath.collectAsStateWithLifecycle()
@@ -169,7 +176,7 @@ private fun NavGraphBuilder.destinations(
     composable(Routes.BILL) { BillScreen(arg(it, "id"), nav) }
     composable(Routes.BUDGETS) { BudgetsScreen(nav) }
     composable(Routes.MORE) { MoreScreen(nav) }
-    composable(Routes.PAYMENTS) { PaymentsScreen(nav) }
+    composable(Routes.PAYMENTS) { PaymentsScreen(nav, onBack = null) }
     composable(Routes.PAYMENTS_FILTERED) {
         PaymentsScreen(nav, linkedQuery(arg(it, "filter")))
     }
@@ -182,7 +189,7 @@ private fun NavGraphBuilder.destinations(
     composable(Routes.PENSION) { PensionScreen(nav) }
     composable(Routes.TAXES) { TaxesScreen(nav) }
     composable(Routes.TAX_YEAR) { TaxYearScreen(arg(it, "year"), nav) }
-    composable(Routes.IMPORT) { ImportScreen(nav) }
+    composable(Routes.IMPORT) { ImportScreen(nav, app) }
     composable(Routes.IMPORT_PENDING) { ImportPendingScreen(arg(it, "pendingId"), nav) }
     composable(Routes.IMPORT_MAPPING) { ImportMappingScreen(arg(it, "pendingId"), nav) }
     composable(Routes.SETTINGS) { SettingsScreen(nav, app) }

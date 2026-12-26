@@ -246,7 +246,7 @@ struct AccountFormSheet<Page: Decodable & Sendable>: View {
             }
             Button("Keep filling", role: .cancel) {}
         } message: {
-            Text("The transactions Kept created from transfers in your other accounts are deleted and the balance is recalculated. Imported and manual transactions stay.")
+            Text("The payments Kept created from transfers in your other accounts are deleted and the balance is recalculated. Imported and manual payments stay.")
         }
     }
 
@@ -279,7 +279,7 @@ struct AccountFormSheet<Page: Decodable & Sendable>: View {
             FieldError(store.formErrors["iban"])
         } footer: {
             if currencyLocked {
-                Text("The currency is locked: this account already has transactions, balances, trades, portfolio values or an opening balance.")
+                Text("The currency is locked: this account already has payments, balances, trades, portfolio values or an opening balance.")
             } else if is3a {
                 Text("Pillar 3a accounts are held in CHF.")
             }

@@ -149,7 +149,7 @@ struct PreferencesForm: View {
                 }
             }
             FieldError(store.formErrors["defaultCurrency"])
-            Picker("Transactions per page", selection: $draft.pageSize) {
+            Picker("Payments per page", selection: $draft.pageSize) {
                 ForEach(PreferencesLogic.pageSizes, id: \.self) { size in
                     Text("\(size)").tag(size)
                 }

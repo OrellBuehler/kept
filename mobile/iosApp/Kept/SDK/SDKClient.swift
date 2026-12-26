@@ -273,6 +273,13 @@ final class SDKClient: @unchecked Sendable {
         }
     }
 
+    /// Whether to offer reminders with an open bill: until they were switched on once or turned down.
+    var reminderOfferDue: Bool { sdk.reminders.offerDue }
+
+    func turnDownReminderOffer() {
+        sdk.reminders.answerOffer()
+    }
+
     /// Asks the server what is due and works out what to notify about; empty when reminders are off.
     func planReminders() async throws -> ReminderSchedule {
         try await call {
