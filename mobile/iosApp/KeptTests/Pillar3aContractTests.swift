@@ -87,6 +87,23 @@ final class Pillar3aContractTests: XCTestCase {
         XCTAssertNil(Pillar3aText.checkQuery(date: "d", amount: "", gapYears: [], key: nil)["key"])
     }
 
+    func testThisYearAndEarlier() throws {
+        let page = try ContractTests.decode(Pillar3aPage.self, "pillar-3a")
+        XCTAssertEqual(page.currentYear?.year, 2026)
+        XCTAssertEqual(page.pastYears.map(\.year), [2025])
+        let current = try XCTUnwrap(page.currentYear)
+        let past = try XCTUnwrap(page.pastYears.first)
+        XCTAssertEqual(Pillar3aText.status(current), .gap)
+        XCTAssertEqual(Pillar3aText.status(past), .boughtIn)
+    }
+
+    func testLateDecember() {
+        XCTAssertTrue(Pillar3aText.isLate(gap: 1, today: "2026-12-21"))
+        XCTAssertFalse(Pillar3aText.isLate(gap: 1, today: "2026-12-20"))
+        XCTAssertFalse(Pillar3aText.isLate(gap: 1, today: "2026-11-28"))
+        XCTAssertFalse(Pillar3aText.isLate(gap: 0, today: "2026-12-28"))
+    }
+
     func testContributionForms() {
         let manual = Pillar3aText.contributionForm(
             contribution: nil,

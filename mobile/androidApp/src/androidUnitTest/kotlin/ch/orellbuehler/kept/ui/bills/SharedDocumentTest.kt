@@ -63,8 +63,39 @@ class SharedDocumentTest {
 
     @Test
     fun survivesTheSavedState() {
-        listOf(SharedDocument.File("content://a/1"), SharedDocument.Several, SharedDocument.NotSupported).forEach {
-            assertEquals(it, SharedDocument.decode(it.encode()))
+        listOf(
+            SharedDocument.File("content://a/1"),
+            SharedDocument.Bill("content://a/1"),
+            SharedDocument.Statement("content://a/1"),
+            SharedDocument.Several,
+            SharedDocument.NotSupported,
+        ).forEach { assertEquals(it, SharedDocument.decode(it.encode())) }
+    }
+
+    private fun kind(
+        name: String,
+        type: String? = "application/octet-stream",
+        head: String = "date;amo",
+    ) = sharedKind("content://a/1", name, type, head.toByteArray())
+
+    @Test
+    fun takesStatementsByExtension() {
+        listOf("a.csv", "a.xml", "a.txt", "a.XLSX", "a.sta", "a.mt940", "a.940").forEach {
+            assertEquals(SharedDocument.Statement("content://a/1"), kind(it), it)
         }
+    }
+
+    @Test
+    fun takesBillsByContentOrType() {
+        val bill = SharedDocument.Bill("content://a/1")
+        assertEquals(bill, kind("a.txt", "text/plain", "%PDF-1.4"))
+        assertEquals(bill, kind("scan", "image/heic"))
+        assertEquals(bill, kind("", "application/pdf"))
+    }
+
+    @Test
+    fun refusesAnythingElse() {
+        listOf("a.zip", "a.docx", "statement").forEach { assertEquals(SharedDocument.NotSupported, kind(it), it) }
+        assertEquals(SharedDocument.NotSupported, kind("", null, ""))
     }
 }

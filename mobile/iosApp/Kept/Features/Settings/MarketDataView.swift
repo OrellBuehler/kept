@@ -103,7 +103,7 @@ struct MarketDataForm: View {
         } header: {
             Text("Market data")
         } footer: {
-            Text("Kept can fetch daily closing prices for your securities and the exchange rates between their currency and your account's currency. It is off until you turn it on. Without it, you enter prices by hand.\n\nWhat leaves your server when this is on: the ticker symbols of your securities and currency pairs, with a date range; the text you type when you look up a security by ISIN or name; and your server's IP address, as with any web request. Quantities, amounts, trades, account names, transactions and balances are never sent. Prices are fetched about every six hours.")
+            Text("Kept can fetch daily closing prices for your securities and the exchange rates between their currency and your account's currency. It is off until you turn it on. Without it, you enter prices by hand.\n\nWhat leaves your server when this is on: the ticker symbols of your securities and currency pairs, with a date range; the text you type when you look up a security by ISIN or name; and your server's IP address, as with any web request. Quantities, amounts, trades, account names, payments and balances are never sent. Prices are fetched about every six hours.")
         }
     }
 

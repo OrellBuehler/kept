@@ -49,6 +49,7 @@ struct PageView<T: Decodable & Sendable, Content: View>: View {
                     }
             }
         }
+        .readableWidth()
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .background(KeptColor.page)
@@ -58,6 +59,31 @@ struct PageView<T: Decodable & Sendable, Content: View>: View {
             guard let target else { return }
             store.redirect = nil
             router.follow(webPath: target, replacing: true)
+        }
+    }
+}
+
+/// The end of a list in parts: fetches the next one when it comes into view. Nothing once all are there.
+struct LoadMoreRow<T: Decodable & Sendable>: View {
+    let store: PageStore<T>
+
+    var body: some View {
+        if store.hasMore {
+            Group {
+                if let failed = store.moreFailed {
+                    VStack(spacing: 8) {
+                        Text(failed).font(.footnote).foregroundStyle(.secondary)
+                        Button("Try again") { Task { await store.loadMore() } }
+                            .buttonStyle(.borderless)
+                    }
+                } else {
+                    ProgressView()
+                        .task(id: store.revision) { await store.loadMore() }
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
         }
     }
 }

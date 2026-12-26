@@ -14,6 +14,17 @@ enum LoadState<T: Sendable>: Sendable {
     }
 }
 
+/// Page data with a long list that the server answers in parts (its `page` query). The app shows the
+/// parts below each other and fetches the next one while the user scrolls: end the list with a
+/// `LoadMoreRow`.
+protocol PagedPage: Sendable {
+    /// The last part in this data, from 1.
+    var part: Int { get }
+    var partCount: Int { get }
+    /// This data with the rows of `next` below its own.
+    func appending(_ next: Self) -> Self
+}
+
 /// The model of a screen: loads one page of `/api/app/v1/pages/`, keeps the last data while it
 /// reloads, and runs the page's form actions. While the server is slow or out of reach it shows the
 /// copy this device kept, if there is one, and `asOf` says from when.
@@ -36,6 +47,10 @@ final class PageStore<T: Decodable & Sendable> {
     var message: String?
     /// A web path the page or an action navigates to; `PageView` follows it and clears it.
     var redirect: String?
+    /// Counts the data shown so far, so that a `LoadMoreRow` still on screen asks again.
+    private(set) var revision = 0
+    /// Why the next part of the list could not be fetched.
+    private(set) var moreFailed: String?
 
     let path: String
     /// The query the page is loaded with. Change it and call `load()` (e.g. another month).
@@ -45,6 +60,8 @@ final class PageStore<T: Decodable & Sendable> {
     @ObservationIgnored private var loaded = false
     /// Counts the loads, so that a late answer of an older one is dropped.
     @ObservationIgnored private var latest = 0
+    /// The query of the data on screen.
+    @ObservationIgnored private var shownQuery: [String: String] = [:]
 
     init(path: String, query: [String: String] = [:]) {
         self.path = path
@@ -56,7 +73,8 @@ final class PageStore<T: Decodable & Sendable> {
         if !loaded { await load() }
     }
 
-    /// Loads again; data already on screen stays visible meanwhile.
+    /// Loads again; data already on screen stays visible meanwhile. A list keeps the parts it has,
+    /// unless the query changed.
     func load() async {
         loaded = true
         latest += 1
@@ -69,9 +87,13 @@ final class PageStore<T: Decodable & Sendable> {
             if request == latest { loading = false }
         }
         do {
-            let value = try await client.page(path, query: query, as: T.self)
+            var value = try await client.page(path, query: query, as: T.self)
+            let parts = query == shownQuery ? paging(state.value).part : 1
+            while paging(value).part < parts, let longer = try await adding(to: value, query: query) {
+                value = longer
+            }
             if request == latest || state.value == nil {
-                state = .ready(value)
+                show(value, query: query)
                 asOf = nil
             }
         } catch let error as KeptError {
@@ -110,9 +132,57 @@ final class PageStore<T: Decodable & Sendable> {
     private func showCopy(_ request: Int, query: [String: String]) async -> Bool {
         let copy = await client.pageCopy(path, query: query, as: T.self)
         guard let copy, request == latest, !Task.isCancelled else { return false }
-        state = .ready(copy.value)
+        show(copy.value, query: query)
         asOf = copy.loadedAt
         return true
+    }
+
+    /// Whether the list has a part that is not on screen yet.
+    var hasMore: Bool {
+        let shown = paging(state.value)
+        return shown.part < shown.count
+    }
+
+    /// Fetches the next part of the list. An answer that comes after other data was shown is dropped.
+    func loadMore() async {
+        guard let value = state.value else { return }
+        let started = revision
+        moreFailed = nil
+        do {
+            guard let longer = try await adding(to: value, query: shownQuery) else { return }
+            if started == revision { show(longer, query: shownQuery) }
+        } catch let error as KeptError {
+            if started == revision { moreFailed = error.message }
+        } catch {
+            // Cancelled (the row scrolled away): it asks again when it is back.
+        }
+    }
+
+    private func show(_ value: T, query: [String: String]) {
+        state = .ready(value)
+        shownQuery = query
+        moreFailed = nil
+        revision += 1
+    }
+
+    /// `value` with its next part, or nil when it has none.
+    private func adding(to value: T, query: [String: String]) async throws -> T? {
+        let shown = paging(value)
+        guard shown.part < shown.count, let paged = value as? any PagedPage else { return nil }
+        var next = query
+        next["page"] = String(shown.part + 1)
+        let answer = try await client.page(path, query: next, as: T.self)
+        return joined(paged, answer)
+    }
+
+    private func joined<Page: PagedPage>(_ page: Page, _ next: T) -> T? {
+        guard let next = next as? Page else { return nil }
+        return page.appending(next) as? T
+    }
+
+    private func paging(_ value: T?) -> (part: Int, count: Int) {
+        guard let paged = value as? any PagedPage else { return (1, 1) }
+        return (paged.part, paged.partCount)
     }
 
     /// Runs a form action of this page (or of `path`, for an action that lives on another page).
@@ -140,6 +210,7 @@ final class PageStore<T: Decodable & Sendable> {
                 if showRefusal || result.fieldErrors.isEmpty { message = result.message }
                 return nil
             }
+            DataChanges.shared.record(by: self)
             if let target = result.redirect { redirect = target }
             if reload { await load() }
             return result

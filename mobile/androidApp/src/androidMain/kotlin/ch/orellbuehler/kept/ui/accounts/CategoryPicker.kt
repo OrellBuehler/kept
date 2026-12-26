@@ -60,7 +60,7 @@ fun filterCategories(
 }
 
 /**
- * A field that shows the chosen category and opens a list to change it, "Uncategorised" included.
+ * A field that shows the chosen category and opens a list to change it, "Uncategorized" included.
  * [onSelect] gets the category id, or null for none.
  */
 @Composable

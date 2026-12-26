@@ -37,6 +37,9 @@ the bridge, which runs the `load` and the form actions of the web pages and answ
   gets a test that decodes the matching fixture (Android: `androidUnitTest/.../model/*ContractTest.kt`
   with `Contract.page<T>("bills")`; iOS: `KeptTests/` with `ContractTests.decode(T.self, "bills")`).
   A field that is `null` in one fixture may hold a value in another capture of the same page.
+- **What the apps send is recorded too.** When an app starts to use an action, or sends a new field or
+  query parameter, add the request to `../src/lib/testing/fixtures/app-compat/requests.json` (README there).
+  The server replays the requests of every released version in its tests.
 - Models declare only the fields the screen uses. Unknown fields are ignored on both platforms.
   On iOS a field that can be `null` or missing must be an `Optional` (Swift's synthesized
   `Decodable` does not fall back to a default value); on Android give every field a default.
@@ -74,6 +77,17 @@ iOS: `@State private var store = PageStore<T>(path:query:)` rendered inside `Pag
 does the same. Actions are `await store.submit("action", form: FormFields([...]))`; forms are a
 `.sheet` with `FormSheet`. Navigate with `NavigationLink(value: Route.…)` or the `Router` from
 the environment. `Features/Dashboard/` and `Features/Settings/SettingsView.swift` are the reference.
+
+On an iPad (`\.wide`, `Support/Columns.swift`) `MainView` shows Bills, Accounts and More as two columns:
+the tab's root list, and a stack with what is pushed. A link in the root list replaces the page in
+the second column. A root list that stays on screen this way adds `.reloadsBesideDetails(store)`, and
+its rows `.marksOpen(route)`. `PageView` keeps every page at a readable width.
+
+A long list comes in parts (the page's `page` query) and loads the next one while the user scrolls,
+never with Previous/Next buttons: the page data implements `PagedPage` and the list ends with
+`LoadMore(vm)` (Android, in a `LazyColumn`; the view model also passes how to fetch part n, and calls
+`restart()` for new filters) or `LoadMoreRow(store:)` (iOS). `ui/payments/` and `Features/Payments/`
+show how.
 
 Rules for both:
 

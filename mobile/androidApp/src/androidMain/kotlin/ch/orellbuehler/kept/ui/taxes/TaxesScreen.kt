@@ -1,11 +1,13 @@
 package ch.orellbuehler.kept.ui.taxes
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Balance
 import androidx.compose.material3.FloatingActionButton
@@ -35,15 +37,13 @@ import ch.orellbuehler.kept.ui.common.LocalFormats
 import ch.orellbuehler.kept.ui.common.PageViewModel
 import ch.orellbuehler.kept.ui.common.UiEvent
 import ch.orellbuehler.kept.ui.common.keptViewModel
-import ch.orellbuehler.kept.ui.components.AmountText
 import ch.orellbuehler.kept.ui.components.MessagePane
 import ch.orellbuehler.kept.ui.components.PageScaffold
-import ch.orellbuehler.kept.ui.components.Pill
+import ch.orellbuehler.kept.ui.components.RowDivider
 import ch.orellbuehler.kept.ui.components.ScrollColumn
 import ch.orellbuehler.kept.ui.components.SectionCard
 import ch.orellbuehler.kept.ui.nav.Navigator
 import ch.orellbuehler.kept.ui.nav.Routes
-import ch.orellbuehler.kept.ui.theme.kept
 
 class TaxesViewModel(
     sdk: KeptSdk,
@@ -103,12 +103,13 @@ fun TaxesScreen(nav: Navigator) {
             )
         } else {
             ScrollColumn(padding) {
-                Text(
-                    stringResource(R.string.taxes_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                data.years.forEach { year -> YearCard(year) { nav.open(Routes.taxYear(year.year)) } }
+                SectionCard(contentPadding = false) {
+                    data.years.forEachIndexed { index, year ->
+                        if (index > 0) RowDivider()
+                        YearRow(year) { nav.open(Routes.taxYear(year.year)) }
+                    }
+                }
+                TaxHint(stringResource(R.string.taxes_hint))
             }
         }
     }
@@ -129,60 +130,34 @@ fun TaxesScreen(nav: Navigator) {
 }
 
 @Composable
-private fun YearCard(
+private fun YearRow(
     year: TaxYearSummary,
     onClick: () -> Unit,
 ) {
     val formats = LocalFormats.current
-    SectionCard(
-        title = year.year.toString(),
-        subtitle = year.authority ?: stringResource(R.string.taxes_no_authority),
-        onClick = onClick,
-        trailing = { if (!year.balance.byPayments) StatusPill(year) },
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        if (year.balance.byPayments) {
-            Label(stringResource(R.string.taxes_paid_by_you))
-            AmountText(year.balance.paidByMe, year.currency)
-            OutcomeText(year.balance, year.currency, Modifier.padding(top = 8.dp))
-            Label(stringResource(R.string.taxes_unconfirmed))
-            return@SectionCard
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f)) {
-                Label(stringResource(R.string.taxes_paid_by_you))
-                AmountText(year.balance.paidByMe, year.currency)
-            }
-            Column(Modifier.weight(1f)) {
-                Label(stringResource(R.string.taxes_counted))
-                AmountText(year.balance.creditedByOffice, year.currency)
-            }
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                Label(stringResource(R.string.taxes_still_open))
-                OutcomeText(year.balance, year.currency)
+        Text(year.year.toString(), style = MaterialTheme.typography.titleLarge)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            OutcomeText(year.balance, year.currency)
+            val paid = stringResource(R.string.taxes_you_paid, formats.money(year.balance.paidByMe, year.currency))
+            TaxHint(listOfNotNull(paid, year.authority).joinToString(" · "))
+            if (year.balance.byPayments) {
+                if (year.balance.outcome != "unknown") TaxHint(stringResource(R.string.taxes_unconfirmed))
+            } else if (year.discrepancies > 0) {
+                TaxHint(
+                    pluralStringResource(R.plurals.taxes_to_check, year.discrepancies, year.discrepancies),
+                    color = MaterialTheme.colorScheme.error,
+                )
             }
         }
-    }
-}
-
-@Composable
-private fun Label(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(bottom = 2.dp),
-    )
-}
-
-@Composable
-private fun StatusPill(year: TaxYearSummary) {
-    when {
-        year.reconciled -> Pill(stringResource(R.string.taxes_status_reconciled), color = MaterialTheme.kept.positive)
-        year.discrepancies > 0 ->
-            Pill(
-                pluralStringResource(R.plurals.taxes_differences, year.discrepancies, year.discrepancies),
-                color = MaterialTheme.colorScheme.error,
-            )
-        else -> Pill(stringResource(R.string.taxes_status_no_lines))
+        Icon(
+            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }

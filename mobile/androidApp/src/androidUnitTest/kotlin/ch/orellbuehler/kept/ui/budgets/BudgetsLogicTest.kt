@@ -1,9 +1,13 @@
 package ch.orellbuehler.kept.ui.budgets
 
 import ch.orellbuehler.kept.model.BudgetCategory
+import ch.orellbuehler.kept.model.BudgetCurrencyReport
+import ch.orellbuehler.kept.model.BudgetReport
+import ch.orellbuehler.kept.model.BudgetRow
 import ch.orellbuehler.kept.model.BudgetUnbudgetedRow
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class BudgetsLogicTest {
     private val food = BudgetCategory("a", "Food")
@@ -17,6 +21,26 @@ class BudgetsLogicTest {
         assertEquals(100, budgetPercent(250, 100))
         assertEquals(0, budgetPercent(10, 0))
         assertEquals(0, budgetPercent(-10, 100))
+    }
+
+    @Test
+    fun listsTheBudgetsClosestToTheirLimitFirst() {
+        val rows =
+            listOf(
+                BudgetRow("1", "a", budget = 100, spent = 20),
+                BudgetRow("2", "b", budget = 100, spent = 130, over = true),
+                BudgetRow("3", "c", budget = 200, spent = 180),
+            )
+        assertEquals(listOf("2", "3", "1"), closestToLimit(rows).map { it.budgetId })
+    }
+
+    @Test
+    fun aNewBudgetStartsWithACategoryThatHasNone() {
+        val report = BudgetReport(currencies = listOf(BudgetCurrencyReport("CHF", rows = listOf(BudgetRow("1", "a")))))
+        assertEquals("b", unusedCategory(report, listOf(food, groceries), "CHF"))
+        assertEquals("a", unusedCategory(report, listOf(food, groceries), "EUR"))
+        assertEquals("b", unusedCategory(report, listOf(food, groceries), ""))
+        assertNull(unusedCategory(report, listOf(food), "CHF"))
     }
 
     @Test

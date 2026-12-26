@@ -5,20 +5,24 @@ struct MoreView: View {
     var body: some View {
         List {
             Section {
-                link("Payments", "list.bullet.rectangle", .payments)
+                link("Budgets", "chart.pie", .budgets)
+                link("Import", "square.and.arrow.up", .importFiles)
+            }
+            Section("Planning") {
                 link("Forecast", "chart.line.uptrend.xyaxis", .forecast)
                 link("Recurring", "repeat", .recurring)
+            }
+            Section("Wealth") {
+                link("Investments", "chart.xyaxis.line", .investments)
+                link("Pillar 3a", "lock.shield", .pillar3a)
+                link("Pension", "chair.lounge", .pension)
+            }
+            Section("Year-end") {
+                link("Taxes", "scalemass", .taxes)
                 link("Year in review", "calendar", .review)
                 link("Reports", "doc.richtext", .reports)
             }
             Section {
-                link("Investments", "chart.xyaxis.line", .investments)
-                link("Pillar 3a", "lock.shield", .pillar3a)
-                link("Pension", "chair.lounge", .pension)
-                link("Taxes", "scalemass", .taxes)
-            }
-            Section {
-                link("Import", "square.and.arrow.up", .importFiles)
                 link("Settings", "gearshape", .settings)
             }
         }
@@ -29,5 +33,6 @@ struct MoreView: View {
         NavigationLink(value: route) {
             ValueRow(title, systemImage: systemImage)
         }
+        .marksOpen(route)
     }
 }

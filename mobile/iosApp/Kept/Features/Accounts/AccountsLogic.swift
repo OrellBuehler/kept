@@ -14,6 +14,19 @@ struct AccountsTotal: Identifiable {
     var id: String { currency }
 }
 
+/// The one button next to the balance of an account.
+enum AccountsMainAction: Equatable {
+    case importStatement
+    case addPayment
+}
+
+/// The payments of one booking date.
+struct AccountsDay: Identifiable {
+    let day: String
+    var items: [AccountPage.Tx]
+    var id: String { day }
+}
+
 struct AccountsSplitTerms: Equatable {
     let new: Int64
     let old: Int64
@@ -78,11 +91,73 @@ enum AccountsLogic {
         return Formats.amountInput(amount, currency)
     }
 
-    /// The line about the newest payment; property and loans without one miss nothing once they have a balance.
-    static func bookingNote(type: String, lastBookingDate: String?, balance: Int64, formats: Formats) -> String? {
-        if let date = lastBookingDate { return "Last booking \(formats.date(date))" }
-        if isSpending(type) { return "No transactions yet" }
-        return balance == 0 ? "No balance yet" : nil
+    /// The line under an account's name in the list: only what says something about this account.
+    static func rowDetails(
+        type: String,
+        shareBps: Int,
+        noticeMonths: Int?,
+        lastBookingDate: String?,
+        balance: Int64,
+        archived: Bool
+    ) -> String {
+        var parts: [String] = []
+        if type != "other" { parts.append(typeLabel(type)) }
+        if shareBps < fullShareBps { parts.append("Shared " + shareText(shareBps)) }
+        if let noticeMonths { parts.append(noticeText(noticeMonths)) }
+        if lastBookingDate == nil && balance == 0 {
+            parts.append(isSpending(type) ? "No payments yet" : "No balance yet")
+        }
+        if archived { parts.append("Archived") }
+        return parts.joined(separator: " \u{00B7} ")
+    }
+
+    static func noticeText(_ months: Int) -> String {
+        return months == 1 ? "1 month's notice" : "\(months) months' notice"
+    }
+
+    // MARK: Account page
+
+    /// No payment at all, and not because of the filters.
+    static func hasNoPayments(_ page: AccountPage) -> Bool {
+        return page.transactions.total == 0 && !page.filters.isActive
+    }
+
+    /// Nil without payments: the empty list has its own buttons.
+    static func mainAction(_ page: AccountPage) -> AccountsMainAction? {
+        if hasNoPayments(page) { return nil }
+        return page.account.lastImportAt != nil ? .importStatement : .addPayment
+    }
+
+    /// Accounts that live on recorded balances show them on the page; the rest keep them in the menu.
+    static func balancesInline(_ page: AccountPage) -> Bool {
+        return hasNoPayments(page) || page.account.type == "pension" || !isSpending(page.account.type)
+    }
+
+    /// The payments under their booking date, in the order they came.
+    static func days(_ items: [AccountPage.Tx]) -> [AccountsDay] {
+        var days: [AccountsDay] = []
+        for item in items {
+            if let index = days.firstIndex(where: { $0.day == item.bookingDate }) {
+                days[index].items.append(item)
+            } else {
+                days.append(AccountsDay(day: item.bookingDate, items: [item]))
+            }
+        }
+        return days
+    }
+
+    /// The second line of a payment: where a transfer went, and the category.
+    static func meta(_ transaction: AccountPage.Tx, category: String?) -> String {
+        guard let transfer = transaction.transfer else { return category ?? "Uncategorized" }
+        let peer = title(transaction) == transfer.peerAccountName ? "Transfer" : transferLabel(transfer)
+        guard let category else { return peer }
+        return peer + " \u{00B7} " + category
+    }
+
+    static func warning(_ transaction: AccountPage.Tx) -> String? {
+        if transaction.transfer?.status == "needs_amount" { return "Needs amount" }
+        if transaction.mirrorOf?.noBankCounterpart == true { return "Not in your bank statement" }
+        return nil
     }
 
     static func hasNotice(_ type: String) -> Bool {
@@ -192,13 +267,16 @@ enum AccountsLogic {
         return page.accounts.filter { $0.archived }
     }
 
-    /// Active accounts by institution (every institution, even empty), then the ones without.
-    static func groups(_ page: AccountsPage) -> [AccountsGroup] {
-        let active = activeAccounts(page)
+    /// The accounts by institution, then the ones without. Archived accounts only when `showArchived`. An
+    /// institution stays listed while it has no account at all, so that it can be edited or removed.
+    static func groups(_ page: AccountsPage, showArchived: Bool = false) -> [AccountsGroup] {
+        let active = showArchived ? page.accounts : activeAccounts(page)
         var result: [AccountsGroup] = []
         for institution in page.institutions {
             let own = active.filter { $0.institution?.id == institution.id }
-            result.append(AccountsGroup(id: institution.id, institution: institution, accounts: own))
+            if !own.isEmpty || institution.accountCount == 0 {
+                result.append(AccountsGroup(id: institution.id, institution: institution, accounts: own))
+            }
         }
         let other = active.filter { $0.institution == nil }
         if !other.isEmpty {
@@ -322,18 +400,6 @@ enum AccountsLogic {
         return "No description"
     }
 
-    static func subtitle(_ transaction: AccountPage.Tx) -> String? {
-        guard let name = transaction.counterpartyName, !name.isEmpty else { return nil }
-        guard let description = transaction.description, !description.isEmpty else { return nil }
-        return description
-    }
-
-    static func sourceLabel(_ source: String) -> String {
-        if source == "manual" { return "manual" }
-        if source == "mirror" { return "mirrored" }
-        return "imported"
-    }
-
     /// Imported rows and mirrors can only have their note changed.
     static func isLocked(_ transaction: AccountPage.Tx) -> Bool {
         return transaction.source != "manual"
@@ -350,7 +416,7 @@ enum AccountsLogic {
     static func transferSummary(linked: Int, mirrored: Int, needsAmount: Int) -> String? {
         var parts: [String] = []
         if linked > 0 { parts.append(plural(linked, "transfer") + " linked") }
-        if mirrored > 0 { parts.append(plural(mirrored, "transaction") + " filled in") }
+        if mirrored > 0 { parts.append(plural(mirrored, "payment") + " filled in") }
         if needsAmount > 0 {
             let verb = needsAmount == 1 ? "needs" : "need"
             parts.append(plural(needsAmount, "transfer") + " " + verb + " an amount")
@@ -381,14 +447,17 @@ enum AccountsLogic {
     /// One line per kind of edit that undoing an import would delete.
     static func describeImpact(_ impact: AccountImportsPage.Impact) -> [String] {
         var lines: [String] = []
-        if impact.categorized > 0 { lines.append(plural(impact.categorized, "categorized transaction")) }
-        if impact.notes > 0 { lines.append(plural(impact.notes, "note")) }
-        if impact.taxYears > 0 { lines.append(plural(impact.taxYears, "tax year assignment")) }
-        if impact.deductionYears > 0 { lines.append(plural(impact.deductionYears, "deduction year assignment")) }
-        if impact.billAllocations > 0 { lines.append(plural(impact.billAllocations, "transaction") + " matched to bills") }
-        if impact.pillar3a > 0 { lines.append(plural(impact.pillar3a, "pillar 3a annotation")) }
-        if impact.transferLinks > 0 { lines.append(plural(impact.transferLinks, "transfer link")) }
-        if impact.mirrors > 0 { lines.append(plural(impact.mirrors, "mirrored transfer row")) }
+        func add(_ count: Int, _ one: String, _ many: String) {
+            if count > 0 { lines.append("\(count) \(count == 1 ? one : many)") }
+        }
+        add(impact.categorized, "category you set", "categories you set")
+        add(impact.notes, "note", "notes")
+        add(impact.taxYears, "tax year assignment", "tax year assignments")
+        add(impact.deductionYears, "deduction year assignment", "deduction year assignments")
+        add(impact.billAllocations, "link to a bill", "links to bills")
+        add(impact.pillar3a, "pillar 3a entry", "pillar 3a entries")
+        add(impact.transferLinks, "transfer link", "transfer links")
+        add(impact.mirrors, "payment filled in from a transfer", "payments filled in from transfers")
         return lines
     }
 

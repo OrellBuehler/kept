@@ -33,14 +33,51 @@ final class ForecastContractTests: XCTestCase {
         XCTAssertEqual(ForecastLogic.suggestedText(3), "3 detected recurring payments are not counted.")
     }
 
-    func testPastPlannedItemsComeLast() throws {
+    func testComingUpKeepsLaterAndPastPlannedPaymentsApart() throws {
         let json = """
-        [{"id":"a","accountId":null,"date":"2026-01-01","amount":-1,"currency":"CHF","label":"Past","over":true},
-        {"id":"b","accountId":null,"date":"2026-02-01","amount":-1,"currency":"CHF","label":"Next","over":false},
-        {"id":"c","accountId":null,"date":"2026-03-01","amount":-1,"currency":"CHF","label":"Older server"}]
+        [{"id":"gone","accountId":null,"date":"2026-01-01","amount":-1,"currency":"CHF","label":"Past","over":true},
+        {"id":"in","accountId":null,"date":"2026-02-01","amount":-1,"currency":"CHF","label":"Next","over":false},
+        {"id":"after","accountId":null,"date":"2026-09-01","amount":-1,"currency":"CHF","label":"Older server"}]
         """
         let planned = try JSONDecoder().decode([ForecastPage.Planned].self, from: Data(json.utf8))
-        XCTAssertEqual(ForecastLogic.plannedInOrder(planned).map(\.id), ["b", "c", "a"])
+        let items = """
+        [{"date":"2026-03-01","amount":-1,"currency":"CHF","accountId":null,"source":"bill","label":"B","ref":"b"},
+        {"date":"2026-02-03","amount":-1,"currency":"CHF","accountId":null,"source":"planned","label":"Next","ref":"in"}]
+        """
+        let decoded = try JSONDecoder().decode([ForecastPage.Item].self, from: Data(items.utf8))
+        let coming = ForecastLogic.comingUp(decoded, planned: planned)
+        XCTAssertEqual(coming.rows.map(\.date), ["2026-02-01", "2026-03-01"])
+        XCTAssertEqual(coming.rows.first?.planned?.id, "in")
+        XCTAssertEqual(coming.later.map(\.id), ["after"])
+        XCTAssertEqual(coming.past.map(\.id), ["gone"])
+    }
+
+    func testAnswer() throws {
+        let page = try ContractTests.decode(ForecastPage.self, "forecast")
+        let answer = ForecastLogic.answer(page)
+        XCTAssertEqual(answer.tone, .danger)
+        let first = try XCTUnwrap(answer.risks.first)
+        XCTAssertTrue(first.negative)
+        let headline = ForecastLogic.headline(answer, days: page.days) { $0 }
+        XCTAssertTrue(headline.hasPrefix(first.account.name))
+        XCTAssertFalse(answer.uncounted.isEmpty)
+    }
+
+    func testRiskWording() throws {
+        let page = try ContractTests.decode(ForecastPage.self, "forecast")
+        let account = try XCTUnwrap(page.forecast.accounts.first)
+        let date: (String) -> String = { $0 }
+        var risk = ForecastRisk(
+            account: account, date: "2026-05-03", balance: -1, negative: true, today: false, already: false
+        )
+        XCTAssertEqual(ForecastLogic.riskPhrase(risk, date: date), "goes below zero on 2026-05-03")
+        risk = ForecastRisk(account: account, date: "2026-05-03", balance: 1, negative: false, today: true, already: true)
+        XCTAssertEqual(ForecastLogic.riskPhrase(risk, date: date), "is below your limit today")
+        let row = ForecastUncounted(currency: "USD", bills: 1, planned: 2, outflow: -5, inflow: 0, payers: [])
+        XCTAssertEqual(
+            ForecastLogic.uncountedText(row) { amount, currency in "\(currency) \(amount)" },
+            "1 bill and 2 planned payments (USD -5) are not counted: there is no USD account."
+        )
     }
 
     func testLogic() throws {
@@ -54,6 +91,6 @@ final class ForecastContractTests: XCTestCase {
         XCTAssertEqual(ForecastLogic.accountName("unknown", in: page.forecast.accounts), "Account")
         let first = try XCTUnwrap(page.forecast.accounts.first)
         XCTAssertEqual(ForecastLogic.accountName(first.accountId, in: page.forecast.accounts), first.name)
-        XCTAssertFalse(ForecastLogic.warnings(page.forecast.accounts).isEmpty)
+        XCTAssertFalse(ForecastLogic.accountGroups(page.forecast).changing.isEmpty)
     }
 }

@@ -2,6 +2,8 @@ package ch.orellbuehler.kept.ui.budgets
 
 import ch.orellbuehler.kept.FormBody
 import ch.orellbuehler.kept.model.BudgetCategory
+import ch.orellbuehler.kept.model.BudgetReport
+import ch.orellbuehler.kept.model.BudgetRow
 import ch.orellbuehler.kept.model.BudgetUnbudgetedRow
 import ch.orellbuehler.kept.ui.payments.monthCategoryRoute
 
@@ -12,6 +14,29 @@ fun budgetPercent(
 ): Int {
     if (budget <= 0) return 0
     return Math.round(spent.toDouble() / budget * 100).toInt().coerceIn(0, 100)
+}
+
+/** The budgets closest to or furthest over their limit first. */
+fun closestToLimit(rows: List<BudgetRow>): List<BudgetRow> =
+    rows.sortedByDescending { if (it.budget > 0) it.spent.toDouble() / it.budget else 0.0 }
+
+fun budgetRowName(
+    category: String,
+    parent: String?,
+): String = if (parent == null) category else "$parent / $category"
+
+/** The first expense category without a budget in this currency (in any when [currency] is blank), for a new one. */
+fun unusedCategory(
+    report: BudgetReport,
+    categories: List<BudgetCategory>,
+    currency: String,
+): String? {
+    val used =
+        report.currencies
+            .filter { currency.isBlank() || it.currency == currency }
+            .flatMap { group -> group.rows.map { it.categoryId } }
+            .toSet()
+    return categories.firstOrNull { it.id !in used }?.id
 }
 
 /** "Parent / Child" for a subcategory, the name otherwise. */

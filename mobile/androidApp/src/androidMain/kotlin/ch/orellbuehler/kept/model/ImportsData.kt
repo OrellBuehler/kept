@@ -121,6 +121,34 @@ data class ImportPendingRow(
     val status: String = "new",
     val matchedBy: String? = null,
     val tx: ImportTx = ImportTx(),
+    /** The payment added by hand that this row replaces, when [status] is "replaces_manual". */
+    val manualId: String? = null,
+)
+
+/** A payment the user added by hand. */
+@Serializable
+data class ImportManualPayment(
+    val id: String,
+    val bookingDate: String = "",
+    val amount: Long = 0,
+    val currency: String = "",
+    val counterpartyName: String? = null,
+    val description: String? = null,
+)
+
+/** A payment of the file ([tx]) that the user already added by hand ([manual]). */
+@Serializable
+data class ImportManualMatch(
+    val index: Int = 0,
+    val manual: ImportManualPayment,
+    val tx: ImportTx = ImportTx(),
+)
+
+/** The account the file belongs to, when it is not the one it is being imported into. */
+@Serializable
+data class ImportMatchingAccount(
+    val id: String,
+    val name: String = "",
 )
 
 @Serializable
@@ -129,6 +157,8 @@ data class ImportCounts(
     val replacesMirror: Int = 0,
     val duplicate: Int = 0,
     val total: Int = 0,
+    /** Included in [new]. */
+    val replacesManual: Int = 0,
 )
 
 /** `GET pages/import/<pendingId>`: the preview of an uploaded file. */
@@ -152,7 +182,15 @@ data class ImportPendingPage(
     val filteredTotal: Int = 0,
     val needsMapping: Boolean = false,
     val canConfirm: Boolean = false,
-)
+    val matchingAccount: ImportMatchingAccount? = null,
+    val manualMatches: List<ImportManualMatch> = emptyList(),
+) : PagedPage<ImportPendingPage> {
+    override val part: Int get() = page
+    override val partCount: Int get() = pageCount
+
+    override fun append(next: ImportPendingPage): ImportPendingPage =
+        copy(rows = (rows + next.rows).distinctBy { it.index }, page = next.page, pageCount = next.pageCount)
+}
 
 @Serializable
 data class ImportMappingAccount(

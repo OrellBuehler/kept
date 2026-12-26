@@ -15,13 +15,14 @@ struct BudgetsFormSheet: View {
         row: BudgetsPage.Row?,
         rowCurrency: String,
         categories: [BudgetsPage.Category],
+        presetCategoryId: String?,
         currencies: [String],
         defaultCurrency: String
     ) {
         self.store = store
         self.row = row
         self.categories = categories
-        let startCategory = row?.categoryId ?? categories.first?.id ?? ""
+        let startCategory = row?.categoryId ?? presetCategoryId ?? categories.first?.id ?? ""
         let startCurrency = rowCurrency.isEmpty ? (currencies.first ?? defaultCurrency) : rowCurrency
         var startAmount = ""
         if let row { startAmount = Formats.amountInput(row.budget, startCurrency) }

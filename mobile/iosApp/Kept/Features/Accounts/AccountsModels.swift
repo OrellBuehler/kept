@@ -55,7 +55,7 @@ struct AccountsPage: Decodable, Sendable {
 
 /// `GET pages/accounts/<id>`: one account with its transactions, holdings, portfolios, balance
 /// snapshots and open transfer work. The query parameters of the web page (`q`, `from`, `to`,
-/// `min`, `max`, `page`, `pageSize`) filter and page `transactions`.
+/// `atLeast`, `atMost`, `page`, `pageSize`) filter and page `transactions`.
 struct AccountPage: Decodable, Sendable {
     typealias Account = AccountsPage.Account
 
@@ -69,9 +69,9 @@ struct AccountPage: Decodable, Sendable {
     let trades: [Trade]
     let securities: [SecurityItem]
     let institutions: [InstitutionOption]
-    let transactions: TxList
+    var transactions: TxList
     let focused: Tx?
-    let transactionLinks: [String: [ExternalLink]]
+    var transactionLinks: [String: [ExternalLink]]
     let snapshots: [Snapshot]
     let transfers: Transfers
     let categories: [Category]
@@ -186,9 +186,12 @@ struct AccountPage: Decodable, Sendable {
         let q: String
         let min: String
         let max: String
+        /// Amounts without a sign, either direction. Nil from older servers, which only know `min` and `max`.
+        let atLeast: String?
+        let atMost: String?
 
         var isActive: Bool {
-            return !from.isEmpty || !to.isEmpty || !q.isEmpty || !min.isEmpty || !max.isEmpty
+            return [from, to, q, min, max, atLeast ?? "", atMost ?? ""].contains { !$0.isEmpty }
         }
     }
 
@@ -300,6 +303,26 @@ struct AccountPage: Decodable, Sendable {
     }
 }
 
+extension AccountPage: PagedPage {
+    var part: Int { transactions.page }
+    var partCount: Int { transactions.pageCount }
+
+    func appending(_ next: AccountPage) -> AccountPage {
+        let shown = Set(transactions.items.map(\.id))
+        let added = next.transactions.items.filter { !shown.contains($0.id) }
+        var page = self
+        page.transactions = TxList(
+            items: transactions.items + added,
+            page: next.transactions.page,
+            pageCount: next.transactions.pageCount,
+            pageSize: next.transactions.pageSize,
+            total: next.transactions.total
+        )
+        page.transactionLinks.merge(next.transactionLinks) { _, new in new }
+        return page
+    }
+}
+
 /// What `setCategory` answers: `offer` is a rule for the payee, to accept with `alwaysCategorize`.
 struct AccountCategoryAnswer: Decodable, Sendable {
     let offer: Offer?
@@ -374,10 +397,13 @@ struct AccountImportsPage: Decodable, Sendable {
         let pillar3a: Int
         let transferLinks: Int
         let mirrors: Int
+        /// Payments that go back to "added by hand"; not among `transactions`.
+        let restored: Int?
     }
 }
 
 /// The `data` of the action `undo`.
 struct AccountUndoResult: Decodable, Sendable {
     let removedTransactions: Int
+    let restoredManual: Int?
 }

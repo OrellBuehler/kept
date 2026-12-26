@@ -1,29 +1,26 @@
 import SwiftUI
 
-/// Balance snapshots: the balance recorded on a given day, for accounts that are not imported.
+/// Recorded balances: the balance on a given day, for accounts that are not imported.
 struct AccountSnapshotsSection: View {
     let page: AccountPage
-    @Binding var sheet: AccountDetailSheet?
-    @Binding var confirm: AccountDetailConfirm?
+    let onAdd: () -> Void
+    let onDelete: (AccountDetailConfirm) -> Void
 
     @Environment(\.formats) private var formats
 
     var body: some View {
         Section {
             if page.snapshots.isEmpty {
-                Text("No balance snapshots. Record the balance on a given day to track this account over time.")
-                    .foregroundStyle(.secondary)
+                Text("No balance recorded yet.").foregroundStyle(.secondary)
             }
             ForEach(page.snapshots) { snapshot in
                 row(snapshot)
             }
-            Button {
-                sheet = .addSnapshot
-            } label: {
-                Label("Add snapshot", systemImage: "plus")
+            Button(action: onAdd) {
+                Label("Record balance", systemImage: "plus")
             }
         } header: {
-            Text("Balance snapshots")
+            Text("Recorded balances")
         } footer: {
             Text(footer)
         }
@@ -31,12 +28,12 @@ struct AccountSnapshotsSection: View {
 
     private var footer: String {
         if page.showPortfolios {
-            return "Once portfolio values exist, this account is worth its portfolios alone, so balance snapshots do not affect its value. Snapshots still shape the history before the first portfolio value."
+            return "Once a portfolio has a value, the account is worth its portfolios. Recorded balances then only shape the history before that."
         }
         if page.hasHoldings {
-            return "Snapshots record the cash balance of this account. The value of your holdings is added on top, so leave it out."
+            return "Record the cash balance only. Holdings are added on top."
         }
-        return "Use balance snapshots for accounts you don't import, e.g. pension accounts."
+        return "The balance on a given day, for accounts you do not import."
     }
 
     @ViewBuilder
@@ -44,27 +41,98 @@ struct AccountSnapshotsSection: View {
         let manual = snapshot.source == "manual"
         ValueRow(
             formats.date(snapshot.date),
-            subtitle: snapshot.note
+            subtitle: snapshot.note ?? (manual ? nil : "From a statement")
         ) {
             AmountText(snapshot.amount, page.account.currency)
-            Pill(manual ? "manual" : "imported")
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             if manual {
                 Button(role: .destructive) {
-                    confirm = AccountDetailConfirm(
-                        action: "deleteSnapshot",
-                        field: "snapshotId",
-                        targetId: snapshot.id,
-                        title: "Delete this snapshot?",
-                        message: "The balance recorded on \(formats.date(snapshot.date)) will be removed. Your transactions are not affected.",
-                        button: "Delete"
-                    )
+                    onDelete(deleteConfirm(snapshot))
                 } label: {
                     Label("Delete", systemImage: "trash")
                 }
             }
         }
+    }
+
+    private func deleteConfirm(_ snapshot: AccountPage.Snapshot) -> AccountDetailConfirm {
+        return AccountDetailConfirm(
+            action: "deleteSnapshot",
+            field: "snapshotId",
+            targetId: snapshot.id,
+            title: "Delete this balance?",
+            message: "The balance recorded on \(formats.date(snapshot.date)) will be removed. Your payments are not affected.",
+            button: "Delete"
+        )
+    }
+}
+
+/// The recorded balances of an account that does not show them on its page.
+struct AccountBalancesSheet: View {
+    let store: PageStore<AccountPage>
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var adding = false
+    @State private var confirm: AccountDetailConfirm?
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if let page = store.state.value {
+                    AccountSnapshotsSection(page: page, onAdd: { adding = true }, onDelete: { confirm = $0 })
+                }
+            }
+            .navigationTitle("Recorded balances")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+        .sheet(isPresented: $adding) {
+            if let page = store.state.value {
+                AccountSnapshotSheet(store: store, account: page.account)
+            }
+        }
+        .confirmationDialog(
+            confirm?.title ?? "Are you sure?",
+            isPresented: confirmBinding,
+            titleVisibility: .visible
+        ) {
+            if let item = confirm {
+                Button(item.button, role: .destructive) {
+                    Task { await run(item) }
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(confirm?.message ?? "")
+        }
+        .messageAlert(messageBinding)
+    }
+
+    private var confirmBinding: Binding<Bool> {
+        Binding(
+            get: { confirm != nil },
+            set: { shown in
+                if !shown { confirm = nil }
+            }
+        )
+    }
+
+    private var messageBinding: Binding<String?> {
+        Binding(
+            get: { store.message },
+            set: { store.message = $0 }
+        )
+    }
+
+    private func run(_ item: AccountDetailConfirm) async {
+        var form = FormFields()
+        form.set(item.field, item.targetId)
+        await store.submit(item.action, form: form, showRefusal: true)
     }
 }
 
@@ -85,7 +153,7 @@ struct AccountSnapshotSheet: View {
     }
 
     var body: some View {
-        FormSheet("Add balance snapshot", busy: store.busy, error: store.formErrors["form"], submitLabel: "Add") {
+        FormSheet("Record balance", busy: store.busy, error: store.formErrors["form"], submitLabel: "Record balance") {
             await save()
         } content: {
             Section {
@@ -127,7 +195,7 @@ struct AccountDeleteSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    Text("All transactions, balance snapshots, portfolios and pension certificates of this account are deleted permanently, including imported ones. This cannot be undone. Archive the account instead to hide it and keep its history.")
+                    Text("All payments, recorded balances, portfolios and pension certificates of this account are deleted permanently, including imported ones. This cannot be undone. Archive the account instead to hide it and keep its history.")
                 } footer: {
                     Text("Type the account name to confirm: \(account.name)")
                 }

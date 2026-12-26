@@ -10,9 +10,9 @@ struct RootView: View {
             case nil:
                 Color.clear
             case .noServer:
-                ServerView()
+                ServerView().readableWidth()
             case let .signedOut(serverURL, expired):
-                LoginView(serverURL: serverURL, expired: expired)
+                LoginView(serverURL: serverURL, expired: expired).readableWidth()
             case .signedIn:
                 MainView()
             }
@@ -21,10 +21,15 @@ struct RootView: View {
     }
 }
 
-/// The signed-in app: five tabs, everything else is pushed onto the tab's stack.
+/// The signed-in app: five tabs, everything else is pushed onto the tab's stack. On an iPad the tabs
+/// that lead to details show them beside the list.
 struct MainView: View {
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @State private var addedPayment = false
+
+    private var wide: Bool { sizeClass == .regular }
 
     var body: some View {
         @Bindable var router = router
@@ -32,20 +37,30 @@ struct MainView: View {
             Tab("Overview", systemImage: "square.grid.2x2", value: AppTab.overview) {
                 stack(.overview) { DashboardView() }
             }
-            Tab("Accounts", systemImage: "building.columns", value: AppTab.accounts) {
-                stack(.accounts) { AccountsView() }
+            Tab("Payments", systemImage: "list.bullet.rectangle", value: AppTab.payments) {
+                stack(.payments) { PaymentsView(detailsBeside: wide) }
             }
             Tab("Bills", systemImage: "doc.text", value: AppTab.bills) {
-                stack(.bills) { BillsView() }
+                columns(.bills, empty: "Choose a bill", systemImage: "doc.text") { BillsView() }
             }
             .badge(model.session?.overdueBills ?? 0)
-            Tab("Budgets", systemImage: "chart.pie", value: AppTab.budgets) {
-                stack(.budgets) { BudgetsView() }
+            Tab("Accounts", systemImage: "building.columns", value: AppTab.accounts) {
+                columns(.accounts, empty: "Choose an account", systemImage: "building.columns") { AccountsView() }
             }
             Tab("More", systemImage: "ellipsis", value: AppTab.more) {
-                stack(.more) { MoreView() }
+                columns(.more, empty: "Choose a page", systemImage: "ellipsis") { MoreView() }
             }
         }
+        .environment(\.wide, wide)
+        .sheet(isPresented: $router.addingPayment, onDismiss: reportAddedPayment) {
+            AddPaymentSheet(onAdded: { addedPayment = true })
+        }
+    }
+
+    /// Counted once the form is gone, so the list can show its message.
+    private func reportAddedPayment() {
+        if addedPayment { router.paymentsAdded += 1 }
+        addedPayment = false
     }
 
     private func stack<Content: View>(_ tab: AppTab, @ViewBuilder root: () -> Content) -> some View {
@@ -54,6 +69,33 @@ struct MainView: View {
                 .navigationDestination(for: Route.self) { route in
                     destination(route)
                 }
+        }
+    }
+
+    /// The tab's list with the page it leads to beside it, where there is room. A link in the list
+    /// replaces what the stack in the second column shows.
+    @ViewBuilder
+    private func columns<Content: View>(
+        _ tab: AppTab,
+        empty: String,
+        systemImage: String,
+        @ViewBuilder root: () -> Content
+    ) -> some View {
+        if wide {
+            NavigationSplitView(columnVisibility: .constant(.all)) {
+                root()
+                    .listStyle(.insetGrouped)
+                    .toolbar(removing: .sidebarToggle)
+                    .navigationSplitViewColumnWidth(min: 320, ideal: 380, max: 440)
+            } detail: {
+                stack(tab) {
+                    ContentUnavailableView(empty, systemImage: systemImage)
+                        .background(KeptColor.page)
+                }
+            }
+            .navigationSplitViewStyle(.balanced)
+        } else {
+            stack(tab, root: root)
         }
     }
 
@@ -66,8 +108,8 @@ struct MainView: View {
         case .billNew: BillNewView()
         case let .billFromDocument(id): BillNewView(documentId: id)
         case let .billShared(id): BillNewView(shared: id).id(id)
-        case .payments: PaymentsView()
         case let .paymentsFiltered(query): PaymentsView(query: query)
+        case .budgets: BudgetsView()
         case .forecast: ForecastView()
         case .recurring: RecurringView()
         case .review: ReviewView()
@@ -78,6 +120,7 @@ struct MainView: View {
         case .taxes: TaxesView()
         case let .taxYear(year): TaxYearView(year: year)
         case .importFiles: ImportView()
+        case let .importShared(id): ImportView(shared: id).id(id)
         case let .importPending(id): ImportPendingView(pendingId: id)
         case let .importMapping(id): ImportMappingView(pendingId: id)
         case .settings: SettingsView()

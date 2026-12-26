@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestUser } from "$lib/testing/auth";
 import { useTestDB } from "$lib/testing/db";
-import { authEvents, getDB, passkeys } from "$lib/server/db";
+import { authEvents, getDB, passkeys, recoveryCodes } from "$lib/server/db";
+import { RECOVERY_CODE_COUNT, issueMissingRecoveryCodes } from "./two-factor";
 
 const verifyReg = vi.fn();
 const verifyAuth = vi.fn();
@@ -271,5 +272,20 @@ describe("passkeys", () => {
     expect((await listPasskeys(u.id))[0].name).toBe("Phone");
     await deletePasskey(u.id, id);
     expect(await listPasskeys(u.id)).toHaveLength(0);
+  });
+
+  it("the recovery codes go with the last passkey, not before", async () => {
+    const u = await registered();
+    verifyReg.mockResolvedValue(verifiedRegistration("cred-2"));
+    await finishRegistration(u.id, "Phone", regResponse, "ch", config);
+    await issueMissingRecoveryCodes(u.id);
+    const [a, b] = await listPasskeys(u.id);
+    await deletePasskey(u.id, a.id);
+    expect(await getDB().select().from(recoveryCodes)).toHaveLength(
+      RECOVERY_CODE_COUNT,
+    );
+    await expect(deletePasskey(u.id, a.id)).rejects.toThrow();
+    await deletePasskey(u.id, b.id);
+    expect(await getDB().select().from(recoveryCodes)).toHaveLength(0);
   });
 });

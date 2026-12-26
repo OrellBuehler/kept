@@ -236,7 +236,7 @@ struct CategoriesRuleForm: View {
             } header: {
                 Text("Conditions")
             } footer: {
-                Text("A transaction gets the category when it matches every condition you set. Text matching ignores upper and lower case.")
+                Text("A payment gets the category when it matches every condition you set. Text matching ignores upper and lower case.")
             }
             Section {
                 Picker("Category", selection: $categoryId) {

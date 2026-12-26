@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 
 enum AppTab: Hashable {
-    case overview, accounts, bills, budgets, more
+    case overview, payments, bills, accounts, more
 }
 
 /// Every screen that is pushed onto a tab's stack. Mirrors the web's paths, so a redirect the
@@ -16,9 +16,11 @@ enum Route: Hashable {
     case billFromDocument(String)
     /// A new bill for a file shared into the app (`AppModel.sharedBill`).
     case billShared(UUID)
-    case payments
+    /// The import screen for a statement shared into the app (`AppModel.sharedStatement`).
+    case importShared(UUID)
     /// Payments behind a figure: the query of a link into the web's list.
     case paymentsFiltered([String: String])
+    case budgets
     case forecast
     case recurring
     case review
@@ -46,7 +48,7 @@ enum Route: Hashable {
         switch parts.count {
         case 1:
             switch parts[0] {
-            case "payments": self = .payments
+            case "budgets": self = .budgets
             case "forecast": self = .forecast
             case "recurring": self = .recurring
             case "review": self = .review
@@ -91,6 +93,10 @@ enum Route: Hashable {
 final class Router {
     var tab: AppTab = .overview
     var paths: [AppTab: [Route]] = [:]
+    /// Whether the "Add payment" form is open; it can be opened from anywhere.
+    var addingPayment = false
+    /// Counts the payments added through that form, so that a list on screen loads again.
+    var paymentsAdded = 0
 
     func path(for tab: AppTab) -> Binding<[Route]> {
         Binding(
@@ -125,6 +131,12 @@ final class Router {
         paths[.bills] = [.billShared(id)]
     }
 
+    /// Opens the import screen for a statement shared into the app.
+    func openSharedStatement(_ id: UUID) {
+        tab = .more
+        paths[.more] = [.importShared(id)]
+    }
+
     /// Opens a page a reminder is about. The pages it can name live under "More".
     func openFromReminder(webPath: String) {
         guard let route = Route(webPath: webPath) else { return }
@@ -139,12 +151,12 @@ final class Router {
         switch path {
         case "", "/":
             select(.overview, replacing: replacing)
-        case "/accounts":
-            select(.accounts, replacing: replacing)
+        case "/payments":
+            select(.payments, replacing: replacing)
         case "/bills":
             select(.bills, replacing: replacing)
-        case "/budgets":
-            select(.budgets, replacing: replacing)
+        case "/accounts":
+            select(.accounts, replacing: replacing)
         default:
             if let route = Route(webPath: webPath) {
                 if replacing { replaceTop(with: route) } else { push(route) }

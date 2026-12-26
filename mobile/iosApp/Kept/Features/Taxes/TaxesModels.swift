@@ -57,6 +57,16 @@ struct TaxYearPage: Decodable, Sendable {
         var differences: Int {
             counts.amountMismatch + counts.missingOffice + counts.missingMine
         }
+
+        var hasStatement: Bool { rows.contains { $0.office != nil } }
+
+        var payments: [Payment] { rows.compactMap(\.mine) }
+
+        /// What would be open going by your own payments, when the statement says otherwise; negative comes back.
+        var openByOwnPayments: Int64? {
+            guard hasStatement, let own = balance.remainingByMe, own != balance.remaining else { return nil }
+            return own
+        }
     }
 
     struct Details: Decodable, Sendable {
@@ -105,6 +115,7 @@ struct TaxYearPage: Decodable, Sendable {
         let label: String?
         /// "tagged" or "bill".
         let via: String
+        let billIds: [String]?
     }
 
     struct Credit: Decodable, Sendable, Identifiable {
@@ -219,41 +230,39 @@ enum TaxText {
         return form
     }
 
-    nonisolated static func rowLabel(_ kind: String) -> String {
-        switch kind {
-        case "matched": return "Matched"
-        case "amount_mismatch": return "Amount differs"
-        case "missing_office": return "Not counted by tax office"
-        case "missing_mine": return "Not in your payments"
-        default: return kind
+    /// The outcome of a year in one line; without a statement it is only about your own payments.
+    nonisolated static func outcome(_ balance: TaxBalance, amount: (Int64) -> String) -> String {
+        switch balance.outcome {
+        case "due":
+            let due = amount(balance.amountDue)
+            return balance.byPayments ? "\(due) left after your payments" : "\(due) still to pay"
+        case "refund":
+            let back = amount(balance.refundExpected)
+            return balance.byPayments ? "Your payments are \(back) over the final amount" : "\(back) to come back"
+        case "settled":
+            return balance.byPayments ? "Your payments cover the final amount" : "Settled"
+        default:
+            return "Final amount not known yet"
         }
     }
 
-    /// "Due", "Refund", "Settled" or "No assessment", with the amount for the first two.
-    nonisolated static func outcomeLabel(_ balance: TaxBalance) -> String {
+    /// The first sentence of a year.
+    nonisolated static func headline(_ reconciliation: TaxYearPage.Reconciliation, amount: (Int64) -> String) -> String {
+        let balance = reconciliation.balance
+        let year = String(reconciliation.year.year)
+        let stated = reconciliation.hasStatement
         switch balance.outcome {
-        case "due": return "Due"
-        case "refund": return "Refund"
-        case "settled": return balance.byPayments ? "Your payments cover the final amount" : "Settled"
-        default: return "No assessment"
-        }
-    }
-
-    /// The outcome of a year without a statement of the tax office, which is only about your own payments.
-    nonisolated static func paymentsOutcome(_ balance: TaxBalance, amount: (Int64) -> String) -> String {
-        switch balance.outcome {
-        case "due": return "\(amount(balance.amountDue)) left after your payments"
-        case "refund": return "Your payments are \(amount(balance.refundExpected)) over the final amount"
-        default: return outcomeLabel(balance)
-        }
-    }
-
-    /// The amount that belongs to the outcome; nil when there is none to show.
-    nonisolated static func outcomeAmount(_ balance: TaxBalance) -> Int64? {
-        switch balance.outcome {
-        case "due": return balance.amountDue
-        case "refund": return balance.refundExpected
-        default: return nil
+        case "due":
+            let due = amount(balance.amountDue)
+            return stated ? "\(due) is still to pay for \(year)" : "\(due) left after your payments"
+        case "refund":
+            let back = amount(balance.refundExpected)
+            return stated ? "\(back) should come back to you for \(year)" : "Your payments are \(back) over the final amount"
+        case "settled":
+            return stated ? "Your \(year) taxes are settled" : "Your payments cover the final amount"
+        default:
+            if reconciliation.payments.isEmpty { return "No tax payments for \(year) yet" }
+            return "You paid \(amount(balance.paidByMe)) for \(year)"
         }
     }
 

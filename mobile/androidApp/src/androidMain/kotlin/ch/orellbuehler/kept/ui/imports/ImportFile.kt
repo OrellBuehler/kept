@@ -4,10 +4,10 @@ import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.util.Base64
+import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
-import java.io.IOException
 import java.io.InputStream
 
 /** A file the user picked: [size] is -1 when the provider did not say. */
@@ -51,7 +51,9 @@ suspend fun describeFile(
                     }
                 }
             PickedFile(uri.toString(), name, size)
-        } catch (e: SecurityException) {
+        } catch (e: Exception) {
+            // A shared uri is answered by another app's provider, which may fail in any way.
+            Log.w("Import", "could not describe the file: ${e.javaClass.simpleName}")
             null
         }
     }
@@ -73,9 +75,8 @@ suspend fun readImportFile(
                     readLimited(it, MAX_IMPORT_BYTES)
                         ?: return@withContext ImportFileRead.TooLarge
                 }
-            } catch (e: IOException) {
-                null
-            } catch (e: SecurityException) {
+            } catch (e: Exception) {
+                Log.w("Import", "could not read the file: ${e.javaClass.simpleName}")
                 null
             } ?: return@withContext ImportFileRead.Unreadable
         if (bytes.isEmpty()) return@withContext ImportFileRead.Unreadable

@@ -45,7 +45,7 @@ struct BillTransaction: Decodable, Sendable, Identifiable, Hashable {
     var title: String {
         if let counterpartyName, !counterpartyName.isEmpty { return counterpartyName }
         if let description, !description.isEmpty { return description }
-        return "Transaction"
+        return "Payment"
     }
 }
 
@@ -62,11 +62,14 @@ struct BillCandidate: Decodable, Sendable, Identifiable, Hashable {
     var reference: String?
     let unallocated: Int64
     let suggestedAmount: Int64
+    /// Why the server ranks it high; nil from older servers.
+    var sameAmount: Bool?
+    var sameCreditor: Bool?
 
     var title: String {
         if let counterpartyName, !counterpartyName.isEmpty { return counterpartyName }
         if let description, !description.isEmpty { return description }
-        return "Transaction"
+        return "Payment"
     }
 }
 
@@ -136,7 +139,9 @@ struct BillsPage: Decodable, Sendable {
     let counts: Counts
     let autoMatchPending: Int
     let query: Query
-    let list: Listing
+    var list: Listing
+    /// Still to pay, but not due soon; nil from older servers.
+    var openLater: [BillRecord]?
 
     struct Groups: Decodable, Sendable {
         let overdue: [BillRecord]
@@ -167,6 +172,25 @@ struct BillsPage: Decodable, Sendable {
     }
 }
 
+extension BillsPage: PagedPage {
+    var part: Int { list.page }
+    var partCount: Int { list.pageCount }
+
+    func appending(_ next: BillsPage) -> BillsPage {
+        let shown = Set(list.items.map(\.id))
+        let added = next.list.items.filter { !shown.contains($0.id) }
+        var page = self
+        page.list = Listing(
+            items: list.items + added,
+            total: next.list.total,
+            page: next.list.page,
+            pageSize: next.list.pageSize,
+            pageCount: next.list.pageCount
+        )
+        return page
+    }
+}
+
 /// The answer of the `matchNow` action.
 struct BillsMatchResult: Decodable, Sendable {
     var matched: Int?
@@ -179,7 +203,7 @@ struct BillDetailPage: Decodable, Sendable {
     let allocations: [Allocation]
     let suggestions: [BillSuggestion]
     let dismissed: [BillTransaction]
-    let candidates: Candidates
+    var candidates: Candidates
     let candidateQuery: String
     let accounts: [BillAccountOption]
     var document: Document?
@@ -214,6 +238,25 @@ struct BillDetailPage: Decodable, Sendable {
         let fileName: String
         let mimeType: String
         let size: Int
+    }
+}
+
+extension BillDetailPage: PagedPage {
+    var part: Int { candidates.page }
+    var partCount: Int { candidates.pageCount }
+
+    func appending(_ next: BillDetailPage) -> BillDetailPage {
+        let shown = Set(candidates.items.map(\.id))
+        let added = next.candidates.items.filter { !shown.contains($0.id) }
+        var page = self
+        page.candidates = Candidates(
+            items: candidates.items + added,
+            total: next.candidates.total,
+            page: next.candidates.page,
+            pageSize: next.candidates.pageSize,
+            pageCount: next.candidates.pageCount
+        )
+        return page
     }
 }
 
@@ -367,17 +410,17 @@ struct BillFormValues: Sendable, Equatable {
 /// Text helpers of the bill screens. Pure, so they are tested.
 enum BillText {
     nonisolated static let statusOptions: [(value: String, label: String)] = [
-        ("all", "All"), ("open", "Open"), ("overdue", "Overdue"), ("paid", "Paid"),
-        ("refund", "Awaiting refund"), ("cancelled", "Cancelled"),
+        ("all", "All"), ("open", "Still to pay"), ("overdue", "Overdue"), ("paid", "Paid"),
+        ("refund", "Waiting for refund"), ("cancelled", "Cancelled"),
     ]
 
     nonisolated static func statusLabel(_ status: String) -> String {
         switch status {
-        case "open": return "Open"
+        case "open": return "Still to pay"
         case "partially_paid": return "Partially paid"
         case "paid": return "Paid"
         case "overpaid": return "Overpaid"
-        case "credit_due": return "Credit due"
+        case "credit_due": return "Waiting for refund"
         case "cancelled": return "Cancelled"
         default: return status
         }
@@ -536,14 +579,6 @@ enum BillText {
         let cleaned = String(last.map { $0.isLetter || $0.isNumber || $0 == "." || $0 == "-" || $0 == "_" ? $0 : "_" })
         let trimmed = cleaned.trimmingCharacters(in: CharacterSet(charactersIn: "._"))
         return trimmed.isEmpty ? "bill.pdf" : String(trimmed.prefix(80))
-    }
-
-    /// "24-26 of 53".
-    nonisolated static func pageRange(page: Int, pageSize: Int, total: Int) -> String {
-        if total == 0 { return "0 of 0" }
-        let first = (page - 1) * pageSize + 1
-        let last = min(total, page * pageSize)
-        return "\(first)\u{2013}\(last) of \(total)"
     }
 }
 

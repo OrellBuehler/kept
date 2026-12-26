@@ -15,29 +15,25 @@
 
     <!-- Account list -->
     <string name="accounts_welcome_title">Welcome to Kept</string>
-    <string name="accounts_welcome_text">Kept keeps your accounts, transactions and bills in one place that you host yourself. Add an institution and an account, then import your statements.</string>
+    <string name="accounts_welcome_text">Kept keeps your accounts, payments and bills in one place that you host yourself. Add an institution and an account, then import your statements.</string>
     <string name="accounts_add_account">Add account</string>
-    <string name="accounts_add_institution">Add institution</string>
-    <string name="accounts_edit_institution">Edit institution</string>
+    <string name="accounts_add_institution">Add bank or provider</string>
+    <string name="accounts_edit_institution">Edit bank or provider</string>
     <string name="accounts_total">Total %1$s</string>
     <string name="accounts_my_share">My share</string>
-    <string name="accounts_totals_note">Sum of active accounts per currency at full amounts. Currencies are not converted.</string>
     <string name="accounts_show_archived">Show archived (%1$d)</string>
-    <string name="accounts_all_archived">All accounts are archived. Turn on "Show archived" to see them.</string>
+    <string name="accounts_hide_archived">Hide archived (%1$d)</string>
+    <string name="accounts_all_archived">All accounts are archived.</string>
     <string name="accounts_other">Other</string>
-    <string name="accounts_group_all_archived">All accounts of this institution are archived.</string>
     <string name="accounts_group_empty">No accounts yet.</string>
     <string name="accounts_institution_actions">Actions for %1$s</string>
     <string name="accounts_delete_institution">Delete %1$s?</string>
-    <string name="accounts_delete_institution_text">Only institutions without accounts can be deleted. Move or delete its accounts first.</string>
-    <string name="accounts_last_booking">Last booking %1$s</string>
-    <string name="accounts_no_transactions">No transactions yet</string>
+    <string name="accounts_delete_institution_text">Only a bank or provider without accounts can be deleted. Move or delete its accounts first.</string>
+    <string name="accounts_no_transactions">No payments yet</string>
     <string name="accounts_no_balance">No balance yet</string>
     <string name="accounts_last_import">Last import %1$s</string>
     <string name="accounts_last_checked">Last checked %1$s</string>
     <string name="accounts_top_up_via">Top up via %1$s</string>
-    <string name="accounts_open_website">Open website of %1$s</string>
-    <string name="accounts_open_institution_website">Open %1$s website</string>
     <string name="accounts_no_browser">No browser is installed to open this link.</string>
     <string name="accounts_shared_badge">Shared · %1$s</string>
     <string name="accounts_notice_free">%1$s · %2$s/%3$s free</string>
@@ -65,12 +61,12 @@
     <string name="accounts_edit_account">Edit account</string>
     <string name="accounts_field_name">Name</string>
     <string name="accounts_field_name_placeholder">Everyday account</string>
-    <string name="accounts_field_institution">Institution</string>
+    <string name="accounts_field_institution">Bank or provider</string>
     <string name="accounts_field_type">Type</string>
     <string name="accounts_field_currency">Currency</string>
     <string name="accounts_field_currency_hint">3-letter ISO code, e.g. CHF.</string>
     <string name="accounts_field_currency_3a">Pillar 3a accounts are held in CHF.</string>
-    <string name="accounts_field_currency_locked">Locked: this account already has transactions, balances, trades, portfolio values or an opening balance.</string>
+    <string name="accounts_field_currency_locked">Locked: this account already has payments, balances, trades, portfolio values or an opening balance.</string>
     <string name="accounts_field_iban">IBAN (optional)</string>
     <string name="accounts_field_iban_placeholder">Spaces are fine</string>
     <string name="accounts_field_contract">Contract number (optional)</string>
@@ -79,7 +75,7 @@
     <string name="accounts_field_top_up_iban">Top-up IBAN (optional)</string>
     <string name="accounts_field_top_up_iban_hint">For an account without an IBAN of its own: the IBAN you send money to when you top it up. It is not this account\'s IBAN. Transfers to it from your other accounts are matched to this account.</string>
     <string name="accounts_field_website">Website (optional)</string>
-    <string name="accounts_field_website_account_hint">Link to the account\'s portal; the institution\'s link is used when empty.</string>
+    <string name="accounts_field_website_account_hint">Link to the account\'s portal; the link of the bank or provider is used when empty.</string>
     <string name="accounts_field_website_institution_hint">Link to the e-banking or provider portal.</string>
     <string name="accounts_field_website_placeholder">https://www.example.com</string>
     <string name="accounts_field_opening_balance">Opening balance</string>
@@ -103,21 +99,21 @@
     <string name="accounts_period_year">Year</string>
     <string name="accounts_statements">Statements</string>
     <string name="accounts_fill_from_transfers">Fill from transfers in my other accounts</string>
-    <string name="accounts_fill_from_transfers_text">For accounts without statement exports. Kept creates the counter-transaction when an imported account shows a transfer to or from this IBAN, or to its top-up IBAN.</string>
+    <string name="accounts_fill_from_transfers_text">For accounts without statement exports. Kept adds the other side of each transfer to or from this IBAN, or to its top-up IBAN.</string>
     <string name="accounts_trades_move_cash">Trades move cash</string>
     <string name="accounts_trades_move_cash_text">A buy lowers the cash balance and a sell raises it by the trade amount. Use it when you have no broker statements, so cash and holdings are not counted twice.</string>
     <string name="accounts_stop_filling">Stop filling this account?</string>
-    <string name="accounts_stop_filling_text_unknown">The transactions Kept created from transfers in your other accounts are deleted, and the balance is recalculated. Imported and manual transactions stay. Turn the setting on again to recreate them.</string>
+    <string name="accounts_stop_filling_text_unknown">The payments Kept created from transfers in your other accounts are deleted, and the balance is recalculated. Imported and manual payments stay. Turn the setting on again to recreate them.</string>
     <plurals name="accounts_stop_filling_text">
-        <item quantity="one">The transaction Kept created from transfers in your other accounts is deleted, and the balance is recalculated. Imported and manual transactions stay. Turn the setting on again to recreate it.</item>
-        <item quantity="other">The %1$d transactions Kept created from transfers in your other accounts are deleted, and the balance is recalculated. Imported and manual transactions stay. Turn the setting on again to recreate them.</item>
+        <item quantity="one">The payment Kept created from transfers in your other accounts is deleted, and the balance is recalculated. Imported and manual payments stay. Turn the setting on again to recreate it.</item>
+        <item quantity="other">The %1$d payments Kept created from transfers in your other accounts are deleted, and the balance is recalculated. Imported and manual payments stay. Turn the setting on again to recreate them.</item>
     </plurals>
     <string name="accounts_stop_filling_confirm">Delete mirrors and save</string>
     <string name="accounts_institution_placeholder">Example Bank</string>
     <string name="accounts_field_bic">BIC (optional)</string>
     <string name="accounts_field_bic_hint">8 or 11 characters.</string>
     <string name="accounts_field_colour">Colour</string>
-    <string name="accounts_logo_browser">To change the logo, edit this institution in the browser.</string>
+    <string name="accounts_logo_browser">To change the logo, edit this bank or provider in the browser.</string>
 
     <!-- Account header and menu -->
     <string name="accounts_import_statement">Import statement</string>
@@ -131,16 +127,16 @@
     <string name="accounts_top_up_iban_copied">Top-up IBAN copied</string>
     <string name="accounts_website">Website</string>
     <string name="accounts_pension_plan">Pension plan</string>
-    <string name="accounts_no_new_transactions">No new transactions</string>
+    <string name="accounts_no_new_transactions">No new payments</string>
+    <string name="accounts_mark_up_to_date">Mark as up to date</string>
     <string name="accounts_marked_checked">Marked as up to date</string>
     <string name="accounts_total_label">Total</string>
-    <string name="accounts_current_balance">Current balance</string>
     <string name="accounts_cash">Cash</string>
     <string name="accounts_holdings">Holdings</string>
     <string name="accounts_portfolios">Portfolios</string>
     <string name="accounts_estimated">Estimated: no exchange rate for some holdings.</string>
     <string name="accounts_delete_account">Delete %1$s?</string>
-    <string name="accounts_delete_account_text">All transactions, balance snapshots, portfolios and pension certificates of this account are deleted permanently, including imported ones. This cannot be undone. Archive the account instead to hide it and keep its history.</string>
+    <string name="accounts_delete_account_text">All payments, balance snapshots, portfolios and pension certificates of this account are deleted permanently, including imported ones. This cannot be undone. Archive the account instead to hide it and keep its history.</string>
     <string name="accounts_delete_account_action">Delete account</string>
     <string name="accounts_type_to_confirm">Type %1$s to confirm</string>
 
@@ -158,8 +154,8 @@
         <item quantity="other">%1$d transfers linked</item>
     </plurals>
     <plurals name="accounts_filled_mirrored">
-        <item quantity="one">%1$d transaction filled in</item>
-        <item quantity="other">%1$d transactions filled in</item>
+        <item quantity="one">%1$d payment filled in</item>
+        <item quantity="other">%1$d payments filled in</item>
     </plurals>
     <plurals name="accounts_filled_needs_amount">
         <item quantity="one">%1$d transfer needs an amount</item>
@@ -167,27 +163,23 @@
     </plurals>
     <string name="accounts_needs_title">Needs amount</string>
     <plurals name="accounts_needs_text">
-        <item quantity="one">%1$d transfer in another currency. Enter the amount this account booked and Kept creates the transaction.</item>
-        <item quantity="other">%1$d transfers in another currency. Enter the amount this account booked and Kept creates the transaction.</item>
+        <item quantity="one">%1$d transfer in another currency. Enter the amount this account booked and Kept creates the payment.</item>
+        <item quantity="other">%1$d transfers in another currency. Enter the amount this account booked and Kept creates the payment.</item>
     </plurals>
     <string name="accounts_needs_from">From %1$s on %2$s</string>
     <string name="accounts_needs_to">To %1$s on %2$s</string>
     <string name="accounts_needs_paid">Paid</string>
     <string name="accounts_needs_received">Received</string>
-    <string name="accounts_needs_link_text">This account has a transaction on %1$s that may be the other side. Link it instead of entering an amount.</string>
+    <string name="accounts_needs_link_text">This account has a payment on %1$s that may be the other side. Link it instead of entering an amount.</string>
     <string name="accounts_needs_link">Link instead</string>
     <string name="accounts_needs_amount_received">Amount received</string>
     <string name="accounts_needs_amount_paid">Amount paid</string>
 
     <!-- Transactions -->
-    <string name="accounts_transactions">Transactions</string>
-    <plurals name="accounts_transactions_count">
-        <item quantity="one">%1$d transaction</item>
-        <item quantity="other">%1$d transactions</item>
-    </plurals>
+    <string name="accounts_transactions">Payments</string>
     <plurals name="accounts_transactions_match">
-        <item quantity="one">%1$d transaction matches the filters</item>
-        <item quantity="other">%1$d transactions match the filters</item>
+        <item quantity="one">%1$d payment matches the filters</item>
+        <item quantity="other">%1$d payments match the filters</item>
     </plurals>
     <string name="accounts_search_placeholder">Counterparty, description, note</string>
     <string name="accounts_filters">Filters</string>
@@ -197,15 +189,14 @@
     <string name="accounts_filter_max">Max amount</string>
     <string name="accounts_apply">Apply</string>
     <string name="accounts_clear_filters">Clear filters</string>
-    <string name="accounts_no_match_title">No matching transactions</string>
+    <string name="accounts_no_match_title">No matching payments</string>
     <string name="accounts_no_match_text">Nothing matches these filters. Try a wider range or clear them.</string>
-    <string name="accounts_no_transactions_title">No transactions yet</string>
-    <string name="accounts_no_transactions_text">Import a statement, or add a transaction by hand.</string>
+    <string name="accounts_no_transactions_title">No payments yet</string>
+    <string name="accounts_no_transactions_text">Import a statement, or add a payment by hand.</string>
     <string name="accounts_no_description">No description</string>
     <string name="accounts_has_note">Has a note</string>
     <string name="accounts_source_manual">manual</string>
     <string name="accounts_source_imported">imported</string>
-    <string name="accounts_source_mirrored">mirrored</string>
     <string name="accounts_transfer_to">To %1$s</string>
     <string name="accounts_transfer_from">From %1$s</string>
     <string name="accounts_needs_amount_pill">needs amount</string>
@@ -214,8 +205,8 @@
     <string name="accounts_next">Next</string>
     <string name="accounts_range">%1$d–%2$d of %3$d</string>
     <string name="accounts_page_of">Page %1$d of %2$d</string>
-    <string name="accounts_add_transaction">Add transaction</string>
-    <string name="accounts_edit_transaction">Edit transaction</string>
+    <string name="accounts_add_transaction">Add payment</string>
+    <string name="accounts_edit_transaction">Edit payment</string>
     <string name="accounts_booking_date">Booking date</string>
     <string name="accounts_value_date_optional">Value date (optional)</string>
     <string name="accounts_direction_out">Out</string>
@@ -228,60 +219,57 @@
     <string name="accounts_note_optional">Note (optional)</string>
 
     <!-- Transaction detail -->
-    <string name="accounts_transaction">Transaction</string>
     <string name="accounts_reversal">reversal</string>
     <string name="accounts_value_date">Value date</string>
-    <string name="accounts_counterparty">Counterparty</string>
     <string name="accounts_description">Description</string>
     <string name="accounts_reference">Reference</string>
     <string name="accounts_original_amount">Original amount</string>
     <string name="accounts_note">Note</string>
     <string name="accounts_show">Show</string>
     <string name="accounts_hide">Hide</string>
-    <string name="accounts_mirror_text">Kept created this transaction from a transfer in %1$s. Only the note can be changed. It follows the source and is replaced when you import a statement that contains it.</string>
-    <string name="accounts_no_counterpart_text">An imported statement covers this date, but none of its rows matches this transaction. Check it against your bank.</string>
-    <string name="accounts_imported_text">Imported transactions can only have their note changed. Delete the import to remove them.</string>
+    <string name="accounts_mirror_text">Kept created this payment from a transfer in %1$s. Only the note can be changed. It follows the source and is replaced when you import a statement that contains it.</string>
+    <string name="accounts_no_counterpart_text">An imported statement covers this date, but none of its rows matches this payment. Check it against your bank.</string>
+    <string name="accounts_imported_text">Imported payments can only have their note changed. Delete the import to remove them.</string>
     <string name="accounts_edit_note">Edit note</string>
     <string name="accounts_category">Category</string>
     <string name="accounts_category_search">Search categories</string>
     <string name="accounts_rule_offer">Always use %1$s for %2$s</string>
     <string name="accounts_rule_added">Rule added.</string>
-    <string name="accounts_category_optional">Category (optional)</string>
     <string name="accounts_category_automatic">Automatic</string>
     <plurals name="accounts_rule_filed">
         <item quantity="one">Rule added. %1$d more payment categorized.</item>
         <item quantity="other">Rule added. %1$d more payments categorized.</item>
     </plurals>
-    <string name="accounts_uncategorised">Uncategorised</string>
+    <string name="accounts_uncategorised">Uncategorized</string>
     <string name="accounts_tax_year">Tax payment for year</string>
-    <string name="accounts_tax_year_hint">Counts this transaction as paid to the tax office. Leave empty if it is not a tax payment.</string>
+    <string name="accounts_tax_year_hint">For a payment to the tax office. Leave empty for anything else.</string>
     <string name="accounts_deduction_year">Deduct in year</string>
-    <string name="accounts_deduction_year_hint">Counts this transaction in the tax deductions of that year instead of its booking year. Leave empty to use the booking year.</string>
+    <string name="accounts_deduction_year_hint">Counts this payment in the tax deductions of that year instead of its booking year. Leave empty to use the booking year.</string>
     <string name="accounts_year_placeholder">2025</string>
     <string name="accounts_open_tax">Open tax %1$d</string>
-    <string name="accounts_delete_transaction">Delete transaction</string>
+    <string name="accounts_delete_transaction">Delete payment</string>
     <string name="accounts_remove_mirror">Remove mirror</string>
-    <string name="accounts_delete_transaction_title">Delete this transaction?</string>
-    <string name="accounts_delete_transaction_text">This manual transaction will be removed and the balance recalculated.</string>
+    <string name="accounts_delete_transaction_title">Delete this payment?</string>
+    <string name="accounts_delete_transaction_text">This manual payment will be removed and the balance recalculated.</string>
     <string name="accounts_remove_mirror_title">Remove this mirror?</string>
-    <string name="accounts_remove_mirror_text">Kept stops mirroring this transfer and removes the transaction, so the balance is recalculated. It is not created again.</string>
+    <string name="accounts_remove_mirror_text">Kept stops mirroring this transfer and removes the payment, so the balance is recalculated. It is not created again.</string>
 
     <!-- Transfer of a transaction -->
     <string name="accounts_transfer">Transfer</string>
     <string name="accounts_transfer_needs_amount_text">The other account is in another currency. Enter the amount it booked in the needs amount list on that account.</string>
-    <string name="accounts_transfer_mirrored_here">Kept created this transaction from the transfer on that account.</string>
+    <string name="accounts_transfer_mirrored_here">Kept created this payment from the transfer on that account.</string>
     <string name="accounts_transfer_mirrored_there">Kept created the other side on that account.</string>
     <string name="accounts_transfer_manual">Linked by hand. It does not count as income or expense.</string>
-    <string name="accounts_transfer_paired">Matched with a transaction on that account. It does not count as income or expense.</string>
+    <string name="accounts_transfer_paired">Matched with a payment on that account. It does not count as income or expense.</string>
     <string name="accounts_unlink_transfer">Unlink transfer</string>
     <string name="accounts_unlink_title">Unlink this transfer?</string>
-    <string name="accounts_unlink_text">The two transactions count as income or expense again until you link them.</string>
-    <string name="accounts_mirror_no_source">This mirrored transaction has no source any more.</string>
+    <string name="accounts_unlink_text">The two payments count as income or expense again until you link them.</string>
+    <string name="accounts_mirror_no_source">This mirrored payment has no source any more.</string>
     <string name="accounts_transfer_none">Not linked. If this is a payment between two of your accounts, link it to the other side so it does not count as income or expense.</string>
     <string name="accounts_link_transfer">Link as transfer…</string>
     <string name="accounts_pick_other_side">Pick the other side</string>
     <string name="accounts_looking_for_matches">Looking for matches…</string>
-    <string name="accounts_no_candidates">No transaction in your other accounts is within ten days with the opposite sign and is not already linked.</string>
+    <string name="accounts_no_candidates">No payment in your other accounts is within ten days with the opposite sign and is not already linked.</string>
     <string name="accounts_same_day">same day</string>
     <plurals name="accounts_days_apart">
         <item quantity="one">%1$d day apart</item>
@@ -290,7 +278,6 @@
     <string name="accounts_same_amount">same amount</string>
 
     <!-- Balance snapshots -->
-    <string name="accounts_snapshots">Balance snapshots</string>
     <string name="accounts_snapshots_text">Use balance snapshots for accounts you don\'t import, e.g. pension accounts.</string>
     <string name="accounts_snapshots_holdings">Snapshots record the cash balance of this account. The value of your holdings is added on top, so leave it out.</string>
     <string name="accounts_snapshots_portfolios">Once portfolio values exist, this account is worth its portfolios alone, so balance snapshots do not affect its value. Snapshots still shape the history before the first portfolio value.</string>
@@ -304,7 +291,7 @@
     <string name="accounts_balance">Balance</string>
     <string name="accounts_delete_snapshot">Delete snapshot from %1$s</string>
     <string name="accounts_delete_snapshot_title">Delete this snapshot?</string>
-    <string name="accounts_delete_snapshot_text">The balance recorded on %1$s will be removed. Your transactions are not affected.</string>
+    <string name="accounts_delete_snapshot_text">The balance recorded on %1$s will be removed. Your payments are not affected.</string>
 
     <!-- Holdings and trades -->
     <string name="accounts_holdings_text">What you hold, valued at the latest price. The account total is the cash balance plus these holdings.</string>
@@ -317,7 +304,7 @@
     <string name="accounts_no_holdings_title">No holdings</string>
     <string name="accounts_no_holdings_text">Record your buys and sells to see what this account holds and what it is worth.</string>
     <string name="accounts_no_trades_title">No trades</string>
-    <string name="accounts_no_trades_text">Trades do not create cash transactions. Your imported statements already contain the cash side.</string>
+    <string name="accounts_no_trades_text">Trades do not add payments. Your imported statements already contain the money side.</string>
     <string name="accounts_estimated_pill">estimated</string>
     <string name="accounts_position_line">%1$s × %2$s %3$s</string>
     <string name="accounts_position_price">%1$s · %2$s</string>
@@ -335,7 +322,7 @@
     <string name="accounts_security_hint">Need another security? Create it under Investments.</string>
     <string name="accounts_add_security">Add a security</string>
     <string name="accounts_no_securities">Add the security you traded first, under Investments.</string>
-    <string name="accounts_trade_text">A trade changes the holdings, not the cash. Kept does not create a cash transaction for it: import your statements or add the cash movement by hand.</string>
+    <string name="accounts_trade_text">A trade changes the holdings, not the cash. Kept does not create a cash payment for it: import your statements or add the cash movement by hand.</string>
     <string name="accounts_trade_split_text">A split changes the number of shares you hold, not what you paid. The cost basis stays the same and the cost per share is divided.</string>
     <string name="accounts_split_new">New shares</string>
     <string name="accounts_split_old">Old shares</string>
@@ -348,7 +335,7 @@
     <string name="accounts_trade_amount_hint">Cash paid or received including fees. Filled in from quantity, price and fees until you change it.</string>
     <string name="accounts_trade_amount_hint_fx">Cash paid or received including fees, in your account\'s currency, as on your statement.</string>
     <string name="accounts_delete_trade_title">Delete this trade?</string>
-    <string name="accounts_delete_trade_text">The trade of %1$s on %2$s will be removed and the holdings recalculated. Your transactions are not affected.</string>
+    <string name="accounts_delete_trade_text">The trade of %1$s on %2$s will be removed and the holdings recalculated. Your payments are not affected.</string>
 
     <!-- Pillar 3a portfolios -->
     <string name="accounts_portfolios_text">Each portfolio is valued by hand from your provider\'s statement, with its gain if you enter it. Their values are added to the cash balance of this account.</string>
@@ -414,31 +401,43 @@
     <string name="accounts_delete_portfolio_text">This is only possible while the portfolio has no values and no contributions. Close it instead to keep its history.</string>
 
     <!-- Import history -->
-    <string name="accounts_import_transactions">Import</string>
     <string name="accounts_imports_empty_title">No imports yet</string>
     <string name="accounts_imports_empty_text">Statements you import into %1$s are listed here, and you can undo them.</string>
     <string name="accounts_no_period">No period</string>
-    <string name="accounts_import_counts">New: %1$d · Duplicates: %2$d</string>
+    <plurals name="accounts_import_new">
+        <item quantity="one">%1$d new payment</item>
+        <item quantity="other">%1$d new payments</item>
+    </plurals>
+    <string name="accounts_import_there">%1$d already there</string>
+    <string name="accounts_imported_line">Imported %1$s · %2$s · %3$s</string>
+    <string name="accounts_import_balance">Balance</string>
+    <plurals name="accounts_undo_restored">
+        <item quantity="one">%1$d payment goes back to added by hand.</item>
+        <item quantity="other">%1$d payments go back to added by hand.</item>
+    </plurals>
+    <plurals name="accounts_import_restored">
+        <item quantity="one">%1$d payment is added by hand again.</item>
+        <item quantity="other">%1$d payments are added by hand again.</item>
+    </plurals>
     <string name="accounts_undo">Undo</string>
     <string name="accounts_undo_title">Undo this import?</string>
     <plurals name="accounts_undo_text">
-        <item quantity="one">Removes the %1$d transaction this import added. Transactions also contained in later imports are removed too because they were first added by this import.</item>
-        <item quantity="other">Removes the %1$d transactions this import added. Transactions also contained in later imports are removed too because they were first added by this import.</item>
+        <item quantity="one">Removes the %1$d payment this import added. Payments that later files also contain are removed too, because this import added them first.</item>
+        <item quantity="other">Removes the %1$d payments this import added. Payments that later files also contain are removed too, because this import added them first.</item>
     </plurals>
-    <string name="accounts_undo_lost">Your edits on these transactions are lost too</string>
+    <string name="accounts_undo_lost">Your changes are lost too</string>
     <string name="accounts_undo_confirm">Undo import</string>
-    <string name="accounts_format_excel">Excel</string>
     <plurals name="accounts_import_undone">
-        <item quantity="one">Import undone. %1$d transaction removed.</item>
-        <item quantity="other">Import undone. %1$d transactions removed.</item>
+        <item quantity="one">Import undone. %1$d payment removed.</item>
+        <item quantity="other">Import undone. %1$d payments removed.</item>
     </plurals>
     <plurals name="accounts_import_warnings">
         <item quantity="one">%1$d warning</item>
         <item quantity="other">%1$d warnings</item>
     </plurals>
     <plurals name="accounts_impact_categorized">
-        <item quantity="one">%1$d categorized transaction</item>
-        <item quantity="other">%1$d categorized transactions</item>
+        <item quantity="one">%1$d category you set</item>
+        <item quantity="other">%1$d categories you set</item>
     </plurals>
     <plurals name="accounts_impact_notes">
         <item quantity="one">%1$d note</item>
@@ -453,19 +452,31 @@
         <item quantity="other">%1$d deduction year assignments</item>
     </plurals>
     <plurals name="accounts_impact_bills">
-        <item quantity="one">%1$d transaction matched to bills</item>
-        <item quantity="other">%1$d transactions matched to bills</item>
+        <item quantity="one">%1$d link to a bill</item>
+        <item quantity="other">%1$d links to bills</item>
     </plurals>
     <plurals name="accounts_impact_pillar3a">
-        <item quantity="one">%1$d pillar 3a annotation</item>
-        <item quantity="other">%1$d pillar 3a annotations</item>
+        <item quantity="one">%1$d pillar 3a entry</item>
+        <item quantity="other">%1$d pillar 3a entries</item>
     </plurals>
     <plurals name="accounts_impact_links">
         <item quantity="one">%1$d transfer link</item>
         <item quantity="other">%1$d transfer links</item>
     </plurals>
     <plurals name="accounts_impact_mirrors">
-        <item quantity="one">%1$d mirrored transfer row</item>
-        <item quantity="other">%1$d mirrored transfer rows</item>
+        <item quantity="one">%1$d payment filled in from a transfer</item>
+        <item quantity="other">%1$d payments filled in from transfers</item>
     </plurals>
+    <string name="accounts_recorded_balances">Recorded balances</string>
+    <string name="accounts_add_by_hand">Add payment by hand</string>
+    <string name="accounts_add_by_hand_short">Add by hand</string>
+    <string name="accounts_my_share_of">My share (%1$s)</string>
+    <string name="accounts_shared_with">Shared with %1$s</string>
+    <string name="accounts_uncategorized">Uncategorized</string>
+    <string name="accounts_filter_at_least">At least</string>
+    <string name="accounts_filter_at_most">At most</string>
+    <string name="accounts_added_by_hand">Added by hand</string>
+    <string name="accounts_paid_to">Paid to</string>
+    <string name="accounts_received_from">From</string>
+    <string name="accounts_tax_options">Tax options</string>
 </resources>

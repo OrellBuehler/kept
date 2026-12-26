@@ -12,7 +12,7 @@
     <string name="reports_no_viewer">No app on this device can open a PDF.</string>
     <string name="reports_failed">The report could not be created: %1$s</string>
     <string name="reports_statement_title">Account statement</string>
-    <string name="reports_statement_text">Opening and closing balance and every transaction of one account in a period.</string>
+    <string name="reports_statement_text">Opening and closing balance and every payment of one account in a period.</string>
     <string name="reports_no_accounts_title">No accounts yet</string>
     <string name="reports_no_accounts_text">Add an account to generate a statement for it.</string>
     <string name="reports_go_accounts">Go to accounts</string>

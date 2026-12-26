@@ -50,6 +50,16 @@ class AccountsContractTest {
     }
 
     @Test
+    fun readsThePlainAmountFiltersWhereTheServerHasThem() {
+        val newer = ApiJson.decodeFromString<AccountDetailFilters>("""{"q":"","atLeast":"10","atMost":""}""")
+        assertEquals("10", newer.atLeast)
+        assertTrue(newer.isActive)
+        val older = ApiJson.decodeFromString<AccountDetailFilters>("""{"q":"","min":"","max":""}""")
+        assertNull(older.atLeast)
+        assertTrue(!older.isActive)
+    }
+
+    @Test
     fun decodesTheCheckingAccount() {
         val page = Contract.page<AccountDetailPage>("accounts.id.checking")
         assertEquals("current", page.account.type)

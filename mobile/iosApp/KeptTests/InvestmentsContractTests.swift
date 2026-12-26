@@ -30,6 +30,18 @@ final class InvestmentsContractTests: XCTestCase {
         XCTAssertNil(result.matches[1].currency)
     }
 
+    func testNotHeldAndTradeAccounts() throws {
+        let page = try ContractTests.decode(InvestmentsPage.self, "investments")
+        XCTAssertEqual(page.notHeld.map(\.name), ["Example Bond Fund"])
+        XCTAssertEqual(page.tradeAccounts?.count, 1)
+    }
+
+    func testGainBasisPoints() {
+        XCTAssertEqual(InvestmentsText.gainBasisPoints(gain: 22_620, cost: 211_500), 1070)
+        XCTAssertEqual(InvestmentsText.gainBasisPoints(gain: -50, cost: 1000), -500)
+        XCTAssertNil(InvestmentsText.gainBasisPoints(gain: 5, cost: 0))
+    }
+
     func testFixedInput() {
         XCTAssertEqual(InvestmentsText.input(150_000_000), "1.5")
         XCTAssertEqual(InvestmentsText.input(1), "0.00000001")

@@ -1,0 +1,1460 @@
+[
+  { "app": "0.6.0", "request": "GET server", "answers": { "app": "kept" } },
+  {
+    "app": "0.6.0",
+    "request": "POST auth/login",
+    "body": { "username": "carol", "password": "<password>" },
+    "answers": { "status": "ok" }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST auth/login",
+    "body": { "username": "dora", "password": "<password>" },
+    "answers": { "status": "second_factor", "totp": true }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST auth/verify",
+    "body": { "pendingToken": "<pendingToken>", "code": "<recoveryCode>" },
+    "answers": { "status": "ok" }
+  },
+  { "app": "0.7.0", "request": "POST auth/browser", "body": {} },
+  {
+    "app": "0.7.0",
+    "request": "POST auth/browser/token",
+    "body": {
+      "request": "<browserRequest>",
+      "secret": "<browserSecret>",
+      "code": "<browserCode>"
+    },
+    "answers": { "status": "ok" }
+  },
+  { "app": "0.6.0", "request": "POST auth/logout" },
+  {
+    "app": "0.6.0",
+    "request": "GET session",
+    "answers": { "user": { "username": "alice" } }
+  },
+  {
+    "app": "0.6.0",
+    "request": "GET reminders?billDueDays=30&billOverdue=true&budgetPercent=50&staleImportDays=1"
+  },
+  {
+    "app": "0.9.0",
+    "request": "GET reminders?billDueDays=3&billOverdue=true&budgetPercent=100&staleImportDays=30&lowBalance=true&pillar3a=true"
+  },
+  {
+    "app": "0.6.0",
+    "request": "GET pages/dashboard?range=3m",
+    "answers": { "dashboard": { "range": "3m" } }
+  },
+  {
+    "app": "0.6.0",
+    "request": "GET pages/accounts/<checking>?from=<monthStart>&to=<today>&q=Example&min=-2000&max=-10",
+    "answers": {
+      "filters": {
+        "from": "<monthStart>",
+        "to": "<today>",
+        "q": "Example",
+        "min": "-2000",
+        "max": "-10"
+      },
+      "filterErrors": {}
+    }
+  },
+  {
+    "app": "0.6.0",
+    "request": "GET pages/accounts/<checking>?page=2",
+    "answers": { "transactions": { "page": 2 } }
+  },
+  {
+    "app": "0.9.0",
+    "request": "GET pages/accounts/<checking>?tx=<importedTx>",
+    "answers": { "focused": { "id": "<importedTx>" } }
+  },
+  {
+    "app": "0.10.0",
+    "request": "GET pages/accounts/<checking>?atLeast=10&atMost=2000",
+    "answers": { "filters": { "atLeast": "10", "atMost": "2000" } }
+  },
+  {
+    "app": "0.6.0",
+    "request": "GET pages/bills?q=Example&status=paid",
+    "answers": { "query": { "q": "Example", "status": "paid" } }
+  },
+  { "app": "0.6.0", "request": "GET pages/bills?page=2" },
+  {
+    "app": "0.6.0",
+    "request": "GET pages/bills/new?document=<document>",
+    "answers": { "documentId": "<document>" }
+  },
+  {
+    "app": "0.9.0",
+    "request": "GET pages/bills/new?document=<document>&slip=1",
+    "answers": { "documentId": "<document>" }
+  },
+  {
+    "app": "0.6.0",
+    "request": "GET pages/bills/<openBill>?q=Example&page=2",
+    "answers": { "candidateQuery": "Example" }
+  },
+  {
+    "app": "0.6.0",
+    "request": "GET pages/budgets?month=<month>&basis=share",
+    "answers": { "month": "<month>", "basis": "share" }
+  },
+  {
+    "app": "0.6.0",
+    "request": "GET pages/forecast?days=60",
+    "answers": { "days": 60 }
+  },
+  {
+    "app": "0.6.0",
+    "request": "GET pages/import/<statement>?filter=new&page=1"
+  },
+  {
+    "app": "0.6.0",
+    "request": "GET pages/investments?prices=<etf>&all=1",
+    "answers": { "priceHistory": { "security": { "id": "<etf>" } } }
+  },
+  { "app": "0.6.0", "request": "GET pages/review?year=<taxYear>" },
+  {
+    "app": "0.8.0",
+    "request": "GET pages/payments?account=<checking>,<euro>&from=<monthStart>&to=<today>&q=Example&min=-2000&max=-10&direction=out&currency=CHF&transfers=false&sort=amount&order=asc",
+    "answers": {
+      "filters": {
+        "account": ["<checking>", "<euro>"],
+        "from": "<monthStart>",
+        "to": "<today>",
+        "q": "Example",
+        "min": "-2000",
+        "max": "-10",
+        "direction": "out",
+        "currency": "CHF",
+        "transfers": false
+      },
+      "filterErrors": {},
+      "sort": { "key": "amount", "order": "asc" }
+    }
+  },
+  {
+    "app": "0.8.0",
+    "request": "GET pages/payments?category=<food>&direct=true",
+    "answers": { "filters": { "category": "<food>", "direct": true } }
+  },
+  {
+    "app": "0.8.0",
+    "request": "GET pages/payments?uncategorized=true",
+    "answers": { "filters": { "uncategorized": true } }
+  },
+  {
+    "app": "0.8.0",
+    "request": "GET pages/payments?page=2",
+    "answers": { "transactions": { "page": 2 } }
+  },
+  {
+    "app": "0.10.0",
+    "request": "GET pages/payments?atLeast=10&atMost=2000",
+    "answers": { "filters": { "atLeast": "10", "atMost": "2000" } }
+  },
+  { "app": "0.10.0", "request": "GET pages/payments?pageSize=1" },
+  {
+    "app": "0.9.0",
+    "request": "GET pages/pension?age=63&lump=25&buyIn=5000.00",
+    "answers": { "scenario": { "age": 63, "lumpBps": 2500, "buyIn": 500000 } }
+  },
+  {
+    "app": "0.6.0",
+    "request": "GET endpoints/bills/<openBill>/document",
+    "type": "application/pdf"
+  },
+  {
+    "app": "0.6.0",
+    "request": "GET endpoints/institutions/<bank>/logo",
+    "type": "image/svg+xml"
+  },
+  {
+    "app": "0.6.0",
+    "request": "GET endpoints/reports/statement?account=<checking>&from=<monthStart>&to=<today>",
+    "type": "application/pdf"
+  },
+  {
+    "app": "0.6.0",
+    "request": "GET endpoints/reports/bills",
+    "type": "application/pdf"
+  },
+  {
+    "app": "0.6.0",
+    "request": "GET endpoints/reports/net-worth?basis=share",
+    "type": "application/pdf"
+  },
+  {
+    "app": "0.6.0",
+    "request": "GET endpoints/reports/tax?year=<taxYear>",
+    "type": "application/pdf"
+  },
+  {
+    "app": "0.6.0",
+    "request": "GET endpoints/reports/tax-deductions?year=<taxYear>",
+    "type": "application/pdf"
+  },
+  {
+    "app": "0.9.0",
+    "request": "GET endpoints/reports/year-end?year=<taxYear>",
+    "type": "application/zip"
+  },
+  {
+    "app": "0.9.0",
+    "request": "GET endpoints/payments/export?account=<checking>&sort=date&order=desc",
+    "type": "text/csv"
+  },
+  {
+    "app": "0.6.0",
+    "request": "GET endpoints/pillar-3a/buy-in-check?date=<today>&amount=1000&gapYears=<taxYear>"
+  },
+  {
+    "app": "0.6.0",
+    "request": "GET endpoints/pillar-3a/buy-in-check?date=<contributionDate>&amount=5258&gapYears=<taxYear>&key=<contributionKey>"
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST endpoints/imports/<csv>/preview",
+    "body": {
+      "profile": {
+        "delimiter": "auto",
+        "encoding": "auto",
+        "headerRow": 1,
+        "skipFooterRows": 0,
+        "dateFormat": "YYYY-MM-DD",
+        "decimalSeparator": ".",
+        "thousandsSeparator": "",
+        "amountMode": "single",
+        "invertSign": false,
+        "columns": {
+          "bookingDate": "Date",
+          "amount": "Amount",
+          "description": ["Description"]
+        },
+        "defaultCurrency": "CHF"
+      }
+    },
+    "answers": { "errors": [] }
+  },
+  {
+    "app": "0.7.1",
+    "request": "POST pages/dashboard?_action=markChecked",
+    "body": { "accountId": "<checking>" }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/accounts?_action=createInstitution",
+    "body": {
+      "name": "Example Credit Union",
+      "bic": "EXAMCHZZ",
+      "color": "#00695c"
+    }
+  },
+  {
+    "app": "0.7.1",
+    "request": "POST pages/accounts?_action=createInstitution",
+    "body": {
+      "name": "Example Credit Union",
+      "bic": "",
+      "color": "",
+      "websiteUrl": "https://bank.example.org"
+    }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/accounts?_action=updateInstitution",
+    "body": {
+      "id": "<bank>",
+      "name": "Example Bank renamed",
+      "bic": "EXAMCHZZ",
+      "color": "#1a73e8"
+    },
+    "edits": { "entity": "institutions.<bank>", "changes": ["name"] }
+  },
+  {
+    "app": "0.7.1",
+    "request": "POST pages/accounts?_action=updateInstitution",
+    "body": {
+      "id": "<bank>",
+      "name": "Example Bank",
+      "bic": "EXAMCHZZ",
+      "color": "#1a73e8",
+      "websiteUrl": ""
+    },
+    "edits": { "entity": "institutions.<bank>", "changes": ["websiteUrl"] }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/accounts?_action=deleteInstitution",
+    "body": { "id": "<unusedInstitution>" }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/accounts?_action=createAccount",
+    "body": {
+      "institutionId": "<bank>",
+      "type": "savings",
+      "fillFromTransfersField": "1",
+      "name": "Example Holiday Savings",
+      "currency": "CHF",
+      "iban": "",
+      "openingBalance": "1'000.00",
+      "openingDate": "<monthStart>",
+      "share": "100",
+      "sharedWith": "",
+      "noticeMonths": "3",
+      "freeWithdrawal": "5000",
+      "freeWithdrawalPeriod": "month",
+      "fillFromTransfers": "on"
+    }
+  },
+  {
+    "app": "0.7.1",
+    "request": "POST pages/accounts?_action=createAccount",
+    "body": {
+      "institutionId": "",
+      "type": "cash",
+      "fillFromTransfersField": "1",
+      "name": "Example Purse",
+      "currency": "CHF",
+      "iban": "",
+      "depositIbanField": "1",
+      "depositIban": "",
+      "openingBalance": "",
+      "openingDate": "",
+      "share": "",
+      "sharedWith": "",
+      "websiteUrl": ""
+    }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/accounts?_action=createAccount",
+    "body": {
+      "institutionId": "<broker>",
+      "type": "pillar_3a",
+      "fillFromTransfersField": "1",
+      "name": "Example Second 3a",
+      "currency": "CHF",
+      "iban": "",
+      "contractNumber": "EX-3A-0002",
+      "depositIban": "CH4431999123000889012",
+      "openingBalance": "",
+      "openingDate": ""
+    }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/accounts/<checking>?_action=updateAccount",
+    "body": {
+      "institutionId": "<bank>",
+      "type": "current",
+      "fillFromTransfersField": "1",
+      "name": "Example Checking renamed",
+      "currency": "CHF",
+      "iban": "CH9300762011623852957",
+      "openingBalance": "2500.00",
+      "openingDate": "",
+      "share": "100",
+      "sharedWith": ""
+    },
+    "edits": { "entity": "account", "changes": ["name"] }
+  },
+  {
+    "app": "0.7.1",
+    "request": "POST pages/accounts/<checking>?_action=updateAccount",
+    "body": {
+      "institutionId": "<bank>",
+      "type": "current",
+      "fillFromTransfersField": "1",
+      "name": "Example Checking",
+      "currency": "CHF",
+      "iban": "CH9300762011623852957",
+      "depositIbanField": "1",
+      "depositIban": "",
+      "openingBalance": "2500.00",
+      "openingDate": "",
+      "share": "50",
+      "sharedWith": "Alice Example",
+      "websiteUrl": ""
+    },
+    "edits": {
+      "entity": "account",
+      "changes": [
+        "depositIban",
+        "shareBalance",
+        "shareBps",
+        "sharedWith",
+        "websiteUrl"
+      ]
+    }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/accounts/<savings>?_action=updateAccount",
+    "body": {
+      "institutionId": "<bank>",
+      "type": "savings",
+      "fillFromTransfersField": "1",
+      "name": "Example Savings",
+      "currency": "CHF",
+      "iban": "CH5604835012345678009",
+      "openingBalance": "12000.00",
+      "openingDate": "<savingsOpening>",
+      "share": "100",
+      "sharedWith": "",
+      "noticeMonths": "6",
+      "freeWithdrawal": "5000.00",
+      "freeWithdrawalPeriod": "year",
+      "confirmRemoveMirrors": "1"
+    },
+    "edits": {
+      "entity": "account",
+      "changes": ["noticeMonths", "fillFromTransfers", "lastBookingDate"]
+    }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/accounts/<pillar3a>?_action=updateAccount",
+    "body": {
+      "institutionId": "<broker>",
+      "type": "pillar_3a",
+      "fillFromTransfersField": "1",
+      "name": "Example Pillar 3a",
+      "currency": "CHF",
+      "iban": "",
+      "contractNumber": "EX-3A-0009",
+      "depositIban": "CH4431999123000889012",
+      "openingBalance": "",
+      "openingDate": ""
+    },
+    "edits": { "entity": "account", "changes": ["contractNumber"] }
+  },
+  { "app": "0.6.0", "request": "POST pages/accounts/<wallet>?_action=archive" },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/accounts/<archived>?_action=unarchive"
+  },
+  {
+    "app": "0.7.1",
+    "request": "POST pages/accounts/<checking>?_action=markChecked"
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/accounts/<emptyAccount>?_action=deleteAccount",
+    "redirect": "/accounts"
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/accounts/<checking>?_action=addTransaction",
+    "body": {
+      "bookingDate": "<today>",
+      "valueDate": "",
+      "amount": "-12.50",
+      "counterpartyName": "Example Kiosk",
+      "counterpartyIban": "",
+      "description": "Newspaper",
+      "reference": "",
+      "note": ""
+    }
+  },
+  {
+    "app": "0.9.0",
+    "request": "POST pages/accounts/<checking>?_action=addTransaction",
+    "body": {
+      "bookingDate": "<today>",
+      "valueDate": "",
+      "amount": "12.50",
+      "counterpartyName": "",
+      "counterpartyIban": "",
+      "description": "",
+      "reference": "",
+      "note": "",
+      "categoryId": "<food>"
+    }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/accounts/<checking>?_action=updateTransaction",
+    "body": {
+      "transactionId": "<manualTx>",
+      "bookingDate": "<manualTxDate>",
+      "valueDate": "",
+      "amount": "55.00",
+      "counterpartyName": "Alice Example",
+      "counterpartyIban": "",
+      "description": "Birthday gift",
+      "reference": "",
+      "note": "Cash from relatives"
+    },
+    "edits": {
+      "entity": "transactions.items.<manualTx>",
+      "changes": ["amount"]
+    }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/accounts/<checking>?_action=updateTransaction",
+    "body": { "transactionId": "<importedTx>", "note": "Shared with Alice" },
+    "edits": {
+      "entity": "transactions.items.<importedTx>",
+      "changes": ["note"]
+    }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/accounts/<checking>?_action=setTaxYear",
+    "body": { "transactionId": "<importedTx>", "taxYear": "<taxYear>" },
+    "edits": {
+      "entity": "transactions.items.<importedTx>",
+      "changes": ["taxYear"]
+    }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/accounts/<checking>?_action=setDeductionYear",
+    "body": { "transactionId": "<importedTx>", "deductionYear": "<taxYear>" },
+    "edits": {
+      "entity": "transactions.items.<importedTx>",
+      "changes": ["deductionYear"]
+    }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/accounts/<checking>?_action=deleteTransaction",
+    "body": { "transactionId": "<manualTx>" }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/accounts/<checking>?_action=setCategory",
+    "body": { "transactionId": "<importedTx>", "categoryId": "" },
+    "edits": {
+      "entity": "transactions.items.<importedTx>",
+      "changes": ["categoryId"]
+    }
+  },
+  {
+    "app": "0.9.0",
+    "request": "POST pages/accounts/<checking>?_action=alwaysCategorize",
+    "body": { "transactionId": "<uncategorizedTx>", "categoryId": "<food>" }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/accounts/<checking>?_action=unlinkTransfer",
+    "body": { "transactionId": "<linkedTx>" }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/accounts/<wallet>?_action=transferCandidates",
+    "body": { "transactionId": "<unlinkedTx>" }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/accounts/<wallet>?_action=linkTransfer",
+    "body": { "transactionId": "<unlinkedTx>", "peerId": "<unlinkedPeer>" }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/accounts/<euro>?_action=resolveNeedsAmount",
+    "body": { "transferId": "<openTransferAlone>", "amount": "72.00" }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/accounts/<euro>?_action=linkNeedsAmount",
+    "body": { "transferId": "<openTransfer>", "peerId": "<openTransferPeer>" }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/accounts/<pension>?_action=enableFillFromTransfers",
+    "edits": {
+      "entity": "account",
+      "changes": [
+        "fillFromTransfers",
+        "lastBookingDate",
+        "balance",
+        "cashBalance",
+        "shareBalance"
+      ]
+    }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/accounts/<savings>?_action=addSnapshot",
+    "body": { "date": "<today>", "amount": "12'600.00", "note": "" }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/accounts/<savings>?_action=deleteSnapshot",
+    "body": { "snapshotId": "<snapshot>" }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/accounts/<investment>?_action=addTrade",
+    "body": {
+      "securityId": "<etf>",
+      "side": "buy",
+      "date": "<today>",
+      "quantity": "2.5",
+      "price": "58.40",
+      "fees": "3.00",
+      "amount": "149.00",
+      "note": ""
+    }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/accounts/<investment>?_action=addTrade",
+    "body": {
+      "securityId": "<etf>",
+      "side": "split",
+      "date": "<today>",
+      "splitNew": "3",
+      "splitOld": "1",
+      "note": ""
+    }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/accounts/<investment>?_action=updateTrade",
+    "body": {
+      "tradeId": "<trade>",
+      "securityId": "<stock>",
+      "side": "buy",
+      "date": "<tradeDate>",
+      "quantity": "20",
+      "price": "50",
+      "fees": "0.09",
+      "amount": "889.00",
+      "note": "First stock"
+    },
+    "edits": { "entity": "trades.<trade>", "changes": ["note"] }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/accounts/<investment>?_action=deleteTrade",
+    "body": { "tradeId": "<trade>" }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/accounts/<pillar3a>?_action=addPortfolio",
+    "body": {
+      "name": "Example Portfolio C",
+      "strategy": "",
+      "number": "",
+      "depositReference": "",
+      "openedOn": "<today>",
+      "sortOrder": ""
+    }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/accounts/<pillar3a>?_action=updatePortfolio",
+    "body": {
+      "portfolioId": "<closedPortfolio>",
+      "name": "Example Portfolio B renamed",
+      "strategy": "",
+      "number": "",
+      "depositReference": "",
+      "openedOn": "<closedPortfolioOpened>",
+      "sortOrder": "1"
+    },
+    "edits": { "entity": "portfolios.<closedPortfolio>", "changes": ["name"] }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/accounts/<pillar3a>?_action=closePortfolio",
+    "body": {
+      "portfolioId": "<portfolio>",
+      "closedOn": "<today>",
+      "closeReason": "transfer"
+    }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/accounts/<pillar3a>?_action=reopenPortfolio",
+    "body": { "portfolioId": "<closedPortfolio>" },
+    "edits": {
+      "entity": "portfolios.<closedPortfolio>",
+      "changes": ["closedOn", "closeReason"]
+    }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/accounts/<pillar3a>?_action=deletePortfolio",
+    "body": { "portfolioId": "<unusedPortfolio>" }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/accounts/<pillar3a>?_action=setPortfolioValues",
+    "body": {
+      "date": "<portfolioValueDate>",
+      "note": "",
+      "value:<portfolio>": "8470.00"
+    },
+    "edits": {
+      "entity": "portfolioValues.<portfolio>.<portfolioValue>",
+      "changes": ["amount"]
+    }
+  },
+  {
+    "app": "0.7.1",
+    "request": "POST pages/accounts/<pillar3a>?_action=setPortfolioValues",
+    "body": {
+      "date": "<portfolioValueDate>",
+      "note": "",
+      "value:<portfolio>": "8500.00",
+      "gain:<portfolio>": "970.00",
+      "gainPercent:<portfolio>": "12.5"
+    },
+    "edits": {
+      "entity": "portfolioValues.<portfolio>.<portfolioValue>",
+      "changes": ["amount", "gain", "gainBps"]
+    }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/accounts/<pillar3a>?_action=deletePortfolioValue",
+    "body": { "portfolioId": "<portfolio>", "valueId": "<portfolioValue>" }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/accounts/<creditCard>/imports?_action=undo",
+    "body": { "importId": "<import>" }
+  },
+  { "app": "0.6.0", "request": "POST pages/bills?_action=matchNow" },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/bills?_action=confirmSuggestion",
+    "body": {
+      "billId": "<openBill>",
+      "transactionId": "<payment>",
+      "amount": "1949.75"
+    }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/bills?_action=dismissSuggestion",
+    "body": { "billId": "<openBill>", "transactionId": "<payment>" }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/bills/new?_action=upload",
+    "body": { "file": "file:bills/scanned-qr-bill.pdf" },
+    "redirect": "/bills/new?document="
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/bills/new?_action=create",
+    "body": {
+      "kind": "invoice",
+      "creditorName": "Example Supplier AG",
+      "creditorIban": "CH4431999123000889012",
+      "amount": "1949.75",
+      "currency": "CHF",
+      "issueDate": "",
+      "dueDate": "<today>",
+      "reference": "21 00000 00003 13947 14300 09017",
+      "referenceType": "QRR",
+      "message": "",
+      "invoiceNumber": "",
+      "expectedAccountId": "<checking>",
+      "notes": "",
+      "taxYear": "",
+      "documentId": "<document>"
+    },
+    "redirect": "/bills/"
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/bills/<partialBill>?_action=update",
+    "body": {
+      "kind": "invoice",
+      "creditorName": "Example Dental Clinic",
+      "creditorIban": "",
+      "amount": "650.00",
+      "currency": "CHF",
+      "issueDate": "<partialBillIssued>",
+      "dueDate": "<partialBillDue>",
+      "reference": "",
+      "referenceType": "",
+      "message": "",
+      "invoiceNumber": "",
+      "expectedAccountId": "<checking>",
+      "notes": "",
+      "taxYear": ""
+    },
+    "edits": { "entity": "bill", "changes": ["amount", "remaining"] }
+  },
+  { "app": "0.6.0", "request": "POST pages/bills/<openBill>?_action=cancel" },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/bills/<cancelledBill>?_action=uncancel"
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/bills/<openBill>?_action=delete",
+    "redirect": "/bills"
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/bills/<openBill>?_action=allocate",
+    "body": { "transactionId": "<payment>", "amount": "1949.75" }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/bills/<partialBill>?_action=removeAllocation",
+    "body": { "allocationId": "<allocation>" }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/bills/<openBill>?_action=dismissSuggestion",
+    "body": { "transactionId": "<payment>" }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/bills/<openBill>?_action=undismiss",
+    "body": { "transactionId": "<dismissedPayment>" }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/bills/<partialBill>?_action=attachDocument",
+    "body": { "file": "file:bills/scanned-qr-bill.pdf" }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/bills/<openBill>?_action=reextract"
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/budgets?_action=createBudget",
+    "body": { "categoryId": "<health>", "currency": "CHF", "amount": "200" }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/budgets?_action=updateBudget",
+    "body": {
+      "id": "<budget>",
+      "categoryId": "<groceries>",
+      "currency": "CHF",
+      "amount": "450.00"
+    },
+    "edits": {
+      "entity": "report.currencies.CHF.rows.<budget>",
+      "changes": ["budget", "remaining"]
+    }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/budgets?_action=deleteBudget",
+    "body": { "id": "<budget>" }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/forecast?_action=createPlanned",
+    "body": {
+      "label": "New glasses",
+      "date": "<soon>",
+      "direction": "expense",
+      "amount": "350",
+      "accountId": "<checking>"
+    }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/forecast?_action=createPlanned",
+    "body": {
+      "label": "Course fee",
+      "date": "<soon>",
+      "direction": "income",
+      "amount": "99.90",
+      "accountId": "",
+      "currency": "EUR"
+    }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/forecast?_action=updatePlanned",
+    "body": {
+      "id": "<planned>",
+      "label": "Car service",
+      "date": "<plannedDate>",
+      "direction": "expense",
+      "amount": "480.00",
+      "accountId": "<wallet>"
+    },
+    "edits": { "entity": "planned.<planned>", "changes": ["amount"] }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/forecast?_action=deletePlanned",
+    "body": { "id": "<planned>" }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/forecast?_action=saveSettings",
+    "body": {
+      "accountId": "<checking>",
+      "threshold": "500",
+      "defaultPayment": "on"
+    },
+    "edits": { "entity": "settings.<checking>", "changes": ["threshold"] }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/import?_action=upload",
+    "body": { "accountId": "<checking>", "file": "file:camt053/overlap-b.xml" },
+    "redirect": "/import/"
+  },
+  {
+    "app": "0.10.0",
+    "request": "POST pages/import?_action=upload",
+    "body": { "file": "file:camt053/overlap-b.xml" },
+    "redirect": "/import/"
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/import?_action=reviewInbox",
+    "body": { "entryId": "<inboxEntry>" },
+    "redirect": "/import/"
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/import/<statement>?_action=confirm",
+    "redirect": "/accounts/<checking>?imported="
+  },
+  {
+    "app": "0.10.0",
+    "request": "POST pages/import/<statement>?_action=confirm",
+    "body": { "separate": "<manualTx>" },
+    "redirect": "/accounts/<checking>?imported="
+  },
+  {
+    "app": "0.10.0",
+    "request": "POST pages/import/<statement>?_action=changeAccount",
+    "body": { "accountId": "<savings>" },
+    "redirect": "/import/"
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/import/<statement>?_action=cancel",
+    "redirect": "/import"
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/import/<csv>/mapping?_action=save",
+    "body": {
+      "name": "Example export",
+      "profile": "{\"delimiter\":\"auto\",\"encoding\":\"auto\",\"headerRow\":1,\"skipFooterRows\":0,\"dateFormat\":\"YYYY-MM-DD\",\"decimalSeparator\":\".\",\"thousandsSeparator\":\"\",\"amountMode\":\"single\",\"invertSign\":false,\"columns\":{\"bookingDate\":\"Date\",\"amount\":\"Amount\",\"counterpartyName\":\"Counterparty\",\"description\":[\"Description\"]},\"defaultCurrency\":\"CHF\"}"
+    },
+    "redirect": "/import/<csv>"
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/investments?_action=createSecurity",
+    "body": {
+      "name": "Example Gold",
+      "kind": "other",
+      "isin": "",
+      "symbol": "",
+      "currency": "CHF"
+    }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/investments?_action=updateSecurity",
+    "body": {
+      "securityId": "<etf>",
+      "name": "Example World ETF renamed",
+      "kind": "etf",
+      "isin": "EX0000000013",
+      "symbol": "EXWLD",
+      "currency": "CHF"
+    },
+    "edits": { "entity": "securities.<etf>", "changes": ["name"] }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/investments?_action=deleteSecurity",
+    "body": { "securityId": "<bond>" }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/investments?_action=lookup",
+    "body": { "q": "example" }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/investments?_action=setPrice",
+    "body": { "securityId": "<etf>", "date": "<today>", "price": "59.15" }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/investments?_action=deletePrice",
+    "body": { "priceId": "<price>" }
+  },
+  {
+    "app": "0.9.0",
+    "request": "POST pages/payments?_action=categorize",
+    "body": {
+      "transactionId": ["<uncategorizedTx>", "<importedTx>"],
+      "categoryId": "<food>"
+    },
+    "answers": { "categorized": 2 }
+  },
+  {
+    "app": "0.9.0",
+    "request": "POST pages/payments?_action=categorize",
+    "body": { "transactionId": "<importedTx>", "categoryId": "" },
+    "answers": { "categorized": 1 }
+  },
+  {
+    "app": "0.9.0",
+    "request": "POST pages/pension?_action=saveCertificate",
+    "body": {
+      "id": "",
+      "accountId": "",
+      "accountName": "Example Second Fund",
+      "asOf": "<today>",
+      "savings": "46250.00",
+      "projected": "210000.00",
+      "interest": "",
+      "yearlyPension": "",
+      "maxBuyIn": "",
+      "homeWithdrawal": ""
+    }
+  },
+  {
+    "app": "0.9.0",
+    "request": "POST pages/pension?_action=saveCertificate",
+    "body": {
+      "id": "<certificate>",
+      "accountId": "<pension>",
+      "asOf": "<certificateDate>",
+      "savings": "46250.00",
+      "projected": "215000.00",
+      "interest": "<certificateInterest>",
+      "yearlyPension": "10500.00",
+      "maxBuyIn": "30000.00",
+      "homeWithdrawal": "15000.00",
+      "earlyAge": ["63", "64"],
+      "earlyCapital": ["195000", "202000"],
+      "earlyPension": ["9200", "9800"],
+      "accountName": ""
+    },
+    "edits": {
+      "entity": "certificates.<certificate>",
+      "changes": ["projected", "early"]
+    }
+  },
+  {
+    "app": "0.9.0",
+    "request": "POST pages/pension?_action=deleteCertificate",
+    "body": { "id": "<certificate>" }
+  },
+  {
+    "app": "0.9.0",
+    "request": "POST pages/pension?_action=saveProfile",
+    "body": {
+      "birthMonth": "1980-05",
+      "ahvSource": "amount",
+      "ahvMonthly": "2100",
+      "monthlySpending": ""
+    }
+  },
+  {
+    "app": "0.9.0",
+    "request": "POST pages/pension?_action=saveProfile",
+    "body": {
+      "birthMonth": "<birthMonth>",
+      "ahvSource": "estimate",
+      "ahvMonthly": "",
+      "ahvIncome": "88000",
+      "ahvMissingYears": "2",
+      "monthlySpending": "5000"
+    },
+    "edits": {
+      "entity": "profile",
+      "changes": ["ahvMissingYears", "monthlySpending"]
+    }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/pillar-3a?_action=setYear",
+    "body": {
+      "year": "<thisYear>",
+      "deduction": "large",
+      "earnedIncome": "95000"
+    },
+    "edits": {
+      "entity": "overview.years.<thisYear>",
+      "changes": ["earnedIncome", "limit", "gap"]
+    }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/pillar-3a?_action=setYear",
+    "body": { "year": "<thisYear>", "deduction": "small" }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/pillar-3a?_action=addContribution",
+    "body": {
+      "portfolioId": "<portfolio>",
+      "amount": "1000",
+      "date": "<today>",
+      "kind": "ordinary",
+      "gapYears": "",
+      "note": ""
+    }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/pillar-3a?_action=updateContribution",
+    "body": {
+      "transactionId": "<detectedContribution>",
+      "date": "<detectedContributionDate>",
+      "kind": "ordinary",
+      "gapYears": "",
+      "note": "Credited later"
+    },
+    "edits": {
+      "entity": "contributions.<detectedContribution>",
+      "changes": ["id", "note"]
+    }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/pillar-3a?_action=updateContribution",
+    "body": {
+      "contributionId": "<contribution>",
+      "portfolioId": "<portfolio>",
+      "amount": "5258.00",
+      "date": "<contributionDate>",
+      "kind": "ordinary",
+      "gapYears": "",
+      "note": "Paid in cash"
+    },
+    "edits": { "entity": "contributions.<contribution>", "changes": ["note"] }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/pillar-3a?_action=deleteContribution",
+    "body": { "contributionId": "<contribution>" }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/pillar-3a?_action=deleteContribution",
+    "body": { "transactionId": "<annotatedContribution>" }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/recurring?_action=confirm",
+    "body": { "id": "<series>" }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/recurring?_action=dismiss",
+    "body": { "id": "<series>" }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/recurring?_action=restore",
+    "body": { "id": "<dismissedSeries>" }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/recurring?_action=edit",
+    "body": {
+      "id": "<series>",
+      "name": "Rent",
+      "cadence": "monthly",
+      "amount": "1800.00"
+    },
+    "edits": { "entity": "series.<series>", "changes": ["name"] }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/taxes?_action=create",
+    "body": {
+      "year": "<thisYear>",
+      "authority": "Example Tax Office",
+      "currency": "CHF",
+      "assessedTotal": "",
+      "notes": ""
+    },
+    "redirect": "/taxes/<thisYear>"
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/taxes/<taxYear>?_action=saveDetails",
+    "body": {
+      "year": "<taxYear>",
+      "authority": "Example Tax Office",
+      "currency": "CHF",
+      "assessedTotal": "5600.00",
+      "notes": "Assessment received, second instalment still disputed"
+    },
+    "edits": { "entity": "reconciliation.year", "changes": ["assessedTotal"] }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/taxes/<taxYear>?_action=saveDetails",
+    "body": {
+      "year": "<taxYear>",
+      "authority": "",
+      "currency": "CHF",
+      "assessedTotal": "",
+      "notes": ""
+    }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/taxes/<taxYear>?_action=deleteYear",
+    "redirect": "/taxes"
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/taxes/<taxYear>?_action=addCredit",
+    "body": {
+      "bookingDate": "<today>",
+      "amount": "900.00",
+      "reference": "",
+      "description": "Third instalment"
+    }
+  },
+  {
+    "app": "0.9.0",
+    "request": "POST pages/taxes/<taxYear>?_action=updateCredit",
+    "body": {
+      "creditId": "<credit>",
+      "bookingDate": "<creditDate>",
+      "amount": "3200.00",
+      "reference": "EX-TAX-1",
+      "description": "First instalment, corrected"
+    },
+    "edits": {
+      "entity": "reconciliation.rows.matched.office",
+      "changes": ["description"]
+    }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/taxes/<taxYear>?_action=deleteCredit",
+    "body": { "creditId": "<credit>" }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/taxes/<taxYear>?_action=tag",
+    "body": { "transactionId": "<importedTx>" }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/taxes/<taxYear>?_action=untag",
+    "body": { "transactionId": "<taxPayment>" }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/taxes/<taxYear>?_action=setDeduction",
+    "body": { "categoryId": "<insurance>", "deductionType": "medical" }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/taxes/<taxYear>?_action=excludeDeduction",
+    "body": { "transactionId": "<deduction>" }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/taxes/<taxYear>?_action=includeDeduction",
+    "body": { "transactionId": "<excludedDeduction>" }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/taxes/<taxYear>?_action=undoDeductionMoves"
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/taxes/<taxYear>?_action=dismissDeductionMoves"
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/settings/account?_action=changePassword",
+    "body": {
+      "currentPassword": "<password>",
+      "newPassword": "another-horse-battery"
+    }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/settings/categories?_action=createCategory",
+    "body": {
+      "name": "Pets",
+      "kind": "expense",
+      "parentId": "",
+      "color": "",
+      "icon": ""
+    }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/settings/categories?_action=updateCategory",
+    "body": {
+      "id": "<groceries>",
+      "name": "Food at home",
+      "kind": "expense",
+      "parentId": "<food>",
+      "color": "#ef6c00",
+      "icon": "shopping-cart"
+    },
+    "edits": { "entity": "categories.<groceries>", "changes": ["name"] }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/settings/categories?_action=deleteCategory",
+    "body": { "id": "<health>" }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/settings/categories?_action=createRule",
+    "body": {
+      "categoryId": "<food>",
+      "priority": "100",
+      "counterpartyContains": "Bakery",
+      "descriptionContains": "",
+      "counterpartyIban": "",
+      "amountSign": ""
+    }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/settings/categories?_action=updateRule",
+    "body": {
+      "id": "<rule>",
+      "categoryId": "<groceries>",
+      "priority": "15",
+      "counterpartyContains": "Grocer",
+      "descriptionContains": "",
+      "counterpartyIban": "",
+      "amountSign": "expense"
+    },
+    "edits": { "entity": "rules.<rule>", "changes": ["priority"] }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/settings/categories?_action=deleteRule",
+    "body": { "id": "<rule>" }
+  },
+  {
+    "app": "0.9.0",
+    "request": "POST pages/settings/categories?_action=addCommonCategories",
+    "as": "dora"
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/settings/categories?_action=applyRules"
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/settings/market-data?_action=save",
+    "body": { "enabled": "on" }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/settings/market-data?_action=save",
+    "body": {}
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/settings/market-data?_action=refresh"
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/settings/notifications?_action=saveSettings",
+    "body": {
+      "billDueEnabled": "on",
+      "billDueDays": "5",
+      "billOverdueEnabled": "on",
+      "budgetPercent": "90",
+      "staleImportDays": "21"
+    },
+    "edits": { "entity": "settings", "changes": ["budgetEnabled"] }
+  },
+  {
+    "app": "0.9.0",
+    "request": "POST pages/settings/notifications?_action=saveSettings",
+    "body": {
+      "billDueEnabled": "on",
+      "billDueDays": "5",
+      "billOverdueEnabled": "on",
+      "budgetEnabled": "on",
+      "budgetPercent": "90",
+      "staleImportDays": "21",
+      "lowBalanceEnabled": "off",
+      "pillar3aEnabled": "on"
+    },
+    "edits": { "entity": "settings", "changes": ["lowBalanceEnabled"] }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/settings/notifications?_action=saveChannel",
+    "body": {
+      "kind": "ntfy",
+      "serverUrl": "https://ntfy.example.org",
+      "topic": "kept",
+      "token": ""
+    },
+    "edits": { "entity": "channels.ntfy", "changes": ["fields"] }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/settings/notifications?_action=saveChannel",
+    "body": {
+      "kind": "webhook",
+      "url": "https://hooks.example.org/kept",
+      "secret": "",
+      "removeSecret": "on"
+    },
+    "edits": {
+      "entity": "channels.webhook",
+      "changes": ["hasSecret", "lastError", "lastErrorAt"]
+    }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/settings/notifications?_action=toggleChannel",
+    "body": { "kind": "webhook", "enabled": "false" },
+    "edits": { "entity": "channels.webhook", "changes": ["enabled"] }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/settings/notifications?_action=deleteChannel",
+    "body": { "kind": "webhook" }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/settings/notifications?_action=testChannel",
+    "body": { "kind": "webhook" },
+    "answers": { "result": { "ok": true } }
+  },
+  {
+    "app": "0.6.0",
+    "request": "POST pages/settings/preferences?_action=save",
+    "body": {
+      "ibanDisplay": "masked",
+      "locale": "de-CH",
+      "defaultCurrency": "CHF",
+      "pageSize": "25",
+      "investmentCashLiquid": "on"
+    },
+    "edits": { "entity": "preferences", "changes": ["blurAmounts"] }
+  },
+  {
+    "app": "0.9.0",
+    "request": "POST pages/settings/preferences?_action=setBlur",
+    "body": { "blurAmounts": "false" },
+    "edits": { "entity": "preferences", "changes": ["blurAmounts"] }
+  }
+]

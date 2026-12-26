@@ -2,7 +2,10 @@ package ch.orellbuehler.kept.ui.imports
 
 import ch.orellbuehler.kept.model.ImportAccount
 import ch.orellbuehler.kept.model.ImportCounts
+import ch.orellbuehler.kept.model.ImportManualMatch
+import ch.orellbuehler.kept.model.ImportPage
 import ch.orellbuehler.kept.model.ImportPendingPage
+import ch.orellbuehler.kept.model.ImportPendingRow
 import ch.orellbuehler.kept.model.ImportTx
 import ch.orellbuehler.kept.ui.common.Formats
 import ch.orellbuehler.kept.ui.components.Choice
@@ -29,6 +32,8 @@ enum class ImportRowStatus {
     REPLACES_MIRROR,
     DUPLICATE,
     DUPLICATE_IN_FILE,
+    REPLACES_MANUAL,
+    UNKNOWN,
     ;
 
     companion object {
@@ -37,7 +42,9 @@ enum class ImportRowStatus {
                 "replaces_mirror" -> REPLACES_MIRROR
                 "duplicate" -> DUPLICATE
                 "duplicate_in_file" -> DUPLICATE_IN_FILE
-                else -> NEW
+                "replaces_manual" -> REPLACES_MANUAL
+                "new" -> NEW
+                else -> UNKNOWN
             }
     }
 }
@@ -147,33 +154,60 @@ fun pendingQuery(
 /** The problems of the file apart from the missing mapping, which has its own button. */
 fun otherErrors(errors: List<String>): List<String> = errors.filter { it != MAPPING_REQUIRED }
 
-/** What the import button of the preview does. */
-sealed interface ConfirmState {
-    /** Imports [count] transactions. */
+/** What the main button of the preview does. */
+sealed interface PreviewStep {
+    /** Imports [count] payments. */
     data class Import(
         val count: Int,
-    ) : ConfirmState
+    ) : PreviewStep
 
-    /** The file is fine but everything in it is already in the account. */
-    data object NothingNew : ConfirmState
+    /** Everything in the file is already in the account: leave. */
+    data object Done : PreviewStep
 
-    /** The file has errors: it cannot be imported yet. */
-    data object Blocked : ConfirmState
+    /** The file cannot be imported: leave and pick another one. */
+    data object AnotherFile : PreviewStep
+
+    /** A spreadsheet whose columns are not set up yet. */
+    data object SetUpColumns : PreviewStep
+
+    /** A spreadsheet whose rows cannot be read: its column setup may be out of date. */
+    data object CheckColumns : PreviewStep
 }
 
-fun confirmState(page: ImportPendingPage): ConfirmState =
+/** A file that cannot be opened at all is not something the column setup can mend. */
+private val UNREADABLE = Regex("^(Unterminated quoted|XLSX |File is (empty|a legacy|not an XLSX))")
+
+fun previewStep(page: ImportPendingPage): PreviewStep =
     when {
-        !page.canConfirm -> ConfirmState.Blocked
-        page.counts.new == 0 -> ConfirmState.NothingNew
-        else -> ConfirmState.Import(page.counts.new)
+        page.needsMapping -> PreviewStep.SetUpColumns
+        page.canConfirm && page.counts.new == 0 -> PreviewStep.Done
+        page.canConfirm -> PreviewStep.Import(page.counts.new)
+        isTabular(page.format) && page.counts.total == 0 && page.errors.none { UNREADABLE.containsMatchIn(it) } ->
+            PreviewStep.CheckColumns
+        else -> PreviewStep.AnotherFile
     }
 
-/** The first and last row number shown on the current page of rows. */
-fun rowRange(page: ImportPendingPage): Pair<Int, Int> {
-    val first = (page.page - 1) * page.pageSize + 1
-    val last = minOf(page.page * page.pageSize, page.filteredTotal)
-    return first to last
-}
+private const val SAMPLE_SIZE = 5
+
+/** The rows the preview shows before "show all": the first few that the import adds or replaces. */
+fun sampleRows(rows: List<ImportPendingRow>): List<ImportPendingRow> =
+    rows
+        .filter {
+            val status = ImportRowStatus.fromApi(it.status)
+            status == ImportRowStatus.NEW || status == ImportRowStatus.REPLACES_MIRROR || status == ImportRowStatus.REPLACES_MANUAL
+        }.take(SAMPLE_SIZE)
+
+/** The `separate` values of `confirm`: the hand-added payments the user says are not the same one. */
+fun separateIds(
+    matches: List<ImportManualMatch>,
+    separated: Set<String>,
+): List<String> = matches.map { it.manual.id }.filter { it in separated }
+
+/** The account to send with a file: the user's choice, else the page's preselection or the only one. "" lets the server find it. */
+fun uploadAccountId(
+    page: ImportPage,
+    chosen: String,
+): String = chosen.ifEmpty { initialAccountId(page.accounts, page.selectedAccountId) }
 
 /** The status of a file of the watch folder. */
 enum class InboxStatus {

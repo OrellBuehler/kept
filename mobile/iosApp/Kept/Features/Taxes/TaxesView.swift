@@ -53,7 +53,7 @@ struct TaxesView: View {
         List {
             Section {
                 if page.years.isEmpty {
-                    Text("No tax years yet. Add a year, or mark a transaction as a tax payment from its account.")
+                    Text("No tax years yet. Add a year, or set the tax year on a tax payment.")
                         .foregroundStyle(.secondary)
                 }
                 ForEach(page.years) { year in
@@ -62,7 +62,7 @@ struct TaxesView: View {
                     }
                 }
             } footer: {
-                Text("Compare what you paid with what the tax office counted. Payments count once you mark a transaction, or a bill, with its tax year.")
+                Text("A payment counts for a year once you set the tax year on it, or on its bill.")
             }
         }
     }
@@ -71,81 +71,48 @@ struct TaxesView: View {
 private struct TaxesYearRow: View {
     let year: TaxesPage.Year
 
+    @Environment(\.formats) private var formats
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                Text(String(year.year)).font(.headline).monospacedDigit()
-                if let authority = year.authority, !authority.isEmpty {
-                    Text(authority).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                }
-                Spacer()
-                if !year.balance.byPayments { status }
-            }
-            if year.balance.byPayments {
-                figure("Paid by you") {
-                    AmountText(year.balance.paidByMe, year.currency)
-                }
-                TaxOutcomeText(balance: year.balance, currency: year.currency)
-                    .font(.subheadline)
-                Text("Not confirmed by the tax office yet. Add its statement to check.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            } else {
-                HStack(alignment: .top) {
-                    figure("Paid by you") {
-                        AmountText(year.balance.paidByMe, year.currency)
-                    }
-                    figure("Counted") {
-                        AmountText(year.balance.creditedByOffice, year.currency)
-                    }
-                    figure("Open") {
-                        TaxOutcomeText(balance: year.balance, currency: year.currency)
-                    }
-                }
+        HStack(alignment: .top, spacing: 16) {
+            Text(String(year.year)).font(.title3.weight(.semibold)).monospacedDigit()
+            VStack(alignment: .leading, spacing: 2) {
+                Text(outcome).fontWeight(.medium).foregroundStyle(outcomeColor)
+                Text(paidLine).font(.caption).foregroundStyle(.secondary)
+                noteLine
             }
         }
         .padding(.vertical, 2)
     }
 
+    private var outcome: String {
+        TaxText.outcome(year.balance) { formats.money($0, year.currency) }
+    }
+
+    private var outcomeColor: Color {
+        if year.balance.outcome == "unknown" { return .secondary }
+        if year.balance.outcome != "due", !year.balance.byPayments { return KeptColor.positive }
+        return .primary
+    }
+
+    private var paidLine: String {
+        let paid = "You paid " + formats.money(year.balance.paidByMe, year.currency)
+        guard let authority = year.authority, !authority.isEmpty else { return paid }
+        return paid + " · " + authority
+    }
+
     @ViewBuilder
-    private var status: some View {
-        if year.reconciled {
-            Pill("Reconciled", color: KeptColor.positive)
-        } else if year.discrepancies > 0 {
-            Pill(TaxText.differencesText(year.discrepancies), color: KeptColor.negative)
-        } else {
-            Pill("No lines")
-        }
-    }
-
-    private func figure<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label).font(.caption).foregroundStyle(.secondary)
-            content().font(.subheadline)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-/// "Due CHF 210.00", "Refund CHF 50.00", "Settled" or "No assessment"; without a statement a sentence about your payments.
-struct TaxOutcomeText: View {
-    let balance: TaxBalance
-    let currency: String
-
-    @Environment(\.formats) private var formats
-
-    var body: some View {
-        if balance.byPayments {
-            Text(TaxText.paymentsOutcome(balance) { formats.money($0, currency) })
-        } else if let amount = TaxText.outcomeAmount(balance) {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(TaxText.outcomeLabel(balance))
+    private var noteLine: some View {
+        if year.balance.byPayments {
+            if year.balance.outcome != "unknown" {
+                Text("Not confirmed by the tax office yet. Add its statement to check.")
                     .font(.caption)
-                    .foregroundStyle(balance.outcome == "refund" ? KeptColor.positive : Color.primary)
-                AmountText(amount, currency, tone: balance.outcome == "refund" ? .signed : .plain)
+                    .foregroundStyle(.secondary)
             }
-        } else {
-            Text(TaxText.outcomeLabel(balance)).foregroundStyle(.secondary)
+        } else if year.discrepancies > 0 {
+            Text(TaxText.differencesText(year.discrepancies) + " to check")
+                .font(.caption)
+                .foregroundStyle(KeptColor.negative)
         }
     }
 }

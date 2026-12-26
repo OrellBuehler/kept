@@ -7,6 +7,7 @@ enum AccountDetailSheet: Identifiable {
     case addTransaction
     case filters
     case transaction(String)
+    case balances
     case addSnapshot
     case addTrade
     case editTrade(String)
@@ -23,6 +24,7 @@ enum AccountDetailSheet: Identifiable {
         case .addTransaction: return "addTransaction"
         case .filters: return "filters"
         case let .transaction(id): return "transaction:" + id
+        case .balances: return "balances"
         case .addSnapshot: return "addSnapshot"
         case .addTrade: return "addTrade"
         case let .editTrade(id): return "editTrade:" + id
@@ -45,7 +47,7 @@ struct AccountDetailConfirm {
     let button: String
 }
 
-/// One account: header, transactions, holdings, portfolios and balance snapshots.
+/// One account: balance, what needs doing, holdings and portfolios, then its payments.
 struct AccountView: View {
     let id: String
     @State private var store: PageStore<AccountPage>
@@ -69,13 +71,14 @@ struct AccountDetailBody: View {
 
     @Environment(Router.self) private var router
     @Environment(\.session) private var session
+    @Environment(\.openURL) private var openURL
     @State private var sheet: AccountDetailSheet?
     @State private var confirm: AccountDetailConfirm?
     @State private var search = ""
 
     var body: some View {
         list
-            .searchable(text: $search, prompt: "Search transactions")
+            .searchable(text: $search, prompt: "Search payments")
             .onSubmit(of: .search) { applyQuery(["q": search]) }
             .onChange(of: search) { _, value in
                 let current = store.query["q"] ?? ""
@@ -98,21 +101,25 @@ struct AccountDetailBody: View {
 
     private var list: some View {
         List {
-            AccountDetailHeader(page: page)
-            banners
-            AccountTransactionsSection(
-                store: store,
+            AccountDetailHeader(
                 page: page,
-                sheet: $sheet,
-                confirm: $confirm,
-                onPage: { number in
-                    store.query["page"] = number <= 1 ? nil : String(number)
-                    Task { await store.load() }
-                },
-                onClearFilters: { applyQuery(["q": "", "from": "", "to": "", "min": "", "max": ""]) }
+                onImport: { router.push(.importFiles) },
+                onAdd: { sheet = .addTransaction }
             )
+            banners
             investmentSections
-            AccountSnapshotsSection(page: page, sheet: $sheet, confirm: $confirm)
+            if AccountsLogic.balancesInline(page) {
+                AccountSnapshotsSection(page: page, onAdd: { sheet = .addSnapshot }, onDelete: { confirm = $0 })
+            }
+            AccountPaymentsSection(
+                page: page,
+                onFilters: { sheet = .filters },
+                onClear: { applyQuery(AccountFiltersSheet.cleared) },
+                onImport: { router.push(.importFiles) },
+                onAdd: { sheet = .addTransaction }
+            )
+            AccountPaymentDays(page: page, onOpen: { sheet = .transaction($0) }, onDelete: { confirm = $0 })
+            LoadMoreRow(store: store)
         }
     }
 
@@ -140,41 +147,79 @@ struct AccountDetailBody: View {
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .primaryAction) {
             Menu {
-                Button {
-                    sheet = .editAccount
-                } label: {
-                    Label("Edit", systemImage: "pencil")
-                }
-                Button {
-                    router.push(.importFiles)
-                } label: {
-                    Label("Import statement", systemImage: "square.and.arrow.down")
-                }
-                Button {
-                    router.push(.accountImports(page.account.id))
-                } label: {
-                    Label("Import history", systemImage: "clock")
-                }
-                if page.account.lastImportAt != nil && !page.account.archived {
-                    Button {
-                        Task { await markChecked() }
-                    } label: {
-                        Label("No new transactions", systemImage: "checkmark.circle")
-                    }
-                }
-                Button {
-                    Task { await toggleArchive() }
-                } label: {
-                    Label(page.account.archived ? "Unarchive" : "Archive", systemImage: "archivebox")
-                }
-                Button(role: .destructive) {
-                    sheet = .deleteAccount
-                } label: {
-                    Label("Delete", systemImage: "trash")
-                }
+                paymentItems
+                Divider()
+                accountItems
             } label: {
                 Image(systemName: "ellipsis.circle")
             }
+            .accessibilityLabel("Account actions")
+        }
+    }
+
+    @ViewBuilder
+    private var paymentItems: some View {
+        let action = AccountsLogic.mainAction(page)
+        if action != .addPayment {
+            Button {
+                sheet = .addTransaction
+            } label: {
+                Label("Add payment by hand", systemImage: "plus")
+            }
+        }
+        if action != .importStatement {
+            Button {
+                router.push(.importFiles)
+            } label: {
+                Label("Import statement", systemImage: "square.and.arrow.down")
+            }
+        }
+        if page.account.lastImportAt != nil {
+            Button {
+                router.push(.accountImports(page.account.id))
+            } label: {
+                Label("Import history", systemImage: "clock")
+            }
+        }
+        if page.account.lastImportAt != nil && !page.account.archived {
+            Button {
+                Task { await markChecked() }
+            } label: {
+                Label("Mark as up to date", systemImage: "checkmark.circle")
+            }
+        }
+        if !AccountsLogic.balancesInline(page) {
+            Button {
+                sheet = .balances
+            } label: {
+                Label("Recorded balances", systemImage: "scalemass")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var accountItems: some View {
+        if let url = AccountsLogic.portalURL(own: page.account.websiteUrl, institution: page.account.institution?.websiteUrl) {
+            Button {
+                openURL(url)
+            } label: {
+                Label("Open website", systemImage: "arrow.up.right.square")
+            }
+        }
+        Button {
+            sheet = .editAccount
+        } label: {
+            Label("Edit account", systemImage: "pencil")
+        }
+        Button {
+            Task { await toggleArchive() }
+        } label: {
+            Label(page.account.archived ? "Unarchive" : "Archive", systemImage: "archivebox")
+        }
+        Button(role: .destructive) {
+            sheet = .deleteAccount
+        } label: {
+            Label("Delete account", systemImage: "trash")
         }
     }
 
@@ -192,7 +237,6 @@ struct AccountDetailBody: View {
         for (key, value) in changes {
             store.query[key] = value.isEmpty ? nil : value
         }
-        store.query["page"] = nil
         if changes["q"] == "" { search = "" }
         Task { await store.load() }
     }
@@ -230,6 +274,7 @@ struct AccountDetailBody: View {
         case .addTransaction: AccountTransactionFormSheet(store: store, account: page.account, transaction: nil)
         case .filters: AccountFiltersSheet(store: store, filters: page.filters, onApply: { changes in applyQuery(changes) })
         case let .transaction(id): AccountTransactionSheet(store: store, transactionId: id)
+        case .balances: AccountBalancesSheet(store: store)
         case .addSnapshot: AccountSnapshotSheet(store: store, account: page.account)
         case .addTrade: AccountTradeSheet(store: store, page: page, trade: nil)
         case let .editTrade(id): AccountTradeSheet(store: store, page: page, trade: page.trades.first(where: { $0.id == id }))

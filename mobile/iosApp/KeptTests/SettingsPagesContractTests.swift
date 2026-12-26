@@ -212,6 +212,6 @@ final class SettingsPagesContractTests: XCTestCase {
         let rule = try XCTUnwrap(page.rules.first { $0.counterpartyContains == "Grocer" })
         XCTAssertEqual(CategoriesLogic.conditions(rule), "counterparty contains \"Grocer\" and money out")
         let applied = CategoriesApplyResult(categorized: 1, scanned: 1)
-        XCTAssertEqual(CategoriesLogic.appliedMessage(applied), "Categorized 1 of 1 uncategorized transaction.")
+        XCTAssertEqual(CategoriesLogic.appliedMessage(applied), "Categorized 1 of 1 uncategorized payment.")
     }
 }

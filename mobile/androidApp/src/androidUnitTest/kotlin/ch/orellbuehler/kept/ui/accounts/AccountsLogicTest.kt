@@ -1,6 +1,10 @@
 package ch.orellbuehler.kept.ui.accounts
 
 import ch.orellbuehler.kept.model.AccountDetailCategory
+import ch.orellbuehler.kept.model.AccountDetailFilters
+import ch.orellbuehler.kept.model.AccountDetailPage
+import ch.orellbuehler.kept.model.AccountDetailTransactions
+import ch.orellbuehler.kept.model.AccountDetailTx
 import ch.orellbuehler.kept.model.AccountImportImpact
 import ch.orellbuehler.kept.model.AccountsAccount
 import ch.orellbuehler.kept.model.AccountsInstitution
@@ -89,6 +93,8 @@ class AccountsLogicTest {
         val accounts = listOf(account("a", "bank"), account("b", "bank", archived = true), account("c", null))
         val groups = groupByInstitution(listOf(bank, empty), accounts, showArchived = false)
         assertEquals(listOf("bank", "empty", null), groups.map { it.institution?.id })
+        val onlyArchived = groupByInstitution(listOf(bank), listOf(account("b", "bank", archived = true)), showArchived = false)
+        assertTrue(onlyArchived.isEmpty())
         assertEquals(listOf("a"), groups[0].accounts.map { it.id })
         assertTrue(groups[1].accounts.isEmpty())
         assertEquals(listOf("c"), groups[2].accounts.map { it.id })
@@ -192,14 +198,62 @@ class AccountsLogicTest {
     @Test
     fun namesATransactionByItsCounterpartyThenItsDescription() {
         val both =
-            ch.orellbuehler.kept.model
-                .AccountDetailTx(id = "t", counterpartyName = "Shop", description = "Weekly")
+            AccountDetailTx(id = "t", counterpartyName = "Shop", description = "Weekly")
         assertEquals("Shop", transactionTitle(both))
-        assertEquals("Weekly", transactionSubtitle(both))
         val onlyDescription = both.copy(counterpartyName = null)
         assertEquals("Weekly", transactionTitle(onlyDescription))
-        assertNull(transactionSubtitle(onlyDescription))
         assertNull(transactionTitle(both.copy(counterpartyName = " ", description = null)))
+    }
+
+    @Test
+    fun picksTheMainActionAndWhereTheBalancesGo() {
+        fun page(
+            total: Int,
+            type: String = "current",
+            lastImportAt: Long? = null,
+            q: String = "",
+        ) = AccountDetailPage(
+            account = account("a", null, lastImportAt = lastImportAt).copy(type = type),
+            transactions = AccountDetailTransactions(total = total),
+            filters = AccountDetailFilters(q = q),
+        )
+        assertNull(mainAction(page(0)))
+        assertEquals(MainAction.ADD, mainAction(page(3)))
+        assertEquals(MainAction.IMPORT, mainAction(page(3, lastImportAt = 1)))
+        // Nothing matches a filter: the account still has payments.
+        assertEquals(MainAction.ADD, mainAction(page(0, q = "x")))
+        assertTrue(balancesInline(page(0)))
+        assertTrue(balancesInline(page(3, type = "pension")))
+        assertTrue(balancesInline(page(3, type = "property")))
+        assertFalse(balancesInline(page(3)))
+        assertFalse(balancesInline(page(0, q = "x")))
+    }
+
+    @Test
+    fun groupsPaymentsByDayInTheirOrder() {
+        val rows =
+            listOf(
+                AccountDetailTx(id = "1", bookingDate = "2026-03-02"),
+                AccountDetailTx(id = "2", bookingDate = "2026-03-02"),
+                AccountDetailTx(id = "3", bookingDate = "2026-03-01"),
+            )
+        val days = transactionsByDay(rows)
+        assertEquals(listOf("2026-03-02", "2026-03-01"), days.map { it.first })
+        assertEquals(listOf("1", "2"), days[0].second.map { it.id })
+    }
+
+    @Test
+    fun aPageWithItsNextPartKeepsEveryRowOnce() {
+        fun page(
+            part: Int,
+            vararg ids: String,
+        ) = AccountDetailPage(
+            account = account("a", null),
+            transactions = AccountDetailTransactions(items = ids.map { AccountDetailTx(id = it) }, page = part, pageCount = 2),
+        )
+        val joined = page(1, "1", "2").append(page(2, "2", "3"))
+        assertEquals(listOf("1", "2", "3"), joined.transactions.items.map { it.id })
+        assertEquals(2, joined.part)
     }
 
     @Test

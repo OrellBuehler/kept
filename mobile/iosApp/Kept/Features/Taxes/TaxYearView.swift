@@ -1,12 +1,12 @@
 import QuickLook
 import SwiftUI
 
-/// One tax year: the reconciliation of your payments with the tax office's statement, and the deductions.
+/// One tax year: the answer first, then your payments and the tax office's statement, or the deductions.
 struct TaxYearView: View {
     let year: String
 
     @State private var store: PageStore<TaxYearPage>
-    @State private var tab = "reconciliation"
+    @State private var tab = "payments"
     @State private var preview: URL?
     @State private var addingCredit = false
     @State private var editingCredit: TaxYearPage.Credit?
@@ -28,21 +28,7 @@ struct TaxYearView: View {
         }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Menu {
-                    Button {
-                        Task { await openReport("tax") }
-                    } label: {
-                        Label("Tax report (PDF)", systemImage: "doc.text")
-                    }
-                    Button {
-                        Task { await openReport("tax-deductions") }
-                    } label: {
-                        Label("Deductions report (PDF)", systemImage: "doc.text")
-                    }
-                } label: {
-                    Image(systemName: "ellipsis.circle")
-                }
-                .accessibilityLabel("Reports")
+                actionsMenu
             }
         }
         .quickLookPreview($preview)
@@ -77,8 +63,40 @@ struct TaxYearView: View {
                 Task { await deleteYear() }
             }
         } message: {
-            Text("The authority, assessed total and the tax office's statement lines are removed. Transactions and bills you tagged with this year keep their tag.")
+            Text("The tax office, the final tax amount and the statement lines are removed. Payments and bills keep their tax year.")
         }
+    }
+
+    private var actionsMenu: some View {
+        Menu {
+            Button {
+                Task { await openReport("tax") }
+            } label: {
+                Label("Tax report (PDF)", systemImage: "doc.text")
+            }
+            Button {
+                Task { await openReport("tax-deductions") }
+            } label: {
+                Label("Deductions report (PDF)", systemImage: "doc.text")
+            }
+            if let details = store.state.value?.reconciliation.year {
+                Button {
+                    editingDetails = true
+                } label: {
+                    Label("Edit year details", systemImage: "pencil")
+                }
+                if details.id != nil {
+                    Button(role: .destructive) {
+                        confirmDeleteYear = true
+                    } label: {
+                        Label("Delete year details", systemImage: "trash")
+                    }
+                }
+            }
+        } label: {
+            Image(systemName: "ellipsis.circle")
+        }
+        .accessibilityLabel("More actions")
     }
 
     private var creditBinding: Binding<Bool> {
@@ -97,7 +115,7 @@ struct TaxYearView: View {
         List {
             Section {
                 Picker("View", selection: $tab) {
-                    Text("Reconciliation").tag("reconciliation")
+                    Text("Payments").tag("payments")
                     Text("Deductions").tag("deductions")
                 }
                 .pickerStyle(.segmented)
@@ -106,18 +124,17 @@ struct TaxYearView: View {
             if page.deductionMoves > 0 {
                 movesSection(page.deductionMoves)
             }
-            if tab == "reconciliation" {
-                TaxReconciliationSections(
+            if tab == "payments" {
+                TaxSummarySection(reconciliation: page.reconciliation, onEnterTotal: { editingDetails = true })
+                TaxPaymentsSections(
                     store: store,
-                    page: page,
+                    reconciliation: page.reconciliation,
                     onAddCredit: { addingCredit = true },
-                    onEditDetails: { editingDetails = true },
-                    onEditCredit: { credit in editingCredit = credit },
-                    onDeleteCredit: { credit in deletingCredit = credit },
-                    onDeleteYear: { confirmDeleteYear = true }
+                    onEditCredit: { (credit: TaxYearPage.Credit) in editingCredit = credit },
+                    onDeleteCredit: { (credit: TaxYearPage.Credit) in deletingCredit = credit }
                 )
             } else {
-                TaxDeductionsSections(store: store, page: page)
+                TaxDeductionSections(store: store, page: page)
             }
         }
     }
@@ -133,11 +150,11 @@ struct TaxYearView: View {
                 Task { await store.submit("dismissDeductionMoves", showRefusal: true) }
             }
         } header: {
-            Text("Reclassified during the update")
+            Text("Moved during the last update")
         } footer: {
             Text(count == 1
-                ? "1 transaction was moved from tax payment to deduction year."
-                : "\(count) transactions were moved from tax payment to deduction year.")
+                ? "1 payment now counts as a deduction instead of a tax payment."
+                : "\(count) payments now count as a deduction instead of a tax payment.")
         }
     }
 

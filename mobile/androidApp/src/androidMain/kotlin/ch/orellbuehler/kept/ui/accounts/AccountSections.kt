@@ -1,18 +1,17 @@
 package ch.orellbuehler.kept.ui.accounts
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Upload
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -31,7 +30,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ch.orellbuehler.kept.R
 import ch.orellbuehler.kept.model.AccountDetailFillResult
 import ch.orellbuehler.kept.model.AccountDetailPage
-import ch.orellbuehler.kept.ui.common.LocalFormats
 import ch.orellbuehler.kept.ui.common.LocalSession
 import ch.orellbuehler.kept.ui.components.AmountText
 import ch.orellbuehler.kept.ui.components.AmountTone
@@ -39,9 +37,10 @@ import ch.orellbuehler.kept.ui.components.SectionCard
 import ch.orellbuehler.kept.ui.nav.Navigator
 import ch.orellbuehler.kept.ui.nav.Routes
 
-/** The cards of the account page, top to bottom: each is shown only where the web shows it. */
+/** The account page, top to bottom; the payments come last because their list has no end. */
 internal fun LazyListScope.accountSections(
     page: AccountDetailPage,
+    query: TxQuery,
     vm: AccountViewModel,
     nav: Navigator,
     onDialog: (AccountDialog) -> Unit,
@@ -49,7 +48,14 @@ internal fun LazyListScope.accountSections(
 ) {
     val account = page.account
     val plansPension = account.type == "pension" && account.currency == "CHF"
-    item(key = "header") { AccountHeader(page, onPension = if (plansPension) ({ nav.open(Routes.PENSION) }) else null) }
+    item(key = "header") {
+        AccountHeader(
+            page,
+            onPension = if (plansPension) ({ nav.open(Routes.PENSION) }) else null,
+            onImport = { nav.open(Routes.IMPORT) },
+            onAdd = { onDialog(AccountDialog.AddTransaction) },
+        )
+    }
     val suggestion = page.transfers.fillSuggestion
     if (suggestion != null && !account.fillFromTransfers && !account.archived) {
         item(key = "fill") { FillSuggestionBanner(suggestion.count, vm) }
@@ -58,21 +64,24 @@ internal fun LazyListScope.accountSections(
     if (page.transfers.needsAmount.isNotEmpty()) {
         item(key = "needs-amount") { NeedsAmountCard(page.transfers.needsAmount, vm, nav) }
     }
-    item(key = "transactions") { TransactionsCard(page, vm, nav, onDialog, onOpenTransaction) }
     if (page.value != null && page.hasHoldings) {
         item(key = "holdings") { HoldingsCard(page, onDialog) }
     }
     if (page.showPortfolios) {
         item(key = "portfolios") { PortfoliosCard(page, vm, onDialog) }
     }
-    item(key = "snapshots") { SnapshotsCard(page, onDialog) }
+    if (balancesInline(page)) {
+        item(key = "snapshots") { SnapshotsCard(page, onDialog) }
+    }
+    paymentSections(page, query, vm, nav, onDialog, onOpenTransaction)
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun AccountHeader(
+private fun AccountHeader(
     page: AccountDetailPage,
     onPension: (() -> Unit)?,
+    onImport: () -> Unit,
+    onAdd: () -> Unit,
 ) {
     val account = page.account
     val value = page.value
@@ -82,22 +91,35 @@ internal fun AccountHeader(
     val copied = stringResource(R.string.accounts_iban_copied)
     val topUpCopied = stringResource(R.string.accounts_top_up_iban_copied)
     SectionCard {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            AccountBadges(account)
+        val subtitle =
+            listOfNotNull(
+                account.institution?.name,
+                if (account.type == "other") null else accountTypeName(account.type),
+                if (account.archived) stringResource(R.string.accounts_archived) else null,
+            ).joinToString(" · ")
+        if (subtitle.isNotEmpty()) Muted(subtitle)
+        AmountText(
+            page.balance,
+            account.currency,
+            tone = AmountTone.NEGATIVE,
+            style = MaterialTheme.typography.headlineLarge,
+            fontWeight = FontWeight.SemiBold,
+        )
+        if (value != null) {
+            Breakdown(stringResource(R.string.accounts_cash), value.cash, account.currency)
+            if (page.hasHoldings) Breakdown(stringResource(R.string.accounts_holdings), value.holdings, account.currency)
+            if (page.showPortfolios) Breakdown(stringResource(R.string.accounts_portfolios), value.portfolios, account.currency)
+            if (page.hasHoldings && value.estimated) Muted(stringResource(R.string.accounts_estimated))
         }
-        account.institution?.let {
-            Text(it.name, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (account.shareBps < FULL_SHARE_BPS) {
+            Breakdown(
+                stringResource(R.string.accounts_my_share_of, formatShare(account.shareBps)),
+                shareOf(page.balance, account.shareBps),
+                account.currency,
+            )
+            account.sharedWith?.takeIf { it.isNotBlank() }?.let { Muted(stringResource(R.string.accounts_shared_with, it)) }
         }
-        websiteOf(account)?.let { url ->
-            TextButton(onClick = { openWebsite(context, url) }, contentPadding = PaddingValues(0.dp)) {
-                Text(stringResource(R.string.accounts_website))
-                Icon(
-                    Icons.AutoMirrored.Outlined.OpenInNew,
-                    contentDescription = null,
-                    modifier = Modifier.padding(start = 4.dp).size(16.dp),
-                )
-            }
-        }
+        noticeText(account)?.let { Muted(it) }
         val rawIban = account.iban
         if (iban != null && rawIban != null) {
             IbanRow(iban, stringResource(R.string.accounts_copy_iban)) { copyToClipboard(context, formatIban(rawIban), copied) }
@@ -115,42 +137,22 @@ internal fun AccountHeader(
                 Text(stringResource(R.string.accounts_pension_plan))
             }
         }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            stringResource(if (value != null) R.string.accounts_total_label else R.string.accounts_current_balance),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        AmountText(
-            page.balance,
-            account.currency,
-            tone = AmountTone.NEGATIVE,
-            style = MaterialTheme.typography.headlineLarge,
-            fontWeight = FontWeight.SemiBold,
-        )
-        if (value != null) {
-            Breakdown(R.string.accounts_cash, value.cash, account.currency)
-            if (page.hasHoldings) Breakdown(R.string.accounts_holdings, value.holdings, account.currency)
-            if (page.showPortfolios) Breakdown(R.string.accounts_portfolios, value.portfolios, account.currency)
-            if (page.hasHoldings && value.estimated) {
+        mainAction(page)?.let { action ->
+            val import = action == MainAction.IMPORT
+            Button(onClick = if (import) onImport else onAdd, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                Icon(if (import) Icons.Outlined.Upload else Icons.Outlined.Add, contentDescription = null, Modifier.size(18.dp))
                 Text(
-                    stringResource(R.string.accounts_estimated),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    stringResource(if (import) R.string.accounts_import_statement else R.string.accounts_add_transaction),
+                    Modifier.padding(start = 8.dp),
                 )
             }
         }
-        if (account.shareBps < FULL_SHARE_BPS) {
-            Breakdown(R.string.accounts_my_share, shareOf(page.balance, account.shareBps), account.currency)
-        }
-        if (account.lastBookingDate != null) {
-            Text(
-                stringResource(R.string.accounts_last_booking, LocalFormats.current.date(account.lastBookingDate)),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
     }
+}
+
+@Composable
+private fun Muted(text: String) {
+    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
@@ -174,12 +176,12 @@ private fun IbanRow(
 
 @Composable
 private fun Breakdown(
-    label: Int,
+    label: String,
     amount: Long,
     currency: String,
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(stringResource(label), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         AmountText(amount, currency, style = MaterialTheme.typography.bodySmall)
     }
 }

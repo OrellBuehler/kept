@@ -22,7 +22,7 @@ struct AccountImportsView: View {
                 Button {
                     router.push(.importFiles)
                 } label: {
-                    Label("Import", systemImage: "square.and.arrow.down")
+                    Label("Import statement", systemImage: "square.and.arrow.down")
                 }
             }
         }
@@ -40,12 +40,17 @@ struct AccountImportsView: View {
 
     private func undoMessage() -> String {
         guard let target, let page = store.state.value else { return "" }
-        var text = "Removes the \(AccountsLogic.plural(target.newCount, "transaction")) this import added. "
-        text += "Transactions also contained in later imports are removed too because they were first added by this import."
+        var text = "Removes the \(AccountsLogic.plural(target.newCount, "payment")) this import added. "
+        text += "Payments that later files also contain are removed too, because this import added them first."
         if let impact = page.impacts[target.id] {
+            let restored: Int = impact.restored ?? 0
+            if restored > 0 {
+                let back: String = restored == 1 ? "payment goes" : "payments go"
+                text += " \(restored) \(back) back to added by hand."
+            }
             let lost = AccountsLogic.describeImpact(impact)
             if !lost.isEmpty {
-                text += "\n\nYour edits on these transactions are lost too: " + lost.joined(separator: ", ") + "."
+                text += "\n\nYour changes are lost too: " + lost.joined(separator: ", ") + "."
             }
         }
         return text
@@ -57,9 +62,9 @@ struct AccountImportsView: View {
             ContentUnavailableView {
                 Label("No imports yet", systemImage: "clock")
             } description: {
-                Text("Statements you import into \(page.account.name) are listed here, and you can undo them.")
+                Text("Files you import into \(page.account.name) are listed here, and you can undo them.")
             } actions: {
-                Button("Import a statement") { router.push(.importFiles) }
+                Button("Import statement") { router.push(.importFiles) }
                     .buttonStyle(.borderedProminent)
             }
         } else {
@@ -83,9 +88,14 @@ struct AccountImportsView: View {
         form.set("importId", entry.id)
         let result = await store.submit("undo", form: form, showRefusal: true)
         guard let result else { return }
-        var removed = 0
-        if let decoded = try? result.decode(AccountUndoResult.self) { removed = decoded.removedTransactions }
-        store.message = "Import undone. \(AccountsLogic.plural(removed, "transaction")) removed."
+        let decoded: AccountUndoResult? = try? result.decode(AccountUndoResult.self)
+        var text = "Import undone. \(AccountsLogic.plural(decoded?.removedTransactions ?? 0, "payment")) removed."
+        let restored: Int = decoded?.restoredManual ?? 0
+        if restored > 0 {
+            let back: String = restored == 1 ? "payment is" : "payments are"
+            text += " \(restored) \(back) added by hand again."
+        }
+        store.message = text
     }
 }
 
@@ -108,37 +118,43 @@ private struct AccountImportRow: View {
         return "No period"
     }
 
+    private var counts: String {
+        let new: String = AccountsLogic.plural(entry.newCount, "new payment")
+        if entry.duplicateCount > 0 { return "\(new), \(entry.duplicateCount) already there" }
+        return new
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(entry.fileName).lineLimit(2)
-                    Text(importedAt, format: .dateTime.day().month().year().hour().minute())
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    Text(period).font(.headline)
+                    Text(counts).font(.subheadline)
                 }
                 Spacer(minLength: 8)
-                Pill(AccountsLogic.formatLabel(entry.format))
-            }
-            Text(period).font(.footnote).foregroundStyle(.secondary)
-            balances
-            HStack {
-                Text("\(entry.newCount) new \u{00B7} \(entry.duplicateCount) duplicate")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                Spacer()
                 Button("Undo", role: .destructive, action: onUndo)
                     .buttonStyle(.borderless)
             }
+            importedLine
+            balances
             warnings
         }
         .padding(.vertical, 2)
+    }
+
+    private var importedLine: some View {
+        let date: String = importedAt.formatted(.dateTime.day().month().year().hour().minute())
+        let format: String = AccountsLogic.formatLabel(entry.format)
+        return Text("Imported \(date) · \(entry.fileName) · \(format)")
+            .font(.caption)
+            .foregroundStyle(.secondary)
     }
 
     @ViewBuilder
     private var balances: some View {
         if entry.openingBalance != nil || entry.closingBalance != nil {
             HStack(spacing: 6) {
+                Text("Balance").foregroundStyle(.secondary)
                 balance(entry.openingBalance)
                 Text("\u{2192}").foregroundStyle(.secondary)
                 balance(entry.closingBalance)

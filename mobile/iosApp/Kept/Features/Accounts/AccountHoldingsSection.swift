@@ -64,11 +64,15 @@ struct AccountHoldingsSection: View {
     private var trades: some View {
         Section {
             if page.trades.isEmpty {
-                Text("No trades. Trades do not create cash transactions: your imported statements already contain the cash side.")
+                Text("No trades. Trades do not add payments: your imported statements already contain the money side.")
                     .foregroundStyle(.secondary)
             }
-            ForEach(page.trades) { trade in
-                tradeRow(trade)
+            if !page.trades.isEmpty {
+                DisclosureGroup("Trades (\(page.trades.count))") {
+                    ForEach(page.trades) { trade in
+                        tradeRow(trade)
+                    }
+                }
             }
             Button {
                 sheet = .addTrade
@@ -79,7 +83,7 @@ struct AccountHoldingsSection: View {
             Text("Trades")
         } footer: {
             if !page.snapshots.isEmpty && !page.trades.isEmpty {
-                Text("Balance snapshots now count as the cash balance only. A snapshot that recorded the total value, holdings included, counts them twice: remove it or replace it with the cash balance.")
+                Text("Recorded balances now count as cash only. One that includes your holdings counts them twice: remove it, or record just the cash.")
             }
         }
     }
@@ -134,7 +138,7 @@ struct AccountHoldingsSection: View {
             field: "tradeId",
             targetId: trade.id,
             title: "Delete this trade?",
-            message: "\(what) on \(formats.date(trade.date)) will be removed and the holdings recalculated. Your transactions are not affected.",
+            message: "\(what) on \(formats.date(trade.date)) will be removed and the holdings recalculated. Your payments are not affected.",
             button: "Delete"
         )
     }
@@ -271,7 +275,7 @@ struct AccountTradeSheet: View {
         } footer: {
             Text(isSplit
                 ? "A split changes the number of shares you hold, not what you paid."
-                : "A trade changes the holdings, not the cash. Kept does not create a cash transaction for it.")
+                : "A trade changes the holdings, not the cash. Kept does not create a cash payment for it.")
         }
     }
 

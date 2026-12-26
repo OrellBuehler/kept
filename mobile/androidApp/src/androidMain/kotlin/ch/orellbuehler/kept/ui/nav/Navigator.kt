@@ -3,6 +3,10 @@ package ch.orellbuehler.kept.ui.nav
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.navigation.NavHostController
 
 /**
@@ -45,7 +49,7 @@ object Routes {
     const val SETTINGS_ACCOUNT = "settings/account"
     const val SETTINGS_MARKET_DATA = "settings/market-data"
 
-    val tabs = listOf(OVERVIEW, ACCOUNTS, BILLS, BUDGETS, MORE)
+    val tabs = listOf(OVERVIEW, PAYMENTS, BILLS, ACCOUNTS, MORE)
 
     fun account(id: String) = "accounts/$id"
 
@@ -119,6 +123,27 @@ class Navigator(
     private val context: Context,
     private val serverUrl: String,
 ) {
+    /** Whether the "Add payment" form is open; it can be opened from anywhere. */
+    var addingPayment by mutableStateOf(false)
+        private set
+
+    /** Counts the payments added through that form, so that a list on screen loads again. */
+    var paymentsAdded by mutableIntStateOf(0)
+        private set
+
+    fun addPayment() {
+        addingPayment = true
+    }
+
+    fun closeAddPayment() {
+        addingPayment = false
+    }
+
+    fun paymentAdded() {
+        addingPayment = false
+        paymentsAdded++
+    }
+
     fun back() {
         controller.popBackStack()
     }
