@@ -1,0 +1,14 @@
+{
+  "data": {
+    "links": [
+      {
+        "id": "a751d4d4-8305-4fc6-869b-b7fa4edeb7e9",
+        "name": "Example phone",
+        "showAmounts": true,
+        "lastUsedAt": 1798263661199,
+        "createdAt": 1798263661199
+      }
+    ],
+    "max": 10
+  }
+}

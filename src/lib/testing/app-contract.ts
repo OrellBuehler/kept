@@ -1265,7 +1265,7 @@ export async function seedContractData(userId: string): Promise<ContractIds> {
   // --- goals, a split payment, receipts, a payment file, a calendar link -------
 
   for (const [name, accountId, target, targetDate] of [
-    ["Example Holiday", savings.id, "3000.00", addDays(today, 200)],
+    ["Example Holiday", savings.id, "20000.00", addDays(today, 200)],
     ["Example Reserve", savings.id, "15000.00", null],
     ["Example Euro Trip", euro.id, "100.00", addDays(today, 60)],
   ] as const) {

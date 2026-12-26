@@ -1,0 +1,122 @@
+{
+  "data": {
+    "today": "2026-12-26",
+    "bills": [
+      {
+        "id": "196812a7-f3eb-42b3-83b8-1c9efb1bec79",
+        "creditorName": "Example Utilities GmbH",
+        "creditorIban": "AT611904300234573201",
+        "creditorStreet": null,
+        "creditorHouseNumber": null,
+        "creditorPostalCode": null,
+        "creditorTown": null,
+        "creditorCountry": null,
+        "invoiceNumber": "U-77",
+        "documentId": null,
+        "expectedAccountId": null,
+        "amount": 8550,
+        "currency": "CHF",
+        "remaining": 8550,
+        "dueDate": "2026-12-06",
+        "overdue": true,
+        "problems": [
+          {
+            "code": "unsupported",
+            "message": "A payment file only works for CHF or EUR to Swiss and Liechtenstein accounts, and for EUR to other SEPA countries.",
+            "field": "currency"
+          },
+          {
+            "code": "no_address",
+            "message": "Add the town and country of Example Utilities GmbH.",
+            "field": "creditorTown"
+          }
+        ],
+        "lastFile": null,
+        "maybePaid": true
+      },
+      {
+        "id": "41b37b8a-4bce-4168-8472-8e1b8c4736e9",
+        "creditorName": "Example Dental Clinic",
+        "creditorIban": null,
+        "creditorStreet": null,
+        "creditorHouseNumber": null,
+        "creditorPostalCode": null,
+        "creditorTown": null,
+        "creditorCountry": null,
+        "invoiceNumber": null,
+        "documentId": null,
+        "expectedAccountId": "435eff3d-2377-48ae-96b8-06c23966fecb",
+        "amount": 60000,
+        "currency": "CHF",
+        "remaining": 35000,
+        "dueDate": "2026-12-31",
+        "overdue": false,
+        "problems": [
+          {
+            "code": "no_iban",
+            "message": "Add the IBAN to pay to.",
+            "field": "creditorIban"
+          },
+          {
+            "code": "no_address",
+            "message": "Add the town and country of Example Dental Clinic.",
+            "field": "creditorTown"
+          }
+        ],
+        "lastFile": null,
+        "maybePaid": false
+      },
+      {
+        "id": "c9578894-2bf3-4c3d-8a73-c7f34a424466",
+        "creditorName": "Example Supplier AG",
+        "creditorIban": "CH4431999123000889012",
+        "creditorStreet": "Example Street",
+        "creditorHouseNumber": "7",
+        "creditorPostalCode": "8000",
+        "creditorTown": "Example Town",
+        "creditorCountry": "CH",
+        "invoiceNumber": "2001",
+        "documentId": "fd9eda9c-5394-4278-9709-32a1f0f09dea",
+        "expectedAccountId": "435eff3d-2377-48ae-96b8-06c23966fecb",
+        "amount": 194975,
+        "currency": "CHF",
+        "remaining": 194975,
+        "dueDate": "2027-01-07",
+        "overdue": false,
+        "problems": [],
+        "lastFile": {
+          "createdAt": 1798263661198,
+          "executionDate": "2026-12-31"
+        },
+        "maybePaid": true
+      }
+    ],
+    "paidCheckFailed": false,
+    "preselected": [],
+    "accounts": [
+      {
+        "id": "435eff3d-2377-48ae-96b8-06c23966fecb",
+        "name": "Example Checking",
+        "currency": "CHF",
+        "iban": "CH9300762011623852957"
+      },
+      {
+        "id": "bdae326c-a471-4961-b2c1-59605a3ada51",
+        "name": "Example Savings",
+        "currency": "CHF",
+        "iban": "CH5604835012345678009"
+      }
+    ],
+    "defaultAccountId": "435eff3d-2377-48ae-96b8-06c23966fecb",
+    "debtorName": "Alice Example",
+    "recentFiles": [
+      {
+        "id": "414e8f60-9f63-4fc0-857a-52b5e92ab20f",
+        "createdAt": 1798263661198,
+        "accountName": "Example Checking",
+        "count": 1,
+        "executionDate": "2026-12-31"
+      }
+    ]
+  }
+}
