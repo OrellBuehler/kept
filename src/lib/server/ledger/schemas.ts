@@ -412,6 +412,11 @@ export type TransactionInput = z.output<
   ReturnType<typeof transactionInputSchema>
 >;
 
+/** Set by a client that may send the same payment again, so that it is saved once. */
+export const requestIdSchema = z.object({
+  requestId: z.uuid("This is not a request id.").optional(),
+});
+
 /** Imported transactions can only have their note edited. */
 export const transactionNoteSchema = z.object({
   note: transactionTextFields.note,

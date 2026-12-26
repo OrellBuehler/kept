@@ -126,6 +126,7 @@ struct RoutePage: View {
         case .settingsAccount: AccountSettingsView()
         case .settingsMarketData: MarketDataView()
         case .settingsCalendar: CalendarLinksView()
+        case .settingsApplePay: ApplePayView()
         }
     }
 }

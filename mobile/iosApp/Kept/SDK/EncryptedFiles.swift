@@ -3,23 +3,33 @@ import Foundation
 import os
 import shared
 
-/// The copies of loaded pages: one file each, encrypted with a key that only this device's keychain holds. Readable
-/// after the first unlock, like the session token, so that the background refresh can replace them.
+/// The copies of loaded pages, and the payments waiting for the server: one file each, encrypted with a key that only
+/// this device's keychain holds. Readable after the first unlock, like the session token, so that the background
+/// refresh can replace them.
 final class EncryptedFiles: SecretFiles, @unchecked Sendable {
     private static let log = Logger(subsystem: "ch.orellbuehler.kept", category: "copies")
-    private static let keyName = "copies.key"
-
     private let directory: URL
     private let keys: any KeyValueStore
+    private let keyName: String
     private let lock = NSLock()
     private var loadedKey: SymmetricKey?
 
     init(
         directory: URL = URL.applicationSupportDirectory.appending(path: "copies", directoryHint: .isDirectory),
-        keys: any KeyValueStore = KeychainStore()
+        keys: any KeyValueStore = KeychainStore(),
+        keyName: String = "copies.key"
     ) {
         self.directory = directory
         self.keys = keys
+        self.keyName = keyName
+    }
+
+    /// What the server does not have yet. Apart from the copies, which go with every session.
+    static func waiting() -> EncryptedFiles {
+        EncryptedFiles(
+            directory: URL.applicationSupportDirectory.appending(path: "waiting", directoryHint: .isDirectory),
+            keyName: "waiting.key"
+        )
     }
 
     func read(name: String) -> String? {
@@ -65,7 +75,7 @@ final class EncryptedFiles: SecretFiles, @unchecked Sendable {
     func clear() {
         lock.withLock {
             loadedKey = nil
-            keys.set(key: Self.keyName, value: nil)
+            keys.set(key: keyName, value: nil)
             guard FileManager.default.fileExists(atPath: directory.path) else { return }
             do {
                 try FileManager.default.removeItem(at: directory)
@@ -90,7 +100,7 @@ final class EncryptedFiles: SecretFiles, @unchecked Sendable {
 
     private func storedKey() -> SymmetricKey? {
         if let loadedKey { return loadedKey }
-        guard let text = keys.get(key: Self.keyName), let data = Data(base64Encoded: text) else { return nil }
+        guard let text = keys.get(key: keyName), let data = Data(base64Encoded: text) else { return nil }
         loadedKey = SymmetricKey(data: data)
         return loadedKey
     }
@@ -99,8 +109,8 @@ final class EncryptedFiles: SecretFiles, @unchecked Sendable {
     private func newKey() -> SymmetricKey? {
         let key = SymmetricKey(size: .bits256)
         let text = key.withUnsafeBytes { Data($0) }.base64EncodedString()
-        keys.set(key: Self.keyName, value: text)
-        guard keys.get(key: Self.keyName) == text else { return nil }
+        keys.set(key: keyName, value: text)
+        guard keys.get(key: keyName) == text else { return nil }
         loadedKey = key
         return key
     }

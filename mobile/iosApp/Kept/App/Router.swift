@@ -44,6 +44,7 @@ enum Route: Hashable {
     case settingsAccount
     case settingsMarketData
     case settingsCalendar
+    case settingsApplePay
 
     /// The route for a web path such as "/bills/abc?x=1", or nil when the app has no screen for
     /// it (or it is one of the tabs).
