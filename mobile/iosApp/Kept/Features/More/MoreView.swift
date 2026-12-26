@@ -13,6 +13,7 @@ struct MoreView: View {
                 link("Recurring", "repeat", .recurring)
             }
             Section("Wealth") {
+                link("Savings goals", "target", .goals)
                 link("Investments", "chart.xyaxis.line", .investments)
                 link("Pillar 3a", "lock.shield", .pillar3a)
                 link("Pension", "chair.lounge", .pension)

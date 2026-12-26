@@ -13,6 +13,7 @@ enum Route: Hashable {
     case accountImports(String)
     case bill(String)
     case billNew
+    case payBills
     case billFromDocument(String)
     /// A new bill for a file shared into the app (`AppModel.sharedBill`).
     case billShared(UUID)
@@ -21,6 +22,7 @@ enum Route: Hashable {
     /// Payments behind a figure: the query of a link into the web's list.
     case paymentsFiltered([String: String])
     case budgets
+    case goals
     case forecast
     case recurring
     case review
@@ -39,6 +41,7 @@ enum Route: Hashable {
     case settingsNotifications
     case settingsAccount
     case settingsMarketData
+    case settingsCalendar
 
     /// The route for a web path such as "/bills/abc?x=1", or nil when the app has no screen for
     /// it (or it is one of the tabs).
@@ -49,6 +52,7 @@ enum Route: Hashable {
         case 1:
             switch parts[0] {
             case "budgets": self = .budgets
+            case "goals": self = .goals
             case "forecast": self = .forecast
             case "recurring": self = .recurring
             case "review": self = .review
@@ -63,6 +67,7 @@ enum Route: Hashable {
         case 2:
             switch (parts[0], parts[1]) {
             case ("bills", "new"): self = .billNew
+            case ("bills", "pay"): self = .payBills
             case let ("bills", id): self = .bill(id)
             case let ("accounts", id): self = .account(id)
             case let ("taxes", year): self = .taxYear(year)
@@ -72,6 +77,7 @@ enum Route: Hashable {
             case ("settings", "notifications"): self = .settingsNotifications
             case ("settings", "account"): self = .settingsAccount
             case ("settings", "market-data"): self = .settingsMarketData
+            case ("settings", "calendar"): self = .settingsCalendar
             default: return nil
             }
         case 3:
@@ -175,7 +181,7 @@ final class Router {
             }
             switch route {
             case .account, .accountImports: tab = .accounts
-            case .bill, .billNew, .billFromDocument: tab = .bills
+            case .bill, .billNew, .billFromDocument, .payBills: tab = .bills
             default: tab = .more
             }
             paths[tab] = [route]

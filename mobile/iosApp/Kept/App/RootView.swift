@@ -106,10 +106,12 @@ struct MainView: View {
         case let .accountImports(id): AccountImportsView(id: id)
         case let .bill(id): BillView(id: id)
         case .billNew: BillNewView()
+        case .payBills: PayBillsView()
         case let .billFromDocument(id): BillNewView(documentId: id)
         case let .billShared(id): BillNewView(shared: id).id(id)
         case let .paymentsFiltered(query): PaymentsView(query: query)
         case .budgets: BudgetsView()
+        case .goals: GoalsView()
         case .forecast: ForecastView()
         case .recurring: RecurringView()
         case .review: ReviewView()
@@ -129,6 +131,7 @@ struct MainView: View {
         case .settingsNotifications: NotificationsView()
         case .settingsAccount: AccountSettingsView()
         case .settingsMarketData: MarketDataView()
+        case .settingsCalendar: CalendarLinksView()
         }
     }
 }

@@ -177,19 +177,12 @@ final class SDKClient: @unchecked Sendable {
         query: [String: String] = [:]
     ) async throws -> ActionResult {
         let result: ActionResult = try await call {
-            let body = FormBody()
-            for field in form.fields {
-                _ = body.add(name: field.name, value: field.value)
-            }
-            for file in form.files {
-                _ = body.file(
-                    name: file.field,
-                    fileName: file.name,
-                    contentType: file.contentType,
-                    base64: file.data.base64EncodedString()
-                )
-            }
-            let response = try await self.sdk.action(path: path, action: action, form: body, query: query)
+            let response = try await self.sdk.action(
+                path: path,
+                action: action,
+                form: Self.body(form),
+                query: query
+            )
             return ActionResult(
                 ok: response.ok,
                 message: response.message,
@@ -202,6 +195,22 @@ final class SDKClient: @unchecked Sendable {
         return result
     }
 
+    private static func body(_ form: FormFields) -> FormBody {
+        let body = FormBody()
+        for field in form.fields {
+            _ = body.add(name: field.name, value: field.value)
+        }
+        for file in form.files {
+            _ = body.file(
+                name: file.field,
+                fileName: file.name,
+                contentType: file.contentType,
+                base64: file.data.base64EncodedString()
+            )
+        }
+        return body
+    }
+
     /// Hides amounts on screen or shows them again: the preference the web's header button sets.
     func setBlurAmounts(_ blur: Bool) async throws {
         try await call { try await self.sdk.setBlurAmounts(blur: blur) }
@@ -212,6 +221,14 @@ final class SDKClient: @unchecked Sendable {
     func download(_ path: String, query: [String: String] = [:]) async throws -> DownloadedFile {
         try await call {
             let file = try await self.sdk.download(path: path, query: query)
+            return DownloadedFile(data: file.toNSData() as Data, contentType: file.contentType, fileName: file.fileName)
+        }
+    }
+
+    /// A file the server makes from a form: "bills/pay/file". A refusal throws, with the server's reason.
+    func createFile(_ path: String, form: FormFields) async throws -> DownloadedFile {
+        try await call {
+            let file = try await self.sdk.createFile(path: path, form: Self.body(form))
             return DownloadedFile(data: file.toNSData() as Data, contentType: file.contentType, fileName: file.fileName)
         }
     }

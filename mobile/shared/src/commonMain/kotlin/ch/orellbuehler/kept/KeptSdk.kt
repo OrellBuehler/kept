@@ -300,6 +300,9 @@ class KeptSdk(
                 obj(text(whileReachable { authorized(HttpMethod.Get, "pages/$path", query) }))
             } catch (e: KeptException) {
                 if (e.kind == KeptErrorKind.NOT_FOUND || e.kind == KeptErrorKind.FORBIDDEN) copies.dropPage(path, query)
+                if (e.kind == KeptErrorKind.NOT_FOUND && path in ADDED_LATER) {
+                    throw KeptException(e.kind, "Your Kept server does not have this page yet. Update Kept on the server.", e.status)
+                }
                 throw e
             }
         val redirect = json.string("redirect")
@@ -374,14 +377,21 @@ class KeptSdk(
     suspend fun download(
         path: String,
         query: Map<String, String> = emptyMap(),
-    ): Download {
-        val response = authorized(HttpMethod.Get, "endpoints/$path", query)
-        return Download(
+    ): Download = file(authorized(HttpMethod.Get, "endpoints/$path", query))
+
+    /** A file the server makes from a form: "bills/pay/file". A refusal throws, with the server's reason. */
+    @Throws(KeptException::class, CancellationException::class)
+    suspend fun createFile(
+        path: String,
+        form: FormBody,
+    ): Download = file(authorized(HttpMethod.Post, "endpoints/$path", jsonBody = encodeForm(form)))
+
+    private suspend fun file(response: HttpResponse) =
+        Download(
             bytes = transport.bytes(response),
             contentType = contentType(response),
             fileName = fileName(response.headers[HttpHeaders.ContentDisposition]),
         )
-    }
 
     /**
      * [download] for a file too large to hold in memory: writes it to a new file in [directory] while it arrives.
@@ -543,6 +553,9 @@ class KeptSdk(
         private const val KEY_TOKEN = "session.token"
         private const val KEY_BROWSER = "signin.browser"
         private const val KEY_HIDE_AMOUNTS = "amounts.hidden"
+
+        /** Pages without an id that the first servers with an app API do not know. */
+        private val ADDED_LATER = setOf("bills/pay", "goals", "settings/calendar")
 
         /** Among the copies, where every page has a key that starts with a bracket. */
         private const val KEY_SESSION = "session"

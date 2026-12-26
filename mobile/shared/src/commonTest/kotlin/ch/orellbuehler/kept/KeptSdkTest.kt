@@ -462,6 +462,45 @@ class KeptSdkTest {
         )
 
     @Test
+    fun aPageAnOlderServerLacksAsksForAnUpdate() =
+        runTest {
+            val sdk = signedIn { json("""{"message":"Not found"}""", 404) }
+            val goals = assertFailsWith<KeptException> { sdk.page("goals") }
+            assertEquals(KeptErrorKind.NOT_FOUND, goals.kind)
+            assertEquals("Your Kept server does not have this page yet. Update Kept on the server.", goals.message)
+            assertEquals("Not found", assertFailsWith<KeptException> { sdk.page("bills/x") }.message)
+        }
+
+    @Test
+    fun createsAFileFromAForm() =
+        runTest {
+            var refused = false
+            val sdk =
+                signedIn {
+                    if (refused) return@signedIn json("""{"message":"A bill is already in a file."}""", 409)
+                    respond(
+                        "<Document/>",
+                        HttpStatusCode.OK,
+                        headersOf(
+                            HttpHeaders.ContentType to listOf("application/xml; charset=utf-8"),
+                            HttpHeaders.ContentDisposition to listOf("attachment; filename=\"payments.xml\""),
+                        ),
+                    )
+                }
+            val form = FormBody().add("billIds", "b1").add("billIds", "b2").set("when", "due")
+            val file = sdk.createFile("bills/pay/file", form)
+            assertEquals("payments.xml", file.fileName)
+            assertEquals("application/xml", file.contentType)
+            assertEquals("<Document/>", file.bytes.decodeToString())
+            val request = requests.last()
+            assertEquals("/api/app/v1/endpoints/bills/pay/file", request.url.encodedPath)
+            assertEquals("""{"billIds":["b1","b2"],"when":"due"}""", request.body.toByteArray().decodeToString())
+            refused = true
+            val error = assertFailsWith<KeptException> { sdk.createFile("bills/pay/file", form) }
+            assertEquals("A bill is already in a file.", error.message)
+        }
+
+    @Test
     fun downloadsToANewFile() =
         runTest {
             val content = ByteArray(300_000) { (it % 251).toByte() }
