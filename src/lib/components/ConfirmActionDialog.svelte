@@ -18,6 +18,7 @@
     successMessage,
     confirmText,
     onCloseAutoFocus,
+    onDone,
     children,
   }: {
     open?: boolean;
@@ -31,6 +32,8 @@
     confirmText?: string;
     /** For when the element that opened the dialog is gone after confirming. */
     onCloseAutoFocus?: (event: Event) => void;
+    /** Runs after a successful action once the page is updated, so focus set here stays. */
+    onDone?: () => void;
     children?: Snippet;
   } = $props();
 
@@ -62,6 +65,7 @@
         setErrors: (e) => (errors = e),
         successMessage,
         onSuccess: () => (open = false),
+        onApplied: () => onDone?.(),
       })}
     >
       <AlertDialog.Header>

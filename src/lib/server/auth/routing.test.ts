@@ -41,6 +41,25 @@ describe("safeRedirectTo", () => {
 });
 
 describe("path classification", () => {
+  it("makes calendar addresses public, mistyped ones too", () => {
+    for (const p of [
+      "/calendar/abc.ics",
+      "/calendar/x_y-Z.ics",
+      "/calendar/abc",
+      "/calendar/abc.ics/x",
+    ]) {
+      expect(isPublicPath(p), p).toBe(true);
+    }
+    for (const p of [
+      "/calendar",
+      "/calendars/abc.ics",
+      "/x/calendar/abc.ics",
+      "/settings/calendar",
+    ]) {
+      expect(isPublicPath(p), p).toBe(false);
+    }
+  });
+
   it("knows the public paths", () => {
     for (const p of [
       "/login",

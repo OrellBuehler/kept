@@ -30,6 +30,7 @@ import {
 import {
   isApiPath,
   isAppApiPath,
+  isCalendarFeedPath,
   isExternalApiPath,
   isMcpPath,
   isPublicPath,
@@ -136,6 +137,7 @@ async function handleRequest({
   event.locals.user = null;
   event.locals.session = null;
   event.locals.apiToken = null;
+  if (isCalendarFeedPath(event.url.pathname)) return resolve(event);
 
   const token = event.cookies.get(SESSION_COOKIE);
   let staleCookie: string | undefined;
