@@ -54,6 +54,9 @@ var (
 		regexp.MustCompile(`^kept_[A-Za-z0-9_-]{6}$`),
 		regexp.MustCompile(`^[a-z0-9]{4,5}(-[a-z0-9]{4,5}){1,5}$`),
 		regexp.MustCompile(`^[A-Z2-7]{32,}$`),
+		// Where an upload continues; its id is random.
+		regexp.MustCompile(`^/import/[A-Za-z0-9_-]{32}$`),
+		regexp.MustCompile(`^/import/[A-Za-z0-9_-]{32}/mapping$`),
 	}
 	embedded = regexp.MustCompile(`[A-Za-z0-9_-]{43}`)
 	// The random secret inside an authenticator enrolment address.
