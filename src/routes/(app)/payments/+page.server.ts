@@ -16,6 +16,7 @@ import {
   parsePaymentsQuery,
 } from "$lib/server/ledger/payments";
 import { getPreferences } from "$lib/server/preferences";
+import { receiptCounts } from "$lib/server/receipts/receipts";
 import {
   DEFAULT_PAYMENT_SORT,
   DEFAULT_SORT_ORDER,
@@ -65,15 +66,24 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     delete filters.direct;
   }
 
+  const page = await listAllTransactions(user.id, {
+    filters,
+    sort: query.sort,
+    order: query.order,
+    page: query.page,
+    pageSize: query.pageSize,
+  });
+  const receipts = await receiptCounts(
+    user.id,
+    page.items.map((t) => t.id),
+  );
+
   return {
     today,
-    transactions: await listAllTransactions(user.id, {
-      filters,
-      sort: query.sort,
-      order: query.order,
-      page: query.page,
-      pageSize: query.pageSize,
-    }),
+    transactions: {
+      ...page,
+      items: page.items.map((t) => ({ ...t, receipts: receipts[t.id] ?? 0 })),
+    },
     /** Money in and out of everything the filters match, per currency. */
     totals: await paymentTotals(user.id, filters),
     /** Not yet booked, from today on: only the account filter and `days` narrow it. */

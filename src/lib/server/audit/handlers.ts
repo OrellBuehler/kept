@@ -68,6 +68,7 @@ import { ledgerHandlers } from "./handlers-ledger";
 import { notificationHandlers } from "./handlers-notifications";
 import { pensionHandlers } from "./handlers-pension";
 import { pillar3aHandlers } from "./handlers-pillar3a";
+import { receiptHandler } from "./handlers-receipts";
 import { opOf, RevertError, type ChangeEntry, type Snapshot } from "./types";
 
 const str = (v: unknown) => v as string;
@@ -1164,6 +1165,7 @@ export const HANDLERS: Readonly<Record<string, RevertHandler>> = {
   bill: billHandler,
   allocation: allocationHandler,
   match_dismissal: dismissalHandler,
+  receipt: receiptHandler,
   transaction: transactionHandler,
   category: categoryHandler,
   category_rule: ruleHandler,

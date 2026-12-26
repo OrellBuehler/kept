@@ -242,6 +242,7 @@ describe("account detail page", () => {
       "institutions",
       "portfolioValues",
       "portfolios",
+      "receipts",
       "securities",
       "showPortfolios",
       "snapshots",

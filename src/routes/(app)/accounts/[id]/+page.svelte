@@ -415,6 +415,7 @@
     currency={account.currency}
     transactions={data.transactions}
     categories={data.categories}
+    receipts={data.receipts}
     filters={data.filters}
     filterErrors={data.filterErrors}
     today={data.today}
@@ -478,6 +479,7 @@
   bind:open={sheetOpen}
   transaction={selected}
   links={selected ? (data.transactionLinks[selected.id] ?? []) : []}
+  receipts={selected ? data.receipts[selected.id] : undefined}
   categories={data.categories}
   accountId={account.id}
   currency={account.currency}

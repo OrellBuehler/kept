@@ -10,6 +10,8 @@
   encrypted on the phone and say from when they are.
 - **iPhone**: widgets for the next bills, what is left of the budget and the money available now, on
   the Home and Lock Screen. Amounts are hidden while the phone is locked.
+- **Payments**: attach receipts and warranties to a payment, as photos or PDFs. The year-end folder
+  contains the ones of tax payments and deductions.
 - **Web on the phone**: a bar at the bottom with Dashboard, Payments, Bills, Accounts and More.
 - **Search**: payments, bills and accounts in one place, by name, reference, IBAN or amount. Press
   Ctrl+K, or ⌘K on a Mac.

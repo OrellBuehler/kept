@@ -925,6 +925,32 @@ export const billAllocations = table(
   ],
 );
 
+/** A file attached to a payment (receipt, warranty); the file itself is a document. */
+export const transactionDocuments = table(
+  "transaction_documents",
+  {
+    id: id(),
+    userId: userId(),
+    transactionId: text("transaction_id")
+      .notNull()
+      .references(() => transactions.id, { onDelete: "cascade" }),
+    documentId: text("document_id")
+      .notNull()
+      .references(() => documents.id, { onDelete: "cascade" }),
+    seq: seq(),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex("transaction_documents_pair_uq").on(
+      t.transactionId,
+      t.documentId,
+    ),
+    index("transaction_documents_user_id_idx").on(t.userId),
+    index("transaction_documents_transaction_id_idx").on(t.transactionId),
+    index("transaction_documents_document_id_idx").on(t.documentId),
+  ],
+);
+
 export const matchDismissals = table(
   "match_dismissals",
   {

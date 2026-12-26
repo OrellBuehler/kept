@@ -330,6 +330,13 @@
       "when": 1798250052887,
       "tag": "0046_friendly_kinsey_walden",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "6",
+      "when": 1798250563371,
+      "tag": "0047_clear_christian_walker",
+      "breakpoints": true
     }
   ]
 }
