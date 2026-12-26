@@ -19,6 +19,7 @@ struct AccountTransactionSheet: View {
     /// Offered once, right after a category was chosen.
     @State private var offer: AccountCategoryAnswer.Offer?
     @State private var ruleNote: String?
+    @State private var receipts = TransactionReceiptsModel()
 
     static func deleteMessage(mirror: Bool) -> String {
         if mirror {
@@ -51,6 +52,8 @@ struct AccountTransactionSheet: View {
                 }
         }
         .messageAlert(messageBinding)
+        .onAppear { receipts.visible = true }
+        .onDisappear { receipts.visible = false }
     }
 
     @ViewBuilder
@@ -66,6 +69,14 @@ struct AccountTransactionSheet: View {
         List {
             summary(page, transaction)
             categorySection(page, transaction)
+            if let files = page.receipts {
+                TransactionReceiptsSection(
+                    model: receipts,
+                    store: store,
+                    transactionId: transaction.id,
+                    receipts: files[transaction.id] ?? []
+                )
+            }
             details(page, transaction)
             AccountTransferSection(store: store, transaction: transaction, onOpenAccount: { accountId in
                 close()
@@ -76,6 +87,7 @@ struct AccountTransactionSheet: View {
                 deleteSection(transaction)
             }
         }
+        .modifier(TransactionReceiptPresentations(model: receipts, store: store, transactionId: transaction.id))
         .sheet(isPresented: $editing) {
             AccountTransactionFormSheet(store: store, account: page.account, transaction: transaction)
         }
@@ -247,6 +259,9 @@ struct AccountTransactionSheet: View {
                 Task { await setCategory(transaction, category) }
             }
             offerRow(page, transaction)
+            if !(transaction.splits ?? []).isEmpty || TransactionSplitLogic.offered(transaction, page: page) {
+                TransactionSplitSection(store: store, page: page, transaction: transaction)
+            }
         }
     }
 

@@ -1,0 +1,121 @@
+{
+  "data": {
+    "today": "2026-12-26",
+    "goals": [
+      {
+        "id": "f46e22f4-3b58-4d1f-9493-67c9a9d8b526",
+        "name": "Example Holiday",
+        "accountId": "bdae326c-a471-4961-b2c1-59605a3ada51",
+        "accountName": "Example Savings",
+        "accountArchived": false,
+        "currency": "CHF",
+        "target": 2000000,
+        "targetDate": "2027-07-14",
+        "saved": 1251000,
+        "remaining": 749000,
+        "percent": 62,
+        "status": "open",
+        "monthsLeft": 6,
+        "monthly": 124834
+      },
+      {
+        "id": "ce83db70-5595-4b1b-be10-54fd16783029",
+        "name": "Example Reserve",
+        "accountId": "bdae326c-a471-4961-b2c1-59605a3ada51",
+        "accountName": "Example Savings",
+        "accountArchived": false,
+        "currency": "CHF",
+        "target": 1500000,
+        "targetDate": null,
+        "saved": 0,
+        "remaining": 1500000,
+        "percent": 0,
+        "status": "open",
+        "monthsLeft": null,
+        "monthly": null
+      },
+      {
+        "id": "9dc5c226-ce10-43e6-9cb3-d5334c91d976",
+        "name": "Example Euro Trip",
+        "accountId": "3f62e808-23ec-4198-80c3-dc96ccfcf70e",
+        "accountName": "Example Euro Account",
+        "accountArchived": false,
+        "currency": "EUR",
+        "target": 10000,
+        "targetDate": "2027-02-24",
+        "saved": 10000,
+        "remaining": 0,
+        "percent": 100,
+        "status": "reached",
+        "monthsLeft": null,
+        "monthly": null
+      }
+    ],
+    "accounts": [
+      {
+        "id": "435eff3d-2377-48ae-96b8-06c23966fecb",
+        "name": "Example Checking",
+        "currency": "CHF",
+        "value": 112860,
+        "free": 112860,
+        "joint": false
+      },
+      {
+        "id": "bdae326c-a471-4961-b2c1-59605a3ada51",
+        "name": "Example Savings",
+        "currency": "CHF",
+        "value": 1251000,
+        "free": 0,
+        "joint": false
+      },
+      {
+        "id": "f5c80bf6-b2b0-49de-acac-5476041afae2",
+        "name": "Example Brokerage",
+        "currency": "CHF",
+        "value": 2023320,
+        "free": 2023320,
+        "joint": false
+      },
+      {
+        "id": "889a3676-f8a4-48d1-99e8-8a88edea5c83",
+        "name": "Example Pillar 3a",
+        "currency": "CHF",
+        "value": 846000,
+        "free": 846000,
+        "joint": false
+      },
+      {
+        "id": "747b5afa-d261-43ea-b387-46118fae0f44",
+        "name": "Example Pension Fund",
+        "currency": "CHF",
+        "value": 4625000,
+        "free": 4625000,
+        "joint": false
+      },
+      {
+        "id": "3f62e808-23ec-4198-80c3-dc96ccfcf70e",
+        "name": "Example Euro Account",
+        "currency": "EUR",
+        "value": 118650,
+        "free": 108650,
+        "joint": false
+      },
+      {
+        "id": "ccecab52-2ee1-42bf-84ea-370e3aceeca3",
+        "name": "Example Joint Account",
+        "currency": "CHF",
+        "value": 318000,
+        "free": 318000,
+        "joint": true
+      },
+      {
+        "id": "418bd115-cdc5-4cb7-a329-274ce0a0c9d6",
+        "name": "Example Wallet",
+        "currency": "CHF",
+        "value": 10000,
+        "free": 10000,
+        "joint": false
+      }
+    ]
+  }
+}

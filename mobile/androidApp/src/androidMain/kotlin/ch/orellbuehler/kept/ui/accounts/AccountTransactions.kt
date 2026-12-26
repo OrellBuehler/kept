@@ -209,6 +209,12 @@ private fun TransactionRow(
                 }
             listOfNotNull(peer, category).joinToString(" · ")
         }
+    val splitCount = if (transfer == null) tx.splits.orEmpty().size else 0
+    val receiptCount =
+        page.receipts
+            ?.get(tx.id)
+            .orEmpty()
+            .size
     val warning =
         when {
             transfer?.status == "needs_amount" -> R.string.accounts_needs_amount_pill
@@ -229,6 +235,7 @@ private fun TransactionRow(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
                 )
+                if (receiptCount > 0) ReceiptClip(receiptCount)
                 if (!tx.note.isNullOrBlank()) {
                     Icon(
                         Icons.AutoMirrored.Outlined.StickyNote2,
@@ -238,13 +245,7 @@ private fun TransactionRow(
                     )
                 }
             }
-            Text(
-                meta,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            CategoryLine(meta, splitCount)
             if (warning != null) {
                 Text(stringResource(warning), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.kept.warning)
             }

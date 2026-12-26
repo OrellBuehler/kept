@@ -17,6 +17,12 @@ alerts of its own; set them in your calendar app if it offers that for subscribe
 
 You can have up to 10 links.
 
+## From the apps
+
+Both apps have the same page under More, Settings, Calendar. On the iPhone, create the link there and
+tap Add to Calendar: iOS asks to subscribe, and you are done. The steps below are for adding an address by
+hand.
+
 ## iPhone and iPad
 
 1. Open the Calendar app and tap Calendars.

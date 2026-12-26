@@ -15,11 +15,19 @@ fun openPdf(
     context: Context,
     file: File,
     title: String,
+): Boolean = openFile(context, file, "application/pdf", title)
+
+/** Like [openPdf] for a file of [type]. */
+fun openFile(
+    context: Context,
+    file: File,
+    type: String,
+    title: String,
 ): Boolean {
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
     val view =
         Intent(Intent.ACTION_VIEW)
-            .setDataAndType(uri, "application/pdf")
+            .setDataAndType(uri, type)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     return start(context, view, uri, file, title)
 }

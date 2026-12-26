@@ -88,7 +88,7 @@
       "actions": ["create", "upload"]
     },
     "(app)/bills/pay": {
-      "app": "",
+      "app": "bills/pay",
       "load": true,
       "actions": ["discardFile", "fillAddresses", "saveAddress"]
     },
@@ -108,7 +108,7 @@
       ]
     },
     "(app)/goals": {
-      "app": "",
+      "app": "goals",
       "load": true,
       "actions": ["create", "delete", "update"]
     },
@@ -186,7 +186,7 @@
       ]
     },
     "(app)/settings/calendar": {
-      "app": "",
+      "app": "settings/calendar",
       "load": true,
       "actions": ["create", "remove", "update"]
     },
@@ -301,13 +301,13 @@
       "methods": ["GET"]
     },
     "(app)/bills/[id]/payment-code": { "app": "", "methods": ["GET"] },
-    "(app)/bills/pay/file": { "app": "", "methods": ["POST"] },
+    "(app)/bills/pay/file": { "app": "bills/pay/file", "methods": ["POST"] },
     "(app)/institutions/[id]/logo": {
       "app": "institutions/[id]/logo",
       "methods": ["GET"]
     },
     "(app)/payments/[id]/receipts/[receiptId]": {
-      "app": "",
+      "app": "payments/[id]/receipts/[receiptId]",
       "methods": ["GET"]
     },
     "(app)/payments/export": { "app": "payments/export", "methods": ["GET"] },

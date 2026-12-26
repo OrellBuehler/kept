@@ -127,6 +127,34 @@ struct BillDraft: Decodable, Sendable {
     var referenceType: String?
     var message: String?
     var invoiceNumber: String?
+    var creditorStreet: String?
+    var creditorHouseNumber: String?
+    var creditorPostalCode: String?
+    var creditorTown: String?
+    var creditorCountry: String?
+
+    /// Where the creditor is, for payment files; nil when the PDF does not say or the server is older.
+    var creditorAddress: BillCreditorAddress? {
+        let address = BillCreditorAddress(
+            iban: BillText.normalizeIban(creditorIban ?? ""),
+            street: creditorStreet ?? "",
+            houseNumber: creditorHouseNumber ?? "",
+            postalCode: creditorPostalCode ?? "",
+            town: creditorTown ?? "",
+            country: creditorCountry ?? ""
+        )
+        return address.town.isEmpty ? nil : address
+    }
+}
+
+/// The address read from a PDF. It belongs to the IBAN next to it and to no other.
+struct BillCreditorAddress: Sendable, Equatable {
+    let iban: String
+    let street: String
+    let houseNumber: String
+    let postalCode: String
+    let town: String
+    let country: String
 }
 
 /// `GET pages/bills` (the web's "/bills").
@@ -308,6 +336,8 @@ struct BillFormValues: Sendable, Equatable {
     var expectedAccountId = ""
     var notes = ""
     var taxYear = ""
+    /// Not shown in the form; sent while the IBAN is still the one it was read with.
+    var creditorAddress: BillCreditorAddress?
 
     nonisolated static func empty(currency: String) -> BillFormValues {
         var values = BillFormValues()
@@ -351,6 +381,7 @@ struct BillFormValues: Sendable, Equatable {
         }
         take(draft.creditorName, into: &values.creditorName)
         take(draft.creditorIban, into: &values.creditorIban)
+        if let address = draft.creditorAddress { values.creditorAddress = address }
         take(draft.amount, into: &values.amount)
         take(draft.issueDate, into: &values.issueDate)
         take(draft.dueDate, into: &values.dueDate)
@@ -374,6 +405,7 @@ struct BillFormValues: Sendable, Equatable {
         if let kind = draft.kind, !kind.isEmpty { values.kind = kind }
         values.creditorName = draft.creditorName ?? ""
         values.creditorIban = draft.creditorIban.map { BillText.groupIban($0) } ?? ""
+        values.creditorAddress = draft.creditorAddress
         values.amount = draft.amount ?? ""
         if let draftCurrency = draft.currency, !draftCurrency.isEmpty { values.currency = draftCurrency }
         values.issueDate = draft.issueDate ?? ""
@@ -402,6 +434,13 @@ struct BillFormValues: Sendable, Equatable {
         form.set("expectedAccountId", expectedAccountId)
         form.set("notes", notes.trimmingCharacters(in: .whitespacesAndNewlines))
         form.set("taxYear", taxYear.trimmingCharacters(in: .whitespacesAndNewlines))
+        if let address = creditorAddress, address.iban == BillText.normalizeIban(creditorIban) {
+            form.set("creditorStreet", address.street)
+            form.set("creditorHouseNumber", address.houseNumber)
+            form.set("creditorPostalCode", address.postalCode)
+            form.set("creditorTown", address.town)
+            form.set("creditorCountry", address.country)
+        }
         if let documentId, !documentId.isEmpty { form.set("documentId", documentId) }
         return form
     }

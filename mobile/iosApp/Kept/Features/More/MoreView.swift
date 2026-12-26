@@ -28,6 +28,7 @@ struct MoreSections<Row: View>: View {
             row(MoreLink("Recurring", "repeat", .recurring))
         }
         Section("Wealth") {
+            row(MoreLink("Savings goals", "target", .goals))
             row(MoreLink("Investments", "chart.xyaxis.line", .investments))
             row(MoreLink("Pillar 3a", "lock.shield", .pillar3a))
             row(MoreLink("Pension", "chair.lounge", .pension))

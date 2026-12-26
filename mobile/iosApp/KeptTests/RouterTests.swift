@@ -25,6 +25,13 @@ final class RouterTests: XCTestCase {
     }
 
     @MainActor
+    func testWebPathsOfGoalsPayingAndCalendar() {
+        XCTAssertEqual(Route(webPath: "/goals"), .goals)
+        XCTAssertEqual(Route(webPath: "/bills/pay?bill=b1"), .payBills)
+        XCTAssertEqual(Route(webPath: "/settings/calendar"), .settingsCalendar)
+    }
+
+    @MainActor
     func testTheSidebarOpensTabsAndPages() {
         let router = Router()
         XCTAssertEqual(router.sidebarItem, .tab(.overview))

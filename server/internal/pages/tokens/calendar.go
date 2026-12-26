@@ -110,6 +110,7 @@ func feed(e *web.Event) (*web.Response, error) {
 func init() {
 	web.RegisterPage(web.Page{
 		Route: "(app)/settings/calendar",
+		App:   "settings/calendar",
 		Load:  loadCalendar,
 		Actions: map[string]web.Action{
 			"create": createLink,

@@ -47,6 +47,14 @@ data class PaymentsTx(
     val description: String? = null,
     val categoryId: String? = null,
     val categoryName: String? = null,
+    val splits: List<PaymentsSplit> = emptyList(),
+    /** How many files are attached. */
+    val receipts: Int = 0,
+)
+
+@Serializable
+data class PaymentsSplit(
+    val id: String = "",
 )
 
 @Serializable

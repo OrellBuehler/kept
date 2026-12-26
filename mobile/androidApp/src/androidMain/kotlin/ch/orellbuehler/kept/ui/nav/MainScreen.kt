@@ -40,6 +40,7 @@ import ch.orellbuehler.kept.ui.accounts.AccountsScreen
 import ch.orellbuehler.kept.ui.bills.BillNewScreen
 import ch.orellbuehler.kept.ui.bills.BillScreen
 import ch.orellbuehler.kept.ui.bills.BillsScreen
+import ch.orellbuehler.kept.ui.bills.PayBillsScreen
 import ch.orellbuehler.kept.ui.bills.SharedDocument
 import ch.orellbuehler.kept.ui.bills.classifyShared
 import ch.orellbuehler.kept.ui.budgets.BudgetsScreen
@@ -47,6 +48,7 @@ import ch.orellbuehler.kept.ui.common.LocalSdk
 import ch.orellbuehler.kept.ui.common.LocalSession
 import ch.orellbuehler.kept.ui.dashboard.DashboardScreen
 import ch.orellbuehler.kept.ui.forecast.ForecastScreen
+import ch.orellbuehler.kept.ui.goals.GoalsScreen
 import ch.orellbuehler.kept.ui.imports.ImportMappingScreen
 import ch.orellbuehler.kept.ui.imports.ImportPendingScreen
 import ch.orellbuehler.kept.ui.imports.ImportScreen
@@ -61,6 +63,7 @@ import ch.orellbuehler.kept.ui.recurring.RecurringScreen
 import ch.orellbuehler.kept.ui.reports.ReportsScreen
 import ch.orellbuehler.kept.ui.review.ReviewScreen
 import ch.orellbuehler.kept.ui.settings.AccountSettingsScreen
+import ch.orellbuehler.kept.ui.settings.CalendarScreen
 import ch.orellbuehler.kept.ui.settings.CategoriesScreen
 import ch.orellbuehler.kept.ui.settings.MarketDataScreen
 import ch.orellbuehler.kept.ui.settings.NotificationsScreen
@@ -176,8 +179,10 @@ private fun NavGraphBuilder.destinations(
     composable(Routes.BILLS) { BillsScreen(nav) }
     composable(Routes.BILL_NEW) { BillNewScreen(nav, app = app) }
     composable(Routes.BILL_NEW_FROM_DOCUMENT) { BillNewScreen(nav, arg(it, "document")) }
+    composable(Routes.BILLS_PAY) { PayBillsScreen(nav) }
     composable(Routes.BILL) { BillScreen(arg(it, "id"), nav) }
     composable(Routes.BUDGETS) { BudgetsScreen(nav) }
+    composable(Routes.GOALS) { GoalsScreen(nav) }
     composable(Routes.MORE) { MoreScreen(nav) }
     composable(Routes.PAYMENTS) { PaymentsScreen(nav, onBack = null) }
     composable(Routes.PAYMENTS_FILTERED) {
@@ -201,4 +206,5 @@ private fun NavGraphBuilder.destinations(
     composable(Routes.SETTINGS_NOTIFICATIONS) { NotificationsScreen(nav) }
     composable(Routes.SETTINGS_ACCOUNT) { AccountSettingsScreen(nav) }
     composable(Routes.SETTINGS_MARKET_DATA) { MarketDataScreen(nav) }
+    composable(Routes.SETTINGS_CALENDAR) { CalendarScreen(nav) }
 }

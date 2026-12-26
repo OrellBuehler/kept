@@ -69,7 +69,8 @@ The bridge runs the `load` function and the form actions of the web pages
 of handlers. The pages are listed in `src/routes/api/app/v1/registry.ts`; the path under `/pages/`
 is the web path (`/pages/dashboard` for `/`). Pages that hand out or manage credentials (security
 settings, API tokens), the integrations and the administrator pages are not bridged: the apps
-open those in the browser.
+open those in the browser. The calendar link is: a phone is where people subscribe to it, and it
+only shows the due dates of open bills.
 
 **Data.** `GET /pages/bills/<id>?…` answers `{ "data": … }` with what the page's `load` returns:
 dates as ISO 8601 strings, amounts as integers in minor units. The query string is the one the
@@ -100,9 +101,14 @@ where `data.errors` is keyed by form field (`form` for errors that belong to no 
 
 **Endpoints.** `GET /endpoints/bills/<id>/document`, `/endpoints/reports/<kind>?…`,
 `/endpoints/institutions/<id>/logo`, `/endpoints/payments/export?…` (CSV of the payments the
-page's filters in the query select) and `/endpoints/reports/year-end?year=<YYYY>` (ZIP) answer
-the file as the web does; `POST /endpoints/imports/<pendingId>/preview` and
+page's filters in the query select), `/endpoints/payments/<id>/receipts/<receiptId>` and
+`/endpoints/reports/year-end?year=<YYYY>` (ZIP) answer the file as the web does; `POST /endpoints/imports/<pendingId>/preview` and
 `GET /endpoints/pillar-3a/buy-in-check` are the JSON previews the web's forms use.
+`POST /endpoints/bills/pay/file` makes the payment file (pain.001) of the chosen bills and answers it
+as XML with its name in `Content-Disposition`. It takes the fields of the web's form as a JSON object,
+like an action: `accountId`, `billIds`, `repeatBillIds` (bills of `billIds` that are in an earlier file
+and should be paid again), `debtorName`, `when` (`due` or `date`) and `date`. A refusal is
+`{ "message": "…" }` with `400`, or `409` when a bill is already in a file.
 `POST /endpoints/bills/read-code` takes `{ "text": "<text of a Swiss QR-bill code>" }`, as a camera
 reads it, and answers `{ draft, extraction: { source: "qr", warnings } }` with the `draft` of
 `pages/bills/new`; `422` with a `message` when the text is not a valid QR-bill. Nothing is stored.
