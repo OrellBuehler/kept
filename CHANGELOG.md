@@ -8,6 +8,31 @@
   encrypted on the phone and say from when they are.
 - **iPhone**: widgets for the next bills, what is left of the budget and the money available now, on
   the Home and Lock Screen. Amounts are hidden while the phone is locked.
+- **Apps**: copy button for the message of a bill on the iPhone.
+- **Apps**: the first bill that is still to pay offers to turn on reminders.
+- **Apps**: add a payment right from Payments, with a short form.
+
+### Changed
+
+- **Apps**: Payments is a tab of its own, next to Overview, Bills and Accounts. Budgets moved to More,
+  which is grouped into planning, wealth and year-end.
+- **Apps**: "payment" and "Uncategorized" everywhere, as on the web.
+- **Apps**: payments are grouped by day, and the list loads more while you scroll.
+- **Apps**: the overview starts with what needs attention, including overdue bills with their amount,
+  then net worth, this month and the next bills. An empty account gets first steps.
+- **Apps**: the Bills tab opens on what is still to pay. A bill says where it stands and offers the
+  next step first; details, document and dismissed suggestions are folded away.
+- **Apps**: upcoming payments fold into one line, all filters and the sort are in one sheet with
+  presets for the dates and plain amounts, and the totals leave out transfers between your accounts.
+- **Apps**: importing a statement starts with the file. The preview leads with what is new and pairs
+  payments you already added by hand.
+- **Apps**: accounts, budgets, recurring payments and the forecast show the answer first (balance, what
+  is left, what goes out per month, whether the money lasts), with the details below or folded.
+- **Apps**: Taxes, Investments and Pillar 3a show the answer first and fold the details, like the web.
+
+### Fixed
+
+- **Apps**: a reminder about a budget opens Budgets, one about an old statement opens Import.
 
 ## 0.9.0
 
