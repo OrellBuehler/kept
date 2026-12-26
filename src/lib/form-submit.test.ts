@@ -17,6 +17,22 @@ describe("submitHandler", () => {
     expect(update).toHaveBeenCalledWith({ reset: false, navigate: false });
   });
 
+  it("calls onApplied only after the page is updated", async () => {
+    const calls: string[] = [];
+    const after = await submitHandler({
+      setPending: () => {},
+      setErrors: () => {},
+      onApplied: () => calls.push("applied"),
+    })({} as never);
+    await (after as (input: unknown) => Promise<void>)({
+      result: { type: "success", status: 200 },
+      update: async () => {
+        calls.push("update");
+      },
+    });
+    expect(calls).toEqual(["update", "applied"]);
+  });
+
   it("is how every form updates: no update() call may navigate", () => {
     const offenders: string[] = [];
     const walk = (dir: string) => {

@@ -57,6 +57,22 @@ describe("handle", () => {
     }
   });
 
+  it("never reads cookies on the calendar feed", async () => {
+    const user = await createTestUser();
+    const { token } = await createSession(user.id);
+    const { res, event } = await run("/calendar/abc.ics", {
+      [SESSION_COOKIE]: token,
+    });
+    expect(res.status).toBe(200);
+    expect(event.locals.user).toBeNull();
+  });
+
+  it("does not put a mistyped calendar address into the login redirect", async () => {
+    await createTestUser();
+    const { res } = await run("/calendar/abc");
+    expect(res.headers.get("location")).toBeNull();
+  });
+
   it("redirects unauthenticated pages to /login with redirectTo", async () => {
     await createTestUser();
     const { res } = await run("/admin/users?tab=1");

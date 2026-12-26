@@ -8,6 +8,10 @@
   month. Goals on the same account share its balance.
 - **Apps**: pages you opened before stay readable when the server cannot be reached. They are kept
   encrypted on the phone and say from when they are.
+- **Recovery codes for passkeys**: an account that only has passkeys gets ten recovery codes with its
+  first one, to sign in on the web and in the apps when the passkey is lost. Turning the
+  authenticator app off keeps the codes as long as a passkey is left. If you already use only
+  passkeys, make your codes under Settings → Security.
 - **iPhone**: widgets for the next bills, what is left of the budget and the money available now, on
   the Home and Lock Screen. Amounts are hidden while the phone is locked.
 - **Web on the phone**: a bar at the bottom with Dashboard, Payments, Bills, Accounts and More.
@@ -16,10 +20,8 @@
 - **Payments**: add a payment by hand from the payments page. Filter by this month, last month or
   this year, and by amount without a minus sign.
 - **Bills**: add a bill from a photo in the browser, too.
-- **Recovery codes for passkeys**: an account that only has passkeys gets ten recovery codes with its
-  first one, to sign in on the web and in the apps when the passkey is lost. Turning the
-  authenticator app off keeps the codes as long as a passkey is left. If you already use only
-  passkeys, make your codes under Settings → Security.
+- **Bills**: due dates of open bills in your calendar. Create a private link under Settings, Calendar
+  and subscribe to it on the iPhone, in Google Calendar or on the computer ([how](docs/calendar.md)).
 
 ### Changed
 
