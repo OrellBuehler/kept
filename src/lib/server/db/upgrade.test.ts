@@ -386,6 +386,7 @@ describe.skipIf(dialect === "pg")("upgrade from 0.3.0", () => {
           ...a,
           deduction_year: null,
           seq: null,
+          manual_original: null,
           mirror_of_id: null,
         });
       }

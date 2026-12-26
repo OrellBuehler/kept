@@ -12,11 +12,14 @@ import { recordChange } from "$lib/server/audit/record";
 import type { CsvMappingProfile } from "$lib/server/importers/mapping";
 import { categorize, loadRules } from "$lib/server/categories/rules";
 import { LedgerError, notFound } from "$lib/server/ledger/errors";
+import { lockTransactionRowsInTx } from "$lib/server/ledger/transactions";
 import { linkAfterWrite } from "$lib/server/transfers/link";
 import {
   findReplacementsInTx,
   takeOverMirror,
 } from "$lib/server/transfers/replace";
+import { resyncMoved, type MovedPayment } from "$lib/server/transfers/sync";
+import { findManualMatches, takeOverManual } from "./manual";
 import {
   deletePendingBlob,
   deletePendingRowInTx,
@@ -26,6 +29,8 @@ import {
   TRADES_MOVE_CASH_MESSAGE,
   balanceWarningText,
   buildPreview,
+  existingExternalIds,
+  isImported,
 } from "./preview";
 import { describeError } from "$lib/server/errors";
 import { isStatementFormat } from "./statements";
@@ -45,6 +50,8 @@ export interface ConfirmResult {
   accountId: string;
   newCount: number;
   duplicateCount: number;
+  /** Part of `newCount`: payments added by hand that the import confirmed. */
+  replacedManual: number;
   /** Transfers between the user's own accounts that this import linked. */
   transfers: {
     /** Both sides existed: two real rows linked. */
@@ -65,12 +72,15 @@ const INSERT_CHUNK = 100;
  * rebuilt from the stored file, so nothing the client sends (counts, rows)
  * is trusted; rows that appeared in the ledger meanwhile are skipped by the
  * (account, external id) unique index. The pending file is removed afterwards.
+ * `separate` holds the payments added by hand that the user said are not the
+ * matching row of the file: both are kept.
  */
 export async function confirmImport(
   userId: string,
   pendingId: string,
   options: {
     profile?: CsvMappingProfile;
+    separate?: ReadonlySet<string>;
     /** The account of the preview the user confirmed; refused when the upload has moved since. */
     accountId?: string;
   } = {},
@@ -87,9 +97,7 @@ export async function confirmImport(
 
   const sha = (await getPendingMeta(userId, pendingId)).sha256;
   const accountId = preview.account.id;
-  const newRows = preview.rows.filter(
-    (r) => r.status === "new" || r.status === "replaces_mirror",
-  );
+  const newRows = preview.rows.filter((r) => isImported(r.status));
   const rules = await loadRules(userId);
 
   const result = await transaction(
@@ -156,13 +164,65 @@ export async function confirmImport(
           .returning({ id: imports.id }),
       ))!;
 
+      // Mirrors and payments added by hand are matched again under the lock: one
+      // may have appeared (or gone) since the preview, as may the rows themselves.
+      const present = await existingExternalIds(
+        userId,
+        accountId,
+        newRows.map((r) => r.tx.externalId),
+      );
+      const incoming = newRows
+        .map((r) => r.tx)
+        .filter((t) => !present.has(t.externalId));
+      const mirrors = await findReplacementsInTx(
+        tx,
+        userId,
+        accountId,
+        incoming.map((t) => ({
+          key: t.externalId,
+          bookingDate: t.bookingDate,
+          amount: t.amount,
+          counterpartyIban: t.counterpartyIban,
+          reference: t.reference,
+          description: t.description,
+        })),
+      );
+      const manual = await findManualMatches(
+        tx,
+        userId,
+        accountId,
+        incoming
+          .filter((t) => !mirrors.has(t.externalId))
+          .map((t) => ({ ...t, key: t.externalId })),
+      );
+      await lockTransactionRowsInTx(
+        tx,
+        userId,
+        [...manual.values()].map((m) => m.id),
+      );
+      const takenOver = new Map<string, MovedPayment>();
+      for (const t of incoming) {
+        const match = manual.get(t.externalId);
+        if (!match || options.separate?.has(match.id)) continue;
+        const done = await takeOverManual(
+          tx,
+          userId,
+          match.id,
+          imp.id,
+          t,
+          rules,
+        );
+        if (done) takenOver.set(t.externalId, done);
+      }
+
+      const toInsert = incoming.filter((t) => !takenOver.has(t.externalId));
       const insertedRows: { id: string; externalId: string }[] = [];
-      for (let i = 0; i < newRows.length; i += INSERT_CHUNK) {
+      for (let i = 0; i < toInsert.length; i += INSERT_CHUNK) {
         insertedRows.push(
           ...(await tx
             .insert(transactions)
             .values(
-              newRows.slice(i, i + INSERT_CHUNK).map(({ tx: t }) => ({
+              toInsert.slice(i, i + INSERT_CHUNK).map((t) => ({
                 userId,
                 accountId,
                 importId: imp.id,
@@ -192,7 +252,7 @@ export async function confirmImport(
             })),
         );
       }
-      const inserted = insertedRows.length;
+      const inserted = insertedRows.length + takenOver.size;
       const duplicateCount = preview.counts.total - inserted;
       if (inserted !== newRows.length) {
         await tx
@@ -230,26 +290,9 @@ export async function confirmImport(
       }
 
       // Real rows take over the mirrors they match, then everything new is linked.
-      // Mirrors are matched again under the lock: one may have appeared (or gone)
-      // since the preview.
       const idOf = new Map(insertedRows.map((r) => [r.externalId, r.id]));
-      const replacements = await findReplacementsInTx(
-        tx,
-        userId,
-        accountId,
-        newRows
-          .filter((r) => idOf.has(r.tx.externalId))
-          .map((r) => ({
-            key: r.tx.externalId,
-            bookingDate: r.tx.bookingDate,
-            amount: r.tx.amount,
-            counterpartyIban: r.tx.counterpartyIban,
-            reference: r.tx.reference,
-            description: r.tx.description,
-          })),
-      );
       let replaced = 0;
-      for (const [externalId, mirrorId] of replacements) {
+      for (const [externalId, mirrorId] of mirrors) {
         const id = idOf.get(externalId);
         if (id === undefined) continue;
         if (await takeOverMirror(tx, userId, mirrorId, id)) replaced += 1;
@@ -258,11 +301,18 @@ export async function confirmImport(
         tx,
         userId,
         accountId,
-        insertedRows.map((r) => r.id),
-        newRows
-          .filter((r) => idOf.has(r.tx.externalId))
-          .map((r) => r.tx.bookingDate),
+        [
+          ...insertedRows.map((r) => r.id),
+          ...[...takenOver.values()].map((m) => m.id),
+        ],
+        incoming
+          .filter((t) => idOf.has(t.externalId) || takenOver.has(t.externalId))
+          .map((t) => t.bookingDate),
       );
+      // An existing mirror follows its source's new date and text.
+      const again = await resyncMoved(tx, userId, [...takenOver.values()]);
+      linked.paired += again.paired;
+      linked.mirrored += again.mirrored;
       // One entry for the whole import; its rows are undone with `undoImport`.
       await recordChange({
         userId,
@@ -277,6 +327,7 @@ export async function confirmImport(
           statementTo: statement.toDate,
           newCount: inserted,
           duplicateCount,
+          ...(takenOver.size === 0 ? {} : { replacedManual: takenOver.size }),
         },
       });
       return {
@@ -284,6 +335,7 @@ export async function confirmImport(
         accountId,
         newCount: inserted,
         duplicateCount,
+        replacedManual: takenOver.size,
         transfers: { ...linked, replaced },
       };
     },

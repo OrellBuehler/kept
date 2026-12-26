@@ -47,6 +47,7 @@ export const ROW_SOURCES = ["manual", "import", "mirror"] as const;
 export type RowSource = (typeof ROW_SOURCES)[number];
 
 export const REFERENCE_TYPES = ["QRR", "SCOR"] as const;
+type ReferenceType = (typeof REFERENCE_TYPES)[number];
 
 export const TRANSFER_STATUSES = [
   "linked",
@@ -74,4 +75,21 @@ export interface ImportImpact {
   pillar3a: number;
   transferLinks: number;
   mirrors: number;
+  /** Payments added by hand that the import confirmed: they stay, as they were added. */
+  restored: number;
+}
+
+/** What a payment added by hand held before a statement row took its place (see `takeOverManual`). */
+export interface ManualOriginal {
+  externalId: string;
+  bookingDate: string;
+  valueDate: string | null;
+  counterpartyName: string | null;
+  counterpartyIban: string | null;
+  description: string | null;
+  reference: string | null;
+  referenceType: ReferenceType | null;
+  note: string | null;
+  /** The note the row got when it was taken over; a later one is the user's and stays. */
+  mergedNote: string | null;
 }
