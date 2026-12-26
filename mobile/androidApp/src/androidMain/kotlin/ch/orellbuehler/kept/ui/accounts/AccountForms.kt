@@ -451,20 +451,24 @@ data class PortfolioValuesDraft(
     }
 }
 
-/** What the transaction list asks the page for: the filters and the page, as the web reads them from its query string. */
+/** What the transaction list asks the page for: the filters, as the web reads them from its query string. */
 data class TxQuery(
     val from: String = "",
     val to: String = "",
     val q: String = "",
     val min: String = "",
     val max: String = "",
-    val page: Int = 1,
+    val atLeast: String = "",
+    val atMost: String = "",
     /** A transaction to include wherever it sits in the list. */
     val tx: String = "",
 ) {
-    val hasFilters: Boolean get() = from.isNotBlank() || to.isNotBlank() || q.isNotBlank() || min.isNotBlank() || max.isNotBlank()
+    /** The filters besides the search. */
+    val filterCount: Int get() = listOf(from, to, min, max, atLeast, atMost).count { it.isNotBlank() }
 
-    /** Blank filters and the first page are left out, like the web's form leaves them. */
+    val hasFilters: Boolean get() = q.isNotBlank() || filterCount > 0
+
+    /** Blank filters are left out, like the web's form leaves them. */
     fun toParams(): Map<String, String> =
         buildMap {
             if (from.isNotBlank()) put("from", from.trim())
@@ -472,7 +476,8 @@ data class TxQuery(
             if (q.isNotBlank()) put("q", q.trim())
             if (min.isNotBlank()) put("min", min.trim())
             if (max.isNotBlank()) put("max", max.trim())
-            if (page > 1) put("page", page.toString())
+            if (atLeast.isNotBlank()) put("atLeast", atLeast.trim())
+            if (atMost.isNotBlank()) put("atMost", atMost.trim())
             if (tx.isNotBlank()) put("tx", tx)
         }
 }

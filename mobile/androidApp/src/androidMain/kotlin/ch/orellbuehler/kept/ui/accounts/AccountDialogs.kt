@@ -83,6 +83,7 @@ internal fun AccountDialogs(
         AccountDialog.Filters ->
             FiltersSheet(
                 initial = query,
+                plainAmounts = page.filters.atLeast != null,
                 errors = page.filterErrors,
                 onDismiss = onClose,
                 onApply = {

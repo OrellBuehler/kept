@@ -13,6 +13,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.LinkOff
 import androidx.compose.material3.Button
@@ -52,7 +54,6 @@ import ch.orellbuehler.kept.ui.components.AmountField
 import ch.orellbuehler.kept.ui.components.AmountText
 import ch.orellbuehler.kept.ui.components.AmountTone
 import ch.orellbuehler.kept.ui.components.Choice
-import ch.orellbuehler.kept.ui.components.ChoiceField
 import ch.orellbuehler.kept.ui.components.ConfirmDialog
 import ch.orellbuehler.kept.ui.components.DateField
 import ch.orellbuehler.kept.ui.components.FormSheet
@@ -62,6 +63,7 @@ import ch.orellbuehler.kept.ui.components.Pill
 import ch.orellbuehler.kept.ui.components.SectionHeader
 import ch.orellbuehler.kept.ui.nav.Navigator
 import ch.orellbuehler.kept.ui.nav.Routes
+import ch.orellbuehler.kept.ui.payments.AddPaymentFields
 import ch.orellbuehler.kept.ui.theme.kept
 import java.time.LocalDate
 
@@ -113,17 +115,20 @@ internal fun TransactionContent(
             .padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.accounts_transaction), style = MaterialTheme.typography.titleLarge)
-            SourcePill(tx)
-            if (tx.reversal) Pill(stringResource(R.string.accounts_reversal))
-        }
-        Column {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                formats.date(tx.bookingDate),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                transactionTitle(tx) ?: stringResource(R.string.accounts_no_description),
+                style = MaterialTheme.typography.titleLarge,
             )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    formats.date(tx.bookingDate),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (tx.source == "manual") Pill(stringResource(R.string.accounts_added_by_hand))
+                if (tx.reversal) Pill(stringResource(R.string.accounts_reversal))
+            }
             AmountText(
                 tx.amount,
                 currency,
@@ -132,10 +137,29 @@ internal fun TransactionContent(
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.SemiBold,
             )
+            if (page.account.shareBps < FULL_SHARE_BPS) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(stringResource(R.string.accounts_my_share), style = MaterialTheme.typography.bodySmall)
+                    AmountText(
+                        shareOf(tx.amount, page.account.shareBps),
+                        currency,
+                        tone = AmountTone.SIGNED,
+                        showPlus = true,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
         }
         links.forEach { link ->
             TextButton(onClick = { uriHandler.openUri(link.url) }) { Text(link.label.ifBlank { link.url }, maxLines = 1) }
         }
+        CategoryPicker(
+            categories = page.categories,
+            selectedId = tx.categoryId,
+            onSelect = { vm.setCategory(tx.id, it) },
+            enabled = !busy,
+        )
+        CategoryRuleRow(page, tx, vm, busy)
         TransactionDetails(tx)
         if (mirror) {
             Text(
@@ -156,51 +180,56 @@ internal fun TransactionContent(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            TextButton(
+                onClick = {
+                    onDismiss()
+                    nav.open(Routes.accountImports(page.account.id))
+                },
+            ) { Text(stringResource(R.string.accounts_import_history)) }
         }
         OutlinedButton(onClick = onEdit, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Outlined.Edit, contentDescription = null)
             Text(stringResource(if (locked) R.string.accounts_edit_note else R.string.edit), Modifier.padding(start = 8.dp))
         }
-
-        CategoryPicker(
-            categories = page.categories,
-            selectedId = tx.categoryId,
-            onSelect = { vm.setCategory(tx.id, it) },
-            enabled = !busy,
-        )
-        CategoryRuleRow(page, tx, vm, busy)
-        YearTag(
-            title = stringResource(R.string.accounts_tax_year),
-            hint = stringResource(R.string.accounts_tax_year_hint),
-            initial = tx.taxYear,
-            error = errors["taxYear"],
-            busy = busy,
-            onSave = { vm.setTaxYear(tx.id, it) },
-            openLabel = tx.taxYear?.let { stringResource(R.string.accounts_open_tax, it) },
-            onOpen = {
-                tx.taxYear?.let { year ->
-                    onDismiss()
-                    nav.open(Routes.taxYear(year))
-                }
-            },
-        )
-        YearTag(
-            title = stringResource(R.string.accounts_deduction_year),
-            hint = stringResource(R.string.accounts_deduction_year_hint),
-            initial = tx.deductionYear,
-            error = errors["deductionYear"],
-            busy = busy,
-            onSave = { vm.setDeductionYear(tx.id, it) },
-        )
         TransferSection(tx, vm, nav, busy, errors["form"], onDismiss)
 
+        var taxOpen by remember(tx.id) { mutableStateOf(tx.taxYear != null || tx.deductionYear != null) }
+        TextButton(onClick = { taxOpen = !taxOpen }) {
+            Icon(if (taxOpen) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = null)
+            Text(stringResource(R.string.accounts_tax_options), Modifier.padding(start = 8.dp))
+        }
+        if (taxOpen) {
+            YearTag(
+                title = stringResource(R.string.accounts_tax_year),
+                hint = stringResource(R.string.accounts_tax_year_hint),
+                initial = tx.taxYear,
+                error = errors["taxYear"],
+                busy = busy,
+                onSave = { vm.setTaxYear(tx.id, it) },
+                openLabel = tx.taxYear?.let { stringResource(R.string.accounts_open_tax, it) },
+                onOpen = {
+                    tx.taxYear?.let { year ->
+                        onDismiss()
+                        nav.open(Routes.taxYear(year))
+                    }
+                },
+            )
+            YearTag(
+                title = stringResource(R.string.accounts_deduction_year),
+                hint = stringResource(R.string.accounts_deduction_year_hint),
+                initial = tx.deductionYear,
+                error = errors["deductionYear"],
+                busy = busy,
+                onSave = { vm.setDeductionYear(tx.id, it) },
+            )
+        }
+
         if (!imported) {
-            OutlinedButton(
+            TextButton(
                 onClick = onDelete,
-                modifier = Modifier.fillMaxWidth(),
                 colors =
                     androidx.compose.material3.ButtonDefaults
-                        .outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                        .textButtonColors(contentColor = MaterialTheme.colorScheme.error),
             ) {
                 Icon(Icons.Outlined.Delete, contentDescription = null)
                 Text(
@@ -251,8 +280,13 @@ private fun TransactionDetails(tx: AccountDetailTx) {
     val ibanMode = LocalSession.current?.preferences?.ibanDisplay ?: "full"
     var revealed by remember(tx.id) { mutableStateOf(false) }
     Column {
-        tx.valueDate?.let { KeyValueRow(stringResource(R.string.accounts_value_date), formats.date(it)) }
-        tx.counterpartyName?.takeIf { it.isNotBlank() }?.let { KeyValueRow(stringResource(R.string.accounts_counterparty), it) }
+        tx.counterpartyName?.takeIf { it.isNotBlank() }?.let {
+            KeyValueRow(stringResource(if (tx.amount < 0) R.string.accounts_paid_to else R.string.accounts_received_from), it)
+        }
+        tx.description?.takeIf { it.isNotBlank() }?.let { KeyValueRow(stringResource(R.string.accounts_description), it) }
+        tx.valueDate?.takeIf { it != tx.bookingDate }?.let {
+            KeyValueRow(stringResource(R.string.accounts_value_date), formats.date(it))
+        }
         val iban = tx.counterpartyIban
         if (iban != null && ibanMode != "hidden") {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -269,7 +303,6 @@ private fun TransactionDetails(tx: AccountDetailTx) {
                 }
             }
         }
-        tx.description?.takeIf { it.isNotBlank() }?.let { KeyValueRow(stringResource(R.string.accounts_description), it) }
         tx.reference?.takeIf { it.isNotBlank() }?.let {
             KeyValueRow(stringResource(R.string.accounts_reference), if (tx.referenceType != null) "$it (${tx.referenceType})" else it)
         }
@@ -496,7 +529,7 @@ private fun TransferSection(
     }
 }
 
-/** The form of a manual transaction (add, edit); imported rows and mirrors only take a note. */
+/** The form of a manual transaction: the short one to add, all fields to edit; imported rows and mirrors only take a note. */
 @Composable
 internal fun TransactionFormSheet(
     tx: AccountDetailTx?,
@@ -518,6 +551,11 @@ internal fun TransactionFormSheet(
         error = errors["form"],
         submitLabel = stringResource(if (tx == null) R.string.accounts_add_transaction else R.string.save),
     ) {
+        if (tx == null) {
+            val options = orderedCategories(categories).map { Choice(it.id, categoryLabel(it, categories)) }
+            AddPaymentFields(draft, { draft = it }, currency, options, errors)
+            return@FormSheet
+        }
         if (!noteOnly) {
             DateField(
                 label = stringResource(R.string.accounts_booking_date),
@@ -577,16 +615,6 @@ internal fun TransactionFormSheet(
                 value = draft.reference,
                 onValueChange = { draft = draft.copy(reference = it) },
                 error = errors["reference"],
-            )
-        }
-        if (tx == null && categories.isNotEmpty()) {
-            val automatic = Choice("", stringResource(R.string.accounts_category_automatic))
-            ChoiceField(
-                label = stringResource(R.string.accounts_category_optional),
-                options = listOf(automatic) + orderedCategories(categories).map { Choice(it.id, categoryLabel(it, categories)) },
-                selected = draft.categoryId,
-                onSelect = { draft = draft.copy(categoryId = it) },
-                error = errors["categoryId"],
             )
         }
         FormTextField(

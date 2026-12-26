@@ -2,7 +2,9 @@ package ch.orellbuehler.kept.ui.accounts
 
 import ch.orellbuehler.kept.model.AccountDetailCategory
 import ch.orellbuehler.kept.model.AccountDetailCategoryAnswer
+import ch.orellbuehler.kept.model.AccountDetailPage
 import ch.orellbuehler.kept.model.AccountDetailRuleAnswer
+import ch.orellbuehler.kept.model.AccountDetailTx
 import ch.orellbuehler.kept.model.AccountImportImpact
 import ch.orellbuehler.kept.model.AccountsAccount
 import ch.orellbuehler.kept.model.AccountsInstitution
@@ -161,8 +163,7 @@ class InstitutionGroup(
 )
 
 /**
- * The accounts under their institutions: every institution (even without accounts), then the
- * accounts without one. Archived accounts only when [showArchived].
+ * The accounts under their institutions, then the accounts without one. Archived accounts only when [showArchived].
  */
 fun groupByInstitution(
     institutions: List<AccountsInstitution>,
@@ -170,7 +171,11 @@ fun groupByInstitution(
     showArchived: Boolean,
 ): List<InstitutionGroup> {
     val visible = if (showArchived) accounts else accounts.filter { !it.archived }
-    val groups = institutions.map { institution -> InstitutionGroup(institution, visible.filter { it.institution?.id == institution.id }) }
+    val groups =
+        institutions
+            .map { institution -> InstitutionGroup(institution, visible.filter { it.institution?.id == institution.id }) }
+            // One stays listed while it has no account at all, so that it can be edited or removed.
+            .filter { it.accounts.isNotEmpty() || it.institution?.accountCount == 0 }
     val other = visible.filter { it.institution == null }
     return if (other.isEmpty()) groups else groups + InstitutionGroup(null, other)
 }
@@ -257,3 +262,24 @@ fun describeImpact(impact: AccountImportImpact): List<ImpactLine> =
         ImpactLine(ImpactKind.TRANSFER_LINKS, impact.transferLinks),
         ImpactLine(ImpactKind.MIRRORS, impact.mirrors),
     ).filter { it.count > 0 }
+
+/** The one button next to the balance of an account. */
+enum class MainAction { IMPORT, ADD }
+
+/** No payment at all, and not because of the filters. */
+fun hasNoPayments(page: AccountDetailPage): Boolean = page.transactions.total == 0 && !page.filters.isActive
+
+/** Null without payments: the empty list has its own buttons. */
+fun mainAction(page: AccountDetailPage): MainAction? =
+    when {
+        hasNoPayments(page) -> null
+        page.account.lastImportAt != null -> MainAction.IMPORT
+        else -> MainAction.ADD
+    }
+
+/** Accounts that live on recorded balances show them on the page; the rest keep them in the menu. */
+fun balancesInline(page: AccountDetailPage): Boolean =
+    hasNoPayments(page) || page.account.type == "pension" || !isSpendingAccount(page.account.type)
+
+/** The payments under their booking date, in the order they came. */
+fun transactionsByDay(items: List<AccountDetailTx>): List<Pair<String, List<AccountDetailTx>>> = items.groupBy { it.bookingDate }.toList()

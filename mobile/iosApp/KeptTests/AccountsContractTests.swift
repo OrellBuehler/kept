@@ -17,7 +17,7 @@ final class AccountsContractTests: XCTestCase {
 
         let archived = AccountsLogic.archivedAccounts(page)
         XCTAssertEqual(archived.count, page.accounts.filter { $0.archived }.count)
-        let groups = AccountsLogic.groups(page)
+        let groups = AccountsLogic.groups(page, showArchived: true)
         XCTAssertGreaterThanOrEqual(groups.count, page.institutions.count)
         XCTAssertTrue(groups.contains { $0.id == "other" })
         let totals = AccountsLogic.totals(page)
@@ -192,6 +192,11 @@ final class AccountsContractTests: XCTestCase {
             XCTAssertNotNil(page.impacts[entry.id])
         }
         XCTAssertTrue(page.imports.contains { $0.openingBalance != nil && $0.closingBalance != nil })
+    }
+
+    func testUndoMayRestorePaymentsAddedByHand() throws {
+        let json = Data(#"{"removedTransactions": 2, "restoredManual": 1}"#.utf8)
+        XCTAssertEqual(try JSONDecoder().decode(AccountUndoResult.self, from: json).restoredManual, 1)
     }
 
     // MARK: Pure logic
@@ -500,16 +505,49 @@ final class AccountsContractTests: XCTestCase {
         XCTAssertEqual(AccountsLogic.openingInput(-50_000, currency: "CHF", type: "loan"), "500.00")
         XCTAssertEqual(AccountsLogic.openingInput(-50_000, currency: "CHF", type: "current"), "-500.00")
         XCTAssertEqual(AccountsLogic.openingInput(0, currency: "CHF", type: "loan"), "")
-        let formats = Formats()
-        XCTAssertEqual(
-            AccountsLogic.bookingNote(type: "current", lastBookingDate: nil, balance: 0, formats: formats),
-            "No payments yet"
+    }
+
+    func testRowDetails() {
+        let empty = AccountsLogic.rowDetails(
+            type: "current", shareBps: 10_000, noticeMonths: nil, lastBookingDate: nil, balance: 0, archived: false
         )
-        XCTAssertEqual(
-            AccountsLogic.bookingNote(type: "property", lastBookingDate: nil, balance: 0, formats: formats),
-            "No balance yet"
+        XCTAssertEqual(empty, "Current \u{00B7} No payments yet")
+        let property = AccountsLogic.rowDetails(
+            type: "property", shareBps: 5_000, noticeMonths: nil, lastBookingDate: nil, balance: 0, archived: true
         )
-        XCTAssertNil(AccountsLogic.bookingNote(type: "mortgage", lastBookingDate: nil, balance: -1, formats: formats))
+        XCTAssertEqual(property, "Property \u{00B7} Shared 50% \u{00B7} No balance yet \u{00B7} Archived")
+        let quiet = AccountsLogic.rowDetails(
+            type: "other", shareBps: 10_000, noticeMonths: nil, lastBookingDate: nil, balance: -1, archived: false
+        )
+        XCTAssertEqual(quiet, "")
+    }
+
+    func testPlainAmountFilters() throws {
+        let newer = try JSONDecoder().decode(
+            AccountPage.Filters.self,
+            from: Data(#"{"from":"","to":"","q":"","min":"","max":"","atLeast":"10","atMost":""}"#.utf8)
+        )
+        XCTAssertEqual(newer.atLeast, "10")
+        XCTAssertTrue(newer.isActive)
+        let older = try JSONDecoder().decode(
+            AccountPage.Filters.self,
+            from: Data(#"{"from":"","to":"","q":"","min":"","max":""}"#.utf8)
+        )
+        XCTAssertNil(older.atLeast)
+        XCTAssertFalse(older.isActive)
+    }
+
+    func testAccountPageParts() throws {
+        let page = try ContractTests.decode(AccountPage.self, "accounts.id.checking")
+        let joined = page.appending(page)
+        XCTAssertEqual(joined.transactions.items.count, page.transactions.items.count)
+        XCTAssertEqual(joined.part, page.transactions.page)
+        let expected: AccountsMainAction = page.account.lastImportAt == nil ? .addPayment : .importStatement
+        XCTAssertEqual(AccountsLogic.mainAction(page), expected)
+        XCTAssertFalse(AccountsLogic.balancesInline(page))
+        let days = AccountsLogic.days(page.transactions.items)
+        XCTAssertEqual(days.reduce(0) { $0 + $1.items.count }, page.transactions.items.count)
+        XCTAssertEqual(Set(days.map { $0.day }).count, days.count)
     }
 
     func testCategoryLabel() throws {
@@ -533,7 +571,7 @@ final class AccountsContractTests: XCTestCase {
         let impact = try JSONDecoder().decode(AccountImportsPage.Impact.self, from: Data(json.utf8))
         XCTAssertEqual(
             AccountsLogic.describeImpact(impact),
-            ["3 categorized payments", "1 note", "2 payments matched to bills", "1 mirrored transfer row"]
+            ["3 categories you set", "1 note", "2 links to bills", "1 payment filled in from a transfer"]
         )
     }
 

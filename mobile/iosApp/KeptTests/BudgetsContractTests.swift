@@ -47,6 +47,16 @@ final class BudgetsContractTests: XCTestCase {
         return try JSONDecoder().decode(BudgetsPage.Unbudgeted.self, from: Data(json.utf8))
     }
 
+    func testOrderAndPreset() throws {
+        let page = try ContractTests.decode(BudgetsPage.self, "budgets")
+        let report = try XCTUnwrap(page.report.currencies.first)
+        let sorted = BudgetsLogic.closestToLimit(report.rows)
+        XCTAssertEqual(sorted.count, report.rows.count)
+        XCTAssertEqual(sorted.first?.over, true)
+        let preset = BudgetsLogic.unusedCategory(page.report, categories: page.categories, currency: "CHF")
+        XCTAssertFalse(report.rows.contains { $0.categoryId == preset })
+    }
+
     func testFractionAndName() {
         XCTAssertEqual(BudgetsLogic.fraction(spent: 50, budget: 200), 0.25, accuracy: 0.0001)
         XCTAssertEqual(BudgetsLogic.fraction(spent: 50, budget: 0), 0)
