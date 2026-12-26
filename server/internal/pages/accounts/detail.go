@@ -6,7 +6,7 @@ import (
 
 	"github.com/OrellBuehler/kept/server/internal/balances"
 	"github.com/OrellBuehler/kept/server/internal/clock"
-	"github.com/OrellBuehler/kept/server/internal/db"
+	"github.com/OrellBuehler/kept/server/internal/externalapi"
 	"github.com/OrellBuehler/kept/server/internal/goals"
 	"github.com/OrellBuehler/kept/server/internal/investments"
 	"github.com/OrellBuehler/kept/server/internal/jsonx"
@@ -19,23 +19,20 @@ import (
 )
 
 type externalLink struct {
-	EntityID string `db:"entity_id" json:"-"`
-	ID       string `db:"id" json:"id"`
-	Label    string `db:"label" json:"label"`
-	URL      string `db:"url" json:"url"`
-	Source   string `db:"source" json:"source"`
+	ID     string `json:"id"`
+	Label  string `json:"label"`
+	URL    string `json:"url"`
+	Source string `json:"source"`
 }
 
 // transactionLinks are the links the external API attached to the payments, by payment.
 func transactionLinks(ctx context.Context, userID string, ids []string) (map[string][]externalLink, error) {
+	links, err := externalapi.LinksByEntity(ctx, userID, "transaction", ids)
 	out := map[string][]externalLink{}
-	if len(ids) == 0 {
-		return out, nil
-	}
-	rows, err := db.All[externalLink](ctx, `SELECT entity_id, id, label, url, source FROM external_links
-		WHERE user_id = ? AND entity_type = 'transaction' AND entity_id IN (?) ORDER BY created_at, id`, userID, ids)
-	for _, r := range rows {
-		out[r.EntityID] = append(out[r.EntityID], r)
+	for id, list := range links {
+		for _, l := range list {
+			out[id] = append(out[id], externalLink{l.ID, l.Label, l.URL, l.Source})
+		}
 	}
 	return out, err
 }

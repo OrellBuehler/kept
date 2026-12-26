@@ -10,7 +10,6 @@ import (
 	"github.com/OrellBuehler/kept/server/internal/db"
 	"github.com/OrellBuehler/kept/server/internal/form"
 	"github.com/OrellBuehler/kept/server/internal/js"
-	"github.com/OrellBuehler/kept/server/internal/jsonx"
 	"github.com/OrellBuehler/kept/server/internal/locks"
 	"github.com/OrellBuehler/kept/server/internal/model"
 	"github.com/OrellBuehler/kept/server/internal/oauth"
@@ -132,15 +131,14 @@ func ListLinks(ctx context.Context, userID, entityType, entityID string) ([]Link
 }
 
 // LinksByEntity is the links of several entities at once (for the detail screens), by entity id.
-func LinksByEntity(ctx context.Context, userID, entityType string, entityIDs []string) (jsonx.Map[[]Link], error) {
-	var out jsonx.Map[[]Link]
+func LinksByEntity(ctx context.Context, userID, entityType string, entityIDs []string) (map[string][]Link, error) {
+	out := map[string][]Link{}
 	if len(entityIDs) == 0 {
 		return out, nil
 	}
 	rows, err := db.All[model.ExternalLink](ctx, "SELECT "+linkColumns+" FROM external_links WHERE user_id = ? AND entity_type = ? AND entity_id IN (?) ORDER BY created_at, id", userID, entityType, entityIDs)
 	for _, r := range rows {
-		list, _ := out.Get(r.EntityID)
-		out.Set(r.EntityID, append(list, linkOf(r)))
+		out[r.EntityID] = append(out[r.EntityID], linkOf(r))
 	}
 	return out, err
 }

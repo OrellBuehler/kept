@@ -39,7 +39,7 @@ func TestYearEndFolder(t *testing.T) {
 		values := db.Values{"user_id": user, "kind": "invoice", "creditor_name": creditor, "currency": "CHF",
 			"issue_date": date, "tax_year": 2025}
 		if content != "" {
-			document, err := bills.StoreDocument(ctx, user, []byte("%PDF-"+content), "scan.pdf", "application/pdf")
+			document, err := bills.StorePDF(ctx, user, []byte("%PDF-"+content), "scan.pdf")
 			if err != nil {
 				t.Fatal(err)
 			}

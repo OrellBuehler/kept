@@ -170,7 +170,7 @@ func Add(ctx context.Context, userID, transactionID string, file File) (View, er
 	if err := assertAttachable(ctx, userID, transactionID); err != nil {
 		return View{}, err
 	}
-	document, err := bills.StoreDocument(ctx, userID, file.Bytes, file.FileName, "", "upload", "receipt")
+	document, err := bills.StoreReceipt(ctx, userID, file.Bytes, file.FileName)
 	if err != nil {
 		return View{}, err
 	}

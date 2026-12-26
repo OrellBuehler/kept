@@ -49,12 +49,20 @@ func TestParity(t *testing.T) {
 		"bills/documents.deleteDocumentWhere": func(ctx context.Context, userID, id string) (bool, error) {
 			return DeleteDocumentWhere(ctx, userID, id, "")
 		},
-		"bills/documents.getDocumentMeta":        GetDocumentMeta,
-		"bills/documents.hasPdfMagic":            HasPDFMagic,
-		"bills/documents.readDocument":           ReadDocument,
-		"bills/documents.sanitizeFileName":       SanitizeFileName,
-		"bills/documents.startDocumentSweep":     func() { StartDocumentSweep() },
-		"bills/documents.storeDocument":          StoreDocument,
+		"bills/documents.getDocumentMeta":    GetDocumentMeta,
+		"bills/documents.hasPdfMagic":        HasPDFMagic,
+		"bills/documents.readDocument":       ReadDocument,
+		"bills/documents.sanitizeFileName":   SanitizeFileName,
+		"bills/documents.startDocumentSweep": func() { StartDocumentSweep() },
+		"bills/documents.storeDocument": func(ctx context.Context, userID string, data []byte, fileName, mimeType, source, accept string) (DocumentMeta, error) {
+			switch {
+			case source == "integration":
+				return StoreFromIntegration(ctx, userID, data, fileName, mimeType)
+			case accept == "receipt":
+				return StoreReceipt(ctx, userID, data, fileName)
+			}
+			return StorePDF(ctx, userID, data, fileName)
+		},
 		"bills/documents.sweepOrphanedDocuments": SweepOrphanedDocuments,
 
 		"bills/draft.billFromExtraction":        FromExtraction,

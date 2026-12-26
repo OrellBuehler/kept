@@ -453,9 +453,9 @@ func findBillByRef(ctx context.Context, userID, ref string) (*bills.View, error)
 func releaseDocument(ctx context.Context, userID, documentID string) error {
 	_, err := bills.DeleteDocumentWhere(ctx, userID, documentID,
 		"source = 'integration'"+
-			" AND NOT EXISTS (SELECT 1 FROM bills WHERE bills.user_id = ? AND bills.document_id = documents.id)"+
+			" AND "+bills.Unreferenced+
 			" AND NOT EXISTS (SELECT 1 FROM paperless_documents p WHERE p.user_id = ? AND p.document_id = documents.id)",
-		userID, userID)
+		userID)
 	return err
 }
 
@@ -718,7 +718,7 @@ func (r *run) process(ctx context.Context, d document) (string, error) {
 	if d.originalFileName != nil {
 		fileName = *d.originalFileName
 	}
-	stored, err := bills.StoreDocument(ctx, userID, data, fileName, "application/pdf", "integration")
+	stored, err := bills.StoreFromIntegration(ctx, userID, data, fileName, bills.PDFMime)
 	if err != nil {
 		return "", err
 	}

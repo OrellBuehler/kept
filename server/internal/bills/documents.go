@@ -258,46 +258,57 @@ func receiptFileName(input, mimeType string) string {
 	return js.Head(name, 200-len(extension)) + extension
 }
 
-// StoreDocument stores a file for the user. The optional arguments are the
-// source ("upload" when left out) and what an upload may be: "pdf" (the default)
-// or "receipt", which also takes photos. The content decides, the declared type
-// is ignored. Identical content (same sha256) is stored once per user.
-func StoreDocument(ctx context.Context, userID string, data []byte, fileName, mimeType string, options ...string) (DocumentMeta, error) {
-	var none DocumentMeta
-	from := "upload"
-	if len(options) > 0 && options[0] != "" {
-		from = options[0]
+// StorePDF stores an uploaded bill for the user. The content decides whether it
+// is one, not the declared type.
+func StorePDF(ctx context.Context, userID string, data []byte, fileName string) (DocumentMeta, error) {
+	if err := checkSize(data); err != nil {
+		return DocumentMeta{}, err
 	}
-	receipt := len(options) > 1 && options[1] == "receipt"
+	if !HasPDFMagic(data) {
+		return DocumentMeta{}, errs.ForField(errs.Invalid, "The file is not a PDF.", "file")
+	}
+	return storeDocument(ctx, userID, data, SanitizeFileName(fileName), PDFMime, "upload")
+}
+
+// StoreReceipt stores an uploaded receipt: a PDF or a photo.
+func StoreReceipt(ctx context.Context, userID string, data []byte, fileName string) (DocumentMeta, error) {
+	if err := checkSize(data); err != nil {
+		return DocumentMeta{}, err
+	}
+	mimeType, err := SniffReceiptType(data)
+	if err != nil {
+		return DocumentMeta{}, err
+	}
+	return storeDocument(ctx, userID, data, receiptFileName(fileName, mimeType), mimeType, "upload")
+}
+
+// StoreFromIntegration stores a file as an integration describes it.
+func StoreFromIntegration(ctx context.Context, userID string, data []byte, fileName, mimeType string) (DocumentMeta, error) {
+	if err := checkSize(data); err != nil {
+		return DocumentMeta{}, err
+	}
+	return storeDocument(ctx, userID, data, SanitizeFileName(fileName), mimeType, "integration")
+}
+
+func checkSize(data []byte) error {
 	if len(data) == 0 {
-		return none, errs.ForField(errs.Invalid, "The file is empty.", "file")
+		return errs.ForField(errs.Invalid, "The file is empty.", "file")
 	}
 	if len(data) > MaxDocumentBytes {
-		return none, errs.ForField(errs.Invalid, fmt.Sprintf("The file is larger than %d MB.", MaxDocumentBytes/(1024*1024)), "file")
+		return errs.ForField(errs.Invalid, fmt.Sprintf("The file is larger than %d MB.", MaxDocumentBytes/(1024*1024)), "file")
 	}
-	uploadType := PDFMime
-	if from == "upload" {
-		if receipt {
-			sniffed, err := SniffReceiptType(data)
-			if err != nil {
-				return none, err
-			}
-			uploadType = sniffed
-		} else if !HasPDFMagic(data) {
-			return none, errs.ForField(errs.Invalid, "The file is not a PDF.", "file")
-		}
-	}
+	return nil
+}
 
+// storeDocument keeps identical content (same sha256) once per user.
+func storeDocument(ctx context.Context, userID string, data []byte, name, mimeType, source string) (DocumentMeta, error) {
+	var none DocumentMeta
 	detachMaintenance(ctx)
 	hash := sha256.Sum256(data)
 	sum := hex.EncodeToString(hash[:])
 	store, err := storage.Get()
 	if err != nil {
 		return none, err
-	}
-	storedType := mimeType
-	if from == "upload" {
-		storedType = uploadType
 	}
 	existing, err := findBySha256(ctx, userID, sum)
 	if err != nil {
@@ -311,7 +322,7 @@ func StoreDocument(ctx context.Context, userID string, data []byte, fileName, mi
 			return none, err
 		}
 		if !has {
-			if err := store.Put(ctx, key, data, storedType); err != nil {
+			if err := store.Put(ctx, key, data, mimeType); err != nil {
 				return none, err
 			}
 			restored = true
@@ -338,16 +349,12 @@ func StoreDocument(ctx context.Context, userID string, data []byte, fileName, mi
 	id := db.ID()
 	storageKey := userID + "/" + id
 	key := blobPrefix + storageKey
-	if err := store.Put(ctx, key, data, storedType); err != nil {
+	if err := store.Put(ctx, key, data, mimeType); err != nil {
 		return none, err
 	}
-	name := SanitizeFileName(fileName)
-	if receipt {
-		name = receiptFileName(fileName, storedType)
-	}
 	row, err := db.InsertRow[documentRow](ctx, "documents", db.Values{
-		"id": id, "user_id": userID, "file_name": name, "mime_type": storedType,
-		"size": len(data), "sha256": sum, "storage_key": storageKey, "source": from,
+		"id": id, "user_id": userID, "file_name": name, "mime_type": mimeType,
+		"size": len(data), "sha256": sum, "storage_key": storageKey, "source": source,
 	})
 	if err != nil {
 		if cleanup := store.Delete(ctx, key); cleanup != nil {

@@ -588,9 +588,13 @@ func compareWorlds(want, got *naming, expected, actual []table) []string {
 					}
 					s := fmt.Sprint(r[j])
 					for _, re := range random[:3] {
-						if re.MatchString(s) {
+						// The hash of a file is not made up, and tells rows apart.
+						if re.MatchString(s) && t.Columns[j] != "sha256" {
 							s = "<random>"
 						}
+					}
+					if t.Columns[j] == "id" && tokenID.MatchString(s) {
+						s = "<random>"
 					}
 					if cols[j].Kind == db.JSONKind {
 						// Key order may differ.
@@ -798,7 +802,10 @@ func compareBlobs(ctx context.Context, want, got *naming, expected map[string]st
 	return out
 }
 
-var tokenKey = regexp.MustCompile(`^(.*/)[A-Za-z0-9_-]{32}$`)
+var (
+	tokenKey = regexp.MustCompile(`^(.*/)[A-Za-z0-9_-]{32}$`)
+	tokenID  = regexp.MustCompile(`^[A-Za-z0-9_-]{32}$`)
+)
 
 // randomTwin is an unexpected blob that stands for a missing one: both end in a
 // random token, in the same folder, with the same content.

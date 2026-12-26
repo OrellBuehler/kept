@@ -225,7 +225,7 @@ func attachDocument(e *web.Event, userID string, bill bills.WithStatus) (any, er
 	if _, err := bills.SweepUnreferencedDocuments(e.Ctx, userID); err != nil {
 		return nil, err
 	}
-	document, err := bills.StoreDocument(e.Ctx, userID, file.Data, file.Name, file.Type)
+	document, err := bills.StorePDF(e.Ctx, userID, file.Data, file.Name)
 	if err == nil {
 		if _, err = bills.AttachDocument(e.Ctx, userID, bill.ID, document.ID); err == nil {
 			return web.Done("attachDocument", nil), nil

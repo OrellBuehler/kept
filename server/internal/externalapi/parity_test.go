@@ -1,10 +1,8 @@
 package externalapi
 
 import (
-	"context"
 	"testing"
 
-	"github.com/OrellBuehler/kept/server/internal/jsonx"
 	"github.com/OrellBuehler/kept/server/internal/parity"
 	"github.com/OrellBuehler/kept/server/internal/web"
 )
@@ -18,10 +16,8 @@ func TestParity(t *testing.T) {
 		"redaction.redactResult": func(table Redactions, id string, value any, hidden []string) (any, error) {
 			return Redact(table, id, value, hidden)
 		},
-		"external-api/links.createLink": CreateLink,
-		"external-api/links.linksByEntity": func(ctx context.Context, userID, entityType string, ids []string) (jsonx.Map[[]Link], error) {
-			return LinksByEntity(ctx, userID, entityType, ids)
-		},
+		"external-api/links.createLink":                    CreateLink,
+		"external-api/links.linksByEntity":                 LinksByEntity,
 		"external-api/links.sweepOrphanedLinks":            SweepOrphanedLinks,
 		"external-api/payments.listUpcomingPaymentDtos":    ListUpcomingPayments,
 		"external-api/transactions.listTransactionDetails": ListTransactionDetails,

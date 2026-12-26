@@ -88,7 +88,7 @@ func upload(e *web.Event) (any, error) {
 	if _, err := bills.SweepUnreferencedDocuments(e.Ctx, user.ID); err != nil {
 		return nil, err
 	}
-	document, err := bills.StoreDocument(e.Ctx, user.ID, file.Data, file.Name, file.Type)
+	document, err := bills.StorePDF(e.Ctx, user.ID, file.Data, file.Name)
 	if err != nil {
 		return web.LedgerFailure("upload", err, nil)
 	}

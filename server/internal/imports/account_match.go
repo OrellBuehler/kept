@@ -18,8 +18,8 @@ const (
 	SeveralAccountsMessage = "This file has statements for several accounts. Choose the one to import."
 )
 
-// matchStatementAccounts are the accounts whose IBAN one of the statements names.
-func matchStatementAccounts(statements []importers.NormalizedStatement, list []ledger.AccountView) []ledger.AccountView {
+// MatchStatementAccounts are the accounts whose IBAN one of the statements names.
+func MatchStatementAccounts(statements []importers.NormalizedStatement, list []ledger.AccountView) []ledger.AccountView {
 	byIban := map[string]ledger.AccountView{}
 	for _, a := range list {
 		if text(a.IBAN) != "" {
@@ -38,11 +38,6 @@ func matchStatementAccounts(statements []importers.NormalizedStatement, list []l
 		}
 	}
 	return matched
-}
-
-// MatchStatementAccounts is the same for the watch folder.
-func MatchStatementAccounts(statements []importers.NormalizedStatement, list []ledger.AccountView) []ledger.AccountView {
-	return matchStatementAccounts(statements, list)
 }
 
 func activeAccounts(ctx context.Context, userID string) ([]ledger.AccountView, error) {
@@ -124,7 +119,7 @@ func FindUploadAccount(ctx context.Context, userID string, file *form.File) (Upl
 	if IsStatementFormat(format) {
 		var statements []importers.NormalizedStatement
 		if statements, err = ParseStatementFile(format, file.Data); err == nil {
-			matched = matchStatementAccounts(statements, list)
+			matched = MatchStatementAccounts(statements, list)
 		}
 	} else {
 		matched, err = matchProfileAccounts(ctx, userID, format, file.Data, list)
@@ -177,7 +172,7 @@ func FindMatchingAccount(ctx context.Context, userID string, preview *Preview) (
 			return nil, nil
 		}
 		others = slices.DeleteFunc(others, func(a ledger.AccountView) bool { return a.Currency != statement.Currency })
-		return onlyOne(matchStatementAccounts([]importers.NormalizedStatement{{AccountIban: statement.AccountIban}}, others)), nil
+		return onlyOne(MatchStatementAccounts([]importers.NormalizedStatement{{AccountIban: statement.AccountIban}}, others)), nil
 	}
 	if len(preview.Errors) == 0 {
 		return nil, nil
@@ -196,8 +191,8 @@ func FindMatchingAccount(ctx context.Context, userID string, preview *Preview) (
 		return nil, err
 	}
 	own := []ledger.AccountView{{ID: preview.Account.ID, IBAN: preview.Account.IBAN}}
-	if len(matchStatementAccounts(statements, own)) > 0 {
+	if len(MatchStatementAccounts(statements, own)) > 0 {
 		return nil, nil
 	}
-	return onlyOne(matchStatementAccounts(statements, others)), nil
+	return onlyOne(MatchStatementAccounts(statements, others)), nil
 }
