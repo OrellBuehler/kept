@@ -43,6 +43,11 @@ details side by side.
 They show what the app loaded last and are updated in the background like the reminders. Amounts
 are hidden while the phone is locked; names and due dates of bills stay visible.
 
+**Spotlight (iPhone only).** Settings → Find payments in Spotlight puts the names of shops,
+creditors and bills into the iPhone's search, without amounts. It is off until you switch it on, is
+refreshed once a day when you open the app, and is removed on sign-out. The server must have the
+search index endpoint.
+
 **Sign-in.** Password, plus an authenticator or recovery code when the account has two-step
 verification. Or **Sign in with the browser**: the app opens your server's own login page, where
 passkeys and password managers work as on the web, and takes over the session when you confirm

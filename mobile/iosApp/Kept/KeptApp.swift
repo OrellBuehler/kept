@@ -1,4 +1,5 @@
 import AppIntents
+import CoreSpotlight
 import SwiftUI
 import UIKit
 
@@ -34,11 +35,23 @@ struct KeptApp: App {
                     ReminderClipboard.copyWaiting()
                 }
                 .onOpenURL { url in model.open(url) }
+                .onReceive(NotificationCenter.default.publisher(for: HideAmountsFocusFilter.changed)) { _ in
+                    model.focusChanged()
+                }
+                .onContinueUserActivity(CSSearchableItemActionType) { activity in
+                    if let id = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String {
+                        model.openSpotlightResult(id)
+                    }
+                }
         }
         .onChange(of: scenePhase) { _, phase in
+            // On a Mac a window behind another one is not active either, and there is no app switcher picture.
+            model.sceneActive = phase == .active || ProcessInfo.processInfo.isiOSAppOnMac
             if phase == .active {
+                Task { await model.refreshFocusFilter() }
                 Task {
                     await model.refreshSession()
+                    SpotlightIndex.shared.refreshIfDue()
                     await ReminderScheduler.sync()
                 }
             }
