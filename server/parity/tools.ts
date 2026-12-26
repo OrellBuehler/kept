@@ -7,7 +7,10 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import { version } from "../../package.json";
 import { API_SCOPES } from "../../src/lib/api-tokens";
 import type { Grant } from "../../src/lib/server/auth/grant";
-import { createMcpServer, MCP_INSTRUCTIONS } from "../../src/lib/server/mcp/server";
+import {
+  createMcpServer,
+  MCP_INSTRUCTIONS,
+} from "../../src/lib/server/mcp/server";
 import { TOOLS } from "../../src/lib/server/mcp/tools/index";
 
 const grant = {
@@ -34,16 +37,23 @@ const response = await transport.handleRequest(
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
   }),
 );
-const { result } = (await response.json()) as { result: { tools: { name: string }[] } };
+const { result } = (await response.json()) as {
+  result: { tools: { name: string }[] };
+};
 const listed = new Map(result.tools.map((t) => [t.name, t]));
 const tools = TOOLS.map((t) => {
   const wire = listed.get(t.name);
   if (!wire) throw new Error(`${t.name} is not listed`);
-  return { scopes: t.scopes, unavailableWhen: t.unavailableWhen ?? [], tool: wire };
+  return {
+    scopes: t.scopes,
+    unavailableWhen: t.unavailableWhen ?? [],
+    tool: wire,
+  };
 });
 
 await Bun.write(
   new URL("../internal/mcp/tools.json", import.meta.url),
-  JSON.stringify({ version, instructions: MCP_INSTRUCTIONS, tools }, null, 1) + "\n",
+  JSON.stringify({ version, instructions: MCP_INSTRUCTIONS, tools }, null, 1) +
+    "\n",
 );
 process.exit(0);

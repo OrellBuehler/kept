@@ -6,15 +6,16 @@
  * `seed` fills both (empty) databases with the demo household through the apps' API, `crawl` reads
  * every page with every record it links to. Both servers need the same settings and the same data.
  */
-import { parse, unflatten } from "devalue";
 import { seed } from "../../scripts/seed-demo/seed";
 import { Client } from "../../scripts/seed-demo/client";
 import { pages } from "../../src/routes/api/app/v1/registry";
-import { Mirror } from "./mirror";
+import { Mirror, webData } from "./mirror";
 
 const [old, next, username, password, ...what] = process.argv.slice(2);
 if (!old || !next || !username || !password)
-  throw new Error("usage: live.ts <old> <new> <user> <password> [seed] [crawl]");
+  throw new Error(
+    "usage: live.ts <old> <new> <user> <password> [seed] [crawl]",
+  );
 const mirror = new Mirror(old, next);
 
 async function call(path: string, init: RequestInit = {}) {
@@ -40,49 +41,6 @@ if (setupRequired) {
   }
 }
 
-/** A web page's data and the signed-in layout's, from either kind of server. */
-async function webData(
-  base: string,
-  path: string,
-  headers: Record<string, string>,
-): Promise<{ page: unknown; layout: unknown }> {
-  const [p, q = ""] = path.split("?");
-  const query = q && `?${q}`;
-  const own = await fetch(`${base}/api/web/page${p}${query}`, { headers });
-  if (own.headers.get("content-type")?.includes("json")) {
-    const layout = await fetch(`${base}/api/web/page/~layout`, { headers });
-    const data = async (r: Response) => {
-      const body = (await r.json()) as { data?: string };
-      return body.data === undefined ? body : parse(body.data);
-    };
-    return { page: await data(own), layout: await data(layout) };
-  }
-  const r = await fetch(
-    `${base}${p === "/" ? "" : p}/__data.json${query}`,
-    { headers },
-  );
-  const [first, ...rest] = (await r.text()).split("\n");
-  const { nodes } = JSON.parse(first!) as {
-    nodes: ({ type: string; data: unknown[] } | null)[];
-  };
-  // What a load returns as a promise follows on lines of its own.
-  const later = new Map<number, unknown>();
-  for (const line of rest.filter(Boolean)) {
-    const chunk = JSON.parse(line) as { id: number; data?: unknown[] };
-    later.set(chunk.id, chunk.data && unflatten(chunk.data));
-  }
-  const list = nodes.flatMap((n) =>
-    n?.type === "data"
-      ? [
-          unflatten(n.data, {
-            Promise: (id: number) => later.get(id),
-          }) as unknown,
-        ]
-      : [],
-  );
-  return { page: list.at(-1), layout: list.at(-2) };
-}
-
 async function signIn(): Promise<Record<string, string>> {
   const r = await call("/api/app/v1/auth/login", {
     method: "POST",
@@ -96,7 +54,11 @@ async function signIn(): Promise<Record<string, string>> {
 if (what.includes("seed")) {
   const client = new Client(new URL(old), mirror.fetch);
   await client.signIn(username!, password!);
-  await seed({ api: client, today: (await client.session()).today, log: () => {} });
+  await seed({
+    api: client,
+    today: (await client.session()).today,
+    log: () => {},
+  });
   console.log("seeded");
 }
 
@@ -113,7 +75,8 @@ if (what.includes("crawl")) {
   const collect = (key: string, list: unknown) => {
     if (!Array.isArray(list)) return;
     const set = ids.get(key) ?? new Set();
-    for (const x of list) if (x && typeof x === "object" && "id" in x) set.add(String(x.id));
+    for (const x of list)
+      if (x && typeof x === "object" && "id" in x) set.add(String(x.id));
     ids.set(key, set);
   };
   for (const p of pages) {
@@ -144,14 +107,34 @@ if (what.includes("crawl")) {
   for (const y of [year - 1, year]) await get(`/api/app/v1/pages/taxes/${y}`);
   for (const q of ["range=1y", "range=all", "range=3m&step=week"])
     await get(`/api/app/v1/pages/dashboard?${q}`);
-  for (const q of ["q=a", "direction=in", "page=2", "category=none", "sort=amount"])
+  for (const q of [
+    "q=a",
+    "direction=in",
+    "page=2",
+    "category=none",
+    "sort=amount",
+  ])
     await get(`/api/app/v1/pages/payments?${q}`);
   for (const q of ["month=" + new Date().toISOString().slice(0, 7), "months=3"])
     for (const p of ["budgets", "review", "forecast"])
       await get(`/api/app/v1/pages/${p}?${q}`);
-  for (const p of ["payments/export", `payments/export?direction=out`, "reminders"])
-    await get(p === "reminders" ? "/api/app/v1/reminders" : `/api/app/v1/endpoints/${p}`);
-  for (const kind of ["net-worth", "bills", "tax", "tax-deductions", "statement"])
+  for (const p of [
+    "payments/export",
+    `payments/export?direction=out`,
+    "reminders",
+  ])
+    await get(
+      p === "reminders"
+        ? "/api/app/v1/reminders"
+        : `/api/app/v1/endpoints/${p}`,
+    );
+  for (const kind of [
+    "net-worth",
+    "bills",
+    "tax",
+    "tax-deductions",
+    "statement",
+  ])
     await get(`/api/app/v1/endpoints/reports/${kind}?year=${year}`);
   await get("/api/app/v1/session");
   await get("/api/app/v1/server");
