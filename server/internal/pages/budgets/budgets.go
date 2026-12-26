@@ -7,6 +7,7 @@ import (
 
 	"github.com/OrellBuehler/kept/server/internal/budgets"
 	"github.com/OrellBuehler/kept/server/internal/clock"
+	"github.com/OrellBuehler/kept/server/internal/dashboard"
 	"github.com/OrellBuehler/kept/server/internal/dates"
 	"github.com/OrellBuehler/kept/server/internal/db"
 	"github.com/OrellBuehler/kept/server/internal/form"
@@ -46,15 +47,9 @@ func hasShared(ctx context.Context, userID, month string) (bool, []string, error
 		shared = shared || (!a.Archived && a.ShareBps < 10_000)
 	}
 	if !shared {
-		first, _ := dates.MonthBounds(dates.PreviousMonth(month))
-		_, last := dates.MonthBounds(month)
-		payment, err := db.First[string](ctx, "SELECT t.id FROM transactions t INNER JOIN accounts a ON a.id = t.account_id"+
-			" WHERE t.user_id = ? AND a.user_id = ? AND a.share_bps < 10000 AND t.booking_date >= ? AND t.booking_date <= ? LIMIT 1",
-			userID, userID, first, last)
-		if err != nil {
+		if shared, err = dashboard.HasSharedPayments(ctx, userID, month); err != nil {
 			return false, nil, err
 		}
-		shared = payment != nil
 	}
 	return shared, currencies.Sorted(), nil
 }

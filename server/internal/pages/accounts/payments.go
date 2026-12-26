@@ -6,6 +6,7 @@ import (
 
 	"github.com/OrellBuehler/kept/server/internal/clock"
 	"github.com/OrellBuehler/kept/server/internal/export"
+	"github.com/OrellBuehler/kept/server/internal/forecast"
 	"github.com/OrellBuehler/kept/server/internal/form"
 	"github.com/OrellBuehler/kept/server/internal/ledger"
 	"github.com/OrellBuehler/kept/server/internal/preferences"
@@ -69,15 +70,17 @@ func paymentsLoad(e *web.Event) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Not yet booked, from today on: only the account filter and `days` narrow it.
+	upcoming, err := forecast.Upcoming(ctx, user.ID, forecast.UpcomingOptions{Today: today, Days: &query.Days, AccountIDs: filters.AccountIDs})
+	if err != nil {
+		return nil, err
+	}
 	return web.M{
 		"today":        today,
 		"transactions": transactions,
 		// Money in and out of everything the filters match, per currency.
-		"totals": totals,
-		// TODO(forecast): what is not yet booked, from today on, narrowed by the
-		// account filter and `days` only. The list is empty until the upcoming
-		// payments of the forecast package exist.
-		"upcoming":     []any{},
+		"totals":       totals,
+		"upcoming":     upcoming,
 		"upcomingDays": query.Days,
 		"accounts":     accounts,
 		"categories":   categories,
