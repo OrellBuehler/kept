@@ -40,7 +40,9 @@ func IsPublicPath(p string) bool {
 // IsCrossOriginPath: paths called from other origins with a form-encoded body
 // and no Origin header, the only places the form-post origin check does not
 // apply. Nothing there reads a cookie.
-func IsCrossOriginPath(p string) bool { return oauthClientPaths[p] || p == MCPPath }
+func IsCrossOriginPath(p string) bool {
+	return oauthClientPaths[p] || p == MCPPath || IsExternalAPIPath(p)
+}
 
 // decodePath is JavaScript's decodeURI: escapes of reserved characters stay, and
 // a path with a broken escape is left as it is.

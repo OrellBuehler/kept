@@ -107,6 +107,7 @@ func TestRequests(t *testing.T) {
 		{name: "a plain form refused", method: "POST", path: "/things/1?/refuse", header: map[string]string{"Origin": site, "Content-Type": form}, status: 422, contains: "shell"},
 		{name: "an unknown action", method: "POST", path: "/things/1?/nothing", header: map[string]string{"Origin": site, "Content-Type": form}, status: 404},
 		{name: "a form of another site", method: "POST", path: "/things/1?/save", header: map[string]string{"Origin": "http://other.test", "Content-Type": form}, status: 403, contains: "Cross-site POST"},
+		{name: "a DELETE of the token API passes the origin check", method: "DELETE", path: "/api/external/v1/links/1", status: 404, contains: "Not found"},
 		{name: "a form without an origin", method: "POST", path: "/things/1?/save", header: map[string]string{"Content-Type": "text/plain"}, status: 403},
 		{name: "a body at the limit", method: "POST", path: "/things/1?/echo", body: strings.Repeat("x", 100), header: map[string]string{"Origin": site, "X-Sveltekit-Action": "true"}, status: 200},
 		{name: "a body over the limit", method: "POST", path: "/things/1?/echo", body: strings.Repeat("x", 101), header: map[string]string{"Origin": site}, status: 413},
