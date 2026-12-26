@@ -557,3 +557,6 @@ func MatchMirrors(rows []IncomingRow, mirrors []MirrorRow) map[string]string {
 	}
 	return result
 }
+
+// GenericWord tells words too common in transfer texts to tell two payments apart.
+func GenericWord(word string) bool { return genericWords.Has(word) }

@@ -22,3 +22,12 @@ func announceBills(ctx context.Context, userID string, billIDs []string) {
 		db.AfterCommit(ctx, func(ctx context.Context) { events.BillChanged(ctx, userID, id) })
 	}
 }
+
+// BillsAllocatedIn and AnnounceBills are for undoing an import, which removes payments.
+func BillsAllocatedIn(ctx context.Context, userID, where string, args ...any) ([]string, error) {
+	return billsAllocatedIn(ctx, userID, where, args...)
+}
+
+func AnnounceBills(ctx context.Context, userID string, billIDs []string) {
+	announceBills(ctx, userID, billIDs)
+}
