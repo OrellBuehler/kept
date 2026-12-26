@@ -25,10 +25,35 @@ jobs:
     secrets:
       KEPT_PRIVATE_TERMS: ${{ secrets.KEPT_PRIVATE_TERMS }}
 
+  # The default image runs the Go server: nothing is published while it lacks
+  # something the server in src/ has.
+  go:
+    name: Go server gate
+    if: github.event_name != 'pull_request'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/go-server.yml
+
   image:
-    name: Build image
-    needs: [quality]
-    if: ${{ !cancelled() && (needs.quality.result == 'success' || needs.quality.result == 'skipped') }}
+    name: ${{ matrix.name }}
+    needs: [quality, go]
+    # Both gates are skipped for a pull request; otherwise a gate that was cancelled is not a gate that passed.
+    if: >-
+      ${{ !cancelled() && (github.event_name == 'pull_request'
+      || (needs.quality.result == 'success' && needs.go.result == 'success')) }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Build image
+            file: Dockerfile
+            suffix: ""
+            upgrade: --page-data
+          # The server in src/, for going back to it.
+          - name: Build image (Bun)
+            file: Dockerfile.bun
+            suffix: -bun
+            upgrade: ""
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -55,38 +80,48 @@ jobs:
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=sha,prefix=sha-
+          flavor: |
+            suffix=${{ matrix.suffix }},onlatest=true
 
       - name: Build image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: .
+          file: ${{ matrix.file }}
           push: false
           load: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=${{ matrix.file }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.file }}
           build-args: |
             APP_VERSION=${{ steps.meta.outputs.version }}
             GIT_HASH=${{ github.sha }}
             BUILD_TIMESTAMP=${{ github.event.head_commit.timestamp || github.event.release.created_at || github.event.pull_request.updated_at }}
 
+      # The files stay in a volume of their own and nothing else can be written, as in a hardened set-up.
+      # Healthy by the image's own health check, so that is tested too.
       - name: Smoke test
         run: |
           image=$(echo "${{ steps.meta.outputs.tags }}" | head -n1)
-          docker run -d --name kept-smoke -p 3000:3000 \
+          docker run -d --name kept-smoke -p 3000:3000 --read-only --tmpfs /tmp \
+            --cap-drop ALL --security-opt no-new-privileges \
             -e KEPT_SECRET_KEY="$(openssl rand -base64 32)" "$image"
-          for i in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:3000/api/health; then
-              echo; echo "healthy after ${i}s"; exit 0
+          for i in $(seq 1 60); do
+            if [ "$(docker inspect -f '{{.State.Health.Status}}' kept-smoke)" = healthy ] \
+              && curl -fsS http://127.0.0.1:3000/api/health \
+              && curl -fsS -o /dev/null http://127.0.0.1:3000/setup; then
+              echo; echo "healthy after ${i}s"
+              docker image ls "$image"
+              exit 0
             fi
             sleep 1
           done
           docker logs kept-smoke
           exit 1
 
-      # The same image against PostgreSQL: start-up runs the migrations, and /setup
-      # reads the user table, so a broken PostgreSQL path in the built bundle fails here.
+      # The same image against PostgreSQL: start-up runs the migrations, and the apps' first
+      # request reads the user table, so a broken PostgreSQL path in the built server fails here.
       - name: Smoke test (PostgreSQL)
         run: |
           image=$(echo "${{ steps.meta.outputs.tags }}" | head -n1)
@@ -106,7 +141,7 @@ jobs:
             -e DATABASE_URL="postgres://kept:$password@kept-smoke-pg:5432/kept" "$image"
           for i in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:3001/api/health \
-              && curl -fsS -o /dev/null http://127.0.0.1:3001/setup; then
+              && curl -fsS http://127.0.0.1:3001/api/app/v1/server | grep '"setupRequired":true'; then
               echo; echo "healthy on PostgreSQL after ${i}s"; exit 0
             fi
             sleep 1
@@ -126,13 +161,21 @@ jobs:
       - name: Upgrade test
         run: |
           image=$(echo "${{ steps.meta.outputs.tags }}" | head -n1)
-          bun scripts/upgrade/run.ts --image "$image"
+          bun scripts/upgrade/run.ts --image "$image" ${{ matrix.upgrade }}
 
   # Only this job can write packages, and it never runs for pull requests.
   publish:
-    name: Publish image
+    name: Publish image${{ matrix.suffix }}
     needs: [image]
     if: github.event_name == 'release'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - file: Dockerfile
+            suffix: ""
+          - file: Dockerfile.bun
+            suffix: -bun
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -167,6 +210,8 @@ jobs:
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=sha,prefix=sha-
+          flavor: |
+            suffix=${{ matrix.suffix }},onlatest=true
 
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
@@ -179,11 +224,12 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: .
+          file: ${{ matrix.file }}
           push: true
           provenance: false
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
+          cache-from: type=gha,scope=${{ matrix.file }}
           build-args: |
             APP_VERSION=${{ steps.meta.outputs.version }}
             GIT_HASH=${{ github.sha }}
