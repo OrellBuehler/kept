@@ -99,8 +99,8 @@ func seed(t *testing.T) *world {
 		payment(w.user, w.savings, w.rent, "Zacc-Zcat-four", 777444),
 	}
 	w.billOne, w.billTwo = bill(w.user, "one", 888111), bill(w.user, "two", 777111)
-	w.hiddenAllocation = must[bills.Created](t)(bills.Allocate(ctx, w.user, w.billOne, w.payments[3], 700, "user")).ID
-	must[bills.Created](t)(bills.Allocate(ctx, w.user, w.billOne, w.payments[0], 600, "user"))
+	w.hiddenAllocation = must[bills.Created](t)(bills.Allocate(ctx, w.user, w.billOne, w.payments[3], 70707, "user")).ID
+	must[bills.Created](t)(bills.Allocate(ctx, w.user, w.billOne, w.payments[0], 60606, "user"))
 	for _, r := range []ledger.RuleInput{
 		{CategoryID: w.food, Priority: 100, CounterpartyContains: text("rule-food")},
 		{CategoryID: w.rent, Priority: 100, CounterpartyContains: text("Zcat-rule")},
@@ -231,20 +231,24 @@ func TestRestrictedGrantsSeeNothingOutside(t *testing.T) {
 		{
 			"accounts",
 			func(w *world, c *auth.CredentialAuth) { c.AccountIDs = scopes.List{w.checking} },
-			func(w *world) []string { return []string{"Zacc", "7773", "7774", w.payments[2], w.payments[3]} },
+			func(w *world) []string {
+				return []string{"Zacc", "7773.33", "777333", "7774.44", "777444", w.payments[2], w.payments[3]}
+			},
 			func(w *world) []string { return w.payments[2:] },
 		},
 		{
 			"categories",
 			func(w *world, c *auth.CredentialAuth) { c.CategoryIDs = scopes.List{w.food} },
-			func(w *world) []string { return []string{"Zcat", "7772", "7774", w.payments[1], w.payments[3]} },
+			func(w *world) []string {
+				return []string{"Zcat", "7772.22", "777222", "7774.44", "777444", w.payments[1], w.payments[3]}
+			},
 			func(w *world) []string { return []string{w.payments[1], w.payments[3]} },
 		},
 		{
 			"hidden fields",
 			func(_ *world, c *auth.CredentialAuth) { c.HiddenFields = scopes.HiddenFields },
 			func(*world) []string {
-				return []string{"Payee ", "Creditor ", "INV-", "Desc ", "Note ", example.Value("IBAN_CH"), "7771.", "7772.", "8881.", "7.00", "6.00"}
+				return []string{"Payee ", "Creditor ", "INV-", "Desc ", "Note ", example.Value("IBAN_CH"), "7771.", "7772.", "8881.", "707.07", "606.06"}
 			},
 			func(*world) []string { return nil },
 		},
@@ -301,7 +305,7 @@ func TestRestrictedGrantsSeeNothingOutside(t *testing.T) {
 			}
 			// The control: what the other cases forbid is there to be seen.
 			if tc.name == "nothing but the owner's" {
-				for _, word := range []string{"Zacc", "Zcat", "Payee ", "Creditor ", "INV-", "Desc ", "Note ", "7771.", "7772.", "7773", "7774", "8881.", "7.00", "6.00"} {
+				for _, word := range []string{"Zacc", "Zcat", "Payee ", "Creditor ", "INV-", "Desc ", "Note ", "7771.", "7772.", "7773.33", "7774.44", "8881.", "707.07", "606.06"} {
 					if !strings.Contains(seen.String(), word) {
 						t.Errorf("no answer shows %q: the probe cannot see a leak of it", word)
 					}
