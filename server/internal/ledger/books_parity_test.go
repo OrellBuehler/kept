@@ -16,17 +16,6 @@ func orNil(s string, ok bool) *string {
 	return &s
 }
 
-// fakedClock skips calls made while the recording test faked the clock in its
-// process: the database stamped them with the real time, and the change log's
-// ordering key continued from earlier real-time keys.
-func fakedClock(ids ...string) parity.Skip {
-	skip := parity.Skip{}
-	for _, id := range ids {
-		skip[id] = "the recording test faked the clock in its process"
-	}
-	return skip
-}
-
 func TestBooksParity(t *testing.T) {
 	parity.Run(t, parity.Funcs{
 		"ledger/accounts.archiveAccount":     ArchiveAccount,
@@ -88,6 +77,5 @@ func TestBooksParity(t *testing.T) {
 		"lib/institution-logo.avatarClass":         AvatarClass,
 		"lib/institution-logo.institutionInitials": InstitutionInitials,
 		"lib/institution-logo.logoBackground":      LogoBackground,
-	}, fakedClock(
-		"CTe2Rewr5Dd0z-P5p47-E7YE", "d-_eqJUaQJ6sG4JoF6geZ6cg", "O-TPIphnCSBDmrpnpKLrW2Vj", "L5tGT0_jgL8rbs5nS2IbpQzE", "okhyS8DBtqYHgjkTc6XZcufs", "lm9ks9kQfok7SfceYH-tVT97", "_DPsRRt3ohWmYM1jdP-vbtHN", "Nb9EgVASBpxgysUOK4RumVhc", "9wsDO-Cz6Hg3ZPKczIcVKZz6", "-ZKbnFhgtUQ6VRstavH4yeWT", "sA86tRpEYc2H-Ft58xwa4bE1", "NkztNsiXNECuR-rsI_ctbuYh"))
+	}, nil)
 }

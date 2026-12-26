@@ -43,9 +43,17 @@ import (
 // returns a value, an error, both or nothing. Wrap a function whose signature differs.
 type Funcs map[string]any
 
-// Skip names recorded cases that are known not to apply, by id or by function
-// name, with the reason.
+// Skip names recorded cases that are known not to apply, with the reason: a
+// function ("ledger/logos.prepareLogo"), a test of the recorded suite ("dedupe >
+// finds the pair"), the calls of a function in a test ("<function> @ <test>")
+// or the second one of them ("<function> @ <test> #2"). The ids of cases are not
+// used here: they change with every recording.
 type Skip map[string]string
+
+func (s Skip) has(c recorded) bool {
+	at := c.Name + " @ " + c.Test
+	return s[c.Name] != "" || s[c.Test] != "" || s[at] != "" || s[fmt.Sprintf("%s #%d", at, c.nth)] != ""
+}
 
 type world struct {
 	DB    map[string]string `json:"db"`
@@ -64,6 +72,9 @@ type recorded struct {
 	Before  *world            `json:"before"`
 	After   *world            `json:"after"`
 	Outcome map[string]any    `json:"outcome"`
+
+	// Counts the calls of the function in its test.
+	nth int
 }
 
 type table struct {
@@ -178,6 +189,7 @@ func cases(t testing.TB, name string) []recorded {
 	}
 	defer rows.Close()
 	var out []recorded
+	calls := map[string]int{}
 	for rows.Next() {
 		var body string
 		_ = rows.Scan(&body)
@@ -185,6 +197,10 @@ func cases(t testing.TB, name string) []recorded {
 		if err := json.Unmarshal([]byte(body), &c); err != nil {
 			t.Fatal(err)
 		}
+		// The addresses of requests carry random ids.
+		c.Name = name
+		calls[c.Test]++
+		c.nth = calls[c.Test]
 		out = append(out, c)
 	}
 	return out
@@ -312,10 +328,10 @@ func replayAll(t *testing.T, name string, list []recorded, skip Skip, run func(c
 	only := os.Getenv("KEPT_PARITY_CASE")
 	failed, ran := 0, 0
 	for _, c := range list {
-		if only != "" && c.ID != only {
+		if only != "" && c.ID != only && !strings.Contains(c.Test, only) {
 			continue
 		}
-		if skip[c.ID] != "" || skip[c.Name] != "" || skip[name] != "" {
+		if skip.has(c) {
 			continue
 		}
 		ran++
@@ -325,7 +341,7 @@ func replayAll(t *testing.T, name string, list []recorded, skip Skip, run func(c
 		}
 		failed++
 		if failed <= shown || only != "" {
-			t.Errorf("case %s\n  %s > %s\n  %s", c.ID, c.File, c.Test, strings.Join(problems, "\n  "))
+			t.Errorf("case %s (call %d in its test)\n  %s > %s\n  %s", c.ID, c.nth, c.File, c.Test, strings.Join(problems, "\n  "))
 			if only != "" {
 				args, _ := json.MarshalIndent(c.Args, "    ", "  ")
 				want, _ := json.MarshalIndent(c.Outcome, "    ", "  ")
@@ -334,7 +350,7 @@ func replayAll(t *testing.T, name string, list []recorded, skip Skip, run func(c
 		}
 	}
 	if failed > 0 {
-		t.Errorf("%s: %d of %d recorded calls differ (KEPT_PARITY_CASE=<id> replays one)", name, failed, ran)
+		t.Errorf("%s: %d of %d recorded calls differ (KEPT_PARITY_CASE=<id or test> replays one)", name, failed, ran)
 	}
 }
 
@@ -368,6 +384,8 @@ func replay(c recorded, run func(c recorded, ctx context.Context) result) (probl
 	storage.Use(store)
 	resetLimiters()
 	db.ResetSeq()
+	db.NewID = recordedIDs(c)
+	defer func() { db.NewID = nil }()
 	ctx := context.Background()
 	if a, ok := c.Actor.(map[string]any); ok {
 		actor := audit.Actor{}
@@ -433,6 +451,51 @@ func replay(c recorded, run func(c recorded, ctx context.Context) result) (probl
 		problems = append(problems, compareBlobs(ctx, want, got, c.After.Blobs, store)...)
 	}
 	return append(compareOutcome(want, got, c.Outcome, res), problems...)
+}
+
+// recordedIDs hands out the ids the recorded call gave its new rows, in the
+// order it made them: rows that differ in nothing else are listed by id.
+func recordedIDs(c recorded) func(table string) string {
+	if c.Before == nil || c.After == nil {
+		return nil
+	}
+	next := map[string][]string{}
+	before := c.Before.DB
+	for name, id := range c.After.DB {
+		if before[name] == id {
+			continue
+		}
+		known := map[any]bool{}
+		for _, version := range []string{before[name], id} {
+			if version == "" {
+				continue
+			}
+			list, err := loadTables(map[string]string{name: version})
+			if err != nil {
+				return nil
+			}
+			at := slices.Index(list[0].Columns, "id")
+			if at < 0 {
+				break
+			}
+			for _, row := range list[0].Rows {
+				if s, ok := row[at].(string); ok && !known[s] {
+					known[s] = true
+					if version == id {
+						next[name] = append(next[name], s)
+					}
+				}
+			}
+		}
+	}
+	return func(table string) string {
+		if len(next[table]) == 0 {
+			return db.ID()
+		}
+		id := next[table][0]
+		next[table] = next[table][1:]
+		return id
+	}
 }
 
 func trimStack(b []byte) string {

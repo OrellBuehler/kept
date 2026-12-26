@@ -25,9 +25,9 @@ func TestParity(t *testing.T) {
 		"lib/quantity.multiplyFixed": quantity.Multiply,
 		"lib/quantity.divideFixed":   quantity.Divide,
 	}, parity.Skip{
-		"lib/quantity.fixed":       "the brand constructor has no counterpart",
-		"3PXNvYM1eyRqCLAGiFUzckGe": "the server formats in English only",
-		"y9VChg2USAf19fTIRm45xTEt": "JSON cannot carry NaN to the replay",
-		"7YN8iovALHRmb64LjnzazjFa": "JSON cannot carry Infinity to the replay",
+		"lib/quantity.fixed": "the brand constructor has no counterpart",
+		"lib/quantity.formatFixed @ fixedToInput and formatFixed > uses the locale's decimal separator #2":                "the server formats in English only",
+		"lib/quantity.fixedFromProviderNumber @ fixedFromProviderNumber > rejects non-finite and out-of-range numbers #1": "JSON cannot carry NaN to the replay",
+		"lib/quantity.fixedFromProviderNumber @ fixedFromProviderNumber > rejects non-finite and out-of-range numbers #2": "JSON cannot carry Infinity to the replay",
 	})
 }

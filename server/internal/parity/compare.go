@@ -677,13 +677,15 @@ func sameCell(want, got *naming, c db.Column, x, y any) (bool, string, string) {
 		if ok1 && ok2 {
 			now, real := float64(want.now), float64(time.Now().UnixMilli())
 			if c.Name == "seq" {
-				if f == g || math.Abs(f/1000-now) < 60_000 && math.Abs(g/1000-now) < 60_000 {
+				// It never goes back: after a test that moves the clock back it continues from a later time.
+				if f == g || f/1000 > now-60_000 && math.Abs(g/1000-now) < 60_000 {
 					return true, "", ""
 				}
 				return false, show(a), show(b)
 			}
 			// The database fills created_at with the real time, not the frozen one.
-			if close2(f, g) || f == g || math.Abs(f-now) < 60_000 && math.Abs(g-real) < 60_000 {
+			byDatabase := (c.Name == "created_at" || c.Name == "updated_at") && math.Abs(g-real) < 60_000 && f < real && real-f < 60*86_400_000
+			if close2(f, g) || f == g || math.Abs(f-now) < 60_000 && math.Abs(g-real) < 60_000 || byDatabase {
 				return true, "", ""
 			}
 			return false, clock.Instant(int64(f)).ISO(), clock.Instant(int64(g)).ISO()

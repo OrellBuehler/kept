@@ -31,8 +31,8 @@ func TestParity(t *testing.T) {
 		"lib/money.formatShare":       money.FormatShare,
 		"lib/money.toDecimalString":   func(v int64, d *int) string { return money.Decimal(v, or(d, 2)) },
 	}, parity.Skip{
-		"1_JSvG-xNSVaUEPnv3tsgX0F":      "a malformed code cannot be stored; the callers validate it",
-		"8P-Sz4x3o_xRXN-RG9lXWGCv":      "the server formats in English only",
+		"lib/money.currencyExponent @ currencyExponent > rejects malformed codes": "a malformed code cannot be stored; the callers validate it",
+		"lib/money.formatAmount @ formatAmount > formats minor units as currency": "the server formats in English only",
 		"lib/money.minor":               "the brand constructor has no counterpart",
 		"lib/money.formatCompactAmount": "only the web interface uses it",
 	})

@@ -42,23 +42,23 @@ func SetValues(ctx context.Context, userID, accountID, date string, entries []Va
 	}
 	// The checks and the writes are one unit under the ledger lock, which
 	// closing, reopening and deleting a portfolio take too.
-	err := db.TxLock(ctx, locks.Ledger(userID), func(ctx context.Context) error {
+	return db.TxValue(ctx, locks.Ledger(userID), func(ctx context.Context) ([]ValueView, error) {
 		account, err := db.First[string](ctx, "SELECT id FROM accounts WHERE user_id = ? AND id = ? LIMIT 1", userID, accountID)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if account == nil {
-			return errs.NotFound("Account")
+			return nil, errs.NotFound("Account")
 		}
 		if len(entries) == 0 {
-			return errs.New(errs.Invalid, "Enter at least one value.")
+			return nil, errs.New(errs.Invalid, "Enter at least one value.")
 		}
 		if len(slices.Compact(slices.Sorted(slices.Values(ids)))) != len(ids) {
-			return errs.New(errs.Invalid, "Each portfolio can only be listed once.")
+			return nil, errs.New(errs.Invalid, "Each portfolio can only be listed once.")
 		}
 		rows, err := db.All[PortfolioRow](ctx, "SELECT "+portfolioColumns+" FROM portfolios WHERE user_id = ? AND account_id = ? AND id IN (?)", userID, accountID, ids)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		owned := map[string]PortfolioRow{}
 		for _, p := range rows {
@@ -67,19 +67,20 @@ func SetValues(ctx context.Context, userID, accountID, date string, entries []Va
 		for _, e := range entries {
 			p, ok := owned[e.PortfolioID]
 			if !ok {
-				return errs.NotFound("Portfolio")
+				return nil, errs.NotFound("Portfolio")
 			}
 			if e.Amount < 0 {
-				return errs.New(errs.Invalid, "The value must not be negative.")
+				return nil, errs.New(errs.Invalid, "The value must not be negative.")
 			}
 			if p.ClosedOn != nil && date >= *p.ClosedOn {
-				return errs.ForField(errs.Invalid, "A closed portfolio takes no value on or after its closing date.", "date")
+				return nil, errs.ForField(errs.Invalid, "A closed portfolio takes no value on or after its closing date.", "date")
 			}
 		}
+		out := make([]ValueView, 0, len(entries))
 		for _, e := range entries {
 			previous, err := db.First[ValueView](ctx, "SELECT "+valueColumns+" FROM portfolio_values WHERE user_id = ? AND portfolio_id = ? AND date = ? LIMIT 1", userID, e.PortfolioID, date)
 			if err != nil {
-				return err
+				return nil, err
 			}
 			values := db.Values{"amount": e.Amount, "note": note}
 			if e.Gain.Set {
@@ -92,16 +93,16 @@ func SetValues(ctx context.Context, userID, accountID, date string, entries []Va
 			if previous != nil {
 				updated, err := db.UpdateRows[ValueView](ctx, "portfolio_values", values, "id = ?", previous.ID)
 				if err != nil {
-					return err
+					return nil, err
 				}
 				if len(updated) == 0 {
-					return errs.ChangedMeanwhile()
+					return nil, errs.ChangedMeanwhile()
 				}
 				saved = &updated[0]
 			} else {
 				values["user_id"], values["portfolio_id"], values["date"] = userID, e.PortfolioID, date
 				if saved, err = db.InsertRow[ValueView](ctx, "portfolio_values", values); err != nil {
-					return err
+					return nil, err
 				}
 			}
 			entry := audit.Entry{UserID: userID, EntityID: saved.ID, Summary: audit.DatedSummary(owned[e.PortfolioID].Name, date)}
@@ -113,15 +114,12 @@ func SetValues(ctx context.Context, userID, accountID, date string, entries []Va
 				_, err = audit.Record(ctx, entry)
 			}
 			if err != nil {
-				return err
+				return nil, err
 			}
+			out = append(out, *saved)
 		}
-		return nil
+		return out, nil
 	})
-	if err != nil {
-		return nil, err
-	}
-	return db.All[ValueView](ctx, "SELECT "+valueColumns+" FROM portfolio_values WHERE user_id = ? AND date = ? AND portfolio_id IN (?) ORDER BY portfolio_id", userID, date, ids)
 }
 
 // ListValues is the history of one portfolio, newest first.

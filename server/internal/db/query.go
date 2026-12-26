@@ -247,6 +247,9 @@ func ID() string {
 	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:])
 }
 
+// NewID makes the ids of inserted rows when it is set. Tests only.
+var NewID func(table string) string
+
 var lastSeq atomic.Int64
 
 // NextSeq is the insertion-order key of `seq` columns: a microsecond clock,
@@ -274,7 +277,9 @@ func complete(table string, v Values) (Values, string) {
 		_, given := out[c.Name]
 		switch c.Gen {
 		case GenID:
-			if !given {
+			if !given && NewID != nil {
+				out[c.Name] = NewID(table)
+			} else if !given {
 				out[c.Name] = ID()
 			}
 		case GenSeq:
