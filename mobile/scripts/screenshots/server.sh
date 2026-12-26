@@ -71,6 +71,7 @@ fi
 cat >"$WORK/screens" <<EOF
 overview / light
 overview-dark / dark
+payments /payments light
 accounts /accounts light
 account /accounts/$account light
 bills /bills light

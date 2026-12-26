@@ -131,10 +131,11 @@ enum DashboardLogic {
     ) -> [DashboardAttention] {
         var items: [DashboardAttention] = []
         for account in accounts where account.stale && account.noData != true {
+            let byBalance = account.lastImportAt == nil && account.lastSnapshotDate != nil
             var item = DashboardAttention(
                 id: "stale-" + account.id,
                 kind: .stale(name: account.name, note: staleText(account, today: today)),
-                target: .importFiles
+                target: byBalance ? .account(account.id) : .importFiles
             )
             if account.lastImportAt != nil { item.checkable = account.id }
             items.append(item)

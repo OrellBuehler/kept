@@ -263,6 +263,9 @@
             </a>
           {:else}
             {@const a = item.account}
+            {@const byBalance =
+              a.lastImportAt === null && a.lastSnapshotDate !== null}
+            {@const action = byBalance ? "Enter balance" : "Import statement"}
             <div
               class="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2"
             >
@@ -278,10 +281,12 @@
                   variant="outline"
                   size="sm"
                   class="h-9 sm:h-8"
-                  href="{resolve('/(app)/import')}?account={a.id}"
-                  aria-label="Import statement for {a.name}"
+                  href={byBalance
+                    ? resolve("/(app)/accounts/[id]", { id: a.id })
+                    : `${resolve("/(app)/import")}?account=${a.id}`}
+                  aria-label="{action} for {a.name}"
                 >
-                  Import statement
+                  {action}
                 </Button>
                 {#if a.lastImportAt !== null}
                   <form
