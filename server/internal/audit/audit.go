@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"slices"
 	"strings"
 
 	"github.com/OrellBuehler/kept/server/internal/db"
@@ -85,6 +86,9 @@ type Entry struct {
 	After   Snapshot
 	// RevertOf is set by a revert: the entry it undoes.
 	RevertOf *string
+
+	// Context are the fields an update names although they did not change; they go last.
+	Context []string
 }
 
 // Record writes one entry in the open transaction and returns its id. Never put
@@ -101,15 +105,23 @@ func Record(ctx context.Context, e Entry) (string, error) {
 	return db.Insert(ctx, "change_log", db.Values{
 		"user_id": e.UserID, "actor_kind": kind, "actor_token_id": token, "actor_label": label,
 		"action": e.Action, "entity_type": entity, "entity_id": e.EntityID, "summary": e.Summary,
-		"before": snapshotJSON(e.Before), "after": snapshotJSON(e.After), "revert_of_entry_id": e.RevertOf,
+		"before": snapshotJSON(entity, e.Before, e.Context), "after": snapshotJSON(entity, e.After, e.Context), "revert_of_entry_id": e.RevertOf,
 	})
 }
 
-func snapshotJSON(s Snapshot) db.JSON {
+func snapshotJSON(entity string, s Snapshot, context []string) db.JSON {
 	if s == nil {
 		return nil
 	}
-	return db.JSON(jsonx.Marshal(s))
+	fields, last := jsonx.Object{}, jsonx.Object{}
+	for _, m := range ordered(entity, s).(jsonx.Object) {
+		if slices.Contains(context, m.Key) {
+			last = append(last, m)
+		} else {
+			fields = append(fields, m)
+		}
+	}
+	return db.JSON(jsonx.Marshal(append(fields, last...)))
 }
 
 // Equal compares two snapshot values as they are stored.
@@ -135,7 +147,10 @@ func RecordUpdate(ctx context.Context, e Entry, before, after Snapshot, keep ...
 		return nil
 	}
 	for _, k := range keep {
-		b[k], a[k] = before[k], after[k]
+		if _, changed := a[k]; !changed {
+			b[k], a[k] = before[k], after[k]
+			e.Context = append(e.Context, k)
+		}
 	}
 	e.Before, e.After = b, a
 	_, err := Record(ctx, e)

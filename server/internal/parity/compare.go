@@ -697,6 +697,10 @@ func sameCell(want, got *naming, c db.Column, x, y any) (bool, string, string) {
 			var d []string
 			differ("", want.expected(wv), got.tree(gv), true, &d)
 			if len(d) == 0 {
+				// The change log is shown in the order of its fields.
+				if x, y := fieldNames(s1), fieldNames(s2); (c.Name == "before" || c.Name == "after") && !slices.Equal(x, y) {
+					return false, "fields " + strings.Join(x, " "), "fields " + strings.Join(y, " ")
+				}
 				return true, "", ""
 			}
 			return false, show(wv) + " (" + strings.Join(d, "; ") + ")", show(gv)
@@ -709,6 +713,24 @@ func sameCell(want, got *naming, c db.Column, x, y any) (bool, string, string) {
 		b = got.name(s)
 	}
 	return same(a, b), show(a), show(b)
+}
+
+// fieldNames are the members of a JSON object as written, without lists keyed by id.
+func fieldNames(text string) []string {
+	d := json.NewDecoder(strings.NewReader(text))
+	if t, err := d.Token(); err != nil || t != json.Delim('{') {
+		return nil
+	}
+	var out []string
+	for d.More() {
+		k, err := d.Token()
+		var skip json.RawMessage
+		if err != nil || d.Decode(&skip) != nil {
+			return nil
+		}
+		out = append(out, k.(string))
+	}
+	return out
 }
 
 func cell(v any) any {

@@ -67,6 +67,16 @@ func Refusal(err error) *errs.Error {
 	return nil
 }
 
+// unchanged are the fields an update names only to say what it belongs to.
+func unchanged(before, after audit.Snapshot) (out []string) {
+	for k, v := range before {
+		if x, both := after[k]; both && audit.Equal(v, x) {
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
 // RevertChange undoes one entry of the user's change log: a create is deleted, a
 // delete is recreated from before (same id), an update gets the earlier values
 // of the fields it changed. It writes an entry of its own and marks this one
@@ -99,7 +109,7 @@ func RevertChange(ctx context.Context, userID, entryID string) (Result, error) {
 		}
 		warnings = c.warnings
 		written, err := audit.Record(ctx, audit.Entry{UserID: userID, Action: inv.action, EntityID: inv.entityID, Summary: inv.summary,
-			Before: inv.before, After: inv.after, RevertOf: &entry.ID})
+			Before: inv.before, After: inv.after, RevertOf: &entry.ID, Context: unchanged(inv.before, inv.after)})
 		if err != nil {
 			return "", err
 		}
