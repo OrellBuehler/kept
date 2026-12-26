@@ -8,6 +8,9 @@ export const EXAMPLE_SCOR_FORMATTED = "RF18 5390 0754 7034";
 /** A third documented Swiss example IBAN (non-QR). */
 export const EXAMPLE_IBAN_THIRD = "CH5604835012345678009";
 
+/** The documented example IBAN of a country outside SEPA. */
+export const EXAMPLE_IBAN_NON_SEPA = "BR1500000000000010932840814P2";
+
 /** Broken variants used as negative tests. */
 export const BAD_IBAN_CHECK = EXAMPLE_IBAN.slice(0, -1) + "8";
 export const BAD_IBAN_SHORT = EXAMPLE_IBAN.slice(0, -1);

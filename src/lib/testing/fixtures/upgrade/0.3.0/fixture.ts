@@ -128,6 +128,8 @@ export const newTables = [
   "oauth_tokens",
   "paperless_instances",
   "paperless_pending",
+  "payment_file_items",
+  "payment_files",
   "pending_imports",
   "pension_certificates",
   "pension_early_values",
@@ -167,6 +169,13 @@ export const expected: Expected = {
       "trades_move_cash",
       "website_url",
     ],
+    bills: [
+      "creditor_country",
+      "creditor_house_number",
+      "creditor_postal_code",
+      "creditor_street",
+      "creditor_town",
+    ],
     category_rules: ["seq"],
     documents: ["held_until"],
     institutions: ["website_url"],
@@ -194,6 +203,14 @@ export const expected: Expected = {
           notice_months: none,
           trades_move_cash: int(0),
           website_url: none,
+        };
+      case "bills":
+        return {
+          creditor_country: none,
+          creditor_house_number: none,
+          creditor_postal_code: none,
+          creditor_street: none,
+          creditor_town: none,
         };
       case "institutions":
         return { website_url: none };

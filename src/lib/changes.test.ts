@@ -381,3 +381,19 @@ describe("parts of a split payment", () => {
     expect(formatChangeValue("parts", [], ctx, "CHF")).toBe("–");
   });
 });
+
+describe("payment files", () => {
+  it("lists the bills and their amounts", () => {
+    expect(
+      formatChangeValue(
+        "items",
+        [
+          { billId: "b1", amount: 1250, currency: "EUR" },
+          { billId: "gone", amount: 100, currency: "CHF" },
+        ],
+        ctx,
+        null,
+      ),
+    ).toBe("Example Creditor EUR 12.50; Deleted bill CHF 1.00");
+  });
+});

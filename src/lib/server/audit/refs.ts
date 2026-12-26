@@ -75,16 +75,15 @@ export function collectReferenceIds(
     if (own) ids[own].add(e.entityId);
     for (const snap of [e.before, e.after]) {
       if (!snap) continue;
-      if (Array.isArray(snap.parts)) {
-        for (const part of snap.parts as { categoryId?: unknown }[]) {
-          if (typeof part?.categoryId === "string") {
-            ids.category.add(part.categoryId);
-          }
+      // A payment file lists its bills, and a split payment its parts, one level down.
+      const rows = [snap.items, snap.parts].flatMap((list) =>
+        Array.isArray(list) ? (list as Record<string, unknown>[]) : [],
+      );
+      for (const row of [snap, ...rows]) {
+        for (const [key, kind] of Object.entries(REFERENCE_FIELDS)) {
+          const v = row?.[key];
+          if (typeof v === "string" && v !== "") ids[kind].add(v);
         }
-      }
-      for (const [key, kind] of Object.entries(REFERENCE_FIELDS)) {
-        const v = snap[key];
-        if (typeof v === "string" && v !== "") ids[kind].add(v);
       }
     }
   }

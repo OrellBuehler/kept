@@ -572,6 +572,22 @@ const matrix: Record<string, Entry> = {
       "actions.create": (m, e) => m.actions.create(e),
     },
   },
+  "/src/routes/(app)/bills/pay/+page.server.ts": {
+    access: "user",
+    handlers: {
+      load: (m, e) => m.load(e),
+      "actions.fillAddresses": (m, e) => m.actions.fillAddresses(e),
+      "actions.saveAddress": (m, e) => m.actions.saveAddress(e),
+      "actions.discardFile": (m, e) => m.actions.discardFile(e),
+    },
+  },
+  "/src/routes/(app)/bills/pay/file/+server.ts": {
+    access: "user",
+    handlers: {
+      POST: (m, e) =>
+        (m as unknown as { POST: (event: never) => unknown }).POST(e),
+    },
+  },
   "/src/routes/(app)/bills/[id]/+page.server.ts": {
     access: "user",
     handlers: {

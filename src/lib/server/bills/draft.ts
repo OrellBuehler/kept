@@ -7,6 +7,11 @@ export interface BillDraft {
   kind: "invoice" | "credit_note";
   creditorName: string;
   creditorIban: string;
+  creditorStreet: string;
+  creditorHouseNumber: string;
+  creditorPostalCode: string;
+  creditorTown: string;
+  creditorCountry: string;
   /** Decimal string, "" for an open amount. */
   amount: string;
   currency: string;
@@ -37,11 +42,17 @@ export function billFromExtraction(extraction: BillExtraction): DraftResult {
       );
     }
   }
+  const creditor = extraction.qr?.creditor;
   return {
     draft: {
       kind: "invoice",
       creditorName: f.creditorName ?? "",
       creditorIban: f.creditorIban ?? "",
+      creditorStreet: creditor?.street ?? "",
+      creditorHouseNumber: creditor?.houseNumber ?? "",
+      creditorPostalCode: creditor?.postalCode ?? "",
+      creditorTown: creditor?.town ?? "",
+      creditorCountry: creditor?.country ?? "",
       amount,
       currency,
       issueDate: extraction.qr?.invoiceDate ?? "",
