@@ -12,6 +12,7 @@ import (
 
 	"github.com/OrellBuehler/kept/server/internal/form"
 	"github.com/OrellBuehler/kept/server/internal/js"
+	"github.com/OrellBuehler/kept/server/internal/jsonx"
 )
 
 // schema is the part of JSON Schema the tools' inputs use, with the properties
@@ -123,8 +124,10 @@ func (c *checker) check(s *schema, v any, present bool, path []any) bool {
 		}
 		return true
 	}
+	// The bounds of a length hold for whatever has one, also a value of the wrong type.
 	wrong := func(want string) bool {
 		c.fail(path, form.Expected(want, v, present))
+		c.length(s, v, path)
 		return false
 	}
 	switch s.Type {
@@ -133,7 +136,8 @@ func (c *checker) check(s *schema, v any, present bool, path []any) bool {
 		if !ok {
 			return wrong("string")
 		}
-		c.text(s, text, path)
+		c.pattern(s, text, path)
+		c.length(s, text, path)
 	case "boolean":
 		if _, ok := v.(bool); !ok {
 			return wrong("boolean")
@@ -145,6 +149,7 @@ func (c *checker) check(s *schema, v any, present bool, path []any) bool {
 		}
 		if s.Type == "integer" && n != math.Trunc(n) {
 			c.fail(path, "Invalid input: expected int, received number")
+			return true
 		}
 		if s.Minimum != nil && n < *s.Minimum {
 			c.fail(path, "Too small: expected number to be >="+js.Num(*s.Minimum))
@@ -157,15 +162,15 @@ func (c *checker) check(s *schema, v any, present bool, path []any) bool {
 		if !ok {
 			return wrong("array")
 		}
+		// A list that is too long is refused before its items are looked at.
+		if s.MaxItems != nil && len(list) > *s.MaxItems {
+			c.length(s, list, path)
+			return true
+		}
 		for i, item := range list {
 			c.check(s.Items, item, true, append(slices.Clone(path), i))
 		}
-		if s.MinItems != nil && len(list) < *s.MinItems {
-			c.fail(path, fmt.Sprintf("Too small: expected array to have >=%d items", *s.MinItems))
-		}
-		if s.MaxItems != nil && len(list) > *s.MaxItems {
-			c.fail(path, fmt.Sprintf("Too big: expected array to have <=%d items", *s.MaxItems))
-		}
+		c.length(s, list, path)
 	case "object":
 		o, ok := v.(map[string]any)
 		if !ok {
@@ -176,7 +181,7 @@ func (c *checker) check(s *schema, v any, present bool, path []any) bool {
 	return true
 }
 
-func (c *checker) text(s *schema, text string, path []any) {
+func (c *checker) pattern(s *schema, text string, path []any) {
 	switch s.Pattern {
 	case datePattern.String():
 		shaped := datePattern.MatchString(text)
@@ -191,16 +196,32 @@ func (c *checker) text(s *schema, text string, path []any) {
 			c.fail(path, "Enter a month as YYYY-MM.")
 		}
 	}
-	n := js.Len(text)
-	small, big := ">=", "<="
-	if s.MinLength != nil && s.MaxLength != nil && *s.MinLength == *s.MaxLength {
-		small, big = "exactly ", "exactly "
+}
+
+func (c *checker) length(s *schema, v any, path []any) {
+	low, high := s.MinLength, s.MaxLength
+	if s.Type == "array" {
+		low, high = s.MinItems, s.MaxItems
 	}
-	if s.MinLength != nil && n < *s.MinLength {
-		c.fail(path, fmt.Sprintf("Too small: expected string to have %s%d characters", small, *s.MinLength))
+	var n int
+	var what, unit string
+	switch t := v.(type) {
+	case string:
+		n, what, unit = js.Len(t), "string", "characters"
+	case []any:
+		n, what, unit = len(t), "array", "items"
+	default:
+		return
 	}
-	if s.MaxLength != nil && n > *s.MaxLength {
-		c.fail(path, fmt.Sprintf("Too big: expected string to have %s%d characters", big, *s.MaxLength))
+	atLeast, atMost := ">=", "<="
+	if low != nil && high != nil && *low == *high {
+		atLeast, atMost = "exactly ", "exactly "
+	}
+	if low != nil && n < *low {
+		c.fail(path, fmt.Sprintf("Too small: expected %s to have %s%d %s", what, atLeast, *low, unit))
+	}
+	if high != nil && n > *high {
+		c.fail(path, fmt.Sprintf("Too big: expected %s to have %s%d %s", what, atMost, *high, unit))
 	}
 }
 
@@ -214,13 +235,11 @@ func (c *checker) object(s *schema, o map[string]any, path []any) {
 		typed = c.check(p.schema, value, has, append(slices.Clone(path), p.name)) && typed
 	}
 	var unknown []string
-	for k := range o {
+	for _, k := range jsonx.SortedKeys(o) {
 		if !slices.ContainsFunc(s.Properties, func(p property) bool { return p.name == k }) {
 			unknown = append(unknown, `"`+k+`"`)
 		}
 	}
-	// The order they were sent in is lost; by name is as good.
-	slices.Sort(unknown)
 	if len(unknown) == 1 {
 		c.fail(path, "Unrecognized key: "+unknown[0])
 	} else if len(unknown) > 1 {

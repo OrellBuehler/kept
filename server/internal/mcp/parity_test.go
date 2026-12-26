@@ -23,12 +23,12 @@ func TestParity(t *testing.T) {
 const unrecorded = "the limit was reached by earlier requests of the same test that are not in the recording; limiters are reset before each case"
 
 var limited = parity.Skip{
-	"fjRQ6mMwnadP_M99THoKIij9": unrecorded,
-	"_cs5cng8f1CU5YvdBw6Oq6Ut": unrecorded,
-	"eNs5Vt4yEI7od19Kst7eFpSa": unrecorded,
-	"iO_VsvS4t0CEaSArpyd9fw7s": unrecorded,
-	"AOcsFn0TXe78VgLyd4fDK21c": unrecorded,
-	"Xm8lXMceJ_VbyLeDcXH-kU27": unrecorded,
+	"http:POST /api/mcp @ mcp gate: authentication > counts refused tokens per address and tells the address to back off #21":                           unrecorded,
+	"http:POST /api/mcp @ mcp gate: authentication > counts refused tokens per address and tells the address to back off #22":                           unrecorded,
+	"http:POST /api/mcp @ mcp gate: authentication > limits each token's requests per minute, per token #1":                                             unrecorded,
+	"http:POST /api/mcp @ mcp gate: OAuth access tokens > limits each connection's requests per minute, per connection #1":                              unrecorded,
+	"http:POST /api/mcp @ mcp gate: OAuth access tokens > counts refused access tokens per address, like refused API tokens, and shares the budget #21": unrecorded,
+	"http:POST /api/mcp @ mcp gate: OAuth access tokens > counts refused access tokens per address, like refused API tokens, and shares the budget #22": unrecorded,
 }
 
 func TestRoutes(t *testing.T) {

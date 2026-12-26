@@ -33,25 +33,25 @@ const stubRouter = "the test stands in its own router for SvelteKit's: the 405 a
 const requestLocal = "the recorded event carries the credential as a request local, which a replayed event cannot hold; the gate and the scope check are replayed through the http: calls"
 
 var direct = parity.Skip{
-	"NZ-OVwcsV85cVQzdSEMxKO0G": requestLocal,
-	"m_t53kuetAiQuIY0LIW1KJ6d": requestLocal,
-	"9F5yOoe7c1KEjKo1mGPWRftt": requestLocal,
-	"CE17kPcwGqPsjra8K8jySIbf": requestLocal,
-	"FhAnz1iFeKcuQgeblGWMr8cm": requestLocal,
-	"dSJAjqDlnsQKsYkMo257ebA6": requestLocal,
-	"3SoRx-l_Z5UaxAojRt8WRr1s": requestLocal,
-	"bHJqZWN56gOc1EXM8B7NLX9N": requestLocal,
-	"Om5bfLY3oHMStUlboGYTQOyO": requestLocal,
-	"rYl4lY9T69p1Ko3OAxLbd_ei": requestLocal,
-	"OzlMqERY5QQ5WOkv94frzYpn": requestLocal,
-	"61Z778OAjCd4DHjekGIHGguK": requestLocal,
-	"CvQw6mPeNt0hwLvcMEAHTJGT": requestLocal,
+	"endpoint:api/external/v1/bills#GET @ token authorization > /src/routes/api/external/v1/bills/+serv… GET rejects a token without bills:read with 403":                          requestLocal,
+	"endpoint:api/external/v1/bills/[id]#GET @ token authorization > /src/routes/api/external/v1/bills/[id]/… GET rejects a token without bills:read with 403":                     requestLocal,
+	"endpoint:api/external/v1/bills/[id]/links#GET @ token authorization > /src/routes/api/external/v1/bills/[id]/… GET rejects a token without bills:read with 403":               requestLocal,
+	"endpoint:api/external/v1/bills/[id]/links#POST @ token authorization > /src/routes/api/external/v1/bills/[id]/… POST rejects a token without links:write with 403":            requestLocal,
+	"endpoint:api/external/v1/transactions#GET @ token authorization > /src/routes/api/external/v1/transaction… GET rejects a token without transactions:read with 403":            requestLocal,
+	"endpoint:api/external/v1/transactions/[id]#GET @ token authorization > /src/routes/api/external/v1/transaction… GET rejects a token without transactions:read with 403":       requestLocal,
+	"endpoint:api/external/v1/transactions/[id]/links#GET @ token authorization > /src/routes/api/external/v1/transaction… GET rejects a token without transactions:read with 403": requestLocal,
+	"endpoint:api/external/v1/transactions/[id]/links#POST @ token authorization > /src/routes/api/external/v1/transaction… POST rejects a token without links:write with 403":     requestLocal,
+	"endpoint:api/external/v1/categories#GET @ token authorization > /src/routes/api/external/v1/categories/… GET rejects a token without categories:read with 403":                requestLocal,
+	"endpoint:api/external/v1/payments/upcoming#GET @ token authorization > /src/routes/api/external/v1/payments/up… GET rejects a token without forecast:read with 403":           requestLocal,
+	"endpoint:api/external/v1/recurring-series#GET @ token authorization > /src/routes/api/external/v1/recurring-s… GET rejects a token without recurring:read with 403":           requestLocal,
+	"endpoint:api/external/v1/accounts#GET @ token authorization > /src/routes/api/external/v1/accounts/+s… GET rejects a token without accounts:read with 403":                    requestLocal,
+	"endpoint:api/external/v1/links/[linkId]#DELETE @ token authorization > /src/routes/api/external/v1/links/[link… DELETE rejects a token without links:write with 403":          requestLocal,
 }
 
 func TestRoutes(t *testing.T) {
 	web.NoOriginCheck = true
 	defer func() { web.NoOriginCheck = false }()
-	parity.RunRoutes(t, parity.Skip{"kgSlRfEcktHf5K94g_ibZnMZ": stubRouter}, "http:* /api/external/v1/*")
+	parity.RunRoutes(t, parity.Skip{"http:POST /api/external/v1/bills @ external API: access > answers unknown paths with JSON 404 and wrong methods with 405": stubRouter}, "http:* /api/external/v1/*")
 	// The catch-all's recorded name is that of an export for every method at once,
 	// which is registered per method here.
 	parity.RunRoutes(t, direct, "api/external/v1/accounts*", "api/external/v1/bills*", "api/external/v1/categories*", "api/external/v1/links*",

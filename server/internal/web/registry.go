@@ -99,18 +99,19 @@ func isParam(s string) bool { return strings.HasPrefix(s, "[") && strings.HasSuf
 // match finds the route of a path; a literal segment wins over a parameter
 // ("bills/new" before "bills/[id]"), "[...rest]" takes what is left.
 func match[T any](routes []route[T], path string) (*route[T], map[string]string) {
+	// An empty segment ("bills//links") is one no parameter takes.
 	var parts []string
-	for _, s := range strings.Split(path, "/") {
-		if s == "" {
-			continue
-		}
+	if inner := strings.TrimSuffix(strings.TrimPrefix(path, "/"), "/"); inner != "" {
+		parts = strings.Split(inner, "/")
+	}
+	for i, s := range parts {
 		if d, err := url.PathUnescape(s); err == nil {
 			s = d
 		}
 		if s == "." || s == ".." || strings.ContainsRune(s, 0) {
 			return nil, nil
 		}
-		parts = append(parts, s)
+		parts[i] = s
 	}
 	var best *route[T]
 	var bestParams map[string]string
@@ -132,7 +133,7 @@ func match[T any](routes []route[T], path string) (*route[T], map[string]string)
 		}
 		for j := range n {
 			switch s := r.segments[j]; {
-			case isParam(s):
+			case isParam(s) && parts[j] != "":
 				params[s[1:len(s)-1]] = parts[j]
 				score++
 			case s == parts[j]:
