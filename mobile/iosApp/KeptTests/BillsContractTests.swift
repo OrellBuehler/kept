@@ -24,6 +24,9 @@ final class BillsContractTests: XCTestCase {
         XCTAssertNil(page.groups.awaitingRefund[0].dueDate)
         XCTAssertNotNil(page.suggestions[0].transaction.counterpartyName)
         XCTAssertTrue(page.list.items.contains { $0.creditorIban == nil })
+        XCTAssertEqual(page.openLater?.count, 0)
+        XCTAssertEqual(page.appending(page).list.items.count, page.list.items.count)
+        XCTAssertEqual(BillText.toPay(page).count, 3)
     }
 
     func testBillOpen() throws {
@@ -169,6 +172,40 @@ final class BillsContractTests: XCTestCase {
         XCTAssertTrue(BillText.unexplainedAmbiguity(older))
     }
 
+    func testSuggestionsAreGroupedByPayment() throws {
+        let first = try suggestion(#""ambiguous": true"#)
+        let groups = BillText.suggestionGroups([first, first])
+        XCTAssertEqual(groups.count, 1)
+        XCTAssertEqual(groups[0].items.count, 2)
+        XCTAssertTrue(BillText.sameBillTwice(groups[0].items))
+        XCTAssertFalse(BillText.sameBillTwice([first]))
+    }
+
+    func testNextStepAndStateOfABill() throws {
+        let open = try ContractTests.decode(BillDetailPage.self, "bills.id.open").bill
+        XCTAssertEqual(BillText.findLabel(open), "Find the payment")
+        XCTAssertTrue(BillText.isToPay(open))
+        let partial = try ContractTests.decode(BillDetailPage.self, "bills.id.partial").bill
+        XCTAssertEqual(BillText.findLabel(partial), "Find another payment")
+        let sentence = BillText.statusSentence(partial, money: { String($0) }, date: { $0 })
+        XCTAssertTrue(sentence.hasPrefix("35000 still to pay"))
+        let paid = try ContractTests.decode(BillDetailPage.self, "bills.id.paid").bill
+        XCTAssertEqual(BillText.findLabel(paid), "Link another payment")
+        XCTAssertFalse(BillText.isUnsettled(paid))
+        XCTAssertTrue(BillText.statusSentence(paid, money: { String($0) }, date: { $0 }).hasPrefix("Paid on "))
+        let credit = try ContractTests.decode(BillDetailPage.self, "bills.id.credit-note").bill
+        XCTAssertEqual(BillText.findLabel(credit), "Find the refund")
+    }
+
+    func testLikelyCandidatesAreMarkedWhenTheServerSaysSo() throws {
+        let base = #""id":"t","accountId":"a","accountName":"Example Account","bookingDate":"2026-03-01","amount":-1,"currency":"CHF","unallocated":1,"suggestedAmount":1"#
+        let old = try JSONDecoder().decode(BillCandidate.self, from: Data("{\(base)}".utf8))
+        XCTAssertEqual(BillText.candidateMatches(old), [])
+        let json = "{\(base),\"sameAmount\":true,\"sameCreditor\":true}"
+        let ranked = try JSONDecoder().decode(BillCandidate.self, from: Data(json.utf8))
+        XCTAssertEqual(BillText.candidateMatches(ranked), ["Same amount", "Same payee"])
+    }
+
     func testConfirmForms() {
         let list = BillForms.confirm(billId: "b1", transactionId: "t1", amount: -1250, currency: "CHF")
         XCTAssertEqual(list.fields.map { $0.name }, ["billId", "transactionId", "amount"])
@@ -216,7 +253,6 @@ final class BillsContractTests: XCTestCase {
         XCTAssertNil(BillText.documentId(inRedirect: nil))
         XCTAssertEqual(BillText.safeFileName("../x/invoice 1.pdf"), "invoice_1.pdf")
         XCTAssertEqual(BillText.safeFileName(""), "bill.pdf")
-        XCTAssertEqual(BillText.pageRange(page: 2, pageSize: 25, total: 53), "26\u{2013}50 of 53")
         XCTAssertEqual(BillText.fileSize(3630), "4 KB")
     }
 

@@ -28,6 +28,9 @@ class BillsContractTest {
         assertTrue(page.list.items.any { it.documentId != null })
         assertTrue(page.list.items.any { it.status == "partially_paid" && it.remaining != null })
         assertFalse(page.matchingFailed)
+        assertTrue(page.openLater.isEmpty())
+        assertEquals(1, page.part)
+        assertEquals(page.list.items, page.append(page).list.items)
     }
 
     @Test
@@ -87,6 +90,7 @@ class BillsContractTest {
         assertTrue(page.candidates.items.isNotEmpty())
         assertTrue(page.candidates.pageCount > 1)
         assertEquals("", page.candidateQuery)
+        assertEquals(page.candidates.items, page.append(page).candidates.items)
         assertTrue(page.accounts.isNotEmpty())
         assertEquals(0, page.slipsWithoutBill)
         val more = decodePage<BillDetailPage>("""{"bill":{"id":"b"},"slipsWithoutBill":2}""")

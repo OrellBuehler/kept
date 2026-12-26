@@ -125,7 +125,17 @@ data class BillsPage(
     val autoMatchPending: Int = 0,
     val query: BillListQuery = BillListQuery(),
     val list: BillList = BillList(),
-)
+    /** Still to pay, but not due soon. */
+    val openLater: List<BillItem> = emptyList(),
+) : PagedPage<BillsPage> {
+    override val part: Int get() = list.page
+    override val partCount: Int get() = list.pageCount
+
+    override fun append(next: BillsPage): BillsPage {
+        val items = (list.items + next.list.items).distinctBy { it.id }
+        return copy(list = next.list.copy(items = items))
+    }
+}
 
 @Serializable
 data class BillAccountRef(
@@ -208,6 +218,9 @@ data class BillCandidate(
     val reference: String? = null,
     val unallocated: Long = 0,
     val suggestedAmount: Long = 0,
+    /** Why the server ranks it high. Not sent by older servers. */
+    val sameAmount: Boolean = false,
+    val sameCreditor: Boolean = false,
 )
 
 @Serializable
@@ -241,7 +254,15 @@ data class BillDetailPage(
     val document: BillDocument? = null,
     /** How many payment slips of the bill's PDF no bill was made from yet. */
     val slipsWithoutBill: Int = 0,
-)
+) : PagedPage<BillDetailPage> {
+    override val part: Int get() = candidates.page
+    override val partCount: Int get() = candidates.pageCount
+
+    override fun append(next: BillDetailPage): BillDetailPage {
+        val items = (candidates.items + next.candidates.items).distinctBy { it.id }
+        return copy(candidates = next.candidates.copy(items = items))
+    }
+}
 
 /** The `data` of the `reextract` action: what the PDF yielded this time. */
 @Serializable
