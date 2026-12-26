@@ -50,6 +50,7 @@ private struct BillDetailContent: View {
     var body: some View {
         List {
             summarySection
+            if bill.status == "open" || bill.status == "partially_paid" { BillReminderOffer() }
             paySection
             detailsSection
             pdfSection
@@ -77,7 +78,7 @@ private struct BillDetailContent: View {
         .confirmationDialog("Delete this bill?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) { Task { await deleteBill() } }
         } message: {
-            Text("The bill and its matched payments are removed. The transactions themselves stay in your accounts. An uploaded PDF is deleted with it unless another bill uses it.")
+            Text("The bill and its links to payments are removed. The payments stay in your accounts. An uploaded PDF is deleted with it unless another bill uses it.")
         }
         .confirmationDialog("Remove this payment from the bill?", isPresented: removeDialog, titleVisibility: .visible) {
             if let allocation = removing {
@@ -251,9 +252,13 @@ private struct BillDetailContent: View {
     }
 
     private func messageRow(_ message: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text("Message").font(.caption).foregroundStyle(.secondary)
-            Text(message).textSelection(.enabled)
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Message").font(.caption).foregroundStyle(.secondary)
+                Text(message).textSelection(.enabled)
+            }
+            Spacer()
+            copyButton(label: "message", value: message, key: "message")
         }
     }
 
@@ -481,7 +486,7 @@ private struct BillDetailContent: View {
         } header: {
             Text("Match a payment manually")
         } footer: {
-            Text("Pick a transaction and choose how much of it pays this bill. A negative amount records a refund.")
+            Text("Pick a payment and how much of it pays this bill. A negative amount records a refund.")
         }
     }
 
@@ -496,9 +501,9 @@ private struct BillDetailContent: View {
     private var candidateRows: some View {
         if page.candidates.items.isEmpty {
             if page.candidateQuery.isEmpty {
-                Text("No unmatched \(bill.currency) transactions to offer for this bill.").foregroundStyle(.secondary)
+                Text("No unmatched \(bill.currency) payments to offer for this bill.").foregroundStyle(.secondary)
             } else {
-                Text("No transactions match \"\(page.candidateQuery)\".").foregroundStyle(.secondary)
+                Text("No payments match \"\(page.candidateQuery)\".").foregroundStyle(.secondary)
             }
         }
         ForEach(page.candidates.items) { candidate in

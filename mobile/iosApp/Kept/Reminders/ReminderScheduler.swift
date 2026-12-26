@@ -18,6 +18,8 @@ enum ReminderScheduler {
     /// The page a notice of this kind is about; nil when it opens a bill or just the app.
     static func webPath(kind: String) -> String? {
         switch kind {
+        case "budget": return "/budgets"
+        case "stale-import": return "/import"
         case "low-balance": return "/forecast"
         case "pillar3a": return "/pillar-3a"
         default: return nil

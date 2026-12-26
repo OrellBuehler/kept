@@ -139,7 +139,7 @@ struct DashboardView: View {
     private func month(_ month: Dashboard.MonthSummary) -> some View {
         Section(formats.month(month.month)) {
             if month.totals.isEmpty {
-                Text("No transactions this month yet.").foregroundStyle(.secondary)
+                Text("No payments this month yet.").foregroundStyle(.secondary)
             }
             ForEach(month.totals) { total in
                 LabeledContent("Income") { AmountText(total.income, total.currency) }
@@ -214,7 +214,7 @@ struct DashboardView: View {
         VStack(spacing: 6) {
             HStack {
                 Circle().fill(color).frame(width: 10, height: 10)
-                Text(item.name.isEmpty ? "Uncategorised" : item.name).lineLimit(1)
+                Text(item.name.isEmpty ? "Uncategorized" : item.name).lineLimit(1)
                 Spacer()
                 AmountText(item.spent, currency)
             }
@@ -268,7 +268,7 @@ struct DashboardView: View {
                 .font(.caption)
                 .foregroundStyle(KeptColor.warning)
             Spacer(minLength: 8)
-            Button("No new transactions") {
+            Button("No new payments") {
                 Task { await markChecked(account) }
             }
             .font(.caption)

@@ -7,7 +7,7 @@
     <string name="dashboard_range_6m">6M</string>
     <string name="dashboard_range_12m">12M</string>
     <string name="dashboard_range_all">All</string>
-    <string name="dashboard_no_transactions">No transactions this month yet.</string>
+    <string name="dashboard_no_transactions">No payments this month yet.</string>
     <string name="dashboard_income">Income</string>
     <string name="dashboard_expenses">Expenses</string>
     <string name="dashboard_net">Net</string>
@@ -18,7 +18,7 @@
     <string name="dashboard_bill_unnamed">Bill</string>
     <string name="dashboard_bill_due">Due %1$s</string>
     <string name="dashboard_spending">Spending</string>
-    <string name="dashboard_uncategorized">Uncategorised</string>
+    <string name="dashboard_uncategorized">Uncategorized</string>
     <string name="dashboard_stale">No recent import</string>
     <string name="dashboard_marked_checked">%1$s marked as up to date</string>
     <string name="dashboard_alert_negative">%1$s is heading below zero</string>

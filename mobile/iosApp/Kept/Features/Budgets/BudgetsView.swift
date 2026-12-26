@@ -32,7 +32,7 @@ struct BudgetsView: View {
         ) { row in
             Button("Delete", role: .destructive) { Task { await delete(row) } }
         } message: { row in
-            Text("The budget for \(row.categoryName) is removed. Your transactions are not affected.")
+            Text("The budget for \(row.categoryName) is removed. Your payments are not affected.")
         }
     }
 
@@ -130,7 +130,7 @@ struct BudgetsView: View {
             ContentUnavailableView {
                 Label("Create a category first", systemImage: "tag")
             } description: {
-                Text("Budgets are set per expense category. Add categories in the settings, then give each transaction a category.")
+                Text("Budgets are set per expense category. Add categories in the settings, then give each payment a category.")
             } actions: {
                 Button("Manage categories") { router.push(.settingsCategories) }
                     .buttonStyle(.borderedProminent)

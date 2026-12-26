@@ -9,7 +9,7 @@ import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Menu
-import androidx.compose.material.icons.outlined.Savings
+import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
@@ -75,9 +75,9 @@ private data class Tab(
 private val tabs =
     listOf(
         Tab(Routes.OVERVIEW, R.string.nav_overview, Icons.Outlined.Dashboard),
-        Tab(Routes.ACCOUNTS, R.string.nav_accounts, Icons.Outlined.AccountBalance),
+        Tab(Routes.PAYMENTS, R.string.nav_payments, Icons.Outlined.Payments),
         Tab(Routes.BILLS, R.string.nav_bills, Icons.AutoMirrored.Outlined.ReceiptLong),
-        Tab(Routes.BUDGETS, R.string.nav_budgets, Icons.Outlined.Savings),
+        Tab(Routes.ACCOUNTS, R.string.nav_accounts, Icons.Outlined.AccountBalance),
         Tab(Routes.MORE, R.string.nav_more, Icons.Outlined.Menu),
     )
 
@@ -169,7 +169,7 @@ private fun NavGraphBuilder.destinations(
     composable(Routes.BILL) { BillScreen(arg(it, "id"), nav) }
     composable(Routes.BUDGETS) { BudgetsScreen(nav) }
     composable(Routes.MORE) { MoreScreen(nav) }
-    composable(Routes.PAYMENTS) { PaymentsScreen(nav) }
+    composable(Routes.PAYMENTS) { PaymentsScreen(nav, onBack = null) }
     composable(Routes.PAYMENTS_FILTERED) {
         PaymentsScreen(nav, linkedQuery(arg(it, "filter")))
     }

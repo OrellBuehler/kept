@@ -45,7 +45,7 @@ struct BillTransaction: Decodable, Sendable, Identifiable, Hashable {
     var title: String {
         if let counterpartyName, !counterpartyName.isEmpty { return counterpartyName }
         if let description, !description.isEmpty { return description }
-        return "Transaction"
+        return "Payment"
     }
 }
 
@@ -66,7 +66,7 @@ struct BillCandidate: Decodable, Sendable, Identifiable, Hashable {
     var title: String {
         if let counterpartyName, !counterpartyName.isEmpty { return counterpartyName }
         if let description, !description.isEmpty { return description }
-        return "Transaction"
+        return "Payment"
     }
 }
 

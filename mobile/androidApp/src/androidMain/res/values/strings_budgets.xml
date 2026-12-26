@@ -10,7 +10,7 @@
     <string name="budgets_basis_share_text">Spending on shared accounts is counted at your ownership share.</string>
     <string name="budgets_basis_total_text">Spending on shared accounts is counted in full.</string>
     <string name="budgets_no_categories_title">Create a category first</string>
-    <string name="budgets_no_categories_text">Budgets are set per expense category. Add categories in the settings, then give each transaction a category.</string>
+    <string name="budgets_no_categories_text">Budgets are set per expense category. Add categories in the settings, then give each payment a category.</string>
     <string name="budgets_manage_categories">Manage categories</string>
     <string name="budgets_empty_title">No budgets or spending in %1$s</string>
     <string name="budgets_empty_text">Add a monthly budget for a category to see how much of it is spent.</string>
@@ -25,5 +25,5 @@
     <string name="budgets_currency">Currency</string>
     <string name="budgets_amount">Monthly amount</string>
     <string name="budgets_delete_title">Delete the budget for %1$s?</string>
-    <string name="budgets_delete_text">Your transactions are not affected.</string>
+    <string name="budgets_delete_text">Your payments are not affected.</string>
 </resources>

@@ -137,6 +137,7 @@ fun BudgetsScreen(nav: Navigator) {
         title = stringResource(R.string.nav_budgets),
         state = state,
         onRefresh = vm::refresh,
+        onBack = nav::back,
         events = vm.events,
         onEvent = {
             when (it) {

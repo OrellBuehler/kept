@@ -57,7 +57,7 @@ struct AccountSnapshotsSection: View {
                         field: "snapshotId",
                         targetId: snapshot.id,
                         title: "Delete this snapshot?",
-                        message: "The balance recorded on \(formats.date(snapshot.date)) will be removed. Your transactions are not affected.",
+                        message: "The balance recorded on \(formats.date(snapshot.date)) will be removed. Your payments are not affected.",
                         button: "Delete"
                     )
                 } label: {
@@ -127,7 +127,7 @@ struct AccountDeleteSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    Text("All transactions, balance snapshots, portfolios and pension certificates of this account are deleted permanently, including imported ones. This cannot be undone. Archive the account instead to hide it and keep its history.")
+                    Text("All payments, balance snapshots, portfolios and pension certificates of this account are deleted permanently, including imported ones. This cannot be undone. Archive the account instead to hide it and keep its history.")
                 } footer: {
                     Text("Type the account name to confirm: \(account.name)")
                 }

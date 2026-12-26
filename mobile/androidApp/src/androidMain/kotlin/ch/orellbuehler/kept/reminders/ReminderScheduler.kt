@@ -40,6 +40,8 @@ import java.util.concurrent.TimeUnit
  */
 fun reminderRoute(kind: String?): String? =
     when (kind) {
+        "budget" -> Routes.BUDGETS
+        "stale-import" -> Routes.IMPORT
         "low-balance" -> Routes.FORECAST
         "pillar3a" -> Routes.PILLAR_3A
         else -> null

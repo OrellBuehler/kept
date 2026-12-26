@@ -75,7 +75,7 @@ struct AccountDetailBody: View {
 
     var body: some View {
         list
-            .searchable(text: $search, prompt: "Search transactions")
+            .searchable(text: $search, prompt: "Search payments")
             .onSubmit(of: .search) { applyQuery(["q": search]) }
             .onChange(of: search) { _, value in
                 let current = store.query["q"] ?? ""
@@ -159,7 +159,7 @@ struct AccountDetailBody: View {
                     Button {
                         Task { await markChecked() }
                     } label: {
-                        Label("No new transactions", systemImage: "checkmark.circle")
+                        Label("No new payments", systemImage: "checkmark.circle")
                     }
                 }
                 Button {

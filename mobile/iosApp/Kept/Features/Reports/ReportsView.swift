@@ -135,7 +135,7 @@ struct ReportsOptions: View {
         } header: {
             Text("Account statement")
         } footer: {
-            Text("Opening and closing balance and every transaction of one account in a period.")
+            Text("Opening and closing balance and every payment of one account in a period.")
         }
     }
 

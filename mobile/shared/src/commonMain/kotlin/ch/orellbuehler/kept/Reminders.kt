@@ -100,8 +100,17 @@ class Reminders internal constructor(
         set(value) {
             // Switched on here, so nothing was scheduled by an earlier version, see [planFrom].
             if (value.enabled && !settings.enabled && records() == null) save(emptyMap())
+            if (value.enabled) answerOffer()
             prefs.set(KEY_SETTINGS, KeptJson.encodeToString(value))
         }
+
+    /** Whether to offer reminders with an open bill: until they were switched on once or the offer was turned down. */
+    val offerDue: Boolean get() = !settings.enabled && prefs.get(KEY_OFFERED) == null
+
+    /** The offer was answered: it is not made again on this device. */
+    fun answerOffer() {
+        prefs.set(KEY_OFFERED, "true")
+    }
 
     /**
      * Asks the server what is due and works out what to notify about. Returns an empty plan when
@@ -165,6 +174,7 @@ class Reminders internal constructor(
         prefs.set(KEY_SHOWN, null)
         prefs.set(KEY_SETTINGS, null)
         prefs.set(KEY_SCHEDULED, null)
+        prefs.set(KEY_OFFERED, null)
     }
 
     private fun records(): Map<String, Long>? =
@@ -187,6 +197,7 @@ class Reminders internal constructor(
         const val KEY_SETTINGS = "reminders.settings"
         const val KEY_SHOWN = "reminders.shown"
         const val KEY_SCHEDULED = "reminders.scheduled"
+        const val KEY_OFFERED = "reminders.offered"
         const val MAX_SHOWN = 500
     }
 }

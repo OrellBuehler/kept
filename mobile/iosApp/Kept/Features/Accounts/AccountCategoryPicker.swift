@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// A menu to choose a category from the categories the page provides (nil = uncategorised).
-/// `onChange` gets the chosen category id, or nil for "Uncategorised"; the caller saves it.
+/// A menu to choose a category from the categories the page provides (nil = uncategorized).
+/// `onChange` gets the chosen category id, or nil for "Uncategorized"; the caller saves it.
 struct AccountCategoryPicker: View {
     let categories: [AccountPage.Category]
     let selection: String?
@@ -20,7 +20,7 @@ struct AccountCategoryPicker: View {
     var body: some View {
         let sorted = AccountsLogic.sortedCategories(categories)
         Picker(title, selection: binding) {
-            Text("Uncategorised").tag("")
+            Text("Uncategorized").tag("")
             ForEach(sorted) { category in
                 Text(AccountsLogic.categoryLabel(category, categories)).tag(category.id)
             }

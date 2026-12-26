@@ -53,7 +53,7 @@ struct CategoriesView: View {
                 Task { await deleteCategory(category) }
             }
         } message: { _ in
-            Text("Its transactions become uncategorized and its rules and budgets are deleted. Subcategories stay as top-level categories.")
+            Text("Its payments become uncategorized and its rules and budgets are deleted. Subcategories stay as top-level categories.")
         }
         .confirmationDialog(
             "Delete rule",
@@ -65,7 +65,7 @@ struct CategoriesView: View {
                 Task { await deleteRule(rule) }
             }
         } message: { _ in
-            Text("Transactions already categorized by it keep their category.")
+            Text("Payments already categorized by it keep their category.")
         }
     }
 
@@ -136,7 +136,7 @@ struct CategoriesView: View {
         } header: {
             Text("Categories")
         } footer: {
-            Text("Label transactions as expenses or income, optionally one level of subcategories. Set a category on any transaction in an account.")
+            Text("Label payments as expenses or income, optionally one level of subcategories. Set a category on any payment in an account.")
         }
     }
 
@@ -173,7 +173,7 @@ struct CategoriesView: View {
         } header: {
             Text("Rules")
         } footer: {
-            Text("Rules categorize new transactions when you import them. The first matching rule wins, lowest priority number first. A category you set by hand is never changed by a rule.")
+            Text("Rules categorize new payments when you import them. The first matching rule wins, lowest priority number first. A category you set by hand is never changed by a rule.")
         }
     }
 
@@ -204,7 +204,7 @@ struct CategoriesCategoryRow: View {
 
     private var subtitle: String {
         let count = category.transactionCount
-        return count == 1 ? "1 transaction" : "\(count) transactions"
+        return count == 1 ? "1 payment" : "\(count) payments"
     }
 
     private var tint: Color {

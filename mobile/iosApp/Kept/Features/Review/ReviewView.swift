@@ -68,7 +68,7 @@ struct ReviewView: View {
     private func emptyState(_ page: ReviewPage) -> some View {
         Section {
             ContentUnavailableView {
-                Label("No transactions in \(String(page.year))", systemImage: "calendar")
+                Label("No payments in \(String(page.year))", systemImage: "calendar")
             } description: {
                 Text("Import statements for this year to see where your money went.")
             } actions: {
@@ -162,7 +162,7 @@ struct ReviewView: View {
         let year = review.year
         Section {
             if !item.hasPreviousYear {
-                Text("No \(item.currency) transactions in \(String(year - 1)) to compare with.").foregroundStyle(.secondary)
+                Text("No \(item.currency) payments in \(String(year - 1)) to compare with.").foregroundStyle(.secondary)
             } else if item.changes.isEmpty {
                 Text("No changes.").foregroundStyle(.secondary)
             }
