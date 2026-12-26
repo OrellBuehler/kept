@@ -6,7 +6,7 @@
  *
  *   bun scripts/upgrade/run.ts --image kept:test                 every version directory
  *   bun scripts/upgrade/run.ts --image kept:test --from 0.3.0    one version
- *   bun scripts/upgrade/run.ts --image kept:go --page-data       the Go server: it sends the data of a page, not its HTML
+ *   bun scripts/upgrade/run.ts --image kept:test --page-data       the Go server: it sends the data of a page, not its HTML
  *
  * A version is a directory `src/lib/testing/fixtures/upgrade/<version>/` holding `seed.sql` (rows for the schema of that
  * release) and `fixture.ts` (the image tag, the expected result, the HTTP checks). To test an
