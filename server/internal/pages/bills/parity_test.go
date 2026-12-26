@@ -9,5 +9,5 @@ import (
 
 func TestParity(t *testing.T) {
 	version.Version = "0.9.0"
-	parity.RunRoutes(t, nil, "(app)/bills*")
+	parity.RunRoutes(t, nil, "(app)/bills*", "api/bills/*")
 }

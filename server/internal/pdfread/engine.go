@@ -150,7 +150,8 @@ func (e *engine) readText(pages int) (string, error) {
 	return js.Head(b.String(), maxTextChars), nil
 }
 
-func fieldsFromQR(qr *qrbill.Bill) BillFields {
+// FieldsFromQR are the bill fields a payment slip fills.
+func FieldsFromQR(qr *qrbill.Bill) BillFields {
 	return BillFields{
 		CreditorName:  &qr.Creditor.Name,
 		CreditorIBAN:  &qr.CreditorIBAN,
@@ -250,7 +251,7 @@ func (e *engine) extract(data []byte) (*BillExtraction, error) {
 		slices.SortStableFunc(sorted, inReadingOrder)
 		for _, slip := range sorted {
 			first := slip.qr == primary.qr
-			fields := fieldsFromQR(slip.qr)
+			fields := FieldsFromQR(slip.qr)
 			if fields.InvoiceNumber == nil {
 				fields.InvoiceNumber = fromText.Fields.InvoiceNumber
 			}

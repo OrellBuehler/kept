@@ -5,6 +5,7 @@ import (
 
 	"github.com/OrellBuehler/kept/server/internal/money"
 	"github.com/OrellBuehler/kept/server/internal/pdfread"
+	"github.com/OrellBuehler/kept/server/internal/qrbill"
 )
 
 // Draft is the form values proposed from an extraction, all as typed. They are
@@ -62,6 +63,23 @@ func FromExtraction(extraction pdfread.BillExtraction) DraftResult {
 		d.CreditorPostalCode, d.CreditorTown, d.CreditorCountry = deref(qr.Creditor.PostalCode), deref(qr.Creditor.Town), qr.Creditor.Country
 	}
 	return DraftResult{d, slices.Clip(warnings)}
+}
+
+// QRDraft is what a scanned QR code fills a new bill with.
+type QRDraft struct {
+	Draft      Draft      `json:"draft"`
+	Extraction Extraction `json:"extraction"`
+}
+
+// DraftFromQRText is the draft of a bill from the text of its QR code, as a
+// camera reads it. It returns a *qrbill.ParseError for any other text.
+func DraftFromQRText(text string) (QRDraft, error) {
+	qr, err := qrbill.ParsePayload(text)
+	if err != nil {
+		return QRDraft{}, err
+	}
+	r := FromExtraction(pdfread.BillExtraction{Source: "qr", QR: qr, Fields: pdfread.FieldsFromQR(qr), Warnings: qr.Warnings})
+	return QRDraft{r.Draft, Extraction{"qr", r.Warnings}}, nil
 }
 
 // PDFErrorMessage says why a PDF could not be read, by the reader's error code.
