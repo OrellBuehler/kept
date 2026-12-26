@@ -27,9 +27,17 @@ updates:
       interval: "weekly"
 
   - package-ecosystem: "docker"
-    directory: "/"
+    directories: ["/", "/server"]
     schedule:
       interval: "weekly"
+
+  - package-ecosystem: "gomod"
+    directory: "/server"
+    schedule:
+      interval: "weekly"
+    groups:
+      go-minor-patch:
+        update-types: ["minor", "patch"]
 
   - package-ecosystem: "gradle"
     directory: "/mobile"
