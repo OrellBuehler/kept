@@ -169,6 +169,28 @@
     "type": "application/pdf"
   },
   {
+    "app": "0.10.0",
+    "request": "POST endpoints/bills/read-code",
+    "body": {
+      "text": "SPC\n0200\n1\nCH4431999123000889012\nS\nExample Energy Ltd\nSamplestrasse\n1\n8000\nZürich\nCH\n\n\n\n\n\n\n\n1949.75\nCHF\nS\nErika Muster\nBeispielweg\n7\n3000\nBern\nCH\nQRR\n210000000003139471430009017\nInvoice 2024-0815\nEPD\n//S1/10/INV-0815/11/240315/40/2:10;0:30"
+    },
+    "answers": {
+      "draft": {
+        "creditorName": "Example Energy Ltd",
+        "creditorIban": "CH4431999123000889012",
+        "amount": "1949.75",
+        "currency": "CHF",
+        "reference": "210000000003139471430009017",
+        "invoiceNumber": "INV-0815"
+      },
+      "extraction": { "source": "qr" }
+    }
+  },
+  {
+    "app": "0.10.0",
+    "request": "GET endpoints/search-index"
+  },
+  {
     "app": "0.6.0",
     "request": "GET endpoints/institutions/<bank>/logo",
     "type": "image/svg+xml"
