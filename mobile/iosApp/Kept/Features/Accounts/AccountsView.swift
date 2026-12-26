@@ -25,6 +25,7 @@ struct AccountsView: View {
         PageView("Accounts", store: store) { page in
             content(page)
         }
+        .reloadsBesideDetails(store)
         .toolbar { toolbar }
         .sheet(item: $newAccount) { target in
             AccountFormSheet(
@@ -228,6 +229,7 @@ struct AccountsRow: View {
                 balance
             }
         }
+        .marksOpen(.account(account.id))
         .swipeActions(edge: .leading, allowsFullSwipe: false) { websiteAction }
         .contextMenu { websiteAction }
     }

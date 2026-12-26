@@ -49,6 +49,7 @@ struct PageView<T: Decodable & Sendable, Content: View>: View {
                     }
             }
         }
+        .readableWidth()
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .background(KeptColor.page)

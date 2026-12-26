@@ -18,6 +18,7 @@ struct BillsView: View {
                 appeared = true
             }
         }
+        .reloadsBesideDetails(store)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 // The empty state has its own button.
@@ -283,6 +284,7 @@ struct BillRowView: View {
                 noteLines
             }
         }
+        .marksOpen(.bill(bill.id))
     }
 
     private var subtitle: String {

@@ -5,6 +5,8 @@ import SwiftUI
 struct PaymentSheet: View {
     let accountId: String
     let transactionId: String
+    /// Closes the details where they are not a sheet.
+    let onClose: (() -> Void)?
 
     @Environment(\.dismiss) private var dismiss
     @Environment(Router.self) private var router
@@ -12,7 +14,8 @@ struct PaymentSheet: View {
     /// Once shown, a payment that is gone was deleted: the details handle that themselves.
     @State private var shown = false
 
-    init(accountId: String, transactionId: String) {
+    init(accountId: String, transactionId: String, onClose: (() -> Void)? = nil) {
+        self.onClose = onClose
         self.accountId = accountId
         self.transactionId = transactionId
         _store = State(initialValue: PageStore<AccountPage>(path: "accounts/\(accountId)", query: ["tx": transactionId]))
@@ -21,7 +24,7 @@ struct PaymentSheet: View {
     var body: some View {
         Group {
             if shown || store.state.value?.transaction(withId: transactionId) != nil {
-                AccountTransactionSheet(store: store, transactionId: transactionId)
+                AccountTransactionSheet(store: store, transactionId: transactionId, onClose: onClose)
                     .onAppear { shown = true }
             } else {
                 placeholder
@@ -33,6 +36,10 @@ struct PaymentSheet: View {
         .task { await store.loadIfNeeded() }
     }
 
+    private func close() {
+        if let onClose { onClose() } else { dismiss() }
+    }
+
     private var placeholder: some View {
         NavigationStack {
             status
@@ -40,7 +47,7 @@ struct PaymentSheet: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Done") { dismiss() }
+                        Button("Done") { close() }
                     }
                 }
         }
@@ -66,7 +73,7 @@ struct PaymentSheet: View {
                 Text("This payment is not in the account's list.")
             } actions: {
                 Button("Open account") {
-                    dismiss()
+                    close()
                     router.push(.account(accountId))
                 }
             }

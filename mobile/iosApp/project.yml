@@ -19,6 +19,8 @@ settings:
     INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: 'YES'
     INFOPLIST_KEY_UILaunchScreen_Generation: 'YES'
     INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: 'UIInterfaceOrientationPortrait'
+    # All four: an iPad app has to work in any orientation and window size.
+    INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: 'UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight'
     INFOPLIST_KEY_CFBundleDisplayName: Kept
 
 targets:
@@ -30,7 +32,7 @@ targets:
       - path: WidgetShared
     settings:
       base:
-        TARGETED_DEVICE_FAMILY: '1'
+        TARGETED_DEVICE_FAMILY: '1,2'
         PRODUCT_BUNDLE_IDENTIFIER: ch.orellbuehler.kept
         # Two keychain groups. The app's own stays first: items without a group go there, such as
         # the session token, and the widgets cannot read it. The second is shared with them.
@@ -113,7 +115,7 @@ targets:
       - path: Kept/Support/Theme.swift
     settings:
       base:
-        TARGETED_DEVICE_FAMILY: '1'
+        TARGETED_DEVICE_FAMILY: '1,2'
         PRODUCT_BUNDLE_IDENTIFIER: ch.orellbuehler.kept.widgets
         # Complete data protection makes the system hide the widgets' content whenever the phone is
         # locked, whatever the user allows on the Lock Screen. KeptWidgets/WidgetParts.swift lets

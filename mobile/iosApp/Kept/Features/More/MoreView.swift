@@ -33,5 +33,6 @@ struct MoreView: View {
         NavigationLink(value: route) {
             ValueRow(title, systemImage: systemImage)
         }
+        .marksOpen(route)
     }
 }

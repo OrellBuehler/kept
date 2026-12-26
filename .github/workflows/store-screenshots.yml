@@ -2,8 +2,8 @@ name: Store Screenshots
 
 # Takes the store screenshots of both apps against a throwaway server filled
 # with the made-up household of scripts/seed-demo. Run it by hand, then
-# download the `android-store-screenshots` and `ios-store-screenshots`
-# artifacts (mobile/README.md).
+# download the `android-store-screenshots`, `ios-store-screenshots` and
+# `ipad-store-screenshots` artifacts (mobile/README.md).
 on:
   workflow_dispatch:
   # Also when the capture itself changes, so a broken script or seed shows up
@@ -151,21 +151,29 @@ jobs:
         working-directory: mobile/iosApp
         run: xcodegen generate
 
-      # The 6.9 inch App Store slot is the Pro Max screen (1320 x 2868).
-      - name: Pick a Pro Max simulator
+      # The 6.9 inch App Store slot is the Pro Max screen (1320 x 2868), the 13 inch one the big
+      # iPad Pro (2064 x 2752).
+      - name: Pick the simulators
         run: |
-          DEVICE_ID=$(xcrun simctl list devices available --json | jq -r '
-            [.devices | to_entries[]
-             | select(.key | test("iOS"))
-             | .value[]
-             | select(.name | test("^iPhone.*Pro Max$"))
-             | .udid] | last')
-          if [ -z "$DEVICE_ID" ] || [ "$DEVICE_ID" = "null" ]; then
-            echo "No iPhone Pro Max simulator available" >&2
-            xcrun simctl list devices available
-            exit 1
-          fi
+          pick() {
+            local id
+            id=$(xcrun simctl list devices available --json | jq -r --arg name "$1" '
+              [.devices | to_entries[]
+               | select(.key | test("iOS"))
+               | .value[]
+               | select(.name | test($name))
+               | .udid] | last // empty')
+            if [ -z "$id" ]; then
+              echo "No simulator named $1 available" >&2
+              xcrun simctl list devices available >&2
+              exit 1
+            fi
+            echo "$id"
+          }
+          DEVICE_ID=$(pick '^iPhone.*Pro Max$')
+          IPAD_ID=$(pick '^iPad Pro.*13-inch')
           echo "DEVICE_ID=$DEVICE_ID" >> "$GITHUB_ENV"
+          echo "IPAD_ID=$IPAD_ID" >> "$GITHUB_ENV"
 
       # Signed ad hoc, unlike the other workflows' simulator builds: without a signature the
       # app cannot write the session token to the keychain and every page asks to sign in.
@@ -185,14 +193,18 @@ jobs:
       - name: Start a server with example data
         run: mobile/scripts/screenshots/server.sh "$RUNNER_TEMP/kept-shots"
 
-      - name: Boot simulator and install app
-        run: |
-          xcrun simctl boot "$DEVICE_ID"
-          xcrun simctl bootstatus "$DEVICE_ID" -b
-          xcrun simctl install "$DEVICE_ID" "$RUNNER_TEMP/DerivedData/Build/Products/Debug-iphonesimulator/Kept.app"
-
+      # One simulator at a time: two are too much for the runner.
       - name: Capture screenshots
-        run: mobile/scripts/screenshots/ios.sh "$DEVICE_ID" "$RUNNER_TEMP/kept-shots" "$RUNNER_TEMP/store-screenshots"
+        run: |
+          capture() {
+            xcrun simctl boot "$1"
+            xcrun simctl bootstatus "$1" -b
+            xcrun simctl install "$1" "$RUNNER_TEMP/DerivedData/Build/Products/Debug-iphonesimulator/Kept.app"
+            mobile/scripts/screenshots/ios.sh "$1" "$RUNNER_TEMP/kept-shots" "$2"
+            xcrun simctl shutdown "$1"
+          }
+          capture "$DEVICE_ID" "$RUNNER_TEMP/store-screenshots"
+          capture "$IPAD_ID" "$RUNNER_TEMP/ipad-screenshots"
 
       - name: Upload screenshots
         if: always()
@@ -200,5 +212,14 @@ jobs:
         with:
           name: ios-store-screenshots
           path: ${{ runner.temp }}/store-screenshots
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Upload iPad screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ipad-store-screenshots
+          path: ${{ runner.temp }}/ipad-screenshots
           retention-days: 14
           if-no-files-found: error

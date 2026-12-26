@@ -14,7 +14,7 @@ The server must be Kept 0.6 or newer (the first version with `/api/app/v1`).
 **Get the apps.** Android: the beta on Google Play. Join the
 [kept-test group](https://groups.google.com/g/kept-test) first, then [become a tester](https://play.google.com/apps/testing/ch.orellbuehler.kept) with the same Google account (the
 second page only works for members of the group). Or install the APK attached to the
-[releases](https://github.com/OrellBuehler/kept/releases). iPhone: the [App Store](https://apps.apple.com/app/id6837830860).
+[releases](https://github.com/OrellBuehler/kept/releases). iPhone and iPad: the [App Store](https://apps.apple.com/app/id6837830860).
 
 ## What the apps do
 
@@ -35,7 +35,10 @@ time it was loaded, when the server is slow or cannot be reached. The copies are
 key in the Android Keystore / iOS Keychain, left out of backups and deleted when you sign out.
 Saving something needs the server.
 
-**Widgets** (iPhone). Next bills, budget left and available money, on the Home and Lock Screen.
+**On an iPad** bills, accounts and the pages under More show the list and the details side by side, and
+a payment opens next to the list.
+
+**Widgets** (iPhone and iPad). Next bills, budget left and available money, on the Home and Lock Screen.
 They show what the app loaded last and are updated in the background like the reminders. Amounts
 are hidden while the phone is locked; names and due dates of bills stay visible.
 
@@ -74,8 +77,8 @@ CI builds and tests both apps on every pull request that touches `mobile/`
 
 The **Store Screenshots** workflow (`store-screenshots.yml`, started by hand from the Actions tab)
 takes the pictures for both stores and attaches them as the artifacts `android-store-screenshots`
-(1080 × 1920, the Play phone size) and `ios-store-screenshots` (1320 × 2868, the 6.9 inch App
-Store slot). It also runs on pull requests that change the capture or the example data.
+(1080 × 1920, the Play phone size), `ios-store-screenshots` (1320 × 2868, the 6.9 inch App Store
+slot) and `ipad-store-screenshots` (2064 × 2752, the 13 inch iPad slot). It also runs on pull requests that change the capture or the example data.
 
 Each job starts a throwaway server (`scripts/screenshots/server.sh`: a fresh SQLite database, one
 user, the made-up household of `../scripts/seed-demo`), builds the debug app and starts it once per

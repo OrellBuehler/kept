@@ -3,16 +3,20 @@ import SwiftUI
 /// Every payment of every account in one list, newest first: sortable, filterable, with what is still expected on top.
 struct PaymentsView: View {
     @State private var store: PageStore<PaymentsPage>
+    private let detailsBeside: Bool
 
-    /// `query` filters the list from the start, for the figures that link into it.
-    init(query: [String: String] = [:]) {
+    /// `query` filters the list from the start, for the figures that link into it. `detailsBeside`
+    /// shows a payment next to the list instead of over it.
+    init(query: [String: String] = [:], detailsBeside: Bool = false) {
+        self.detailsBeside = detailsBeside
         _store = State(initialValue: PageStore<PaymentsPage>(path: "payments", query: query))
     }
 
     var body: some View {
         PageView("Payments", store: store) { page in
-            PaymentsBody(store: store, page: page)
+            PaymentsBody(store: store, page: page, detailsBeside: detailsBeside)
         }
+        .reloadsBesideDetails(store)
     }
 }
 
@@ -20,6 +24,7 @@ struct PaymentsView: View {
 struct PaymentsBody: View {
     let store: PageStore<PaymentsPage>
     let page: PaymentsPage
+    let detailsBeside: Bool
 
     @Environment(\.formats) private var formats
     @Environment(Router.self) private var router
@@ -62,9 +67,7 @@ struct PaymentsBody: View {
         .sheet(isPresented: $showFilters) {
             PaymentsFiltersSheet(page: page, onApply: { changes in applyQuery(changes) })
         }
-        .sheet(item: $opened, onDismiss: { Task { await store.load() } }) { transaction in
-            PaymentSheet(accountId: transaction.accountId, transactionId: transaction.id)
-        }
+        .modifier(PaymentDetails(opened: $opened, beside: detailsBeside, onDismiss: { Task { await store.load() } }))
     }
 
     // MARK: Toolbar
@@ -304,6 +307,7 @@ struct PaymentsBody: View {
             }
         }
         .tint(.primary)
+        .listRowBackground(detailsBeside && opened?.id == transaction.id ? Color.accentColor.opacity(0.15) : nil)
         .accessibilityAddTraits(selecting && marked ? .isSelected : [])
     }
 
@@ -396,6 +400,40 @@ struct PaymentsBody: View {
         }
         if changes["q"] == "" { search = "" }
         reload()
+    }
+}
+
+/// The opened payment: over the list, or next to it where there is room.
+private struct PaymentDetails: ViewModifier {
+    @Binding var opened: PaymentsPage.Tx?
+    let beside: Bool
+    let onDismiss: () -> Void
+
+    private var shown: Binding<Bool> {
+        Binding(
+            get: { opened != nil },
+            set: { if !$0 { opened = nil } }
+        )
+    }
+
+    func body(content: Content) -> some View {
+        if beside {
+            content.inspector(isPresented: shown) {
+                besideList.inspectorColumnWidth(min: 340, ideal: 400, max: 480)
+            }
+        } else {
+            content.sheet(item: $opened, onDismiss: onDismiss) { transaction in
+                PaymentSheet(accountId: transaction.accountId, transactionId: transaction.id)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var besideList: some View {
+        if let transaction = opened {
+            PaymentSheet(accountId: transaction.accountId, transactionId: transaction.id, onClose: { opened = nil })
+                .id(transaction.id)
+        }
     }
 }
 

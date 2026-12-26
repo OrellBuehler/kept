@@ -210,6 +210,7 @@ final class PageStore<T: Decodable & Sendable> {
                 if showRefusal || result.fieldErrors.isEmpty { message = result.message }
                 return nil
             }
+            DataChanges.shared.record(by: self)
             if let target = result.redirect { redirect = target }
             if reload { await load() }
             return result

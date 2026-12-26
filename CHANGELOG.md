@@ -13,6 +13,7 @@
 - **Apps**: add a payment right from Payments, with a short form.
 - **iPhone**: widgets for the next bills, what is left of the budget and the money available now, on
   the Home and Lock Screen. Amounts are hidden while the phone is locked.
+- **iPad**: the app fills the screen, with lists and details side by side.
 - **Web on the phone**: a bar at the bottom with Dashboard, Payments, Bills, Accounts and More.
 - **Search**: payments, bills and accounts in one place, by name, reference, IBAN or amount. Press
   Ctrl+K, or ⌘K on a Mac.

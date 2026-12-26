@@ -4,6 +4,8 @@ import SwiftUI
 struct AccountTransactionSheet: View {
     let store: PageStore<AccountPage>
     let transactionId: String
+    /// Closes the details where they are not a sheet.
+    var onClose: (() -> Void)?
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.formats) private var formats
@@ -25,6 +27,10 @@ struct AccountTransactionSheet: View {
         return "This manual payment will be removed and the balance recalculated."
     }
 
+    private func close() {
+        if let onClose { onClose() } else { dismiss() }
+    }
+
     private var messageBinding: Binding<String?> {
         Binding(
             get: { store.message },
@@ -39,7 +45,7 @@ struct AccountTransactionSheet: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Done") { dismiss() }
+                        Button("Done") { close() }
                     }
                 }
         }
@@ -61,7 +67,7 @@ struct AccountTransactionSheet: View {
             categorySection(page, transaction)
             details(page, transaction)
             AccountTransferSection(store: store, transaction: transaction, onOpenAccount: { accountId in
-                dismiss()
+                close()
                 router.push(.account(accountId))
             })
             taxSection(transaction)
@@ -150,7 +156,7 @@ struct AccountTransactionSheet: View {
             Button(AccountsLogic.isLocked(transaction) ? "Edit note" : "Edit payment") { editing = true }
             if transaction.source == "import" {
                 Button("Import history") {
-                    dismiss()
+                    close()
                     router.push(.accountImports(page.account.id))
                 }
             }
@@ -296,7 +302,7 @@ struct AccountTransactionSheet: View {
         var form = FormFields()
         form.set("transactionId", transaction.id)
         let result = await store.submit("deleteTransaction", form: form, showRefusal: true)
-        if result != nil { dismiss() }
+        if result != nil { close() }
     }
 }
 

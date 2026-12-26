@@ -75,6 +75,11 @@ does the same. Actions are `await store.submit("action", form: FormFields([...])
 `.sheet` with `FormSheet`. Navigate with `NavigationLink(value: Route.…)` or the `Router` from
 the environment. `Features/Dashboard/` and `Features/Settings/SettingsView.swift` are the reference.
 
+On an iPad (`\.wide`, `Support/Columns.swift`) `MainView` shows Bills, Accounts and More as two columns:
+the tab's root list, and a stack with what is pushed. A link in the root list replaces the page in
+the second column. A root list that stays on screen this way adds `.reloadsBesideDetails(store)`, and
+its rows `.marksOpen(route)`. `PageView` keeps every page at a readable width.
+
 A long list comes in parts (the page's `page` query) and loads the next one while the user scrolls,
 never with Previous/Next buttons: the page data implements `PagedPage` and the list ends with
 `LoadMore(vm)` (Android, in a `LazyColumn`; the view model also passes how to fetch part n, and calls
