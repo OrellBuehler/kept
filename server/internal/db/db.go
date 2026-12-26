@@ -10,7 +10,6 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"math/rand/v2"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -233,7 +232,7 @@ func TxLock(ctx context.Context, key string, fn func(ctx context.Context) error)
 			return errs.ChangedMeanwhile()
 		}
 		log.Printf("transaction attempt %d hit a deadlock or serialization failure; retrying: %s", attempt, errs.Describe(err))
-		time.Sleep(time.Duration(10+rand.IntN(40*attempt)) * time.Millisecond)
+		time.Sleep(10*time.Millisecond + clock.Random(time.Duration(40*attempt)*time.Millisecond))
 	}
 }
 

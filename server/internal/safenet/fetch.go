@@ -95,7 +95,7 @@ func Fetch(req *http.Request, insecureTLS bool) (*http.Response, error) {
 func newTransport(insecureTLS bool) *http.Transport {
 	t := &http.Transport{DisableKeepAlives: true, DisableCompression: true, ForceAttemptHTTP2: false}
 	if insecureTLS {
-		t.TLSClientConfig = &tls.Config{InsecureSkipVerify: true} //nolint:gosec // opted into per connection
+		t.TLSClientConfig = &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: true} //nolint:gosec // opted into per connection
 	}
 	return t
 }

@@ -119,10 +119,12 @@ func (s *Server) submit(e *Event, page *Page) *Response {
 	if errors.As(err, &r) {
 		return NewResponse(r.Status, "", nil).Set("Location", r.Location)
 	}
+	status := 200
 	var f *Failure
-	if err != nil && !errors.As(err, &f) {
+	if errors.As(err, &f) {
+		status = f.Status
+	} else if err != nil {
 		return s.failed(e, err)
 	}
-	// A plain form post without a redirect: show the page again.
-	return NewResponse(303, "", nil).Set("Location", e.URL.EscapedPath())
+	return s.shell(status)
 }

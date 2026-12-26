@@ -3,10 +3,10 @@ package paperless
 import (
 	"context"
 	"log"
-	"math/rand/v2"
 	"sync"
 	"time"
 
+	"github.com/OrellBuehler/kept/server/internal/clock"
 	"github.com/OrellBuehler/kept/server/internal/events"
 	"github.com/OrellBuehler/kept/server/internal/jobs"
 )
@@ -29,8 +29,8 @@ func RunCatchUp(ctx context.Context, jitter time.Duration) error {
 		if IsSyncing(row.UserID) {
 			continue
 		}
-		if jitter > 0 {
-			time.Sleep(rand.N(jitter))
+		if err := clock.WaitRandom(ctx, jitter); err != nil {
+			return err
 		}
 		result, err := SyncConnection(ctx, row.UserID)
 		if err == nil && result.Error == nil {

@@ -13,6 +13,4 @@ data
 docs
 mobile
 .spa
-server/parity
-server/internal/dist/dist/*
-!server/internal/dist/dist/.gitkeep
+server

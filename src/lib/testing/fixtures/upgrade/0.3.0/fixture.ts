@@ -296,6 +296,8 @@ export interface PageCheck {
   status: number;
   /** Substrings the HTML must contain. */
   includes?: string[];
+  /** Behind a text of the page (not data): the field of its data that is above zero when it shows. */
+  positive?: string;
 }
 
 export const pages: PageCheck[] = [
@@ -324,6 +326,7 @@ export const pages: PageCheck[] = [
     path: "/taxes/2023",
     status: 200,
     includes: ["as a deduction instead of a tax payment"],
+    positive: "deductionMoves",
   },
   { as: "alice", path: "/budgets", status: 200, includes: ["Groceries"] },
   {
@@ -362,6 +365,7 @@ export const pages: PageCheck[] = [
     path: "/taxes/2023",
     status: 200,
     includes: ["as a deduction instead of a tax payment"],
+    positive: "deductionMoves",
   },
   { as: "bob", path: "/settings/notifications", status: 200 },
   { as: "bob", path: "/admin/users", status: 403 },

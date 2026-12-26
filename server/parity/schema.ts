@@ -1,9 +1,10 @@
 /**
  * Writes the Go description of the database schema (`server/internal/model/tables_gen.go`) from the
- * Drizzle schema, so both servers agree on every column.
+ * Drizzle schema and copies the migrations, so both servers agree on every column:
  *
- *   bun --tsconfig-override='node_modules/$app/tsconfig.json' server/parity/schema.ts
+ *   bun run server:schema
  */
+import { cpSync } from "node:fs";
 import { getTableColumns, getTableName, is } from "drizzle-orm";
 import { SQLiteTable } from "drizzle-orm/sqlite-core";
 import * as schema from "../../src/lib/server/db/schema";
@@ -98,3 +99,11 @@ const target = new URL("../internal/model/tables_gen.go", import.meta.url)
   .pathname;
 await Bun.write(target, out.join("\n"));
 Bun.spawnSync(["gofmt", "-w", target], { stdio: ["ignore", "inherit", "inherit"] });
+
+for (const dialect of ["sqlite", "postgres"]) {
+  cpSync(
+    new URL(`../../drizzle/${dialect}`, import.meta.url),
+    new URL(`../internal/db/migrations/${dialect}`, import.meta.url),
+    { recursive: true, filter: (from) => !from.endsWith("_snapshot.json") },
+  );
+}

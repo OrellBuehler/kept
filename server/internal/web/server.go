@@ -492,11 +492,18 @@ func (s *Server) route(e *Event) *Response {
 	if auth.IsAPIPath(path) || s.Assets == nil {
 		return s.failed(e, &HTTPError{404, "Not Found"})
 	}
-	html, csp := s.Assets.Shell()
-	status := 200
 	if page == nil {
-		status = 404
+		return s.shell(404)
 	}
+	return s.shell(200)
+}
+
+// shell answers with the web app, which then asks for the data of its page.
+func (s *Server) shell(status int) *Response {
+	if s.Assets == nil {
+		return Text(status, "")
+	}
+	html, csp := s.Assets.Shell()
 	return NewResponse(status, "text/html", html).Set("Content-Security-Policy", csp).Set("Cache-Control", "no-cache")
 }
 

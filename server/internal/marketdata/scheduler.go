@@ -3,7 +3,6 @@ package marketdata
 import (
 	"context"
 	"log"
-	"math/rand/v2"
 	"sync"
 	"time"
 
@@ -28,12 +27,8 @@ func RunRefresh(ctx context.Context, jitter time.Duration) error {
 		return err
 	}
 	for _, userID := range users {
-		if jitter > 0 {
-			select {
-			case <-ctx.Done():
-				return ctx.Err()
-			case <-time.After(rand.N(jitter)):
-			}
+		if err := clock.WaitRandom(ctx, jitter); err != nil {
+			return err
 		}
 		result, err := investments.RefreshPrices(ctx, userID, clock.Today(), 0)
 		if err != nil {
