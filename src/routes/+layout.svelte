@@ -45,6 +45,11 @@
 </script>
 
 <ModeWatcher disableHeadScriptInjection />
-<Toaster richColors closeButton />
+<Toaster
+  richColors
+  closeButton
+  offset={{ bottom: "calc(24px + var(--bottom-bar-offset))" }}
+  mobileOffset={{ bottom: "calc(16px + var(--bottom-bar-offset))" }}
+/>
 
 {@render children()}

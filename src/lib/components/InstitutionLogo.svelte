@@ -2,6 +2,7 @@
   import {
     avatarClass,
     institutionInitials,
+    logoBackground,
     logoUrl,
   } from "$lib/institution-logo";
   import { cn } from "$lib/utils";
@@ -57,7 +58,7 @@
       !institution.color && avatarClass(institution.name),
       className,
     )}
-    style:background-color={institution.color}
+    style:background-color={logoBackground(institution.color)}
   >
     {institutionInitials(institution.name)}
   </span>

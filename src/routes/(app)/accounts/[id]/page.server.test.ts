@@ -245,6 +245,7 @@ describe("account detail page", () => {
       "securities",
       "showPortfolios",
       "snapshots",
+      "today",
       "trades",
       "transactionLinks",
       "transactions",

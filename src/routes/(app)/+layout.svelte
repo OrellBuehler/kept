@@ -34,6 +34,8 @@
   import * as Sidebar from "$lib/components/ui/sidebar/index.js";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
   import AppNav from "$lib/components/app/app-nav.svelte";
+  import BottomBar from "$lib/components/app/bottom-bar.svelte";
+  import SearchButton from "$lib/components/app/search-button.svelte";
   import type { NavGroup, NavItem } from "$lib/components/app/nav";
   import { NavGroups } from "$lib/components/app/nav-groups.svelte";
   import type { LayoutProps } from "./$types";
@@ -85,6 +87,12 @@
     { href: "/(app)/budgets", label: "Budgets", icon: PiggyBankIcon },
     { href: "/(app)/import", label: "Import", icon: UploadIcon },
   ]);
+
+  const bottomItems = $derived(
+    (
+      ["/(app)", "/(app)/payments", "/(app)/bills", "/(app)/accounts"] as const
+    ).map((href) => primary.find((item) => item.href === href)!),
+  );
 
   const groups: NavGroup[] = [
     {
@@ -265,12 +273,12 @@
     <header
       class="bg-background/70 sticky top-0 z-10 flex h-12 items-center gap-2 border-b px-4 backdrop-blur-md backdrop-saturate-150"
     >
-      <Sidebar.Trigger />
+      <Sidebar.Trigger class="max-md:hidden" />
       <span class="text-sm font-medium md:hidden">Kept</span>
+      <SearchButton />
       <Button
         variant="ghost"
         size="icon"
-        class="ms-auto"
         onclick={toggleBlur}
         disabled={blurPending}
         aria-pressed={prefs.blur}
@@ -283,7 +291,7 @@
     <div
       id="content"
       tabindex="-1"
-      class="mx-auto w-full max-w-5xl min-w-0 flex-1 scroll-mt-12 p-4 outline-none md:p-8"
+      class="mx-auto w-full max-w-5xl min-w-0 flex-1 scroll-mt-12 p-4 pb-[calc(1rem+var(--bottom-bar-height))] outline-none md:p-8"
     >
       {#key page.url.pathname}
         <div
@@ -294,4 +302,5 @@
       {/key}
     </div>
   </Sidebar.Inset>
+  <BottomBar items={bottomItems} {isActive} />
 </Sidebar.Provider>

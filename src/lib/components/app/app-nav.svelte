@@ -88,9 +88,9 @@
               {...props}
               aria-disabled={locked || undefined}
               class={cn(
-                "text-sidebar-foreground/70 ring-sidebar-ring flex h-8 w-full items-center gap-2 rounded-md px-2 text-xs font-medium outline-hidden group-data-[collapsible=icon]:hidden focus-visible:ring-2 max-md:h-10",
+                "text-muted-foreground dark:text-sidebar-foreground/70 ring-sidebar-ring flex h-8 w-full items-center gap-2 rounded-md px-2 text-xs font-medium outline-hidden group-data-[collapsible=icon]:hidden focus-visible:ring-2 max-md:h-10",
                 !locked &&
-                  "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+                  "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground dark:hover:text-sidebar-accent-foreground",
               )}
             >
               <span class="flex-1 text-start">{group.label}</span>
