@@ -231,6 +231,29 @@ fun documentIdOfRedirect(webPath: String): String? {
         ?.takeIf { it.isNotEmpty() }
 }
 
+/** The address read from a document. It belongs to [iban] and to no other. */
+data class CreditorAddress(
+    val iban: String,
+    val street: String,
+    val houseNumber: String,
+    val postalCode: String,
+    val town: String,
+    val country: String,
+)
+
+/** Where the creditor is, for payment files; null when the document does not say or the server is older. */
+fun creditorAddress(draft: BillDraft): CreditorAddress? =
+    draft.creditorTown?.takeIf { it.isNotEmpty() }?.let { town ->
+        CreditorAddress(
+            iban = compact(draft.creditorIban.orEmpty()),
+            street = draft.creditorStreet.orEmpty(),
+            houseNumber = draft.creditorHouseNumber.orEmpty(),
+            postalCode = draft.creditorPostalCode.orEmpty(),
+            town = town,
+            country = draft.creditorCountry.orEmpty(),
+        )
+    }
+
 /** The form fields of a bill, as the strings typed into the inputs. */
 data class BillFormValues(
     val kind: String = "invoice",
@@ -247,9 +270,26 @@ data class BillFormValues(
     val expectedAccountId: String = "",
     val notes: String = "",
     val taxYear: String = "",
+    /** Not shown in the form; sent while the IBAN is still the one it was read with. */
+    val address: CreditorAddress? = null,
 ) {
     /** The fields the web form submits, in the names of the server's schema. */
-    fun fields(): List<Pair<String, String>> =
+    fun fields(): List<Pair<String, String>> = shownFields() + addressFields()
+
+    private fun addressFields(): List<Pair<String, String>> =
+        if (address == null || address.iban != compact(creditorIban)) {
+            emptyList()
+        } else {
+            listOf(
+                "creditorStreet" to address.street,
+                "creditorHouseNumber" to address.houseNumber,
+                "creditorPostalCode" to address.postalCode,
+                "creditorTown" to address.town,
+                "creditorCountry" to address.country,
+            )
+        }
+
+    private fun shownFields(): List<Pair<String, String>> =
         listOf(
             "kind" to kind,
             "creditorName" to creditorName,
@@ -267,7 +307,9 @@ data class BillFormValues(
             "taxYear" to taxYear,
         )
 
-    fun toList(): List<String> = fields().map { it.second }
+    fun toList(): List<String> =
+        shownFields().map { it.second } +
+            listOfNotNull(address).flatMap { listOf(it.iban, it.street, it.houseNumber, it.postalCode, it.town, it.country) }
 
     companion object {
         fun of(list: List<String>): BillFormValues =
@@ -286,6 +328,7 @@ data class BillFormValues(
                 expectedAccountId = list[11],
                 notes = list[12],
                 taxYear = list[13],
+                address = if (list.size < 20) null else CreditorAddress(list[14], list[15], list[16], list[17], list[18], list[19]),
             )
     }
 }
@@ -351,6 +394,7 @@ fun draftToFormValues(
         referenceType = draft.referenceType.orEmpty(),
         message = draft.message.orEmpty(),
         invoiceNumber = draft.invoiceNumber.orEmpty(),
+        address = creditorAddress(draft),
     )
 }
 
@@ -380,6 +424,7 @@ fun mergeRereadDraft(
             referenceType = pick(draft.referenceType, base.referenceType),
             message = pick(draft.message, base.message),
             invoiceNumber = pick(draft.invoiceNumber, base.invoiceNumber),
+            address = creditorAddress(draft) ?: base.address,
         )
     return merged.copy(
         creditorIban = if (merged.creditorIban.isNotEmpty()) formatIban(merged.creditorIban) else "",

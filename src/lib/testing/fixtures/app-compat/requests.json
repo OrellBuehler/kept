@@ -826,6 +826,32 @@
     "redirect": "/bills/"
   },
   {
+    "app": "0.10.0",
+    "request": "POST pages/bills/new?_action=create",
+    "body": {
+      "kind": "invoice",
+      "creditorName": "Example Supplier AG",
+      "creditorIban": "CH4431999123000889012",
+      "amount": "49.75",
+      "currency": "CHF",
+      "issueDate": "",
+      "dueDate": "<today>",
+      "reference": "21 00000 00003 13947 14300 09017",
+      "referenceType": "QRR",
+      "message": "",
+      "invoiceNumber": "",
+      "expectedAccountId": "",
+      "notes": "",
+      "taxYear": "",
+      "creditorStreet": "Samplestrasse",
+      "creditorHouseNumber": "1",
+      "creditorPostalCode": "8000",
+      "creditorTown": "Zürich",
+      "creditorCountry": "CH"
+    },
+    "redirect": "/bills/"
+  },
+  {
     "app": "0.6.0",
     "request": "POST pages/bills/<partialBill>?_action=update",
     "body": {

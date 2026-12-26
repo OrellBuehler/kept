@@ -115,6 +115,11 @@ final class BillsContractTests: XCTestCase {
         XCTAssertEqual(values.reference, "21 00000 00003 13947 14300 09017")
         XCTAssertEqual(values.creditorIban.filter { $0 == " " }.count, 5)
         XCTAssertTrue(values.creditorIban.hasPrefix("CH"))
+        XCTAssertEqual(values.creditorAddress?.town, "Zürich")
+        XCTAssertEqual(values.formFields(documentId: nil).fields.first { $0.name == "creditorPostalCode" }?.value, "8000")
+        var other = values
+        other.creditorIban = ""
+        XCTAssertFalse(other.formFields(documentId: nil).fields.contains { $0.name == "creditorTown" })
     }
 
     func testFormFromBillAndBack() throws {

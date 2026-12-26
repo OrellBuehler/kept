@@ -158,6 +158,11 @@ data class BillDraft(
     val referenceType: String? = null,
     val message: String? = null,
     val invoiceNumber: String? = null,
+    val creditorStreet: String? = null,
+    val creditorHouseNumber: String? = null,
+    val creditorPostalCode: String? = null,
+    val creditorTown: String? = null,
+    val creditorCountry: String? = null,
 )
 
 /** One payment slip of a PDF that has several; [number] is the `slip` query parameter of the new bill page. */

@@ -213,6 +213,20 @@ class BillLogicTest {
     }
 
     @Test
+    fun theAddressOfTheDocumentIsSentWithItsIban() {
+        val draft = BillDraft(creditorIban = iban, creditorStreet = "Samplestrasse", creditorTown = "Example", creditorCountry = "CH")
+        val values = draftToFormValues(draft, "CHF")
+        assertEquals(
+            listOf("Samplestrasse", "", "", "Example", "CH"),
+            values.fields().filter { it.first.startsWith("creditor") }.drop(2).map { it.second },
+        )
+        assertEquals(values, BillFormValues.of(values.toList()))
+        assertEquals(14, values.copy(creditorIban = "").fields().size)
+        assertEquals(14, draftToFormValues(draft.copy(creditorTown = null), "CHF").fields().size)
+        assertEquals("Example", mergeRereadDraft(BillFormValues(), draft, "qr", hasAllocations = false).address?.town)
+    }
+
+    @Test
     fun errorsOfUnknownFieldsBecomeTheFormError() {
         assertEquals("boom", billFormError(mapOf("form" to "boom", "amount" to "x")))
         assertEquals("nope", billFormError(mapOf("amount" to "x", "id" to "nope")))
