@@ -35,24 +35,51 @@ type bucket struct {
 	prefix string
 	base   *url.URL
 	client *http.Client
+	// Requests give up after timeout; lists ask for pageSize keys at a time.
+	timeout  time.Duration
+	pageSize int
 }
 
 func newS3(c S3Config) *bucket {
-	b := &bucket{c: c, client: &http.Client{}}
+	b := &bucket{c: c, client: &http.Client{}, timeout: s3Timeout, pageSize: s3PageSize}
 	if c.Prefix != "" {
 		b.prefix = c.Prefix + "/"
 	}
-	endpoint := c.Endpoint
+	endpoint := ClientEndpoint(c.Endpoint, c.Bucket, c.VirtualHosted)
 	if endpoint == "" {
-		endpoint = "https://s3." + c.Region + ".amazonaws.com"
+		host := "s3." + c.Region + ".amazonaws.com"
+		if c.VirtualHosted {
+			host = c.Bucket + "." + host
+		}
+		endpoint = "https://" + host
 	}
 	b.base, _ = url.Parse(endpoint)
-	if c.VirtualHosted {
-		b.base.Host = c.Bucket + "." + b.base.Host
-	} else {
+	if !c.VirtualHosted {
 		b.base.Path += "/" + c.Bucket
 	}
 	return b
+}
+
+// ClientEndpoint is the address requests go to for a configured endpoint: in
+// virtual-hosted style the bucket is put in front of the host, so the setting is
+// always the service's address without the bucket. "" (AWS) stays "".
+func ClientEndpoint(endpoint, bucket string, virtualHosted bool) string {
+	if endpoint == "" || !virtualHosted {
+		return endpoint
+	}
+	u, err := url.Parse(endpoint)
+	if err != nil {
+		return endpoint
+	}
+	u.Host = bucket + "." + u.Host
+	return strings.TrimRight(u.String(), "/")
+}
+
+// PutTimeout is the time a put gets: the base plus 10 s per started MiB of
+// body, capped at 15 minutes (or the base, when that is longer).
+func PutTimeout(bytes int64, base time.Duration) time.Duration {
+	mib := time.Duration((bytes + 1<<20 - 1) >> 20)
+	return min(max(base, putTimeoutCap), base+mib*putPerMiB)
 }
 
 type s3Error struct {
@@ -164,8 +191,7 @@ func (b *bucket) Put(ctx context.Context, key string, data []byte, contentType s
 	if contentType == "" {
 		contentType = "application/octet-stream"
 	}
-	mib := time.Duration((len(data) + 1<<20 - 1) >> 20)
-	_, err := b.do(ctx, "put", http.MethodPut, key, nil, data, contentType, min(putTimeoutCap, s3Timeout+mib*putPerMiB))
+	_, err := b.do(ctx, "put", http.MethodPut, key, nil, data, contentType, PutTimeout(int64(len(data)), b.timeout))
 	return err
 }
 
@@ -175,7 +201,7 @@ func (b *bucket) Get(ctx context.Context, key string) ([]byte, error) {
 	if err := checkKey(key); err != nil {
 		return nil, err
 	}
-	data, err := b.do(ctx, "get", http.MethodGet, key, nil, nil, "", s3Timeout)
+	data, err := b.do(ctx, "get", http.MethodGet, key, nil, nil, "", b.timeout)
 	if s3Missing(err) {
 		return nil, nil
 	}
@@ -186,7 +212,7 @@ func (b *bucket) Has(ctx context.Context, key string) (bool, error) {
 	if err := checkKey(key); err != nil {
 		return false, err
 	}
-	_, err := b.do(ctx, "has", http.MethodHead, key, nil, nil, "", s3Timeout)
+	_, err := b.do(ctx, "has", http.MethodHead, key, nil, nil, "", b.timeout)
 	if s3Missing(err) {
 		return false, nil
 	}
@@ -197,7 +223,7 @@ func (b *bucket) Delete(ctx context.Context, key string) error {
 	if err := checkKey(key); err != nil {
 		return err
 	}
-	_, err := b.do(ctx, "delete", http.MethodDelete, key, nil, nil, "", s3Timeout)
+	_, err := b.do(ctx, "delete", http.MethodDelete, key, nil, nil, "", b.timeout)
 	if s3Missing(err) {
 		return nil
 	}
@@ -211,11 +237,11 @@ func (b *bucket) List(ctx context.Context, prefix string) ([]Info, error) {
 	out := []Info{}
 	after := ""
 	for {
-		q := map[string]string{"list-type": "2", "max-keys": fmt.Sprint(s3PageSize), "prefix": b.prefix + prefix}
+		q := map[string]string{"list-type": "2", "max-keys": fmt.Sprint(b.pageSize), "prefix": b.prefix + prefix}
 		if after != "" {
 			q["start-after"] = after
 		}
-		data, err := b.do(ctx, "list", http.MethodGet, "", q, nil, "", s3Timeout)
+		data, err := b.do(ctx, "list", http.MethodGet, "", q, nil, "", b.timeout)
 		if err != nil {
 			return nil, err
 		}

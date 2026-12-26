@@ -5,6 +5,7 @@ package storage
 import (
 	"context"
 	"errors"
+	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -59,7 +60,7 @@ func Get() (Store, error) {
 	mu.Lock()
 	defer mu.Unlock()
 	if current == nil {
-		c, err := ReadConfig()
+		c, err := ReadConfig(os.LookupEnv)
 		if err != nil {
 			return nil, err
 		}

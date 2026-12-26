@@ -101,6 +101,10 @@ func (f *Files) Delete(_ context.Context, key string) error {
 	if err != nil {
 		return err
 	}
+	// A directory at the key is not a blob and stays, empty or not.
+	if s, err := os.Lstat(path); err == nil && s.IsDir() {
+		return &fs.PathError{Op: "remove", Path: path, Err: syscall.EISDIR}
+	}
 	if err := os.Remove(path); err != nil && !missing(err) {
 		return err
 	}
@@ -120,7 +124,9 @@ func (f *Files) walk(prefix string, temporary bool) ([]Info, error) {
 	if i := strings.LastIndexByte(prefix, '/'); i >= 0 {
 		dir = prefix[:i]
 	}
-	err := filepath.WalkDir(filepath.Join(f.root, filepath.FromSlash(dir)), func(path string, d fs.DirEntry, err error) error {
+	// The trailing separator follows a directory that is itself a symlink.
+	start := filepath.Join(f.root, filepath.FromSlash(dir)) + string(filepath.Separator)
+	err := filepath.WalkDir(start, func(path string, d fs.DirEntry, err error) error {
 		if missing(err) {
 			return nil
 		}

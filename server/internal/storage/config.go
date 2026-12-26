@@ -3,11 +3,12 @@ package storage
 import (
 	"errors"
 	"net/url"
-	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/OrellBuehler/kept/server/internal/js"
 )
 
 type S3Config struct {
@@ -29,23 +30,26 @@ type Config struct {
 	S3  *S3Config
 }
 
+const blank = "Too small: expected string to have >=1 characters"
+
 var postgresURL = regexp.MustCompile(`^(?i)postgres(ql)?://`)
 
 // ReadConfig: local files are the default, in KEPT_STORAGE_DIR or next to the
 // database file. KEPT_STORAGE=s3 selects a bucket. Messages name variables,
 // never their values.
-func ReadConfig() (Config, error) {
-	get := func(k string) string { return strings.TrimSpace(os.Getenv(k)) }
+func ReadConfig(lookup func(string) (string, bool)) (Config, error) {
+	env := func(k string) string { v, _ := lookup(k); return v }
+	get := func(k string) string { return js.Trim(env(k)) }
 	invalid := func(problems ...string) (Config, error) {
 		return Config{}, errors.New("Invalid storage configuration (" + strings.Join(problems, "; ") + ")")
 	}
-	kind := os.Getenv("KEPT_STORAGE")
+	kind := env("KEPT_STORAGE")
 	if kind != "" && kind != "fs" && kind != "s3" {
 		return invalid(`KEPT_STORAGE: Invalid option: expected one of "fs"|"s3"`)
 	}
 	if kind == "s3" {
-		c := S3Config{Bucket: get("KEPT_S3_BUCKET"), Endpoint: os.Getenv("KEPT_S3_ENDPOINT"), Region: get("KEPT_S3_REGION"),
-			AccessKeyID: os.Getenv("KEPT_S3_ACCESS_KEY_ID"), SecretAccessKey: os.Getenv("KEPT_S3_SECRET_ACCESS_KEY"),
+		c := S3Config{Bucket: get("KEPT_S3_BUCKET"), Endpoint: env("KEPT_S3_ENDPOINT"), Region: get("KEPT_S3_REGION"),
+			AccessKeyID: env("KEPT_S3_ACCESS_KEY_ID"), SecretAccessKey: env("KEPT_S3_SECRET_ACCESS_KEY"),
 			Prefix: strings.TrimSuffix(get("KEPT_S3_PREFIX"), "/")}
 		var problems []string
 		if c.Endpoint != "" {
@@ -60,13 +64,18 @@ func ReadConfig() (Config, error) {
 			}
 			c.Endpoint = strings.TrimRight(c.Endpoint, "/")
 		}
+		for _, v := range [][2]string{{"KEPT_S3_BUCKET", c.Bucket}, {"KEPT_S3_REGION", c.Region}} {
+			if v[1] == "" && env(v[0]) != "" {
+				problems = append(problems, v[0]+": "+blank)
+			}
+		}
 		if c.Region == "" {
 			c.Region = "us-east-1"
 		}
 		if c.Prefix != "" && (checkKey(c.Prefix) != nil) {
 			problems = append(problems, "KEPT_S3_PREFIX: must be a relative path without empty or dot segments")
 		}
-		style := os.Getenv("KEPT_S3_VIRTUAL_HOSTED_STYLE")
+		style := env("KEPT_S3_VIRTUAL_HOSTED_STYLE")
 		if !slices.Contains([]string{"", "true", "false"}, style) {
 			problems = append(problems, `KEPT_S3_VIRTUAL_HOSTED_STYLE: Invalid option: expected one of "true"|"false"`)
 		}
@@ -84,12 +93,15 @@ func ReadConfig() (Config, error) {
 		return Config{S3: &c}, nil
 	}
 	dir := get("KEPT_STORAGE_DIR")
+	if dir == "" && env("KEPT_STORAGE_DIR") != "" {
+		return invalid("KEPT_STORAGE_DIR: " + blank)
+	}
 	if dir == "" {
 		// With PostgreSQL there is no data directory to default to.
 		if postgresURL.MatchString(get("DATABASE_URL")) {
 			return invalid("KEPT_STORAGE_DIR: required with PostgreSQL unless KEPT_STORAGE is s3")
 		}
-		path, set := os.LookupEnv("DATABASE_PATH")
+		path, set := lookup("DATABASE_PATH")
 		if !set {
 			path = "./data/kept.db"
 		}
