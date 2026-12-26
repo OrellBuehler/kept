@@ -1,10 +1,14 @@
 import { isQrIban, isValidIban, normalizeIban } from "$lib/iban";
 import { parseAmount, type Minor } from "$lib/money";
 import { isValidQrr, isValidScor, normalizeReference } from "$lib/references";
+import { ADDRESS_LIMITS } from "./schemas";
 
 export interface QrBillParty {
   name: string;
   addressLines: string[];
+  /** Street without the house number; null when absent or too long for a payment. */
+  street: string | null;
+  houseNumber: string | null;
   postalCode: string | null;
   town: string | null;
   country: string;
@@ -64,6 +68,11 @@ function emptyToNull(value: string): string | null {
   return value === "" ? null : value;
 }
 
+/** A cut-off town or street would be a wrong one, so a longer value counts as absent. */
+function fitting(value: string, max: number): string | null {
+  return value.length > max ? null : emptyToNull(value);
+}
+
 function parseParty(
   lines: string[],
   start: number,
@@ -106,8 +115,10 @@ function parseParty(
     return {
       name,
       addressLines: street === "" ? [] : [street],
+      street: fitting(l1, ADDRESS_LIMITS.street),
+      houseNumber: fitting(l2, ADDRESS_LIMITS.houseNumber),
       postalCode: emptyToNull(postalCode),
-      town,
+      town: fitting(town, ADDRESS_LIMITS.town),
       country,
     };
   }
@@ -116,15 +127,21 @@ function parseParty(
   if (l2 === "")
     throw new QrBillParseError(`${field}.addressLine2`, "is required");
   const match = /^(\d{3,10})\s+(.+)$/.exec(l2);
+  // Only a last word such as "12" or "4b" is clearly a house number.
+  const numbered = /^(.*\S)\s+(\d+[a-zA-Z]?)$/.exec(l1);
   return {
     name,
+    street: fitting(numbered ? numbered[1]! : l1, ADDRESS_LIMITS.street),
+    houseNumber: numbered
+      ? fitting(numbered[2]!, ADDRESS_LIMITS.houseNumber)
+      : null,
     addressLines: match
       ? l1 === ""
         ? []
         : [l1]
       : [l1, l2].filter((v) => v !== ""),
     postalCode: match ? match[1] : null,
-    town: match ? match[2] : null,
+    town: match ? fitting(match[2]!, ADDRESS_LIMITS.town) : null,
     country,
   };
 }

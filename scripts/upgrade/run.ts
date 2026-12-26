@@ -6,6 +6,7 @@
  *
  *   bun scripts/upgrade/run.ts --image kept:test                 every version directory
  *   bun scripts/upgrade/run.ts --image kept:test --from 0.3.0    one version
+ *   bun scripts/upgrade/run.ts --image kept:go --page-data       the Go server: it sends the data of a page, not its HTML
  *
  * A version is a directory `src/lib/testing/fixtures/upgrade/<version>/` holding `seed.sql` (rows for the schema of that
  * release) and `fixture.ts` (the image tag, the expected result, the HTTP checks). To test an
@@ -19,7 +20,7 @@
  *   4. start it a second time (nothing to migrate), browse it with the seeded sessions, a
  *      login and an API token, stop it, and check that only activity tables changed
  */
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { compareUpgrade, diffSnapshots, type Snapshot } from "./lib";
 
@@ -51,6 +52,7 @@ if (!imageUnderTest) {
   );
   process.exit(2);
 }
+const pageData = args.includes("--page-data");
 const versions = option("from");
 if (versions.length === 0) {
   versions.push(
@@ -124,6 +126,7 @@ interface Fixture {
     path: string;
     status: number;
     includes?: string[];
+    positive?: string;
   }[];
   downloads: {
     as: "alice" | "bob";
@@ -196,7 +199,8 @@ async function upgradeFrom(version: string): Promise<void> {
     await docker(["stop", "-t", "30", name]);
   }
 
-  const bunIn = (image: string, ...argv: string[]) =>
+  // The image under test may hold nothing but the server, so the old release's Bun runs the helpers.
+  const bunHelper = (...argv: string[]) =>
     docker([
       "run",
       "--rm",
@@ -204,12 +208,12 @@ async function upgradeFrom(version: string): Promise<void> {
       ...env,
       "--entrypoint",
       "bun",
-      image,
+      fixture.image,
       ...argv,
     ]);
 
-  async function snapshotOf(image: string): Promise<Snapshot> {
-    const { out } = await bunIn(image, "/upgrade/snapshot.ts", "/data/kept.db");
+  async function takeSnapshot(): Promise<Snapshot> {
+    const { out } = await bunHelper("/upgrade/snapshot.ts", "/data/kept.db");
     return JSON.parse(out) as Snapshot;
   }
 
@@ -232,13 +236,8 @@ async function upgradeFrom(version: string): Promise<void> {
     await stop(old);
 
     log(`${version}: seeding`);
-    await bunIn(
-      fixture.image,
-      "/upgrade/apply-seed.ts",
-      "/data/kept.db",
-      version,
-    );
-    const before = await snapshotOf(fixture.image);
+    await bunHelper("/upgrade/apply-seed.ts", "/data/kept.db", version);
+    const before = await takeSnapshot();
     const rows = Object.values(before.tables).reduce(
       (n, t) => n + t.rows.length,
       0,
@@ -287,35 +286,24 @@ async function upgradeFrom(version: string): Promise<void> {
     await start(imageUnderTest, upgraded);
     await stop(upgraded);
 
-    const after = await snapshotOf(imageUnderTest);
+    const after = await takeSnapshot();
     for (const p of compareUpgrade(before, after, fixture.expected)) fail(p);
     const journal = JSON.parse(
-      (
-        await docker([
-          "run",
-          "--rm",
-          "--entrypoint",
-          "cat",
-          imageUnderTest,
-          "/app/drizzle/sqlite/meta/_journal.json",
-        ])
-      ).out,
+      readFileSync(
+        join(here, "..", "..", "drizzle", "sqlite", "meta", "_journal.json"),
+        "utf8",
+      ),
     ) as { entries: unknown[] };
     if (after.migrations.length !== journal.entries.length) {
       fail(
-        `${after.migrations.length} migrations applied, the image ships ${journal.entries.length}`,
+        `${after.migrations.length} migrations applied, the repository has ${journal.entries.length}`,
       );
     }
     log(
       `${version}: upgraded, ${after.migrations.length - before.migrations.length} migrations applied, ${problems.length} problems`,
     );
 
-    await bunIn(
-      imageUnderTest,
-      "/upgrade/add-api-token.ts",
-      "/data/kept.db",
-      version,
-    );
+    await bunHelper("/upgrade/add-api-token.ts", "/data/kept.db", version);
 
     log(`${version}: second start and browsing`);
     const again = `kept-upgrade-again-${suffix}`;
@@ -323,7 +311,7 @@ async function upgradeFrom(version: string): Promise<void> {
     for (const p of await browse(base, fixture)) fail(p);
     await stop(again);
 
-    const last = await snapshotOf(imageUnderTest);
+    const last = await takeSnapshot();
     for (const p of diffSnapshots(after, last, fixture.activityTables)) {
       fail(`after browsing: ${p}`);
     }
@@ -365,17 +353,39 @@ async function browse(base: string, fixture: Fixture): Promise<string[]> {
       redirect: "manual",
     });
 
+  async function openPage(as: "alice" | "bob", path: string) {
+    if (!pageData) {
+      const res = await fetchAs(as, path);
+      return { status: res.status, text: await res.text() };
+    }
+    const res = await fetchAs(as, `/api/web/page${path}`);
+    const { status, data } = (await res.json()) as {
+      status: number;
+      data?: string;
+    };
+    return { status, text: data ?? "" };
+  }
+
   for (const page of fixture.pages) {
-    const res = await fetchAs(page.as, page.path);
-    const html = await res.text();
-    if (res.status !== page.status) {
+    const { status, text } = await openPage(page.as, page.path);
+    if (status !== page.status) {
       problems.push(
-        `${page.as} GET ${page.path}: status ${res.status}, expected ${page.status}`,
+        `${page.as} GET ${page.path}: status ${status}, expected ${page.status}`,
       );
       continue;
     }
+    if (pageData && page.positive) {
+      // The values of a page are a flat list; an object holds their positions.
+      const values = JSON.parse(text) as [Record<string, number>, ...unknown[]];
+      const value = values[values[0][page.positive]];
+      if (!(typeof value === "number" && value > 0))
+        problems.push(
+          `${page.as} GET ${page.path}: ${page.positive} is ${value}`,
+        );
+      continue;
+    }
     for (const needle of page.includes ?? []) {
-      if (!html.includes(needle))
+      if (!text.includes(needle))
         problems.push(`${page.as} GET ${page.path}: missing "${needle}"`);
     }
   }
@@ -397,11 +407,12 @@ async function browse(base: string, fixture: Fixture): Promise<string[]> {
   }
 
   for (const miss of fixture.notFound) {
-    const res = await fetchAs(miss.as, miss.path);
-    await res.arrayBuffer();
-    if (res.status !== 404) {
+    const { status } = await (miss.path.endsWith("/document")
+      ? fetchAs(miss.as, miss.path)
+      : openPage(miss.as, miss.path));
+    if (status !== 404) {
       problems.push(
-        `${miss.as} GET ${miss.path}: status ${res.status}, expected 404`,
+        `${miss.as} GET ${miss.path}: status ${status}, expected 404`,
       );
     }
   }

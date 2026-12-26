@@ -9,8 +9,14 @@
   import { Spinner } from "$lib/components/ui/spinner";
   import FormField from "$lib/components/FormField.svelte";
   import { COMMON_CURRENCIES } from "$lib/account-types";
+  import Disclosure from "$lib/components/app/disclosure.svelte";
   import {
+    ADDRESS_FIELDS,
+    addressForIban,
+    addressState,
+    addressValues,
     BILL_FIELDS,
+    formatAddress,
     KIND_LABELS,
     REFERENCE_TYPE_LABELS,
     type BillFormValues,
@@ -19,7 +25,7 @@
   import { formatReference } from "$lib/references";
   import type { FormErrors } from "$lib/form-errors";
   import { submitHandler } from "$lib/form-submit";
-  import { formatIban } from "$lib/iban";
+  import { formatIban, normalizeIban } from "$lib/iban";
   import { cn } from "$lib/utils";
 
   /** The fields most bills do not need, folded away until they hold something. */
@@ -27,6 +33,7 @@
     "kind",
     "invoiceNumber",
     "creditorIban",
+    ...ADDRESS_FIELDS,
     "issueDate",
     "referenceType",
     "reference",
@@ -46,6 +53,7 @@
     lockKindAndCurrency = false,
     onSuccess,
     onCancel,
+    saved,
   }: {
     action: string;
     values: BillFormValues;
@@ -57,6 +65,8 @@
     lockKindAndCurrency?: boolean;
     onSuccess?: () => void;
     onCancel?: () => void;
+    /** The stored IBAN and address, when `values` may already differ from them. */
+    saved?: BillFormValues;
   } = $props();
 
   const uid = $props.id();
@@ -75,6 +85,29 @@
       key === "kind" ? values.kind !== "invoice" : values[key] !== "",
     ),
   );
+
+  // svelte-ignore state_referenced_locally
+  const before = saved ?? values;
+  // svelte-ignore state_referenced_locally
+  let creditor = $state(
+    // A PDF that brought a new IBAN without an address leaves the old one behind.
+    ADDRESS_FIELDS.every((key) => values[key] === before[key])
+      ? addressForIban(
+          addressState(before.creditorIban, addressValues(values)),
+          values.creditorIban,
+        )
+      : addressState(values.creditorIban, addressValues(values)),
+  );
+  // svelte-ignore state_referenced_locally
+  let iban = $state(values.creditorIban);
+  // svelte-ignore state_referenced_locally
+  let addressOpen = $state(creditor.removed !== null);
+  const addressLine = $derived(formatAddress(creditor.address));
+
+  function ibanChanged(e: Event & { currentTarget: HTMLInputElement }) {
+    iban = e.currentTarget.value;
+    creditor = addressForIban(creditor, iban);
+  }
 
   const accountLabel = $derived(
     accounts.find((a) => a.id === expectedAccountId)?.name ?? "None",
@@ -100,6 +133,7 @@
     setErrors: (e) => {
       errors = e;
       if (MORE_FIELDS.some((key) => e[key]?.length)) moreOpen = true;
+      if (ADDRESS_FIELDS.some((key) => e[key]?.length)) addressOpen = true;
     },
     knownFields: BILL_FIELDS,
     successMessage,
@@ -264,10 +298,59 @@
               autocomplete="off"
               spellcheck={false}
               value={values.creditorIban}
+              onchange={ibanChanged}
               onblur={groupIban}
               aria-invalid={!!errors.creditorIban}
             />
           </FormField>
+
+          {#snippet part(
+            key: (typeof ADDRESS_FIELDS)[number],
+            label: string,
+            maxlength: number,
+          )}
+            <FormField {label} for="{uid}-{key}" errors={errors[key]}>
+              <Input
+                id="{uid}-{key}"
+                name={key}
+                {maxlength}
+                autocomplete="off"
+                value={creditor.address[key]}
+                oninput={(e) => {
+                  creditor.address[key] = e.currentTarget.value;
+                  creditor.owner = normalizeIban(iban);
+                }}
+                aria-invalid={!!errors[key]}
+              />
+            </FormField>
+          {/snippet}
+
+          <div class="grid gap-1">
+            <p class="text-muted-foreground text-sm empty:hidden" role="status">
+              {#if creditor.removed && !addressLine}
+                Address removed, it belonged to the other IBAN.
+              {/if}
+            </p>
+            <Disclosure
+              title="Address"
+              hint={addressOpen ? undefined : addressLine || undefined}
+              bind:open={addressOpen}
+            >
+              <div class="grid gap-3">
+                <div class="grid grid-cols-[minmax(0,1fr)_6rem] gap-3">
+                  {@render part("creditorStreet", "Street", 70)}
+                  {@render part("creditorHouseNumber", "No.", 16)}
+                </div>
+                <div class="grid grid-cols-[7rem_minmax(0,1fr)] gap-3">
+                  {@render part("creditorPostalCode", "Postal code", 16)}
+                  {@render part("creditorTown", "Town", 35)}
+                </div>
+                <div class="w-24">
+                  {@render part("creditorCountry", "Country", 2)}
+                </div>
+              </div>
+            </Disclosure>
+          </div>
 
           <div class="grid gap-4 sm:grid-cols-[1fr_2fr]">
             <FormField

@@ -4,7 +4,7 @@ import type {
   BillReferenceType,
   BillStatusName,
 } from "$lib/bill-types";
-import { formatIban } from "$lib/iban";
+import { formatIban, normalizeIban } from "$lib/iban";
 import type { Minor } from "$lib/money";
 import { formatReference } from "$lib/references";
 
@@ -52,11 +52,93 @@ export function dueHint(bill: {
   return null;
 }
 
+/** The creditor's address on the bill form, in the order it is written. */
+export const ADDRESS_FIELDS = [
+  "creditorStreet",
+  "creditorHouseNumber",
+  "creditorPostalCode",
+  "creditorTown",
+  "creditorCountry",
+] as const;
+
+export type AddressValues = Record<(typeof ADDRESS_FIELDS)[number], string>;
+
+const EMPTY_ADDRESS: AddressValues = {
+  creditorStreet: "",
+  creditorHouseNumber: "",
+  creditorPostalCode: "",
+  creditorTown: "",
+  creditorCountry: "",
+};
+
+export function addressValues(
+  from: Partial<Record<keyof AddressValues, string | null>>,
+): AddressValues {
+  return Object.fromEntries(
+    ADDRESS_FIELDS.map((key) => [key, from[key] ?? ""]),
+  ) as AddressValues;
+}
+
+/** "Sample Street 7a, 8000 Sampletown, CH"; "" without any part. */
+export function formatAddress(
+  from: Partial<Record<keyof AddressValues, string | null>>,
+): string {
+  const a = addressValues(from);
+  return [
+    [a.creditorStreet, a.creditorHouseNumber],
+    [a.creditorPostalCode, a.creditorTown],
+    [a.creditorCountry],
+  ]
+    .map((part) => part.filter((v) => v !== "").join(" "))
+    .filter((part) => part !== "")
+    .join(", ");
+}
+
+export interface AddressState {
+  address: AddressValues;
+  /** The IBAN the address in the form belongs to, "" for none yet. */
+  owner: string;
+  /** An address taken out because the IBAN changed, kept to put it back. */
+  removed: { owner: string; address: AddressValues } | null;
+}
+
+export function addressState(
+  iban: string,
+  address: AddressValues,
+): AddressState {
+  return { address, owner: normalizeIban(iban), removed: null };
+}
+
+/**
+ * An address belongs to the creditor of one IBAN: another IBAN takes it out,
+ * and the old IBAN brings it back unless a new one was typed meanwhile.
+ */
+export function addressForIban(
+  state: AddressState,
+  iban: string,
+): AddressState {
+  const next = normalizeIban(iban);
+  const empty = ADDRESS_FIELDS.every((key) => state.address[key].trim() === "");
+  if (next === "") return state;
+  if (state.removed && next === state.removed.owner && empty) {
+    return { address: state.removed.address, owner: next, removed: null };
+  }
+  if (empty || state.owner === "" || next === state.owner) {
+    return { ...state, owner: next };
+  }
+  return {
+    address: { ...EMPTY_ADDRESS },
+    owner: next,
+    removed: { owner: state.owner, address: state.address },
+  };
+}
+
 /** Form fields of the bill form; other error keys are folded into the form error. */
 export const BILL_FIELDS = [
   "kind",
   "creditorName",
   "creditorIban",
+  ...ADDRESS_FIELDS,
   "amount",
   "currency",
   "issueDate",
@@ -79,7 +161,7 @@ export const REFERENCE_TYPE_LABELS: Record<BillReferenceType | "", string> = {
 };
 
 /** Everything the bill form edits, as the strings typed into the inputs. */
-export interface BillFormValues {
+export interface BillFormValues extends AddressValues {
   kind: BillKind;
   creditorName: string;
   creditorIban: string;
@@ -101,6 +183,7 @@ export function emptyBillValues(currency = "CHF"): BillFormValues {
     kind: "invoice",
     creditorName: "",
     creditorIban: "",
+    ...EMPTY_ADDRESS,
     amount: "",
     currency,
     issueDate: "",
@@ -119,6 +202,11 @@ export function billToFormValues(bill: {
   kind: BillKind;
   creditorName: string | null;
   creditorIban: string | null;
+  creditorStreet: string | null;
+  creditorHouseNumber: string | null;
+  creditorPostalCode: string | null;
+  creditorTown: string | null;
+  creditorCountry: string | null;
   amount: Minor | null;
   currency: string;
   issueDate: string | null;
@@ -135,6 +223,7 @@ export function billToFormValues(bill: {
     kind: bill.kind,
     creditorName: bill.creditorName ?? "",
     creditorIban: bill.creditorIban ? formatIban(bill.creditorIban) : "",
+    ...addressValues(bill),
     amount:
       bill.amount === null ? "" : minorToInput(bill.amount, bill.currency),
     currency: bill.currency,
@@ -180,6 +269,8 @@ export function mergeRereadDraft(
       (out as Record<string, string>)[key] = value;
     }
   }
+  // Parts of two addresses must not be mixed, so it is taken as a whole.
+  if (draft.creditorTown) Object.assign(out, addressValues(draft));
   if (out.creditorIban) out.creditorIban = formatIban(out.creditorIban);
   if (out.reference) out.reference = formatReference(out.reference);
   if (opts.source === "qr" && !opts.hasAllocations && draft.currency) {

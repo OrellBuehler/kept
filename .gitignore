@@ -29,3 +29,6 @@ vite.config.ts.timestamp-*
 
 # sample files for app review, built by the Pages workflow
 /docs/review/
+
+# the single-page build for the Go server (bun run build:spa)
+/.spa

@@ -11,7 +11,10 @@ import {
   updateBill,
 } from "$lib/server/bills/bills";
 import { BILL_LIST_STATUSES } from "$lib/server/bills/list";
-import { billInputSchema } from "$lib/server/bills/schemas";
+import {
+  billInputSchema,
+  CREDITOR_ADDRESS_FIELDS,
+} from "$lib/server/bills/schemas";
 import {
   billsQuery,
   getBillDto,
@@ -274,6 +277,8 @@ export const billTools = [
           ),
         }),
       );
+      // The tool has no address inputs: left out, the update keeps them.
+      for (const field of CREDITOR_ADDRESS_FIELDS) delete merged[field];
       await updateBill(ctx.userId, billId, merged);
       return await billAfterChange(ctx, billId);
     },

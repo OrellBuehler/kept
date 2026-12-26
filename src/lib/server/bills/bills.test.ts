@@ -14,7 +14,9 @@ import { createTestUser } from "$lib/testing/auth";
 import { seedBill } from "$lib/testing/bills";
 import { useTestDB } from "$lib/testing/db";
 import {
+  EXAMPLE_IBAN,
   EXAMPLE_IBAN_OTHER,
+  EXAMPLE_IBAN_THIRD,
   EXAMPLE_QRR,
 } from "$lib/testing/fixtures/bill-identifiers";
 import { seedAccount, seedImportedTransaction } from "$lib/testing/ledger";
@@ -39,6 +41,7 @@ import { getDocumentMeta, storeDocument } from "./documents";
 import { candidateTransactions } from "./candidates";
 import { billInput } from "$lib/testing/bills";
 import { billView, billViews, groupBills } from "./status";
+import { withoutAbsentAddress } from "./schemas";
 import { removeAllocation } from "./suggestions";
 
 const TODAY = "2026-10-01";
@@ -910,5 +913,69 @@ describe("check-then-write", () => {
     );
     expect(seen).toEqual([]);
     clearEventListeners();
+  });
+});
+
+describe("creditor address", () => {
+  useTestDB();
+
+  const address = {
+    creditorStreet: "Sample Street",
+    creditorHouseNumber: "7",
+    creditorPostalCode: "8000",
+    creditorTown: "Sampletown",
+    creditorCountry: "CH",
+  };
+
+  it("keeps the fields an update leaves out", async () => {
+    const user = await createTestUser();
+    const bill = await seedBill(user.id, {
+      creditorIban: EXAMPLE_IBAN,
+      ...address,
+    });
+    const updated = await updateBill(
+      user.id,
+      bill.id,
+      billInput({ creditorIban: EXAMPLE_IBAN, notes: "n" }),
+    );
+    expect(updated).toMatchObject(address);
+    const cleared = await updateBill(
+      user.id,
+      bill.id,
+      billInput({ creditorIban: EXAMPLE_IBAN, creditorStreet: null }),
+    );
+    expect(cleared).toMatchObject({ ...address, creditorStreet: null });
+  });
+
+  it("clears them when the IBAN changes, unless they are sent", async () => {
+    const user = await createTestUser();
+    const bill = await seedBill(user.id, {
+      creditorIban: EXAMPLE_IBAN,
+      ...address,
+    });
+    const moved = await updateBill(
+      user.id,
+      bill.id,
+      billInput({ creditorIban: EXAMPLE_IBAN_THIRD }),
+    );
+    expect(moved).toMatchObject({
+      creditorStreet: null,
+      creditorTown: null,
+      creditorCountry: null,
+    });
+    const sent = await updateBill(
+      user.id,
+      bill.id,
+      billInput({ creditorIban: EXAMPLE_IBAN, ...address }),
+    );
+    expect(sent).toMatchObject(address);
+  });
+
+  it("drops only the fields a form did not send", () => {
+    const form = new FormData();
+    form.set("creditorTown", "");
+    const input = withoutAbsentAddress(billInput({ ...address }), form);
+    expect("creditorTown" in input).toBe(true);
+    expect("creditorStreet" in input).toBe(false);
   });
 });
