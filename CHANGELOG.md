@@ -9,6 +9,12 @@
 - **iPhone**: widgets for the next bills, what is left of the budget and the money available now, on
   the Home and Lock Screen. Amounts are hidden while the phone is locked.
 
+### Fixed
+
+- **Two-factor sign-in**: entering an authenticator or recovery code on the web ended in an error
+  page, so did "Back to log in". Since 0.3.0 only a passkey, or the apps' own form, got past the
+  second step.
+
 ## 0.9.0
 
 ### Added

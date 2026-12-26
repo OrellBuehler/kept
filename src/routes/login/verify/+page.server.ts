@@ -35,7 +35,7 @@ export const load: PageServerLoad = async ({ locals, url, cookies }) => {
 };
 
 export const actions: Actions = {
-  default: async ({ request, cookies, url, locals, getClientAddress }) => {
+  verify: async ({ request, cookies, url, locals, getClientAddress }) => {
     const form = await request.formData();
     const redirectTo = safeRedirectTo(
       (form.get("redirectTo") as string | null) ??

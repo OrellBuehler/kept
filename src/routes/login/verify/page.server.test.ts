@@ -74,7 +74,7 @@ describe("two-step login", () => {
     const { u, secret } = await userWithTotp();
     const { token } = await passwordStep(u);
     const event = codeEvent(token, totpCode(secret, Date.now()));
-    const r = await outcome(() => actions.default(event as never));
+    const r = await outcome(() => actions.verify(event as never));
     expect(r).toMatchObject({ type: "redirect", location: "/bills" });
     const cookies = event.cookies as unknown as FakeCookies;
     const session = cookies.get(SESSION_COOKIE);
@@ -86,7 +86,7 @@ describe("two-step login", () => {
     const { u, secret } = await userWithTotp();
     for (const token of [undefined, "bogus"]) {
       const event = codeEvent(token, totpCode(secret, Date.now()));
-      const r = await outcome(() => actions.default(event as never));
+      const r = await outcome(() => actions.verify(event as never));
       expect(r).toMatchObject({ type: "redirect" });
       expect(
         (event.cookies as unknown as FakeCookies).get(SESSION_COOKIE),
@@ -94,9 +94,9 @@ describe("two-step login", () => {
     }
     const { token } = await passwordStep(u);
     const ok = codeEvent(token, totpCode(secret, Date.now()));
-    await outcome(() => actions.default(ok as never));
+    await outcome(() => actions.verify(ok as never));
     const again = codeEvent(token, totpCode(secret, Date.now()));
-    await outcome(() => actions.default(again as never));
+    await outcome(() => actions.verify(again as never));
     expect(
       (again.cookies as unknown as FakeCookies).get(SESSION_COOKIE),
     ).toBeUndefined();
@@ -120,7 +120,7 @@ describe("two-step login", () => {
       .set({ expiresAt: new Date(Date.now() - 1) });
     expect(await getPendingLogin(token)).toBeNull();
     const event = codeEvent(token, totpCode(secret, Date.now()));
-    const r = await outcome(() => actions.default(event as never));
+    const r = await outcome(() => actions.verify(event as never));
     expect(r).toMatchObject({
       type: "redirect",
       location: expect.stringContaining("/login"),
@@ -140,7 +140,7 @@ describe("two-step login", () => {
     const { u } = await userWithTotp();
     const { token } = await passwordStep(u);
     const wrong = () =>
-      outcome(() => actions.default(codeEvent(token, "000000") as never));
+      outcome(() => actions.verify(codeEvent(token, "000000") as never));
     for (let i = 0; i < MAX_PENDING_ATTEMPTS - 1; i++) {
       expect(await wrong()).toMatchObject({ type: "fail", status: 400 });
     }
@@ -152,11 +152,11 @@ describe("two-step login", () => {
     const { u } = await userWithTotp();
     for (let i = 0; i < 5; i++) {
       const { token } = await passwordStep(u);
-      await outcome(() => actions.default(codeEvent(token, "000000") as never));
+      await outcome(() => actions.verify(codeEvent(token, "000000") as never));
     }
     const { token } = await passwordStep(u);
     const r = await outcome(() =>
-      actions.default(codeEvent(token, "000000") as never),
+      actions.verify(codeEvent(token, "000000") as never),
     );
     expect(r).toMatchObject({ type: "fail", status: 429 });
   });
@@ -167,13 +167,13 @@ describe("two-step login", () => {
     const first = await passwordStep(u);
     expect(
       await outcome(() =>
-        actions.default(codeEvent(first.token, code) as never),
+        actions.verify(codeEvent(first.token, code) as never),
       ),
     ).toMatchObject({ type: "redirect", location: "/bills" });
     const second = await passwordStep(u);
     expect(
       await outcome(() =>
-        actions.default(codeEvent(second.token, code) as never),
+        actions.verify(codeEvent(second.token, code) as never),
       ),
     ).toMatchObject({ type: "fail", status: 400 });
   });
@@ -183,13 +183,13 @@ describe("two-step login", () => {
     const first = await passwordStep(u);
     expect(
       await outcome(() =>
-        actions.default(codeEvent(first.token, codes[0]) as never),
+        actions.verify(codeEvent(first.token, codes[0]) as never),
       ),
     ).toMatchObject({ type: "redirect", location: "/bills" });
     const second = await passwordStep(u);
     expect(
       await outcome(() =>
-        actions.default(codeEvent(second.token, codes[0]) as never),
+        actions.verify(codeEvent(second.token, codes[0]) as never),
       ),
     ).toMatchObject({ type: "fail", status: 400 });
   });
