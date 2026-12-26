@@ -40,6 +40,11 @@ func matchStatementAccounts(statements []importers.NormalizedStatement, list []l
 	return matched
 }
 
+// MatchStatementAccounts is the same for the watch folder.
+func MatchStatementAccounts(statements []importers.NormalizedStatement, list []ledger.AccountView) []ledger.AccountView {
+	return matchStatementAccounts(statements, list)
+}
+
 func activeAccounts(ctx context.Context, userID string) ([]ledger.AccountView, error) {
 	list, err := ledger.ListAccounts(ctx, userID, "")
 	return slices.DeleteFunc(list, func(a ledger.AccountView) bool { return a.Archived }), err

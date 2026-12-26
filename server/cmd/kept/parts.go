@@ -13,9 +13,11 @@ import (
 	"github.com/OrellBuehler/kept/server/internal/errs"
 	"github.com/OrellBuehler/kept/server/internal/externalapi"
 	"github.com/OrellBuehler/kept/server/internal/imports"
+	"github.com/OrellBuehler/kept/server/internal/inbox"
 	"github.com/OrellBuehler/kept/server/internal/marketdata"
 	"github.com/OrellBuehler/kept/server/internal/notifications"
 	"github.com/OrellBuehler/kept/server/internal/oauth"
+	"github.com/OrellBuehler/kept/server/internal/paperless"
 	"github.com/OrellBuehler/kept/server/internal/reminders"
 	"github.com/OrellBuehler/kept/server/internal/storage"
 	"github.com/OrellBuehler/kept/server/internal/web"
@@ -31,6 +33,7 @@ import (
 	_ "github.com/OrellBuehler/kept/server/internal/pages/home"
 	_ "github.com/OrellBuehler/kept/server/internal/pages/imports"
 	_ "github.com/OrellBuehler/kept/server/internal/pages/invest"
+	_ "github.com/OrellBuehler/kept/server/internal/pages/paperless"
 	_ "github.com/OrellBuehler/kept/server/internal/pages/planning"
 	_ "github.com/OrellBuehler/kept/server/internal/pages/reports"
 	_ "github.com/OrellBuehler/kept/server/internal/pages/settings"
@@ -69,8 +72,9 @@ func startJobs(ctx context.Context) (stops []func(), err error) {
 		}
 	}
 	start(backup.Register)
+	start(inbox.Start)
 	marketdata.Register()
-	stops = append(stops, marketdata.Unregister)
+	stops = append(stops, paperless.Start(), marketdata.Unregister)
 	start(func() (func(), error) { return notifications.Register(reminders.GatherFacts) })
 	stops = append(stops, oauth.RegisterSweep(), bills.StartHeldDocumentSweep())
 	return stops, err
