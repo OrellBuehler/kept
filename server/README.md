@@ -31,6 +31,13 @@ KEPT_SECRET_KEY="$(openssl rand -base64 32)" ./kept
 Keep that key: it protects the secrets in the database. `GOOS=linux GOARCH=arm64 go build …` builds for a Raspberry Pi.
 `kept version` prints the version and `kept health` asks the running server whether it is well.
 
+## Memory and temporary files
+
+The server itself takes about 40 MB. Reading a PDF bill runs in a second process, which takes up to 250 MB for less
+than a second and is gone afterwards. The first PDF after an update takes about 5 seconds and 400 MB: that is when the
+PDF reader is compiled. The result (30 MB) is kept in the directory for temporary files, so with a read-only file system
+give the container a `/tmp` (`--tmpfs /tmp`), and do not limit its memory to less than 512 MB.
+
 ## Working on it
 
 `CLAUDE.md` beside this file describes how the code is laid out, how it is compared with the current server and how
