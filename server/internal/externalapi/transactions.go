@@ -23,12 +23,12 @@ type Transaction struct {
 	CounterpartyName *string `json:"counterpartyName"`
 	Description      *string `json:"description"`
 	CategoryID       *string `json:"categoryId"`
-	// Splits are parts filed under other categories; CategoryID covers the rest. Empty when not split.
-	Splits []Split `json:"splits"`
 	// BillIDs are the bills this payment is allocated to.
 	BillIDs   []string `json:"billIds"`
 	URL       string   `json:"url"`
 	UpdatedAt string   `json:"updatedAt"`
+	// Splits are parts filed under other categories; CategoryID covers the rest. Empty when not split.
+	Splits []Split `json:"splits"`
 }
 
 type Split struct {
@@ -421,7 +421,7 @@ func public(d TransactionDetail) Transaction {
 	for i, s := range d.Splits {
 		splits[i] = Split{s.CategoryID, s.Amount}
 	}
-	return Transaction{d.ID, d.AccountID, d.BookingDate, d.Amount, d.Currency, d.CounterpartyName, d.Description, d.CategoryID, splits, d.BillIDs, d.URL, d.UpdatedAt}
+	return Transaction{d.ID, d.AccountID, d.BookingDate, d.Amount, d.Currency, d.CounterpartyName, d.Description, d.CategoryID, d.BillIDs, d.URL, d.UpdatedAt, splits}
 }
 
 func ListTransactions(ctx context.Context, userID string, v *visibility.Visibility, q TransactionsQuery, origin string) (Page[Transaction], error) {
