@@ -16,6 +16,7 @@ import {
   getDB,
   isUniqueViolation,
   transactions,
+  transactionSplits,
   type DB,
   transaction,
 } from "$lib/server/db";
@@ -24,6 +25,7 @@ import {
   lockTransactionRowInTx,
   lockTransactionRowsInTx,
 } from "$lib/server/ledger/transactions";
+import { lockCategoryRowsInTx } from "$lib/server/ledger/set-splits";
 import type { CategoryInput } from "./schemas";
 
 export interface CategoryView {
@@ -83,6 +85,30 @@ export async function listCategoriesWithCounts(
         .groupBy(transactions.categoryId)
     ).map((r) => [r.id, r.n]),
   );
+  // A payment also counts for the categories of its parts, once per category.
+  const counted = new Set<string>();
+  for (const r of await getDB()
+    .select({
+      id: transactionSplits.categoryId,
+      transactionId: transactionSplits.transactionId,
+      main: transactions.categoryId,
+    })
+    .from(transactionSplits)
+    .innerJoin(
+      transactions,
+      eq(transactions.id, transactionSplits.transactionId),
+    )
+    .where(
+      and(
+        eq(transactionSplits.userId, userId),
+        eq(transactions.userId, userId),
+      ),
+    )) {
+    const pair = `${r.id}|${r.transactionId}`;
+    if (r.id === null || r.id === r.main || counted.has(pair)) continue;
+    counted.add(pair);
+    counts.set(r.id, (counts.get(r.id) ?? 0) + 1);
+  }
   return (await listCategories(userId)).map((c) => ({
     ...c,
     transactionCount: counts.get(c.id) ?? 0,
@@ -399,6 +425,8 @@ export async function deleteCategory(
           .limit(1),
       );
       if (!row) throw notFound("Category");
+      // A payment being split into this category finishes first and is then seen below.
+      await lockCategoryRowsInTx(tx, userId, [id]);
       // What the delete takes along or detaches, so the change log can bring it back.
       const children = await tx
         .select({ id: categories.id })
@@ -412,6 +440,16 @@ export async function deleteCategory(
           and(eq(transactions.userId, userId), eq(transactions.categoryId, id)),
         )
         .orderBy(asc(transactions.id));
+      const parts = await tx
+        .select({ id: transactionSplits.id })
+        .from(transactionSplits)
+        .where(
+          and(
+            eq(transactionSplits.userId, userId),
+            eq(transactionSplits.categoryId, id),
+          ),
+        )
+        .orderBy(asc(transactionSplits.id));
       const rules = await tx
         .select()
         .from(categoryRules)
@@ -450,9 +488,14 @@ export async function deleteCategory(
           createdAt: row.createdAt.getTime(),
           childIds: children.map((c) => c.id),
           // Past the cap only the count is kept and the entry cannot be reverted.
-          ...(categorized.length > MAX_REVERTIBLE_IDS
+          ...(categorized.length + parts.length > MAX_REVERTIBLE_IDS
             ? { transactionCount: categorized.length, tooLarge: true }
-            : { transactionIds: categorized.map((t) => t.id) }),
+            : {
+                transactionIds: categorized.map((t) => t.id),
+                ...(parts.length > 0
+                  ? { splitIds: parts.map((s) => s.id) }
+                  : {}),
+              }),
           rules: rules.map((r) => ({
             id: r.id,
             ...ruleFields(r),
@@ -544,12 +587,15 @@ export async function assignCategory(
 /**
  * Sets or clears the category of several payments as one change, undone as one.
  * Ids that are not the user's (or are gone) are left out, as are payments that
- * already have it. Returns how many changed.
+ * already have it. `onlyUncategorized` also leaves out those with a category: the
+ * list of uncategorized payments shows a split one when only a part has none.
+ * Returns how many changed.
  */
 export async function assignCategories(
   userId: string,
   transactionIds: readonly string[],
   categoryId: string | null,
+  { onlyUncategorized = false }: { onlyUncategorized?: boolean } = {},
 ): Promise<number> {
   return await transaction(
     async (tx) => {
@@ -581,7 +627,11 @@ export async function assignCategories(
             ),
           )
           .orderBy(asc(transactions.id))
-      ).filter((r) => r.categoryId !== categoryId);
+      ).filter(
+        (r) =>
+          r.categoryId !== categoryId &&
+          !(onlyUncategorized && r.categoryId !== null),
+      );
       if (changed.length === 0) return 0;
       await tx
         .update(transactions)

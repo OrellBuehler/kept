@@ -36,6 +36,7 @@ import {
   first,
   getDB,
   transactions,
+  transactionSplits,
 } from "$lib/server/db";
 import { loadTransferExclusion } from "$lib/server/transfers/exclusion";
 import {
@@ -48,6 +49,12 @@ import {
   plainAmountBound,
   type TransactionFilters,
 } from "./schemas";
+import {
+  categoryParts,
+  hasSplit,
+  loadSplits,
+  type CategoryPart,
+} from "./splits";
 import {
   absoluteAmountConditions,
   decorate,
@@ -196,12 +203,13 @@ export async function paymentAmountCondition(
   );
 }
 
-async function categoryCondition(
+/** The chosen category, with its subcategories unless `direct`. */
+async function categoryIdsOf(
   userId: string,
   categoryId: string,
   direct: boolean,
-): Promise<SQL> {
-  const ids = (
+): Promise<string[]> {
+  return (
     await getDB()
       .select({ id: categories.id })
       .from(categories)
@@ -216,7 +224,37 @@ async function categoryCondition(
       )
       .orderBy(asc(categories.id))
   ).map((r) => r.id);
-  return ids.length === 0 ? NOTHING : inArray(transactions.categoryId, ids);
+}
+
+/** Payments whose own category or one of whose parts is in the chosen one. */
+async function categoryCondition(
+  userId: string,
+  categoryId: string,
+  direct: boolean,
+): Promise<SQL | undefined> {
+  const ids = await categoryIdsOf(userId, categoryId, direct);
+  return ids.length === 0
+    ? NOTHING
+    : or(
+        inArray(transactions.categoryId, ids),
+        hasSplit(userId, inArray(transactionSplits.categoryId, ids)),
+      );
+}
+
+/** Which parts of a matching payment the category filters are about; null without one. */
+async function partFilter(
+  userId: string,
+  f: PaymentFilters,
+): Promise<((part: CategoryPart) => boolean) | null> {
+  if (f.categoryId === undefined && f.uncategorized === undefined) return null;
+  const ids =
+    f.categoryId === undefined
+      ? null
+      : new Set(await categoryIdsOf(userId, f.categoryId, f.direct === true));
+  return (part) =>
+    (ids === null || (part.categoryId !== null && ids.has(part.categoryId))) &&
+    (f.uncategorized === undefined ||
+      f.uncategorized === (part.categoryId === null));
 }
 
 async function paymentWhere(
@@ -239,8 +277,18 @@ async function paymentWhere(
     f.currency !== undefined
       ? eq(transactions.currency, f.currency)
       : undefined,
-    f.uncategorized === true ? isNull(transactions.categoryId) : undefined,
-    f.uncategorized === false ? isNotNull(transactions.categoryId) : undefined,
+    f.uncategorized === true
+      ? or(
+          isNull(transactions.categoryId),
+          hasSplit(userId, isNull(transactionSplits.categoryId)),
+        )
+      : undefined,
+    f.uncategorized === false
+      ? or(
+          isNotNull(transactions.categoryId),
+          hasSplit(userId, isNotNull(transactionSplits.categoryId)),
+        )
+      : undefined,
     f.direction === "in" ? gt(transactions.amount, minor(0)) : undefined,
     f.direction === "out" ? lt(transactions.amount, minor(0)) : undefined,
   );
@@ -268,6 +316,7 @@ async function matchingRows(
       reference: transactions.reference,
       counterpartyIban: transactions.counterpartyIban,
       source: transactions.source,
+      categoryId: transactions.categoryId,
     })
     .from(transactions)
     .innerJoin(accounts, ownAccount(userId))
@@ -352,17 +401,40 @@ export async function listAllTransactions(
   return { items, total, page, pageSize, pageCount };
 }
 
-/** Money in and out of everything the filters match (not just the page), per currency, by currency code. */
+/**
+ * Money in and out of everything the filters match (not just the page), per
+ * currency, by currency code. With a category filter, a split payment counts
+ * with the matching parts only.
+ */
 export async function paymentTotals(
   userId: string,
   filters: PaymentFilters = {},
 ): Promise<CurrencyTotal[]> {
   const where = await paymentWhere(userId, filters);
+  const matches = await partFilter(userId, filters);
+  const splits = matches ? await loadSplits(userId, where) : new Map();
+  const matchedOnly = <
+    R extends { id: string; amount: Minor; categoryId: string | null },
+  >(
+    rows: R[],
+  ) =>
+    rows.map((r): R => {
+      const parts = splits.get(r.id);
+      if (!matches || !parts) return r;
+      const matched = categoryParts(r, parts).filter(matches);
+      return {
+        ...r,
+        amount: minor(matched.reduce((sum, p) => sum + p.amount, 0)),
+      };
+    });
   if (leavesOutTransfers(filters)) {
-    return addUp(await withoutTransfers(userId, where, []), () => false);
+    return addUp(
+      matchedOnly(await withoutTransfers(userId, where, [])),
+      () => false,
+    );
   }
   const exclusion = await loadTransferExclusion(userId);
-  return addUp(await matchingRows(userId, where, []), (r) =>
+  return addUp(matchedOnly(await matchingRows(userId, where, [])), (r) =>
     exclusion.isTransfer(r),
   );
 }

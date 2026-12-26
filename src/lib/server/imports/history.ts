@@ -23,6 +23,7 @@ import {
   pillar3aContributions,
   transactionDocuments,
   transactions,
+  transactionSplits,
   transfers,
   first,
   transaction,
@@ -191,6 +192,28 @@ export async function getImportImpacts(
   for (const { importId, ...rest } of own) {
     Object.assign(result.get(importId!)!, rest);
   }
+
+  // A payment filed only through its parts counts as categorized too.
+  const parts = await db
+    .select({
+      importId: transactions.importId,
+      n: countDistinct(transactionSplits.transactionId),
+    })
+    .from(transactionSplits)
+    .innerJoin(
+      transactions,
+      eq(transactions.id, transactionSplits.transactionId),
+    )
+    .where(
+      and(
+        eq(transactionSplits.userId, userId),
+        mine,
+        isNull(transactions.categoryId),
+        isNotNull(transactionSplits.categoryId),
+      ),
+    )
+    .groupBy(transactions.importId);
+  for (const r of parts) result.get(r.importId!)!.categorized += r.n;
 
   const allocations = await db
     .select({
