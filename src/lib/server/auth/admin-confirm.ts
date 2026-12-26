@@ -11,8 +11,8 @@ import { AuthError } from "./types";
 /**
  * Re-checks the acting administrator before a sensitive action:
  * - with an authenticator app: password plus a current code (or a recovery code);
- * - with passkeys only: password plus a passkey step-up of this session within
- *   REAUTH_WINDOW_MS (done on the security page), since a code cannot be typed;
+ * - with passkeys only: password plus a step-up of this session within
+ *   REAUTH_WINDOW_MS (done on the security page, with a passkey or a recovery code);
  * - without a second factor: password only.
  * Throws AuthError (invalid_credentials, invalid_code, passkey_required) or RateLimitedError.
  */

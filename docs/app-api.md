@@ -59,7 +59,8 @@ server's login page do the work:
 Neither half is worth anything alone. Another app that catches the return address has the code
 but no `secret`. Someone who starts a request and talks a user into approving the link has the
 `secret`, but the `code` only reaches the device the approval happened on. With the password form,
-an account that has only passkeys signs in with a recovery code (`totp` is `false` then).
+an account that has only passkeys signs in with a recovery code (`totp` is `false` then). It gets
+its codes with the first passkey, or under Settings → Security on the web.
 
 ## Pages
 

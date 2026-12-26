@@ -1,5 +1,8 @@
 import { json } from "@sveltejs/kit";
-import { hasRecentReauth } from "$lib/server/auth/two-factor";
+import {
+  hasRecentReauth,
+  issueMissingRecoveryCodes,
+} from "$lib/server/auth/two-factor";
 import type { RegistrationResponseJSON } from "@simplewebauthn/server";
 import { takeWebauthnChallenge } from "$lib/server/auth/challenges";
 import { requireUser } from "$lib/server/auth/guards";
@@ -41,5 +44,6 @@ export const POST: RequestHandler = async ({ locals, request, url }) => {
       { status: 400 },
     );
   }
-  return json({ passkey }, { status: 201 });
+  const recoveryCodes = await issueMissingRecoveryCodes(user.id);
+  return json({ passkey, recoveryCodes }, { status: 201 });
 };

@@ -15,7 +15,11 @@ import {
 } from "$lib/server/auth/sessions";
 import { eq } from "drizzle-orm";
 import { createTestUser, loginTestUser } from "$lib/testing/auth";
-import { REAUTH_WINDOW_MS } from "$lib/server/auth/two-factor";
+import {
+  REAUTH_WINDOW_MS,
+  RECOVERY_CODE_COUNT,
+  getTwoFactorStatus,
+} from "$lib/server/auth/two-factor";
 import { useTestDB } from "$lib/testing/db";
 import { FakeCookies, createTestEvent } from "$lib/testing/event";
 import { hasRecentReauth } from "$lib/server/auth/two-factor";
@@ -213,7 +217,36 @@ describe("passkey api", () => {
     );
     expect(ok.status).toBe(201);
     expect(ok.body.passkey.name).toBe("Laptop");
+    expect(ok.body.recoveryCodes).toHaveLength(RECOVERY_CODE_COUNT);
     expect(JSON.stringify(ok.body)).not.toContain("publicKey");
+
+    // A second passkey leaves the codes of the first one as they are.
+    verifyReg.mockResolvedValue({
+      verified: true,
+      registrationInfo: {
+        credential: {
+          id: "cred-2",
+          publicKey: new Uint8Array([1]),
+          counter: 0,
+        },
+        credentialDeviceType: "singleDevice",
+        credentialBackedUp: false,
+      },
+    });
+    const next = await call(registerOptions, post("/x", {}, await sess(u)));
+    const second = await call(
+      registerVerify,
+      post(
+        "/x",
+        { challengeId: next.body.challengeId, name: "Phone", credential },
+        await sess(u),
+      ),
+    );
+    expect(second.status).toBe(201);
+    expect(second.body.recoveryCodes).toBeNull();
+    expect((await getTwoFactorStatus(u.id)).recoveryCodesRemaining).toBe(
+      RECOVERY_CODE_COUNT,
+    );
   });
 
   it("passwordless login issues a session and consumes the challenge", async () => {
