@@ -287,6 +287,7 @@ describe("a later real import replaces mirrors", () => {
     expect(preview.counts).toEqual({
       new: 2,
       replacesMirror: 1,
+      replacesManual: 0,
       duplicate: 0,
       total: 2,
     });

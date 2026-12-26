@@ -28,6 +28,7 @@ import {
   type BalanceInput,
 } from "$lib/server/ledger/balances";
 import { loadHoldingsInputs } from "$lib/server/investments/load";
+import { findManualMatches, type ManualPayment } from "./manual";
 import { getCsvProfile } from "./profiles";
 import { cachedParse } from "./cache";
 import { getPendingMeta, readPending, type PendingMeta } from "./pending";
@@ -36,9 +37,21 @@ import { isStatementFormat, parseStatementFile } from "./statements";
 /**
  * `replaces_mirror`: a new row that takes over a mirrored transaction Kept created from a
  * transfer on another account (same amount, within five days); it is imported like a new row.
+ * `replaces_manual`: a payment the user already added by hand; the import updates that payment
+ * instead of adding a second one.
  */
 export type RowStatus =
-  "new" | "replaces_mirror" | "duplicate" | "duplicate_in_file";
+  | "new"
+  | "replaces_mirror"
+  | "replaces_manual"
+  | "duplicate"
+  | "duplicate_in_file";
+
+/** The statuses that are imported. */
+export const isImported = (status: RowStatus): boolean =>
+  status === "new" ||
+  status === "replaces_mirror" ||
+  status === "replaces_manual";
 
 export interface PreviewRowView {
   /** 1-based position in the file's transaction list. */
@@ -48,7 +61,17 @@ export interface PreviewRowView {
   matchedBy: "id" | "legacy_id" | null;
   /** `replaces_mirror` only: the mirrored transaction this row takes over. */
   mirrorId: string | null;
+  /** `replaces_manual` only: the payment added by hand. */
+  manualId: string | null;
   tx: NormalizedTransaction;
+}
+
+/** A row of the file next to the payment the user added by hand for it. */
+export interface ManualMatch {
+  /** The `index` of the row. */
+  index: number;
+  tx: NormalizedTransaction;
+  manual: ManualPayment;
 }
 
 export interface StatementSummary {
@@ -72,10 +95,13 @@ export interface ImportPreview {
   fileName: string;
   statement: StatementSummary | null;
   rows: PreviewRowView[];
+  /** Every `replaces_manual` row, for the user to check. */
+  manualMatches: ManualMatch[];
   /** `new` counts every row that will be imported, replacements included. */
   counts: {
     new: number;
     replacesMirror: number;
+    replacesManual: number;
     duplicate: number;
     total: number;
   };
@@ -423,7 +449,7 @@ async function parseFile(
   }
 }
 
-async function existingExternalIds(
+export async function existingExternalIds(
   userId: string,
   accountId: string,
   ids: string[],
@@ -505,7 +531,14 @@ export async function buildPreview(
       ...base,
       statement: null,
       rows: [],
-      counts: { new: 0, replacesMirror: 0, duplicate: 0, total: 0 },
+      manualMatches: [],
+      counts: {
+        new: 0,
+        replacesMirror: 0,
+        replacesManual: 0,
+        duplicate: 0,
+        total: 0,
+      },
       warnings,
       errors,
       alreadyImportedAt,
@@ -546,7 +579,14 @@ export async function buildPreview(
     } else if (seen.has(tx.externalId)) status = "duplicate_in_file";
     else status = "new";
     seen.add(tx.externalId);
-    return { index: i + 1, status, matchedBy, mirrorId: null, tx };
+    return {
+      index: i + 1,
+      status,
+      matchedBy,
+      mirrorId: null,
+      manualId: null,
+      tx,
+    };
   });
 
   // New rows that take over a mirror: the mirror goes, so it leaves the continuity check.
@@ -570,9 +610,24 @@ export async function buildPreview(
     r.status = "replaces_mirror";
     r.mirrorId = mirrorId;
   }
-  const newRows = rows.filter(
-    (r) => r.status === "new" || r.status === "replaces_mirror",
+  // The same for payments the user already added by hand.
+  const manual = await findManualMatches(
+    getDB(),
+    userId,
+    account.id,
+    rows
+      .filter((r) => r.status === "new")
+      .map((r) => ({ ...r.tx, key: String(r.index) })),
   );
+  const manualMatches: ManualMatch[] = [];
+  for (const r of rows) {
+    const match = manual.get(String(r.index));
+    if (match === undefined) continue;
+    r.status = "replaces_manual";
+    r.manualId = match.id;
+    manualMatches.push({ index: r.index, tx: r.tx, manual: match });
+  }
+  const newRows = rows.filter((r) => isImported(r.status));
   if (statement.transactions.length === 0) {
     warnings.push("The file contains no payments.");
   }
@@ -580,7 +635,14 @@ export async function buildPreview(
   if (errors.length === 0) {
     balanceWarnings.push(
       ...continuityWarnings(
-        await loadLedger(userId, account.id, new Set(replacements.values())),
+        await loadLedger(
+          userId,
+          account.id,
+          new Set([
+            ...replacements.values(),
+            ...manualMatches.map((m) => m.manual.id),
+          ]),
+        ),
         statement,
         newRows.map((r) => r.tx),
         account.currency,
@@ -598,9 +660,11 @@ export async function buildPreview(
       closingBalance: statement.closingBalance,
     },
     rows,
+    manualMatches,
     counts: {
       new: newRows.length,
       replacesMirror: replacements.size,
+      replacesManual: manualMatches.length,
       duplicate: rows.length - newRows.length,
       total: rows.length,
     },

@@ -219,6 +219,7 @@ describe("buildPreview: camt.053", () => {
     expect(p.counts).toEqual({
       new: 0,
       replacesMirror: 0,
+      replacesManual: 0,
       duplicate: 0,
       total: 0,
     });
@@ -271,6 +272,7 @@ describe("buildPreview: camt.053", () => {
     expect(p.counts).toEqual({
       new: first.rows.length - 1,
       replacesMirror: 0,
+      replacesManual: 0,
       duplicate: 1,
       total: first.rows.length,
     });
@@ -294,6 +296,7 @@ describe("buildPreview: camt.053", () => {
     expect(p.counts).toEqual({
       new: 0,
       replacesMirror: 0,
+      replacesManual: 0,
       duplicate: 5,
       total: 5,
     });
@@ -350,6 +353,7 @@ describe("buildPreview: csv and xlsx", () => {
     expect(p.counts).toEqual({
       new: 5,
       replacesMirror: 0,
+      replacesManual: 0,
       duplicate: 0,
       total: 5,
     });
@@ -435,6 +439,7 @@ describe("buildPreview: csv and xlsx", () => {
     expect(p.counts).toEqual({
       new: 1,
       replacesMirror: 0,
+      replacesManual: 0,
       duplicate: 4,
       total: 5,
     });
@@ -458,6 +463,7 @@ describe("buildPreview: continuity and repeats", () => {
     expect(p.counts).toEqual({
       new: 2,
       replacesMirror: 0,
+      replacesManual: 0,
       duplicate: 3,
       total: 5,
     });
@@ -614,6 +620,7 @@ describe("buildPreview: continuity and repeats", () => {
     expect(same.counts).toEqual({
       new: 0,
       replacesMirror: 0,
+      replacesManual: 0,
       duplicate: 5,
       total: 5,
     });

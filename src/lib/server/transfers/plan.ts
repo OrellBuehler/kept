@@ -490,7 +490,7 @@ export interface IncomingRow {
 }
 
 /** Words too common in transfer texts to tell two payments apart. */
-const GENERIC_WORDS = new Set([
+export const GENERIC_WORDS: ReadonlySet<string> = new Set([
   "transfer",
   "payment",
   "zahlung",

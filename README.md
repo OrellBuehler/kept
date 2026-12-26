@@ -48,7 +48,8 @@ suggestion, or by hand — including part payments, overpayments and credit note
 
 **Any bank, no scraping.** ISO 20022 camt.053 and camt.054, SWIFT MT940, and any CSV or Excel
 export through a column mapping you set up once per account. Overlapping files never duplicate
-transactions, a gap in the balance history is pointed out, and every import can be undone.
+transactions, a payment you had already added by hand is recognised and updated instead of added
+again, a gap in the balance history is pointed out, and every import can be undone.
 
 **An assistant that only sees what you allow.** An [MCP server](docs/mcp.md) lets Claude or any
 MCP client read your bills and payments and, if you allow it, match and categorise them. You choose
@@ -334,10 +335,11 @@ write access to the directory.
   files also need the column mapping saved for that account (map one file by hand once); without
   it the file waits in `review/`. A camt or MT940 file placed in an account folder is imported
   into that account, and the usual IBAN check still applies.
-- Files go through the same preview and confirm path as uploads: duplicates are skipped, and the
-  import shows up in history and can be undone. A file is imported automatically only when the
-  account is unambiguous and the preview has no warnings (for example a balance gap). Otherwise
-  it waits in `review/`; open the Import page and press **Review** to continue as a normal upload.
+- Files go through the same preview and confirm path as uploads: duplicates are skipped, payments
+  you added by hand are updated, and the import shows up in history and can be undone. A file is
+  imported automatically only when the account is unambiguous and the preview has no warnings (for
+  example a balance gap). Otherwise it waits in `review/`; open the Import page and press **Review**
+  to continue as a normal upload.
 - A file is never imported twice into the same account: files are identified by SHA-256. A repeat is
   moved to `processed/`. A file that covers several accounts can be dropped into the folder of each
   of them. A file from `failed/` is retried when you drop it in again, and so is a file

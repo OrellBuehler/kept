@@ -8,6 +8,7 @@ import {
   TRANSFER_METHODS,
   TRANSFER_STATUSES,
   WITHDRAWAL_PERIODS,
+  type ManualOriginal,
 } from "$lib/ledger-types";
 import {
   ALLOCATION_ORIGINS,
@@ -64,6 +65,7 @@ export {
 export type {
   AccountType,
   ImportFormat,
+  ManualOriginal,
   RowSource,
   TransferMethod,
   TransferStatus,
@@ -620,6 +622,8 @@ export const transactions = table(
       (): AnyPgColumn => transactions.id,
       { onDelete: "cascade" },
     ),
+    /** Imported rows that were added by hand first: what was typed, so undoing the import brings it back. */
+    manualOriginal: json<ManualOriginal>("manual_original"),
     bookingDate: text("booking_date").notNull(),
     valueDate: text("value_date"),
     amount: minor("amount").notNull(),

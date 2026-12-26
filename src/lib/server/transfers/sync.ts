@@ -5,6 +5,7 @@ import { transactions, transfers, first } from "$lib/server/db";
 import {
   linkAfterWrite,
   loadPlanAccountsInTx,
+  transferClaims,
   type LinkResult,
   type Tx,
 } from "./link";
@@ -23,13 +24,16 @@ import {
  * a changed counterparty forgets an earlier unlink. A pair or manual link with
  * another row that no longer fits (other amount, date, counterparty or sign)
  * is removed, both rows staying; a link that still fits stays. Then the row is
- * linked again where it can be.
+ * linked again where it can be. `previousDate` is given when the bank's date
+ * replaced the typed one (or back): it is the same payment, so a link that
+ * fitted before the move stays.
  */
 export async function resyncSource(
   tx: Tx,
   userId: string,
   transactionId: string,
   previousIban: string | null,
+  previousDate?: string,
 ): Promise<LinkResult> {
   const source = await first(
     tx
@@ -111,9 +115,14 @@ export async function resyncSource(
         home !== undefined &&
         peer !== undefined &&
         peerAccount !== undefined &&
-        (t.method === "manual"
-          ? manualLinkIsConsistent(source, home, peer, peerAccount, plan)
-          : pairIsConsistent(source, home, peer, peerAccount));
+        [source.bookingDate, previousDate ?? source.bookingDate].some(
+          (bookingDate) => {
+            const row = { ...source, bookingDate };
+            return t.method === "manual"
+              ? manualLinkIsConsistent(row, home, peer, peerAccount, plan)
+              : pairIsConsistent(row, home, peer, peerAccount);
+          },
+        );
       if (!fits) await tx.delete(transfers).where(eq(transfers.id, t.id));
       continue;
     }
@@ -176,6 +185,38 @@ export async function resyncSource(
     [transactionId],
     [source.bookingDate],
   );
+}
+
+/** A payment whose typed date and text became the bank's, or the other way round. */
+export interface MovedPayment {
+  id: string;
+  previousIban: string | null;
+  previousDate: string;
+}
+
+/** `resyncSource` for the payments among `moved` that belong to a transfer. */
+export async function resyncMoved(
+  tx: Tx,
+  userId: string,
+  moved: readonly MovedPayment[],
+): Promise<LinkResult> {
+  const total = { paired: 0, mirrored: 0, needsAmount: 0 };
+  if (moved.length === 0) return total;
+  const { taken, pending } = await transferClaims(tx, userId);
+  for (const m of moved) {
+    if (!taken.has(m.id) && !pending.has(m.id)) continue;
+    const done = await resyncSource(
+      tx,
+      userId,
+      m.id,
+      m.previousIban,
+      m.previousDate,
+    );
+    total.paired += done.paired;
+    total.mirrored += done.mirrored;
+    total.needsAmount += done.needsAmount;
+  }
+  return total;
 }
 
 /**

@@ -84,6 +84,7 @@ describe("/accounts/[id]/imports", () => {
         action: "undo",
         id: imp.importId,
         removedTransactions: 5,
+        restoredManual: 0,
       },
     });
     expect(await listImports(user.id, account.id)).toEqual([]);
