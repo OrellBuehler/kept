@@ -73,6 +73,11 @@
     "answers": { "focused": { "id": "<importedTx>" } }
   },
   {
+    "app": "0.10.0",
+    "request": "GET pages/accounts/<checking>?atLeast=10&atMost=2000",
+    "answers": { "filters": { "atLeast": "10", "atMost": "2000" } }
+  },
+  {
     "app": "0.6.0",
     "request": "GET pages/bills?q=Example&status=paid",
     "answers": { "query": { "q": "Example", "status": "paid" } }
@@ -147,6 +152,12 @@
     "request": "GET pages/payments?page=2",
     "answers": { "transactions": { "page": 2 } }
   },
+  {
+    "app": "0.10.0",
+    "request": "GET pages/payments?atLeast=10&atMost=2000",
+    "answers": { "filters": { "atLeast": "10", "atMost": "2000" } }
+  },
+  { "app": "0.10.0", "request": "GET pages/payments?pageSize=1" },
   {
     "app": "0.9.0",
     "request": "GET pages/pension?age=63&lump=25&buyIn=5000.00",
@@ -899,6 +910,12 @@
     "redirect": "/import/"
   },
   {
+    "app": "0.10.0",
+    "request": "POST pages/import?_action=upload",
+    "body": { "file": "file:camt053/overlap-b.xml" },
+    "redirect": "/import/"
+  },
+  {
     "app": "0.6.0",
     "request": "POST pages/import?_action=reviewInbox",
     "body": { "entryId": "<inboxEntry>" },
@@ -908,6 +925,18 @@
     "app": "0.6.0",
     "request": "POST pages/import/<statement>?_action=confirm",
     "redirect": "/accounts/<checking>?imported="
+  },
+  {
+    "app": "0.10.0",
+    "request": "POST pages/import/<statement>?_action=confirm",
+    "body": { "separate": "<manualTx>" },
+    "redirect": "/accounts/<checking>?imported="
+  },
+  {
+    "app": "0.10.0",
+    "request": "POST pages/import/<statement>?_action=changeAccount",
+    "body": { "accountId": "<savings>" },
+    "redirect": "/import/"
   },
   {
     "app": "0.6.0",
