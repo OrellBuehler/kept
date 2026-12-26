@@ -35,8 +35,8 @@ time it was loaded, when the server is slow or cannot be reached. The copies are
 key in the Android Keystore / iOS Keychain, left out of backups and deleted when you sign out.
 Saving something needs the server.
 
-**On an iPad** bills, accounts and the pages under More show the list and the details side by side, and
-a payment opens next to the list.
+**On an iPad** every page is in a sidebar. Bills and accounts show the list and the details side by side,
+and a payment opens next to the list.
 
 **Widgets** (iPhone and iPad). Next bills, budget left and available money, on the Home and Lock Screen.
 They show what the app loaded last and are updated in the background like the reminders. Amounts

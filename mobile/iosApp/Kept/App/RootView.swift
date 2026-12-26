@@ -21,8 +21,8 @@ struct RootView: View {
     }
 }
 
-/// The signed-in app: five tabs, everything else is pushed onto the tab's stack. On an iPad the tabs
-/// that lead to details show them beside the list.
+/// The signed-in app: five tabs, everything else is pushed onto the tab's stack. An iPad has room for
+/// a sidebar instead (`WideView`).
 struct MainView: View {
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
@@ -33,27 +33,34 @@ struct MainView: View {
 
     var body: some View {
         @Bindable var router = router
-        TabView(selection: $router.tab) {
-            Tab("Overview", systemImage: "square.grid.2x2", value: AppTab.overview) {
-                stack(.overview) { DashboardView() }
-            }
-            Tab("Payments", systemImage: "list.bullet.rectangle", value: AppTab.payments) {
-                stack(.payments) { PaymentsView(detailsBeside: wide) }
-            }
-            Tab("Bills", systemImage: "doc.text", value: AppTab.bills) {
-                columns(.bills, empty: "Choose a bill", systemImage: "doc.text") { BillsView() }
-            }
-            .badge(model.session?.overdueBills ?? 0)
-            Tab("Accounts", systemImage: "building.columns", value: AppTab.accounts) {
-                columns(.accounts, empty: "Choose an account", systemImage: "building.columns") { AccountsView() }
-            }
-            Tab("More", systemImage: "ellipsis", value: AppTab.more) {
-                columns(.more, empty: "Choose a page", systemImage: "ellipsis") { MoreView() }
-            }
+        Group {
+            if wide { WideView() } else { tabs }
         }
         .environment(\.wide, wide)
         .sheet(isPresented: $router.addingPayment, onDismiss: reportAddedPayment) {
             AddPaymentSheet(onAdded: { addedPayment = true })
+        }
+    }
+
+    private var tabs: some View {
+        @Bindable var router = router
+        return TabView(selection: $router.tab) {
+            Tab("Overview", systemImage: "square.grid.2x2", value: AppTab.overview) {
+                PageStack(path: router.path(for: .overview)) { DashboardView() }
+            }
+            Tab("Payments", systemImage: "list.bullet.rectangle", value: AppTab.payments) {
+                PageStack(path: router.path(for: .payments)) { PaymentsView() }
+            }
+            Tab("Bills", systemImage: "doc.text", value: AppTab.bills) {
+                PageStack(path: router.path(for: .bills)) { BillsView() }
+            }
+            .badge(model.session?.overdueBills ?? 0)
+            Tab("Accounts", systemImage: "building.columns", value: AppTab.accounts) {
+                PageStack(path: router.path(for: .accounts)) { AccountsView() }
+            }
+            Tab("More", systemImage: "ellipsis", value: AppTab.more) {
+                PageStack(path: router.path(for: .more)) { MoreView() }
+            }
         }
     }
 
@@ -62,45 +69,31 @@ struct MainView: View {
         if addedPayment { router.paymentsAdded += 1 }
         addedPayment = false
     }
+}
 
-    private func stack<Content: View>(_ tab: AppTab, @ViewBuilder root: () -> Content) -> some View {
-        NavigationStack(path: router.path(for: tab)) {
+/// A page with what is pushed onto it.
+struct PageStack<Root: View>: View {
+    @Binding var path: [Route]
+    /// Whether the root is only a hint to choose something: the page on it then has no back button.
+    var startsEmpty = false
+    @ViewBuilder let root: () -> Root
+
+    var body: some View {
+        NavigationStack(path: $path) {
             root()
                 .navigationDestination(for: Route.self) { route in
-                    destination(route)
+                    RoutePage(route: route)
+                        .navigationBarBackButtonHidden(startsEmpty && path.count <= 1)
+                        .id(route)
                 }
         }
     }
+}
 
-    /// The tab's list with the page it leads to beside it, where there is room. A link in the list
-    /// replaces what the stack in the second column shows.
-    @ViewBuilder
-    private func columns<Content: View>(
-        _ tab: AppTab,
-        empty: String,
-        systemImage: String,
-        @ViewBuilder root: () -> Content
-    ) -> some View {
-        if wide {
-            NavigationSplitView(columnVisibility: .constant(.all)) {
-                root()
-                    .listStyle(.insetGrouped)
-                    .toolbar(removing: .sidebarToggle)
-                    .navigationSplitViewColumnWidth(min: 320, ideal: 380, max: 440)
-            } detail: {
-                stack(tab) {
-                    ContentUnavailableView(empty, systemImage: systemImage)
-                        .background(KeptColor.page)
-                }
-            }
-            .navigationSplitViewStyle(.balanced)
-        } else {
-            stack(tab, root: root)
-        }
-    }
+struct RoutePage: View {
+    let route: Route
 
-    @ViewBuilder
-    private func destination(_ route: Route) -> some View {
+    var body: some View {
         switch route {
         case let .account(id): AccountView(id: id)
         case let .accountImports(id): AccountImportsView(id: id)
