@@ -34,10 +34,13 @@ func TestYearEndFolder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	added := db.Instant(1_750_000_000_000)
 	bill := func(creditor, date, content string) {
 		t.Helper()
+		// The folder lists the bills in the order they were added.
+		added++
 		values := db.Values{"user_id": user, "kind": "invoice", "creditor_name": creditor, "currency": "CHF",
-			"issue_date": date, "tax_year": 2025}
+			"issue_date": date, "tax_year": 2025, "created_at": added}
 		if content != "" {
 			document, err := bills.StorePDF(ctx, user, []byte("%PDF-"+content), "scan.pdf")
 			if err != nil {
