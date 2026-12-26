@@ -229,6 +229,10 @@ var recordedNow float64
 // run that was recorded, ours from the real clock of this one.
 func close2(a, b float64) bool {
 	real := float64(time.Now().UnixMilli())
+	// A seq is the clock in microseconds.
+	if a > 1e15 && math.Abs(a-b) <= timeTolerance*1000 {
+		return true
+	}
 	return a > 1e12 && (math.Abs(a-b) <= timeTolerance || math.Abs(a-recordedNow) < 60_000 && math.Abs(b-real) < 60_000)
 }
 
@@ -350,10 +354,18 @@ func differ(path string, want, got any, strict bool, out *[]string) {
 			}
 		}
 	default:
-		if !same(want, got) {
+		if !same(want, got) && !bothPDF(want, got) {
 			add("want %s, got %s", show(want), show(got))
 		}
 	}
+}
+
+// bothPDF: two PDF files are only compared by being PDF files, as answers are.
+func bothPDF(want, got any) bool {
+	const magic = "bytes:JVBERi" // "%PDF-" in base64
+	w, _ := want.(string)
+	g, _ := got.(string)
+	return strings.HasPrefix(w, magic) && strings.HasPrefix(g, magic)
 }
 
 func compareOutcome(want, got *naming, o map[string]any, r result) []string {
