@@ -24,7 +24,7 @@
     "db:generate": "bun run db:generate:sqlite && bun run db:generate:pg",
     "db:generate:sqlite": "drizzle-kit generate --config drizzle.sqlite.config.ts",
     "db:generate:pg": "drizzle-kit generate --config drizzle.pg.config.ts",
-    "server:schema": "bun --tsconfig-override='node_modules/$app/tsconfig.json' server/parity/schema.ts",
+    "server:schema": "bun --tsconfig-override='node_modules/$app/tsconfig.json' server/parity/schema.ts && bun --tsconfig-override='node_modules/$app/tsconfig.json' server/parity/routes.ts",
     "db:migrate": "drizzle-kit migrate --config drizzle.sqlite.config.ts",
     "db:studio": "drizzle-kit studio --config drizzle.sqlite.config.ts",
     "security": "./scripts/security/scan-all.sh",

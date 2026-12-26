@@ -20,7 +20,6 @@ func parseID(p *form.Parser) string { return form.ID(p, "id") }
 func init() {
 	web.RegisterPage(web.Page{
 		Route: "(app)/goals",
-		App:   "goals",
 		Load: func(e *web.Event) (any, error) {
 			user, err := e.RequireUser()
 			if err != nil {
