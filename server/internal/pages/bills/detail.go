@@ -7,7 +7,7 @@ import (
 	"strconv"
 
 	"github.com/OrellBuehler/kept/server/internal/bills"
-	"github.com/OrellBuehler/kept/server/internal/db"
+	"github.com/OrellBuehler/kept/server/internal/externalapi"
 	"github.com/OrellBuehler/kept/server/internal/form"
 	"github.com/OrellBuehler/kept/server/internal/js"
 	"github.com/OrellBuehler/kept/server/internal/jsonx"
@@ -117,10 +117,10 @@ func slipsWithoutBill(ctx context.Context, userID string, bill bills.View) (int,
 }
 
 type link struct {
-	ID     string `db:"id" json:"id"`
-	Label  string `db:"label" json:"label"`
-	URL    string `db:"url" json:"url"`
-	Source string `db:"source" json:"source"`
+	ID     string `json:"id"`
+	Label  string `json:"label"`
+	URL    string `json:"url"`
+	Source string `json:"source"`
 }
 
 func detail(e *web.Event) (any, error) {
@@ -133,9 +133,13 @@ func detail(e *web.Event) (any, error) {
 		return nil, web.OrNotFound(err)
 	}
 	q := js.Trim(e.Query("q"))
-	links, err := db.All[link](e.Ctx, "SELECT id, label, url, source FROM external_links WHERE user_id = ? AND entity_type = 'bill' AND entity_id = ? ORDER BY created_at, id", user.ID, bill.ID)
+	attached, err := externalapi.ListLinks(e.Ctx, user.ID, "bill", bill.ID)
 	if err != nil {
 		return nil, err
+	}
+	links := make([]link, len(attached))
+	for i, l := range attached {
+		links[i] = link{ID: l.ID, Label: l.Label, URL: l.URL, Source: l.Source}
 	}
 	allocations, err := bills.ListAllocations(e.Ctx, user.ID, bill.ID)
 	if err != nil {

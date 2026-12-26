@@ -11,6 +11,7 @@ import (
 	"github.com/OrellBuehler/kept/server/internal/bills"
 	"github.com/OrellBuehler/kept/server/internal/dist"
 	"github.com/OrellBuehler/kept/server/internal/errs"
+	"github.com/OrellBuehler/kept/server/internal/externalapi"
 	"github.com/OrellBuehler/kept/server/internal/imports"
 	"github.com/OrellBuehler/kept/server/internal/marketdata"
 	"github.com/OrellBuehler/kept/server/internal/notifications"
@@ -19,7 +20,8 @@ import (
 	"github.com/OrellBuehler/kept/server/internal/storage"
 	"github.com/OrellBuehler/kept/server/internal/web"
 
-	// The pages register themselves.
+	// The pages and the MCP server register themselves.
+	_ "github.com/OrellBuehler/kept/server/internal/mcp"
 	_ "github.com/OrellBuehler/kept/server/internal/pages/accounts"
 	_ "github.com/OrellBuehler/kept/server/internal/pages/auth"
 	_ "github.com/OrellBuehler/kept/server/internal/pages/backup"
@@ -47,9 +49,12 @@ func assets() web.Assets { return dist.Assets() }
 func startJobs(ctx context.Context) (stops []func(), err error) {
 	imports.StartPendingSweep(ctx)
 	stops = append(stops, bills.StartDocumentSweep())
-	bg.Go(ctx, func(context.Context) error {
+	bg.Go(ctx, func(ctx context.Context) error {
 		if _, err := storage.SweepStaleTemp(); err != nil {
 			log.Printf("storage temp cleanup failed: %s", errs.Describe(err))
+		}
+		if err := externalapi.SweepOrphanedLinks(ctx); err != nil {
+			log.Printf("external link cleanup failed: %s", errs.Describe(err))
 		}
 		auth.WarmDummyHash()
 		return nil

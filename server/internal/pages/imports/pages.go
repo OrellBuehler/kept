@@ -7,6 +7,7 @@ import (
 	"errors"
 	"math"
 	"net/url"
+	"os"
 	"strconv"
 	"strings"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/OrellBuehler/kept/server/internal/errs"
 	"github.com/OrellBuehler/kept/server/internal/form"
 	"github.com/OrellBuehler/kept/server/internal/imports"
+	"github.com/OrellBuehler/kept/server/internal/inbox"
 	"github.com/OrellBuehler/kept/server/internal/js"
 	"github.com/OrellBuehler/kept/server/internal/jsonx"
 	"github.com/OrellBuehler/kept/server/internal/ledger"
@@ -87,11 +89,15 @@ func startLoad(e *web.Event) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	inbox, err := watchFolder.view(e.Ctx, user.ID, user.Username)
+	config, err := inbox.ReadConfig(os.Getenv)
 	if err != nil {
 		return nil, err
 	}
-	return web.M{"accounts": accounts, "recentImports": recent, "inbox": inbox, "selectedAccountId": selected}, nil
+	watched, err := inbox.GetView(e.Ctx, user.ID, user.Username, config)
+	if err != nil {
+		return nil, err
+	}
+	return web.M{"accounts": accounts, "recentImports": recent, "inbox": watched, "selectedAccountId": selected}, nil
 }
 
 func refuse(action, field, message string, values any) (any, error) {
@@ -112,10 +118,14 @@ func reviewInbox(e *web.Event) (any, error) {
 		return nil, err
 	}
 	entryID, sent := f.Get("entryId")
-	if !sent || !watchFolder.configured() {
+	config, err := inbox.ReadConfig(os.Getenv)
+	if err != nil {
+		return nil, err
+	}
+	if !sent || config == nil {
 		return refuse("reviewInbox", "form", "This inbox file cannot be reviewed.", accountValue(""))
 	}
-	target, err := watchFolder.review(e.Ctx, user, entryID)
+	target, err := inbox.StartReview(e.Ctx, *config, user.ID, user.Username, entryID)
 	if err != nil {
 		return web.LedgerFailure("reviewInbox", err, accountValue(""))
 	}
