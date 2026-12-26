@@ -19,6 +19,7 @@ const bill = (over: Partial<BillFact> = {}): BillFact => ({
   dueDate: "2026-10-05",
   dueInDays: 2,
   overdue: false,
+  creditorIban: null,
   ...over,
 });
 

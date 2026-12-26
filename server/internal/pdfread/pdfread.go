@@ -41,6 +41,8 @@ type BillFields = qrbill.BillFields
 type PaymentSlip struct {
 	Page int          `json:"page"`
 	QR   *qrbill.Bill `json:"qr"`
+	// The payload of the code as printed. Stays on the server.
+	Text string `json:"text"`
 	// What a bill for this slip is prefilled with.
 	Fields BillFields `json:"fields"`
 	// The slip that QR and Fields of the extraction come from.

@@ -33,7 +33,8 @@
       "invoiceNumber": "U-77",
       "remaining": 8550,
       "currency": "CHF",
-      "dueDate": "2026-11-02"
+      "dueDate": "2026-11-02",
+      "creditorIban": "AT611904300234573201"
     },
     {
       "id": "f8ecf84e-c559-4056-882a-3b29c004f49d",
@@ -41,7 +42,8 @@
       "invoiceNumber": null,
       "remaining": 35000,
       "currency": "CHF",
-      "dueDate": "2026-11-27"
+      "dueDate": "2026-11-27",
+      "creditorIban": null
     },
     {
       "id": "45dc014c-aad4-48d3-9c75-12c799843209",
@@ -49,7 +51,8 @@
       "invoiceNumber": "2001",
       "remaining": 194975,
       "currency": "CHF",
-      "dueDate": "2026-12-04"
+      "dueDate": "2026-12-04",
+      "creditorIban": "CH4431999123000889012"
     }
   ]
 }

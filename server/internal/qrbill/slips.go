@@ -45,7 +45,8 @@ func sameAccount(a, b SlipValues) bool {
 	return same(a.CreditorIBAN, b.CreditorIBAN) && a.Currency == b.Currency
 }
 
-func sameReference(a, b SlipValues) bool {
+// SameReference: the same account, currency and reference, whatever the amount.
+func SameReference(a, b SlipValues) bool {
 	return sameAccount(a, b) && same(a.Reference, b.Reference)
 }
 
@@ -53,7 +54,7 @@ func sameMessage(a, b SlipValues) bool {
 	return sameAccount(a, b) && a.Message != nil && same(a.Message, b.Message)
 }
 
-func samePayment(a, b SlipValues) bool { return sameReference(a, b) && same(a.Amount, b.Amount) }
+func samePayment(a, b SlipValues) bool { return SameReference(a, b) && same(a.Amount, b.Amount) }
 
 func identical(a, b SlipValues) bool { return samePayment(a, b) && same(a.Message, b.Message) }
 
@@ -89,7 +90,7 @@ func BillsBySlip(slips []SlipValues, made []SlipBill) []*string {
 	}
 	// A bill that was edited, such as the typed amount of an open slip, only
 	// counts when one free slip and one free bill fit each other.
-	for _, matches := range []func(a, b SlipValues) bool{sameReference, sameMessage} {
+	for _, matches := range []func(a, b SlipValues) bool{SameReference, sameMessage} {
 		var left []SlipBill
 		for _, bill := range rest {
 			i := only(slips, func(slip SlipValues, n int) bool { return out[n] == nil && matches(slip, bill.SlipValues) })
@@ -122,7 +123,7 @@ func MatchingSlip(slips []SlipValues, values SlipValues) *int {
 	}
 	i := -1
 	if values.Reference != nil {
-		i = only(slips, func(s SlipValues, _ int) bool { return sameReference(s, values) })
+		i = only(slips, func(s SlipValues, _ int) bool { return SameReference(s, values) })
 	}
 	if i < 0 {
 		i = only(slips, func(s SlipValues, _ int) bool { return sameAccount(s, values) && same(s.Amount, values.Amount) })

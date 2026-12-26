@@ -5,6 +5,7 @@ import (
 	"github.com/OrellBuehler/kept/server/internal/db"
 	"github.com/OrellBuehler/kept/server/internal/errs"
 	"github.com/OrellBuehler/kept/server/internal/form"
+	"github.com/OrellBuehler/kept/server/internal/qrcode"
 	"github.com/OrellBuehler/kept/server/internal/web"
 )
 
@@ -124,7 +125,7 @@ func securityLoad(e *web.Event) (any, error) {
 	}
 	var shown *enrolment
 	if pending != nil {
-		qr, err := qrDataURL(pending.URI)
+		qr, err := qrcode.DataURL(pending.URI)
 		if err != nil {
 			return nil, err
 		}

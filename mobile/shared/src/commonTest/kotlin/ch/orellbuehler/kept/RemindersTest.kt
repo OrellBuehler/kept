@@ -16,6 +16,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 class RemindersTest {
     private fun bill(
@@ -44,6 +45,8 @@ class RemindersTest {
     private class Device {
         var snapshot = ReminderSnapshot()
         var blurAmounts = false
+        var ibanDisplay = "full"
+        var overdueBills = 0
         val prefs = MemoryStore().apply { set("server.url", "https://kept.example.org") }
         val sdk =
             KeptSdk(
@@ -53,7 +56,8 @@ class RemindersTest {
                     MockEngine { request ->
                         respond(
                             if (request.url.encodedPath.endsWith("/session")) {
-                                """{"user":{"id":"u1","username":"alice"},"preferences":{"blurAmounts":$blurAmounts}}"""
+                                """{"user":{"id":"u1","username":"alice"},"overdueBills":$overdueBills,""" +
+                                    """"preferences":{"blurAmounts":$blurAmounts,"ibanDisplay":"$ibanDisplay"}}"""
                             } else {
                                 KeptJson.encodeToString(snapshot)
                             },
@@ -300,6 +304,55 @@ class RemindersTest {
             device.blurAmounts = false
             assertEquals(listOf<Long?>(1000, 1000), device.sync(now).scheduled.map { it.bill.remaining })
         }
+
+    @Test
+    fun noticesCarryTheIbanUnlessIbansAreHidden() =
+        runTest {
+            val device = device()
+            device.overdueBills = 2
+            val supplier = bill("b1", "2026-03-20").copy(creditorIban = "TEST IBAN 1")
+            device.snapshot = ReminderSnapshot("2026-03-18", listOf(dueEvent("b1", "2026-03-20")), listOf(supplier))
+            val plan = device.sync(at("2026-03-18", 14))
+            assertEquals("TESTIBAN1", plan.now.single().creditorIban)
+            assertEquals("Example Supplier", plan.now.single().billName)
+            assertEquals(listOf<String?>("TESTIBAN1"), plan.scheduled.map { it.bill.creditorIban })
+            assertEquals(listOf("b1"), plan.openBillIds)
+            assertEquals(2, plan.overdueBills)
+
+            device.ibanDisplay = "hidden"
+            device.snapshot = device.snapshot.copy(events = listOf(dueEvent("b1", "2026-03-19")))
+            val hidden = device.sync(at("2026-03-18", 15))
+            assertNull(hidden.now.single().creditorIban)
+            assertEquals(listOf<String?>(null), hidden.scheduled.map { it.bill.creditorIban })
+        }
+
+    @Test
+    fun whichBillsAreOpenIsUnknownWhenTheServerWasNotAsked() =
+        runTest {
+            val device = Device()
+            assertNull(device.sync(now).openBillIds)
+        }
+
+    @Test
+    fun tomorrowIsTheReminderHourOfTheNextLocalDay() {
+        fun tomorrow(
+            from: String,
+            hour: Int,
+            zone: String,
+        ): String {
+            val at = tomorrowAt(Instant.parse(from).epochSeconds, hour, zone)
+            return Instant.fromEpochSeconds(at).toString()
+        }
+
+        assertEquals("2026-03-11T09:00:00Z", tomorrow("2026-03-10T00:30:00Z", 9, "UTC"))
+        // Already the 11th in Zurich.
+        assertEquals("2026-03-12T08:00:00Z", tomorrow("2026-03-10T23:30:00Z", 9, "Europe/Zurich"))
+        // The clocks move forward on 29 March and back on 25 October.
+        assertEquals("2026-03-29T07:00:00Z", tomorrow("2026-03-28T11:00:00Z", 9, "Europe/Zurich"))
+        assertEquals("2026-10-25T08:00:00Z", tomorrow("2026-10-24T10:00:00Z", 9, "Europe/Zurich"))
+        // 02:00 does not exist on 29 March.
+        assertEquals("2026-03-29T01:00:00Z", tomorrow("2026-03-28T11:00:00Z", 2, "Europe/Zurich"))
+    }
 
     @Test
     fun showsOnlyWhatWasNotShownBefore() {

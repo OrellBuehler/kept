@@ -16,6 +16,7 @@ export type BillFact = Pick<
   | "dueDate"
   | "dueInDays"
   | "overdue"
+  | "creditorIban"
 >;
 
 export type BudgetFact = Pick<

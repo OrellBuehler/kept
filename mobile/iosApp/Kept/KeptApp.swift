@@ -1,5 +1,6 @@
 import AppIntents
 import SwiftUI
+import UIKit
 
 @main
 struct KeptApp: App {
@@ -28,6 +29,9 @@ struct KeptApp: App {
                 }
                 .onReceive(NotificationCenter.default.publisher(for: ReminderScheduler.openPage)) { note in
                     if let path = note.object as? String { model.router.openFromReminder(webPath: path) }
+                }
+                .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+                    ReminderClipboard.copyWaiting()
                 }
                 .onOpenURL { url in model.open(url) }
         }
