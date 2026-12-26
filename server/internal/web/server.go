@@ -315,7 +315,7 @@ func WarnIfAddressHeaderUnset() {
 var formTypes = []string{"application/x-www-form-urlencoded", "multipart/form-data", "text/plain", "application/x-sveltekit-formdata"}
 
 // csrfRefusal refuses a form post from another origin. Only the endpoints that
-// OAuth and MCP clients call themselves are exempt; they read no cookie.
+// OAuth, MCP and token API clients call themselves are exempt; they read no cookie.
 func csrfRefusal(e *Event) *Response {
 	switch e.Method {
 	case "POST", "PUT", "PATCH", "DELETE":

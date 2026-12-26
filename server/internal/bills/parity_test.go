@@ -26,13 +26,16 @@ func TestParity(t *testing.T) {
 		"bills/bills.billsLock": func(userID string) map[string]string {
 			return map[string]string{"lock": locks.Bills(userID)}
 		},
-		"bills/bills.createBill":                 Create,
-		"bills/bills.deleteBill":                 Delete,
-		"bills/bills.deleteDocumentIfUnused":     DeleteDocumentIfUnused,
-		"bills/bills.getBill":                    Get,
-		"bills/bills.listBills":                  List,
-		"bills/bills.setBillCancelled":           SetCancelled,
-		"bills/bills.setBillExtraction":          SetExtraction,
+		"bills/bills.createBill":             Create,
+		"bills/bills.deleteBill":             Delete,
+		"bills/bills.deleteDocumentIfUnused": DeleteDocumentIfUnused,
+		"bills/bills.getBill":                Get,
+		"bills/bills.listBills":              List,
+		"bills/bills.setBillCancelled":       SetCancelled,
+		"bills/bills.setBillExtraction":      SetExtraction,
+		"bills/bills.setCreditorAddress": func(ctx context.Context, userID, id string, address Address) (bool, error) {
+			return SetCreditorAddress(ctx, userID, id, address, func(View) bool { return false })
+		},
 		"bills/bills.sweepUnreferencedDocuments": SweepUnreferencedDocuments,
 		"bills/bills.updateBill":                 Update,
 
@@ -120,9 +123,7 @@ func TestParity(t *testing.T) {
 		"bills/suggestions.undismissSuggestion": UndismissSuggestion,
 		"bills/suggestions.writeAutoMatches":    WriteAutoMatches,
 
-		"lib/bill-display.dueHint":          DueHint,
-		"lib/bill-display.mergeRereadDraft": MergeRereadDraft,
-		"lib/bill-slips.slipsWarning":       qrbill.SlipsWarning,
+		"lib/bill-slips.slipsWarning": qrbill.SlipsWarning,
 	}, parity.Skip{
 		"bills/bills.createBill @ check-then-write > does not turn other database failures into the duplicate message":                                 "the test forces a database failure inside the insert",
 		"bills/bills.listBills @ scheduler > runs on a timer and can be stopped #2":                                                                    "a race of the recorder: a running paperless sync timer updates its connection row during the call",
