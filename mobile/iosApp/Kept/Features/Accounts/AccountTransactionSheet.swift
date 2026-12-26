@@ -42,6 +42,7 @@ struct AccountTransactionSheet: View {
     var body: some View {
         NavigationStack {
             content
+                .readableWidth()
                 .navigationTitle("Payment")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {

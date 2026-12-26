@@ -79,9 +79,9 @@ does the same. Actions are `await store.submit("action", form: FormFields([...])
 the environment. `Features/Dashboard/` and `Features/Settings/SettingsView.swift` are the reference.
 
 On an iPad (`\.wide`, `Support/Columns.swift`) `MainView` shows `WideView`: a sidebar with every page
-instead of the tab bar (a new page goes into `MoreSections`, which both use). Bills and Accounts have
-their root list beside a stack with what is pushed, and a link in the list replaces the page in the
-stack. A root list that stays on screen this way adds `.reloadsBesideDetails(store)`, and its rows
+instead of the tab bar (a new page goes into `MoreSections`, which both use). Payments, Bills and
+Accounts have their root list beside a stack with what is pushed, and a link in the list replaces the
+page in the stack. A root list that stays on screen this way adds `.reloadsBesideDetails(store)`, and its rows
 `.marksOpen(route)`. `PageView` keeps every page at a readable width.
 
 A long list comes in parts (the page's `page` query) and loads the next one while the user scrolls,

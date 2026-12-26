@@ -27,37 +27,40 @@ extension Router {
     }
 }
 
-/// The signed-in app on an iPad: a sidebar with every page, and the page beside it. Bills and
+/// The signed-in app on an iPad: a sidebar with every page, and the page beside it. Payments, Bills and
 /// Accounts show their list and what is open from it side by side. A link in the list replaces what
 /// the stack beside it shows. There is no tab bar: it and split views do not share the top of the
 /// screen well.
 struct WideView: View {
     @Environment(Router.self) private var router
-    @State private var width: CGFloat = 0
+    /// Nil until measured. The columns are only laid out then, so none of them appears just to go away.
+    @State private var width: CGFloat?
     /// What the user did with the sidebar, as long as it is not what happens anyway.
     @State private var sidebarChosen: Bool?
 
-    private var hasList: Bool { router.tab == .bills || router.tab == .accounts }
+    private var hasList: Bool { router.tab != .overview && router.tab != .more }
 
     /// Whether the window has room for the sidebar beside the page.
-    private var sidebarFits: Bool { width >= (hasList ? 1100 : 1000) }
+    private var sidebarFits: Bool { (width ?? 0) >= (hasList ? 1100 : 1000) }
 
     private var showsSidebar: Bool { sidebarChosen ?? sidebarFits }
 
     var body: some View {
         Group {
-            if hasList {
-                NavigationSplitView(columnVisibility: visibility) {
+            if width == nil {
+                Color(.systemGroupedBackground).ignoresSafeArea()
+            } else if hasList {
+                NavigationSplitView(columnVisibility: visibility(besideList: true)) {
                     Sidebar()
                 } content: {
                     list
                         .listStyle(.insetGrouped)
                         .navigationSplitViewColumnWidth(min: 320, ideal: 380, max: 440)
                 } detail: {
-                    details.id(router.tab)
+                    details
                 }
             } else {
-                NavigationSplitView(columnVisibility: visibility) {
+                NavigationSplitView(columnVisibility: visibility(besideList: false)) {
                     Sidebar()
                 } detail: {
                     page
@@ -76,15 +79,17 @@ struct WideView: View {
         }
     }
 
-    /// The list of bills or accounts always stays; only the sidebar comes and goes.
-    private var visibility: Binding<NavigationSplitViewVisibility> {
+    /// The list always stays; only the sidebar comes and goes. Each layout reports only for itself: the
+    /// one that goes away may still have something to say.
+    private func visibility(besideList: Bool) -> Binding<NavigationSplitViewVisibility> {
         Binding(
             get: {
                 if showsSidebar { return .all }
-                return hasList ? .doubleColumn : .detailOnly
+                return besideList ? .doubleColumn : .detailOnly
             },
             set: { value in
-                let shown = hasList ? value == .all : value != .detailOnly
+                guard besideList == hasList else { return }
+                let shown = besideList ? value == .all : value != .detailOnly
                 sidebarChosen = shown == sidebarFits ? nil : shown
             }
         )
@@ -92,24 +97,41 @@ struct WideView: View {
 
     @ViewBuilder
     private var list: some View {
-        if router.tab == .bills { BillsView() } else { AccountsView() }
+        switch router.tab {
+        case .payments: PaymentsView(isTab: true)
+        case .bills: BillsView()
+        default: AccountsView()
+        }
     }
 
+    @ViewBuilder
     private var details: some View {
-        let bills = router.tab == .bills
-        return PageStack(path: router.path(for: router.tab), startsEmpty: true) {
-            EmptyPage(title: bills ? "Choose a bill" : "Choose an account", systemImage: bills ? "doc.text" : "building.columns")
+        switch router.tab {
+        case .payments:
+            if let payment = router.payment, router.paths[.payments, default: []].isEmpty {
+                PaymentSheet(accountId: payment.accountId, transactionId: payment.id, onClose: { router.payment = nil })
+                    .id(payment)
+            } else {
+                stack(.payments, "Choose a payment", "list.bullet.rectangle", startsEmpty: router.payment == nil)
+            }
+        case .bills:
+            stack(.bills, "Choose a bill", "doc.text")
+        default:
+            stack(.accounts, "Choose an account", "building.columns")
+        }
+    }
+
+    private func stack(_ tab: AppTab, _ hint: String, _ systemImage: String, startsEmpty: Bool = true) -> some View {
+        PageStack(path: router.path(for: tab), startsEmpty: startsEmpty) {
+            EmptyPage(title: hint, systemImage: systemImage)
         }
     }
 
     @ViewBuilder
     private var page: some View {
-        switch router.tab {
-        case .payments:
-            PageStack(path: router.path(for: .payments)) { PaymentsView(detailsBeside: true) }
-        case .more:
+        if router.tab == .more {
             PageStack(path: pathBelowMore) { morePage }
-        default:
+        } else {
             PageStack(path: router.path(for: .overview)) { DashboardView() }
         }
     }
@@ -138,7 +160,7 @@ private struct EmptyPage: View {
 
     var body: some View {
         ContentUnavailableView(title, systemImage: systemImage)
-            .background(KeptColor.page)
+            .background(Color(.systemGroupedBackground))
     }
 }
 
@@ -152,8 +174,7 @@ private struct Sidebar: View {
             Section {
                 row("Overview", "square.grid.2x2", .tab(.overview))
                 row("Payments", "list.bullet.rectangle", .tab(.payments))
-                row("Bills", "doc.text", .tab(.bills))
-                    .badge(model.session?.overdueBills ?? 0)
+                row("Bills", "doc.text", .tab(.bills), count: model.session?.overdueBills ?? 0)
                 row("Accounts", "building.columns", .tab(.accounts))
             }
             MoreSections { link in
@@ -164,7 +185,8 @@ private struct Sidebar: View {
         .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 320)
     }
 
-    private func row(_ title: String, _ systemImage: String, _ item: SidebarItem) -> some View {
-        Label(title, systemImage: systemImage).tag(item)
+    /// The tag comes last: a badge around it hides it from the selection.
+    private func row(_ title: String, _ systemImage: String, _ item: SidebarItem, count: Int = 0) -> some View {
+        Label(title, systemImage: systemImage).badge(count).tag(item)
     }
 }

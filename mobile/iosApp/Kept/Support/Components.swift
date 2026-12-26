@@ -82,7 +82,7 @@ struct IconBadge: View {
 }
 
 /// A row of a list: an optional icon, title and subtitle on the left, a value (usually an amount)
-/// on the right. The title takes the free width, so a long name never squeezes the value.
+/// on the right. The value takes the width it needs, a long name wraps.
 ///
 ///     ValueRow("Rent", subtitle: "Due 1 Apr") { AmountText(120000, "CHF") }
 ///     ValueRow("Forecast", systemImage: "chart.line.uptrend.xyaxis")
@@ -111,13 +111,14 @@ struct ValueRow<Trailing: View>: View {
         HStack(spacing: 12) {
             if let systemImage { IconBadge(systemImage, tint: tint) }
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).lineLimit(1)
+                Text(title).lineLimit(2)
                 if let subtitle, !subtitle.isEmpty {
                     Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                 }
             }
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 2) { trailing() }
+                .layoutPriority(1)
         }
     }
 }

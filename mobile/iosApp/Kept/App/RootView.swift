@@ -49,7 +49,7 @@ struct MainView: View {
                 PageStack(path: router.path(for: .overview)) { DashboardView() }
             }
             Tab("Payments", systemImage: "list.bullet.rectangle", value: AppTab.payments) {
-                PageStack(path: router.path(for: .payments)) { PaymentsView() }
+                PageStack(path: router.path(for: .payments)) { PaymentsView(isTab: true) }
             }
             Tab("Bills", systemImage: "doc.text", value: AppTab.bills) {
                 PageStack(path: router.path(for: .bills)) { BillsView() }

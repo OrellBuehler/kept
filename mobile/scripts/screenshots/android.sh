@@ -53,6 +53,8 @@ if ! signed_in; then
 fi
 
 while read -r name path appearance <&3; do
+  # Only the iPad shows a payment beside the list.
+  [ "$name" = "payment" ] && continue
   if [ "$appearance" = "dark" ]; then
     adb shell cmd uimode night yes </dev/null
   else

@@ -3,18 +3,18 @@ import SwiftUI
 /// Every payment of every account in one list, newest first: sortable, filterable, with what is still expected on top.
 struct PaymentsView: View {
     @State private var store: PageStore<PaymentsPage>
-    private let detailsBeside: Bool
+    private let isTab: Bool
 
-    /// `query` filters the list from the start, for the figures that link into it. `detailsBeside`
-    /// shows a payment next to the list instead of over it.
-    init(query: [String: String] = [:], detailsBeside: Bool = false) {
-        self.detailsBeside = detailsBeside
+    /// `query` filters the list from the start, for the figures that link into it. The tab itself keeps
+    /// the open payment in the router, so that an iPad can show it beside the list.
+    init(query: [String: String] = [:], isTab: Bool = false) {
+        self.isTab = isTab
         _store = State(initialValue: PageStore<PaymentsPage>(path: "payments", query: query))
     }
 
     var body: some View {
         PageView("Payments", store: store) { page in
-            PaymentsBody(store: store, page: page, detailsBeside: detailsBeside)
+            PaymentsBody(store: store, page: page, isTab: isTab)
         }
         .reloadsBesideDetails(store)
     }
@@ -24,15 +24,16 @@ struct PaymentsView: View {
 struct PaymentsBody: View {
     let store: PageStore<PaymentsPage>
     let page: PaymentsPage
-    let detailsBeside: Bool
+    let isTab: Bool
 
     @Environment(\.formats) private var formats
+    @Environment(\.wide) private var wide
     @Environment(Router.self) private var router
     @State private var showFilters = false
     @State private var upcomingOpen = false
     @State private var showAllUpcoming = false
     @State private var search = ""
-    @State private var opened: PaymentsPage.Tx?
+    @State private var opened: OpenPayment?
     /// "Select": taps mark rows instead of opening them.
     @State private var selecting = false
     @State private var selected: Set<String> = []
@@ -67,7 +68,46 @@ struct PaymentsBody: View {
         .sheet(isPresented: $showFilters) {
             PaymentsFiltersSheet(page: page, onApply: { changes in applyQuery(changes) })
         }
-        .modifier(PaymentDetails(opened: $opened, beside: detailsBeside, onDismiss: { Task { await store.load() } }))
+        .sheet(item: sheetPayment, onDismiss: { Task { await store.load() } }) { payment in
+            PaymentSheet(accountId: payment.accountId, transactionId: payment.id)
+        }
+    }
+
+    // MARK: The open payment
+
+    private var besideList: Bool { isTab && wide }
+
+    private var sheetPayment: Binding<OpenPayment?> {
+        Binding(
+            get: {
+                if besideList { return nil }
+                return isTab ? router.payment : opened
+            },
+            set: { value in
+                if besideList { return }
+                if isTab { router.payment = value } else { opened = value }
+            }
+        )
+    }
+
+    private func open(_ transaction: PaymentsPage.Tx) {
+        let payment = OpenPayment(accountId: transaction.accountId, id: transaction.id)
+        if isTab { router.openPayment(payment) } else { opened = payment }
+    }
+
+    private func isOpenBeside(_ transaction: PaymentsPage.Tx) -> Bool {
+        besideList && router.payment?.id == transaction.id && router.paths[.payments, default: []].isEmpty
+    }
+
+    /// Leads to a page. Beside the list there may be a payment, which has no stack to put the page on.
+    @ViewBuilder
+    private func link<Content: View>(_ route: Route, @ViewBuilder label: () -> Content) -> some View {
+        if besideList {
+            Button { router.paths[.payments] = [route] } label: { label() }
+                .tint(.primary)
+        } else {
+            NavigationLink(value: route) { label() }
+        }
     }
 
     // MARK: Toolbar
@@ -164,11 +204,11 @@ struct PaymentsBody: View {
     @ViewBuilder
     private func upcomingRow(_ item: PaymentsPage.Upcoming) -> some View {
         if item.source == "bill", let ref = item.ref {
-            NavigationLink(value: Route.bill(ref)) {
+            link(.bill(ref)) {
                 upcomingContent(item)
             }
         } else if item.source == "recurring" {
-            NavigationLink(value: Route.recurring) {
+            link(.recurring) {
                 upcomingContent(item)
             }
         } else {
@@ -294,7 +334,7 @@ struct PaymentsBody: View {
             if selecting {
                 toggle(transaction.id)
             } else {
-                opened = transaction
+                open(transaction)
             }
         } label: {
             HStack(alignment: .top, spacing: 10) {
@@ -307,7 +347,7 @@ struct PaymentsBody: View {
             }
         }
         .tint(.primary)
-        .listRowBackground(detailsBeside && opened?.id == transaction.id ? Color.accentColor.opacity(0.15) : nil)
+        .listRowBackground(isOpenBeside(transaction) ? Color.accentColor.opacity(0.15) : nil)
         .accessibilityAddTraits(selecting && marked ? .isSelected : [])
     }
 
@@ -403,40 +443,6 @@ struct PaymentsBody: View {
     }
 }
 
-/// The opened payment: over the list, or next to it where there is room.
-private struct PaymentDetails: ViewModifier {
-    @Binding var opened: PaymentsPage.Tx?
-    let beside: Bool
-    let onDismiss: () -> Void
-
-    private var shown: Binding<Bool> {
-        Binding(
-            get: { opened != nil },
-            set: { if !$0 { opened = nil } }
-        )
-    }
-
-    func body(content: Content) -> some View {
-        if beside {
-            content.inspector(isPresented: shown) {
-                besideList.inspectorColumnWidth(min: 340, ideal: 400, max: 480)
-            }
-        } else {
-            content.sheet(item: $opened, onDismiss: onDismiss) { transaction in
-                PaymentSheet(accountId: transaction.accountId, transactionId: transaction.id)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var besideList: some View {
-        if let transaction = opened {
-            PaymentSheet(accountId: transaction.accountId, transactionId: transaction.id, onClose: { opened = nil })
-                .id(transaction.id)
-        }
-    }
-}
-
 /// One payment: counterparty or description, date (outside a day's group) and account, category, signed amount.
 struct PaymentsRow: View {
     let transaction: PaymentsPage.Tx
@@ -460,6 +466,7 @@ struct PaymentsRow: View {
             Spacer(minLength: 8)
             AmountText(transaction.amount, transaction.currency, tone: .signed, showPlus: true)
                 .fontWeight(.medium)
+                .layoutPriority(1)
         }
     }
 

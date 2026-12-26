@@ -41,28 +41,26 @@ struct DashboardMonthSection: View {
         }
         let name: String = formats.month(month.previousMonth)
         let netLabel: String = month.totals.count > 1 ? "Net " + total.currency : "Net"
-        LabeledContent(netLabel) {
+        figure(netLabel, before: previous.map { before("So far. ", name, $0.net, total.currency) }) {
             AmountText(total.net, total.currency, tone: .signed, showPlus: true).font(.title2.weight(.semibold))
         }
-        if let previous {
-            before("So far. ", name, previous.net, total.currency)
-        }
-        LabeledContent("Income") { AmountText(total.income, total.currency) }
-        if let previous, previous.income != total.income {
-            before("", name, previous.income, total.currency)
-        }
-        LabeledContent("Expenses") { AmountText(-total.expenses, total.currency, tone: .negative) }
-        if let previous, previous.expenses != total.expenses {
-            before("", name, -previous.expenses, total.currency)
+        let income: String? = previous.flatMap { $0.income == total.income ? nil : before("", name, $0.income, total.currency) }
+        figure("Income", before: income) { AmountText(total.income, total.currency) }
+        let expenses: String? = previous.flatMap { $0.expenses == total.expenses ? nil : before("", name, -$0.expenses, total.currency) }
+        figure("Expenses", before: expenses) { AmountText(-total.expenses, total.currency, tone: .negative) }
+    }
+
+    private func figure<Value: View>(_ label: String, before: String?, @ViewBuilder value: () -> Value) -> some View {
+        VStack(alignment: .trailing, spacing: 2) {
+            LabeledContent(label) { value() }
+            if let before {
+                Text(before).font(.caption).foregroundStyle(.secondary)
+            }
         }
     }
 
-    private func before(_ lead: String, _ month: String, _ amount: Int64, _ currency: String) -> some View {
-        let text: String = lead + month + " had " + formats.money(amount, currency)
-        return Text(text)
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, alignment: .trailing)
+    private func before(_ lead: String, _ month: String, _ amount: Int64, _ currency: String) -> String {
+        lead + month + " had " + formats.money(amount, currency)
     }
 
     @ViewBuilder

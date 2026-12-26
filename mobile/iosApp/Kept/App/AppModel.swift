@@ -91,6 +91,7 @@ final class AppModel {
         } else {
             session = nil
             router.paths = [:]
+            router.payment = nil
             router.tab = .overview
         }
         Task { await WidgetFeed.shared.forgetOthers() }
