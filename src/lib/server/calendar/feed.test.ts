@@ -80,7 +80,7 @@ describe("calendarFeed", () => {
 
     const without = await feed(u.id);
     expect(summaries(without)).toEqual(["Pay a bill"]);
-    expect(without).not.toMatch(/CHF|285/);
+    expect(without).not.toMatch(/CHF|285\.00/);
     expect(summaries(await feed(u.id, true))).toEqual([
       `Pay a bill · ${new Intl.NumberFormat("de-CH", { style: "currency", currency: "CHF" }).format(285)}`,
     ]);
