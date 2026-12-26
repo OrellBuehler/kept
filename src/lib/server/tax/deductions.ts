@@ -13,6 +13,7 @@ import {
 import { recordUpdate } from "$lib/server/audit/record";
 import { categoryTreeLock } from "$lib/server/categories/categories";
 import { LedgerError, notFound } from "$lib/server/ledger/errors";
+import { categoryParts, loadSplits } from "$lib/server/ledger/splits";
 import { updateUnlessMirror } from "$lib/server/transfers/guard";
 import { PILLAR_3A_CURRENCY } from "$lib/pillar-3a";
 import {
@@ -44,7 +45,10 @@ export interface DeductionMappingView {
 }
 
 export interface DeductionLine {
-  /** Unique within a summary: `tx:<id>` for a transaction, `c:<id>` for a manual 3a contribution. */
+  /**
+   * Unique within a summary: `tx:<id>` for a transaction, `tx:<id>:<part id>`
+   * for a part of a split one, `c:<id>` for a manual 3a contribution.
+   */
   key: string;
   /** Null for a manual pillar 3a contribution, which has no transaction. */
   transactionId: string | null;
@@ -274,6 +278,18 @@ export async function deductionSummary(
 
     const from = `${String(year).padStart(4, "0")}-01-01`;
     const to = `${String(year).padStart(4, "0")}-12-31`;
+    const inYear = and(
+      ne(transactions.source, "mirror"),
+      or(
+        eq(transactions.deductionYear, year),
+        and(
+          isNull(transactions.deductionYear),
+          sql`${transactions.bookingDate} >= ${from}`,
+          sql`${transactions.bookingDate} <= ${to}`,
+        ),
+      ),
+    );
+    const splits = await loadSplits(userId, inYear);
     const rows = await getDB()
       .select({
         id: transactions.id,
@@ -287,21 +303,7 @@ export async function deductionSummary(
         excluded: transactions.deductionExcluded,
       })
       .from(transactions)
-      .where(
-        and(
-          eq(transactions.userId, userId),
-          ne(transactions.source, "mirror"),
-          sql`${transactions.categoryId} is not null`,
-          or(
-            eq(transactions.deductionYear, year),
-            and(
-              isNull(transactions.deductionYear),
-              sql`${transactions.bookingDate} >= ${from}`,
-              sql`${transactions.bookingDate} <= ${to}`,
-            ),
-          ),
-        ),
-      )
+      .where(and(eq(transactions.userId, userId), inYear))
       .orderBy(
         asc(transactions.bookingDate),
         asc(transactions.seq),
@@ -309,22 +311,26 @@ export async function deductionSummary(
       );
 
     for (const r of rows) {
-      const type = typeOf(r.categoryId!);
-      if (!type) continue;
-      if (type === "pillar_3a" && detected.has(r.id)) continue;
-      add(type, {
-        key: `tx:${r.id}`,
-        transactionId: r.id,
-        source: "category",
-        accountId: r.accountId,
-        date: r.bookingDate,
-        label: r.counterpartyName,
-        amount: minor(-r.amount),
-        currency: r.currency,
-        categoryId: r.categoryId!,
-        excluded: r.excluded,
-        explicitYear: r.deductionYear !== null,
-      });
+      for (const part of categoryParts(r, splits.get(r.id))) {
+        if (part.categoryId === null) continue;
+        const type = typeOf(part.categoryId);
+        if (!type) continue;
+        if (type === "pillar_3a" && detected.has(r.id)) continue;
+        add(type, {
+          key:
+            part.splitId === null ? `tx:${r.id}` : `tx:${r.id}:${part.splitId}`,
+          transactionId: r.id,
+          source: "category",
+          accountId: r.accountId,
+          date: r.bookingDate,
+          label: r.counterpartyName,
+          amount: minor(-part.amount),
+          currency: r.currency,
+          categoryId: part.categoryId,
+          excluded: r.excluded,
+          explicitYear: r.deductionYear !== null,
+        });
+      }
     }
   }
 

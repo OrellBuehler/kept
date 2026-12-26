@@ -1,0 +1,3182 @@
+Kept 0.9.0
+pages/dashboard: object
+pages/dashboard dashboard: object
+pages/dashboard dashboard.accounts: array
+pages/dashboard dashboard.accounts[]: object
+pages/dashboard dashboard.accounts[].balance: number
+pages/dashboard dashboard.accounts[].cashBalance: number
+pages/dashboard dashboard.accounts[].contractNumber: null | string
+pages/dashboard dashboard.accounts[].currency: string
+pages/dashboard dashboard.accounts[].depositIban: null | string
+pages/dashboard dashboard.accounts[].freeWithdrawal: null | number
+pages/dashboard dashboard.accounts[].freeWithdrawalPeriod: null | string
+pages/dashboard dashboard.accounts[].holdings: null | object
+pages/dashboard dashboard.accounts[].holdings.cost: number
+pages/dashboard dashboard.accounts[].holdings.estimated: boolean
+pages/dashboard dashboard.accounts[].holdings.value: number
+pages/dashboard dashboard.accounts[].iban: null | string
+pages/dashboard dashboard.accounts[].id: string
+pages/dashboard dashboard.accounts[].institution: null | object
+pages/dashboard dashboard.accounts[].institution.color: null | string
+pages/dashboard dashboard.accounts[].institution.id: string
+pages/dashboard dashboard.accounts[].institution.logoVersion: null | string
+pages/dashboard dashboard.accounts[].institution.name: string
+pages/dashboard dashboard.accounts[].institution.websiteUrl: null | string
+pages/dashboard dashboard.accounts[].lastBookingDate: null | string
+pages/dashboard dashboard.accounts[].lastCheckedAt: null | number
+pages/dashboard dashboard.accounts[].lastImportAt: null | number
+pages/dashboard dashboard.accounts[].lastPortfolioValueDate: null | string
+pages/dashboard dashboard.accounts[].lastSnapshotDate: null | string
+pages/dashboard dashboard.accounts[].name: string
+pages/dashboard dashboard.accounts[].noData: boolean
+pages/dashboard dashboard.accounts[].noticeMonths: null | number
+pages/dashboard dashboard.accounts[].shareBalance: number
+pages/dashboard dashboard.accounts[].shareBps: number
+pages/dashboard dashboard.accounts[].sharedWith: null | string
+pages/dashboard dashboard.accounts[].stale: boolean
+pages/dashboard dashboard.accounts[].staleDays: null | number
+pages/dashboard dashboard.accounts[].type: string
+pages/dashboard dashboard.accounts[].websiteUrl: null | string
+pages/dashboard dashboard.bills: object
+pages/dashboard dashboard.bills.awaitingRefund: object
+pages/dashboard dashboard.bills.awaitingRefund.count: number
+pages/dashboard dashboard.bills.awaitingRefund.openAmountCount: number
+pages/dashboard dashboard.bills.awaitingRefund.totals: array
+pages/dashboard dashboard.bills.awaitingRefund.totals[]: object
+pages/dashboard dashboard.bills.awaitingRefund.totals[].amount: number
+pages/dashboard dashboard.bills.awaitingRefund.totals[].currency: string
+pages/dashboard dashboard.bills.dueSoon: object
+pages/dashboard dashboard.bills.dueSoon.count: number
+pages/dashboard dashboard.bills.dueSoon.openAmountCount: number
+pages/dashboard dashboard.bills.dueSoon.totals: array
+pages/dashboard dashboard.bills.dueSoon.totals[]: object
+pages/dashboard dashboard.bills.dueSoon.totals[].amount: number
+pages/dashboard dashboard.bills.dueSoon.totals[].currency: string
+pages/dashboard dashboard.bills.overdue: object
+pages/dashboard dashboard.bills.overdue.count: number
+pages/dashboard dashboard.bills.overdue.openAmountCount: number
+pages/dashboard dashboard.bills.overdue.totals: array
+pages/dashboard dashboard.bills.overdue.totals[]: object
+pages/dashboard dashboard.bills.overdue.totals[].amount: number
+pages/dashboard dashboard.bills.overdue.totals[].currency: string
+pages/dashboard dashboard.bills.unmatchedSuggestions: number
+pages/dashboard dashboard.bills.upcoming: array
+pages/dashboard dashboard.bills.upcoming[]: object
+pages/dashboard dashboard.bills.upcoming[].amount: null | number
+pages/dashboard dashboard.bills.upcoming[].creditorName: null | string
+pages/dashboard dashboard.bills.upcoming[].currency: string
+pages/dashboard dashboard.bills.upcoming[].dueDate: null | string
+pages/dashboard dashboard.bills.upcoming[].dueInDays: null | number
+pages/dashboard dashboard.bills.upcoming[].id: string
+pages/dashboard dashboard.bills.upcoming[].invoiceNumber: null | string
+pages/dashboard dashboard.bills.upcoming[].kind: string
+pages/dashboard dashboard.bills.upcoming[].remaining: null | number
+pages/dashboard dashboard.hasShared: boolean
+pages/dashboard dashboard.imports: array
+pages/dashboard dashboard.imports[]: object
+pages/dashboard dashboard.imports[].accountId: string
+pages/dashboard dashboard.imports[].accountName: string
+pages/dashboard dashboard.imports[].lastBookingDate: null | string
+pages/dashboard dashboard.imports[].lastImportAt: null | number
+pages/dashboard dashboard.imports[].stale: boolean
+pages/dashboard dashboard.imports[].staleDays: null | number
+pages/dashboard dashboard.invested: array
+pages/dashboard dashboard.invested[]: object
+pages/dashboard dashboard.invested[].accountCount: number
+pages/dashboard dashboard.invested[].cost: number
+pages/dashboard dashboard.invested[].currency: string
+pages/dashboard dashboard.invested[].estimated: boolean
+pages/dashboard dashboard.invested[].gain: number
+pages/dashboard dashboard.invested[].shareGain: number
+pages/dashboard dashboard.invested[].shareValue: number
+pages/dashboard dashboard.invested[].value: number
+pages/dashboard dashboard.liquidity: array
+pages/dashboard dashboard.liquidity[]: object
+pages/dashboard dashboard.liquidity[].currency: string
+pages/dashboard dashboard.liquidity[].excluded: array
+pages/dashboard dashboard.liquidity[].excluded[]: object
+pages/dashboard dashboard.liquidity[].excluded[].accountCount: number
+pages/dashboard dashboard.liquidity[].excluded[].balance: number
+pages/dashboard dashboard.liquidity[].excluded[].reason: string
+pages/dashboard dashboard.liquidity[].excluded[].shareBalance: number
+pages/dashboard dashboard.liquidity[].ladder: array
+pages/dashboard dashboard.liquidity[].ladder[]: object
+pages/dashboard dashboard.liquidity[].ladder[].accounts: array
+pages/dashboard dashboard.liquidity[].ladder[].accounts[]: object
+pages/dashboard dashboard.liquidity[].ladder[].accounts[].id: string
+pages/dashboard dashboard.liquidity[].ladder[].accounts[].name: string
+pages/dashboard dashboard.liquidity[].ladder[].availableFrom: string
+pages/dashboard dashboard.liquidity[].ladder[].balance: number
+pages/dashboard dashboard.liquidity[].ladder[].months: number
+pages/dashboard dashboard.liquidity[].ladder[].shareBalance: number
+pages/dashboard dashboard.liquidity[].now: object
+pages/dashboard dashboard.liquidity[].now.balance: number
+pages/dashboard dashboard.liquidity[].now.shareBalance: number
+pages/dashboard dashboard.month: object
+pages/dashboard dashboard.month.month: string
+pages/dashboard dashboard.month.previousMonth: string
+pages/dashboard dashboard.month.previousTotals: array
+pages/dashboard dashboard.month.previousTotals[]: object
+pages/dashboard dashboard.month.previousTotals[].currency: string
+pages/dashboard dashboard.month.previousTotals[].expenses: number
+pages/dashboard dashboard.month.previousTotals[].income: number
+pages/dashboard dashboard.month.previousTotals[].net: number
+pages/dashboard dashboard.month.totals: array
+pages/dashboard dashboard.month.totals[]: object
+pages/dashboard dashboard.month.totals[].currency: string
+pages/dashboard dashboard.month.totals[].expenses: number
+pages/dashboard dashboard.month.totals[].income: number
+pages/dashboard dashboard.month.totals[].net: number
+pages/dashboard dashboard.netWorth: object
+pages/dashboard dashboard.netWorth.from: string
+pages/dashboard dashboard.netWorth.series: array
+pages/dashboard dashboard.netWorth.series[]: object
+pages/dashboard dashboard.netWorth.series[].currency: string
+pages/dashboard dashboard.netWorth.series[].points: array
+pages/dashboard dashboard.netWorth.series[].points[]: object
+pages/dashboard dashboard.netWorth.series[].points[].amount: number
+pages/dashboard dashboard.netWorth.series[].points[].date: string
+pages/dashboard dashboard.netWorth.shareSeries: array | null
+pages/dashboard dashboard.netWorth.shareSeries[]: object
+pages/dashboard dashboard.netWorth.shareSeries[].currency: string
+pages/dashboard dashboard.netWorth.shareSeries[].points: array
+pages/dashboard dashboard.netWorth.shareSeries[].points[]: object
+pages/dashboard dashboard.netWorth.shareSeries[].points[].amount: number
+pages/dashboard dashboard.netWorth.shareSeries[].points[].date: string
+pages/dashboard dashboard.netWorth.step: string
+pages/dashboard dashboard.netWorth.to: string
+pages/dashboard dashboard.netWorth.totals: array
+pages/dashboard dashboard.netWorth.totals[]: object
+pages/dashboard dashboard.netWorth.totals[].accountCount: number
+pages/dashboard dashboard.netWorth.totals[].balance: number
+pages/dashboard dashboard.netWorth.totals[].currency: string
+pages/dashboard dashboard.netWorth.totals[].shareBalance: number
+pages/dashboard dashboard.overdueBills: number
+pages/dashboard dashboard.range: string
+pages/dashboard dashboard.shareMonth: null | object
+pages/dashboard dashboard.shareMonth.month: string
+pages/dashboard dashboard.shareMonth.previousMonth: string
+pages/dashboard dashboard.shareMonth.previousTotals: array
+pages/dashboard dashboard.shareMonth.previousTotals[]: object
+pages/dashboard dashboard.shareMonth.previousTotals[].currency: string
+pages/dashboard dashboard.shareMonth.previousTotals[].expenses: number
+pages/dashboard dashboard.shareMonth.previousTotals[].income: number
+pages/dashboard dashboard.shareMonth.previousTotals[].net: number
+pages/dashboard dashboard.shareMonth.totals: array
+pages/dashboard dashboard.shareMonth.totals[]: object
+pages/dashboard dashboard.shareMonth.totals[].currency: string
+pages/dashboard dashboard.shareMonth.totals[].expenses: number
+pages/dashboard dashboard.shareMonth.totals[].income: number
+pages/dashboard dashboard.shareMonth.totals[].net: number
+pages/dashboard dashboard.spending: object
+pages/dashboard dashboard.spending.currencies: array
+pages/dashboard dashboard.spending.currencies[]: object
+pages/dashboard dashboard.spending.currencies[].currency: string
+pages/dashboard dashboard.spending.currencies[].items: array
+pages/dashboard dashboard.spending.currencies[].items[]: object
+pages/dashboard dashboard.spending.currencies[].items[].categoryId: string
+pages/dashboard dashboard.spending.currencies[].items[].color: null | string
+pages/dashboard dashboard.spending.currencies[].items[].icon: null | string
+pages/dashboard dashboard.spending.currencies[].items[].name: string
+pages/dashboard dashboard.spending.currencies[].items[].spent: number
+pages/dashboard dashboard.spending.currencies[].total: number
+pages/dashboard dashboard.spending.month: string
+pages/dashboard dashboard.spending.uncategorizedCount: number
+pages/dashboard dashboard.spendingTotal: null | object
+pages/dashboard dashboard.spendingTotal.currencies: array
+pages/dashboard dashboard.spendingTotal.currencies[]: object
+pages/dashboard dashboard.spendingTotal.currencies[].currency: string
+pages/dashboard dashboard.spendingTotal.currencies[].items: array
+pages/dashboard dashboard.spendingTotal.currencies[].items[]: object
+pages/dashboard dashboard.spendingTotal.currencies[].items[].categoryId: string
+pages/dashboard dashboard.spendingTotal.currencies[].items[].color: null | string
+pages/dashboard dashboard.spendingTotal.currencies[].items[].icon: null | string
+pages/dashboard dashboard.spendingTotal.currencies[].items[].name: string
+pages/dashboard dashboard.spendingTotal.currencies[].items[].spent: number
+pages/dashboard dashboard.spendingTotal.currencies[].total: number
+pages/dashboard dashboard.spendingTotal.month: string
+pages/dashboard dashboard.spendingTotal.uncategorizedCount: number
+pages/dashboard dashboard.staleAccounts: number
+pages/dashboard dashboard.today: string
+pages/dashboard dashboard.unmatched: object
+pages/dashboard dashboard.unmatched.count: number
+pages/dashboard dashboard.unmatched.days: number
+pages/dashboard forecastAlerts: array
+pages/dashboard forecastAlerts[]: object
+pages/dashboard forecastAlerts[].accountId: string
+pages/dashboard forecastAlerts[].balance: number
+pages/dashboard forecastAlerts[].currency: string
+pages/dashboard forecastAlerts[].date: string
+pages/dashboard forecastAlerts[].name: string
+pages/dashboard needsAmount: array
+pages/dashboard needsAmount[]: object
+pages/dashboard needsAmount[].amount: number
+pages/dashboard needsAmount[].bookingDate: string
+pages/dashboard needsAmount[].currency: string
+pages/dashboard needsAmount[].description: null | string
+pages/dashboard needsAmount[].direction: string
+pages/dashboard needsAmount[].linkCandidate: null | object
+pages/dashboard needsAmount[].linkCandidate.amount: number
+pages/dashboard needsAmount[].linkCandidate.bookingDate: string
+pages/dashboard needsAmount[].linkCandidate.currency: string
+pages/dashboard needsAmount[].linkCandidate.description: null | string
+pages/dashboard needsAmount[].linkCandidate.id: string
+pages/dashboard needsAmount[].sourceAccountId: string
+pages/dashboard needsAmount[].sourceAccountName: string
+pages/dashboard needsAmount[].sourceTransactionId: string
+pages/dashboard needsAmount[].targetAccountId: string
+pages/dashboard needsAmount[].targetAccountName: string
+pages/dashboard needsAmount[].targetCurrency: string
+pages/dashboard needsAmount[].transferId: string
+pages/dashboard today: string
+pages/dashboard?markChecked: object
+pages/dashboard?markChecked action: string
+pages/dashboard?markChecked success: boolean
+pages/dashboard?markChecked/refused errors: object
+pages/dashboard?markChecked/refused errors.*: array
+pages/dashboard?markChecked/refused errors.*[]: string
+pages/accounts: object
+pages/accounts accounts: array
+pages/accounts accounts[]: object
+pages/accounts accounts[].archived: boolean
+pages/accounts accounts[].balance: number
+pages/accounts accounts[].cashBalance: number
+pages/accounts accounts[].contractNumber: null | string
+pages/accounts accounts[].currency: string
+pages/accounts accounts[].depositIban: null | string
+pages/accounts accounts[].fillFromTransfers: boolean
+pages/accounts accounts[].freeWithdrawal: null | number
+pages/accounts accounts[].freeWithdrawalPeriod: null | string
+pages/accounts accounts[].holdings: null | object
+pages/accounts accounts[].holdings.cost: number
+pages/accounts accounts[].holdings.estimated: boolean
+pages/accounts accounts[].holdings.value: number
+pages/accounts accounts[].iban: null | string
+pages/accounts accounts[].id: string
+pages/accounts accounts[].institution: null | object
+pages/accounts accounts[].institution.color: null | string
+pages/accounts accounts[].institution.id: string
+pages/accounts accounts[].institution.logoVersion: null | string
+pages/accounts accounts[].institution.name: string
+pages/accounts accounts[].institution.websiteUrl: null | string
+pages/accounts accounts[].lastBookingDate: null | string
+pages/accounts accounts[].lastCheckedAt: null | number
+pages/accounts accounts[].lastImportAt: null | number
+pages/accounts accounts[].name: string
+pages/accounts accounts[].noticeMonths: null | number
+pages/accounts accounts[].openingBalance: number
+pages/accounts accounts[].openingDate: null | string
+pages/accounts accounts[].shareBalance: number
+pages/accounts accounts[].shareBps: number
+pages/accounts accounts[].sharedWith: null | string
+pages/accounts accounts[].sortOrder: number
+pages/accounts accounts[].tradesMoveCash: boolean
+pages/accounts accounts[].type: string
+pages/accounts accounts[].websiteUrl: null | string
+pages/accounts institutions: array
+pages/accounts institutions[]: object
+pages/accounts institutions[].accountCount: number
+pages/accounts institutions[].bic: null | string
+pages/accounts institutions[].color: null | string
+pages/accounts institutions[].id: string
+pages/accounts institutions[].logoVersion: null | string
+pages/accounts institutions[].name: string
+pages/accounts institutions[].websiteUrl: null | string
+pages/accounts?createInstitution: object
+pages/accounts?createInstitution action: string
+pages/accounts?createInstitution id: string
+pages/accounts?createInstitution success: boolean
+pages/accounts?createInstitution/refused errors: object
+pages/accounts?createInstitution/refused errors.*: array
+pages/accounts?createInstitution/refused errors.*[]: string
+pages/accounts?updateInstitution: object
+pages/accounts?updateInstitution action: string
+pages/accounts?updateInstitution id: string
+pages/accounts?updateInstitution success: boolean
+pages/accounts?updateInstitution/refused errors: object
+pages/accounts?updateInstitution/refused errors.*: array
+pages/accounts?updateInstitution/refused errors.*[]: string
+pages/accounts?deleteInstitution: object
+pages/accounts?deleteInstitution action: string
+pages/accounts?deleteInstitution id: string
+pages/accounts?deleteInstitution success: boolean
+pages/accounts?deleteInstitution/refused errors: object
+pages/accounts?deleteInstitution/refused errors.*: array
+pages/accounts?deleteInstitution/refused errors.*[]: string
+pages/accounts?createAccount: object
+pages/accounts?createAccount action: string
+pages/accounts?createAccount id: string
+pages/accounts?createAccount success: boolean
+pages/accounts?createAccount/refused errors: object
+pages/accounts?createAccount/refused errors.*: array
+pages/accounts?createAccount/refused errors.*[]: string
+pages/accounts/[id]: object
+pages/accounts/[id] account: object
+pages/accounts/[id] account.archived: boolean
+pages/accounts/[id] account.balance: number
+pages/accounts/[id] account.cashBalance: number
+pages/accounts/[id] account.contractNumber: null | string
+pages/accounts/[id] account.currency: string
+pages/accounts/[id] account.depositIban: null | string
+pages/accounts/[id] account.fillFromTransfers: boolean
+pages/accounts/[id] account.freeWithdrawal: null | number
+pages/accounts/[id] account.freeWithdrawalPeriod: null | string
+pages/accounts/[id] account.holdings: null | object
+pages/accounts/[id] account.holdings.cost: number
+pages/accounts/[id] account.holdings.estimated: boolean
+pages/accounts/[id] account.holdings.value: number
+pages/accounts/[id] account.iban: null | string
+pages/accounts/[id] account.id: string
+pages/accounts/[id] account.institution: null | object
+pages/accounts/[id] account.institution.color: null | string
+pages/accounts/[id] account.institution.id: string
+pages/accounts/[id] account.institution.logoVersion: null | string
+pages/accounts/[id] account.institution.name: string
+pages/accounts/[id] account.institution.websiteUrl: null | string
+pages/accounts/[id] account.lastBookingDate: null | string
+pages/accounts/[id] account.lastCheckedAt: null | number
+pages/accounts/[id] account.lastImportAt: null | number
+pages/accounts/[id] account.name: string
+pages/accounts/[id] account.noticeMonths: null | number
+pages/accounts/[id] account.openingBalance: number
+pages/accounts/[id] account.openingDate: null | string
+pages/accounts/[id] account.shareBalance: number
+pages/accounts/[id] account.shareBps: number
+pages/accounts/[id] account.sharedWith: null | string
+pages/accounts/[id] account.sortOrder: number
+pages/accounts/[id] account.tradesMoveCash: boolean
+pages/accounts/[id] account.type: string
+pages/accounts/[id] account.websiteUrl: null | string
+pages/accounts/[id] balance: number
+pages/accounts/[id] categories: array
+pages/accounts/[id] categories[]: object
+pages/accounts/[id] categories[].color: null | string
+pages/accounts/[id] categories[].icon: null | string
+pages/accounts/[id] categories[].id: string
+pages/accounts/[id] categories[].kind: string
+pages/accounts/[id] categories[].name: string
+pages/accounts/[id] categories[].parentId: null | string
+pages/accounts/[id] filterErrors: object
+pages/accounts/[id] filterErrors.*: array
+pages/accounts/[id] filterErrors.*[]: string
+pages/accounts/[id] filters: object
+pages/accounts/[id] filters.from: string
+pages/accounts/[id] filters.max: string
+pages/accounts/[id] filters.min: string
+pages/accounts/[id] filters.q: string
+pages/accounts/[id] filters.to: string
+pages/accounts/[id] focused: null | object
+pages/accounts/[id] focused.accountId: string
+pages/accounts/[id] focused.amount: number
+pages/accounts/[id] focused.bookingDate: string
+pages/accounts/[id] focused.categoryId: null | string
+pages/accounts/[id] focused.counterpartyIban: null | string
+pages/accounts/[id] focused.counterpartyName: null | string
+pages/accounts/[id] focused.createdAt: number
+pages/accounts/[id] focused.currency: string
+pages/accounts/[id] focused.deductionYear: null | number
+pages/accounts/[id] focused.description: null | string
+pages/accounts/[id] focused.externalId: string
+pages/accounts/[id] focused.id: string
+pages/accounts/[id] focused.importId: null | string
+pages/accounts/[id] focused.mirrorOf: null | object
+pages/accounts/[id] focused.mirrorOf.accountId: string
+pages/accounts/[id] focused.mirrorOf.accountName: string
+pages/accounts/[id] focused.mirrorOf.noBankCounterpart: boolean
+pages/accounts/[id] focused.mirrorOf.transactionId: string
+pages/accounts/[id] focused.note: null | string
+pages/accounts/[id] focused.originalAmount: null | number
+pages/accounts/[id] focused.originalCurrency: null | string
+pages/accounts/[id] focused.reference: null | string
+pages/accounts/[id] focused.referenceType: null | string
+pages/accounts/[id] focused.reversal: boolean
+pages/accounts/[id] focused.source: string
+pages/accounts/[id] focused.taxYear: null | number
+pages/accounts/[id] focused.transfer: null | object
+pages/accounts/[id] focused.transfer.direction: string
+pages/accounts/[id] focused.transfer.id: string
+pages/accounts/[id] focused.transfer.method: string
+pages/accounts/[id] focused.transfer.peerAccountId: string
+pages/accounts/[id] focused.transfer.peerAccountName: string
+pages/accounts/[id] focused.transfer.peerTransactionId: null | string
+pages/accounts/[id] focused.transfer.status: string
+pages/accounts/[id] focused.valueDate: null | string
+pages/accounts/[id] hasHoldings: boolean
+pages/accounts/[id] institutions: array
+pages/accounts/[id] institutions[]: object
+pages/accounts/[id] institutions[].id: string
+pages/accounts/[id] institutions[].name: string
+pages/accounts/[id] portfolioValues: object
+pages/accounts/[id] portfolioValues.*: array
+pages/accounts/[id] portfolioValues.*[]: object
+pages/accounts/[id] portfolioValues.*[].amount: number
+pages/accounts/[id] portfolioValues.*[].date: string
+pages/accounts/[id] portfolioValues.*[].gain: null | number
+pages/accounts/[id] portfolioValues.*[].gainBps: null | number
+pages/accounts/[id] portfolioValues.*[].id: string
+pages/accounts/[id] portfolioValues.*[].note: null | string
+pages/accounts/[id] portfolioValues.*[].portfolioId: string
+pages/accounts/[id] portfolios: array
+pages/accounts/[id] portfolios[]: object
+pages/accounts/[id] portfolios[].accountId: string
+pages/accounts/[id] portfolios[].closeReason: null | string
+pages/accounts/[id] portfolios[].closedOn: null | string
+pages/accounts/[id] portfolios[].depositReference: null | string
+pages/accounts/[id] portfolios[].id: string
+pages/accounts/[id] portfolios[].latestGain: null | number
+pages/accounts/[id] portfolios[].latestGainBps: null | number
+pages/accounts/[id] portfolios[].latestValue: null | number
+pages/accounts/[id] portfolios[].latestValueDate: null | string
+pages/accounts/[id] portfolios[].name: string
+pages/accounts/[id] portfolios[].number: null | string
+pages/accounts/[id] portfolios[].openedOn: null | string
+pages/accounts/[id] portfolios[].sortOrder: number
+pages/accounts/[id] portfolios[].strategy: null | string
+pages/accounts/[id] securities: array
+pages/accounts/[id] securities[]: object
+pages/accounts/[id] securities[].currency: string
+pages/accounts/[id] securities[].id: string
+pages/accounts/[id] securities[].isin: null | string
+pages/accounts/[id] securities[].kind: string
+pages/accounts/[id] securities[].name: string
+pages/accounts/[id] securities[].symbol: null | string
+pages/accounts/[id] showPortfolios: boolean
+pages/accounts/[id] snapshots: array
+pages/accounts/[id] snapshots[]: object
+pages/accounts/[id] snapshots[].accountId: string
+pages/accounts/[id] snapshots[].amount: number
+pages/accounts/[id] snapshots[].date: string
+pages/accounts/[id] snapshots[].id: string
+pages/accounts/[id] snapshots[].importId: null | string
+pages/accounts/[id] snapshots[].note: null | string
+pages/accounts/[id] snapshots[].source: string
+pages/accounts/[id] trades: array
+pages/accounts/[id] trades[]: object
+pages/accounts/[id] trades[].accountId: string
+pages/accounts/[id] trades[].amount: number
+pages/accounts/[id] trades[].date: string
+pages/accounts/[id] trades[].fees: number
+pages/accounts/[id] trades[].id: string
+pages/accounts/[id] trades[].note: null | string
+pages/accounts/[id] trades[].price: number
+pages/accounts/[id] trades[].quantity: number
+pages/accounts/[id] trades[].securityCurrency: string
+pages/accounts/[id] trades[].securityId: string
+pages/accounts/[id] trades[].securityName: string
+pages/accounts/[id] trades[].side: string
+pages/accounts/[id] trades[].splitNew: null | number
+pages/accounts/[id] trades[].splitOld: null | number
+pages/accounts/[id] transactionLinks: object
+pages/accounts/[id] transactionLinks.*: array
+pages/accounts/[id] transactionLinks.*[]: object
+pages/accounts/[id] transactionLinks.*[].id: string
+pages/accounts/[id] transactionLinks.*[].label: string
+pages/accounts/[id] transactionLinks.*[].source: string
+pages/accounts/[id] transactionLinks.*[].url: string
+pages/accounts/[id] transactions: object
+pages/accounts/[id] transactions.items: array
+pages/accounts/[id] transactions.items[]: object
+pages/accounts/[id] transactions.items[].accountId: string
+pages/accounts/[id] transactions.items[].amount: number
+pages/accounts/[id] transactions.items[].bookingDate: string
+pages/accounts/[id] transactions.items[].categoryId: null | string
+pages/accounts/[id] transactions.items[].counterpartyIban: null | string
+pages/accounts/[id] transactions.items[].counterpartyName: null | string
+pages/accounts/[id] transactions.items[].createdAt: number
+pages/accounts/[id] transactions.items[].currency: string
+pages/accounts/[id] transactions.items[].deductionYear: null | number
+pages/accounts/[id] transactions.items[].description: null | string
+pages/accounts/[id] transactions.items[].externalId: string
+pages/accounts/[id] transactions.items[].id: string
+pages/accounts/[id] transactions.items[].importId: null | string
+pages/accounts/[id] transactions.items[].mirrorOf: null | object
+pages/accounts/[id] transactions.items[].mirrorOf.accountId: string
+pages/accounts/[id] transactions.items[].mirrorOf.accountName: string
+pages/accounts/[id] transactions.items[].mirrorOf.noBankCounterpart: boolean
+pages/accounts/[id] transactions.items[].mirrorOf.transactionId: string
+pages/accounts/[id] transactions.items[].note: null | string
+pages/accounts/[id] transactions.items[].originalAmount: null | number
+pages/accounts/[id] transactions.items[].originalCurrency: null | string
+pages/accounts/[id] transactions.items[].reference: null | string
+pages/accounts/[id] transactions.items[].referenceType: null | string
+pages/accounts/[id] transactions.items[].reversal: boolean
+pages/accounts/[id] transactions.items[].source: string
+pages/accounts/[id] transactions.items[].taxYear: null | number
+pages/accounts/[id] transactions.items[].transfer: null | object
+pages/accounts/[id] transactions.items[].transfer.direction: string
+pages/accounts/[id] transactions.items[].transfer.id: string
+pages/accounts/[id] transactions.items[].transfer.method: string
+pages/accounts/[id] transactions.items[].transfer.peerAccountId: string
+pages/accounts/[id] transactions.items[].transfer.peerAccountName: string
+pages/accounts/[id] transactions.items[].transfer.peerTransactionId: null | string
+pages/accounts/[id] transactions.items[].transfer.status: string
+pages/accounts/[id] transactions.items[].valueDate: null | string
+pages/accounts/[id] transactions.page: number
+pages/accounts/[id] transactions.pageCount: number
+pages/accounts/[id] transactions.pageSize: number
+pages/accounts/[id] transactions.total: number
+pages/accounts/[id] transfers: object
+pages/accounts/[id] transfers.fillSuggestion: null | object
+pages/accounts/[id] transfers.fillSuggestion.count: number
+pages/accounts/[id] transfers.mirrorCount: number
+pages/accounts/[id] transfers.needsAmount: array
+pages/accounts/[id] transfers.needsAmount[]: object
+pages/accounts/[id] transfers.needsAmount[].amount: number
+pages/accounts/[id] transfers.needsAmount[].bookingDate: string
+pages/accounts/[id] transfers.needsAmount[].currency: string
+pages/accounts/[id] transfers.needsAmount[].description: null | string
+pages/accounts/[id] transfers.needsAmount[].direction: string
+pages/accounts/[id] transfers.needsAmount[].linkCandidate: null | object
+pages/accounts/[id] transfers.needsAmount[].linkCandidate.amount: number
+pages/accounts/[id] transfers.needsAmount[].linkCandidate.bookingDate: string
+pages/accounts/[id] transfers.needsAmount[].linkCandidate.currency: string
+pages/accounts/[id] transfers.needsAmount[].linkCandidate.description: null | string
+pages/accounts/[id] transfers.needsAmount[].linkCandidate.id: string
+pages/accounts/[id] transfers.needsAmount[].sourceAccountId: string
+pages/accounts/[id] transfers.needsAmount[].sourceAccountName: string
+pages/accounts/[id] transfers.needsAmount[].sourceTransactionId: string
+pages/accounts/[id] transfers.needsAmount[].targetAccountId: string
+pages/accounts/[id] transfers.needsAmount[].targetAccountName: string
+pages/accounts/[id] transfers.needsAmount[].targetCurrency: string
+pages/accounts/[id] transfers.needsAmount[].transferId: string
+pages/accounts/[id] value: null | object
+pages/accounts/[id] value.cash: number
+pages/accounts/[id] value.estimated: boolean
+pages/accounts/[id] value.holdings: number
+pages/accounts/[id] value.portfolios: number
+pages/accounts/[id] value.positions: array
+pages/accounts/[id] value.positions[]: object
+pages/accounts/[id] value.positions[].cost: number
+pages/accounts/[id] value.positions[].currency: string
+pages/accounts/[id] value.positions[].estimated: boolean
+pages/accounts/[id] value.positions[].fxRate: null | number
+pages/accounts/[id] value.positions[].gain: number
+pages/accounts/[id] value.positions[].name: string
+pages/accounts/[id] value.positions[].price: number
+pages/accounts/[id] value.positions[].priceDate: string
+pages/accounts/[id] value.positions[].priceSource: string
+pages/accounts/[id] value.positions[].quantity: number
+pages/accounts/[id] value.positions[].securityId: string
+pages/accounts/[id] value.positions[].value: number
+pages/accounts/[id] value.total: number
+pages/accounts/[id]?updateAccount: object
+pages/accounts/[id]?updateAccount action: string
+pages/accounts/[id]?updateAccount success: boolean
+pages/accounts/[id]?updateAccount/refused errors: object
+pages/accounts/[id]?updateAccount/refused errors.*: array
+pages/accounts/[id]?updateAccount/refused errors.*[]: string
+pages/accounts/[id]?archive: object
+pages/accounts/[id]?archive action: string
+pages/accounts/[id]?archive success: boolean
+pages/accounts/[id]?markChecked: object
+pages/accounts/[id]?markChecked action: string
+pages/accounts/[id]?markChecked success: boolean
+pages/accounts/[id]?markChecked/refused errors: object
+pages/accounts/[id]?markChecked/refused errors.*: array
+pages/accounts/[id]?markChecked/refused errors.*[]: string
+pages/accounts/[id]?unarchive: object
+pages/accounts/[id]?unarchive action: string
+pages/accounts/[id]?unarchive success: boolean
+pages/accounts/[id]?deleteAccount: 
+pages/accounts/[id]?addTransaction: object
+pages/accounts/[id]?addTransaction action: string
+pages/accounts/[id]?addTransaction id: string
+pages/accounts/[id]?addTransaction success: boolean
+pages/accounts/[id]?addTransaction/refused errors: object
+pages/accounts/[id]?addTransaction/refused errors.*: array
+pages/accounts/[id]?addTransaction/refused errors.*[]: string
+pages/accounts/[id]?updateTransaction: object
+pages/accounts/[id]?updateTransaction action: string
+pages/accounts/[id]?updateTransaction id: string
+pages/accounts/[id]?updateTransaction success: boolean
+pages/accounts/[id]?updateTransaction/refused errors: object
+pages/accounts/[id]?updateTransaction/refused errors.*: array
+pages/accounts/[id]?updateTransaction/refused errors.*[]: string
+pages/accounts/[id]?setTaxYear: object
+pages/accounts/[id]?setTaxYear action: string
+pages/accounts/[id]?setTaxYear success: boolean
+pages/accounts/[id]?setTaxYear/refused errors: object
+pages/accounts/[id]?setTaxYear/refused errors.*: array
+pages/accounts/[id]?setTaxYear/refused errors.*[]: string
+pages/accounts/[id]?setDeductionYear: object
+pages/accounts/[id]?setDeductionYear action: string
+pages/accounts/[id]?setDeductionYear success: boolean
+pages/accounts/[id]?setDeductionYear/refused errors: object
+pages/accounts/[id]?setDeductionYear/refused errors.*: array
+pages/accounts/[id]?setDeductionYear/refused errors.*[]: string
+pages/accounts/[id]?deleteTransaction: object
+pages/accounts/[id]?deleteTransaction action: string
+pages/accounts/[id]?deleteTransaction id: string
+pages/accounts/[id]?deleteTransaction success: boolean
+pages/accounts/[id]?deleteTransaction/refused errors: object
+pages/accounts/[id]?deleteTransaction/refused errors.*: array
+pages/accounts/[id]?deleteTransaction/refused errors.*[]: string
+pages/accounts/[id]?unlinkTransfer: object
+pages/accounts/[id]?unlinkTransfer action: string
+pages/accounts/[id]?unlinkTransfer id: string
+pages/accounts/[id]?unlinkTransfer success: boolean
+pages/accounts/[id]?unlinkTransfer/refused errors: object
+pages/accounts/[id]?unlinkTransfer/refused errors.*: array
+pages/accounts/[id]?unlinkTransfer/refused errors.*[]: string
+pages/accounts/[id]?linkTransfer: object
+pages/accounts/[id]?linkTransfer action: string
+pages/accounts/[id]?linkTransfer id: string
+pages/accounts/[id]?linkTransfer success: boolean
+pages/accounts/[id]?linkTransfer transferId: string
+pages/accounts/[id]?linkTransfer/refused errors: object
+pages/accounts/[id]?linkTransfer/refused errors.*: array
+pages/accounts/[id]?linkTransfer/refused errors.*[]: string
+pages/accounts/[id]?transferCandidates: object
+pages/accounts/[id]?transferCandidates action: string
+pages/accounts/[id]?transferCandidates candidates: array
+pages/accounts/[id]?transferCandidates candidates[]: object
+pages/accounts/[id]?transferCandidates candidates[].accountId: string
+pages/accounts/[id]?transferCandidates candidates[].accountName: string
+pages/accounts/[id]?transferCandidates candidates[].amount: number
+pages/accounts/[id]?transferCandidates candidates[].bookingDate: string
+pages/accounts/[id]?transferCandidates candidates[].counterpartyName: null | string
+pages/accounts/[id]?transferCandidates candidates[].currency: string
+pages/accounts/[id]?transferCandidates candidates[].days: number
+pages/accounts/[id]?transferCandidates candidates[].description: null | string
+pages/accounts/[id]?transferCandidates candidates[].exact: boolean
+pages/accounts/[id]?transferCandidates candidates[].id: string
+pages/accounts/[id]?transferCandidates success: boolean
+pages/accounts/[id]?transferCandidates transactionId: string
+pages/accounts/[id]?transferCandidates/refused errors: object
+pages/accounts/[id]?transferCandidates/refused errors.*: array
+pages/accounts/[id]?transferCandidates/refused errors.*[]: string
+pages/accounts/[id]?resolveNeedsAmount: object
+pages/accounts/[id]?resolveNeedsAmount action: string
+pages/accounts/[id]?resolveNeedsAmount id: string
+pages/accounts/[id]?resolveNeedsAmount success: boolean
+pages/accounts/[id]?resolveNeedsAmount/refused errors: object
+pages/accounts/[id]?resolveNeedsAmount/refused errors.*: array
+pages/accounts/[id]?resolveNeedsAmount/refused errors.*[]: string
+pages/accounts/[id]?linkNeedsAmount: object
+pages/accounts/[id]?linkNeedsAmount action: string
+pages/accounts/[id]?linkNeedsAmount id: string
+pages/accounts/[id]?linkNeedsAmount success: boolean
+pages/accounts/[id]?linkNeedsAmount/refused errors: object
+pages/accounts/[id]?linkNeedsAmount/refused errors.*: array
+pages/accounts/[id]?linkNeedsAmount/refused errors.*[]: string
+pages/accounts/[id]?enableFillFromTransfers: object
+pages/accounts/[id]?enableFillFromTransfers action: string
+pages/accounts/[id]?enableFillFromTransfers mirrored: number
+pages/accounts/[id]?enableFillFromTransfers needsAmount: number
+pages/accounts/[id]?enableFillFromTransfers paired: number
+pages/accounts/[id]?enableFillFromTransfers success: boolean
+pages/accounts/[id]?enableFillFromTransfers/refused errors: object
+pages/accounts/[id]?enableFillFromTransfers/refused errors.*: array
+pages/accounts/[id]?enableFillFromTransfers/refused errors.*[]: string
+pages/accounts/[id]?setCategory: object
+pages/accounts/[id]?setCategory action: string
+pages/accounts/[id]?setCategory id: string
+pages/accounts/[id]?setCategory offer: null | object
+pages/accounts/[id]?setCategory offer.categoryId: string
+pages/accounts/[id]?setCategory offer.payee: string
+pages/accounts/[id]?setCategory success: boolean
+pages/accounts/[id]?setCategory/refused errors: object
+pages/accounts/[id]?setCategory/refused errors.*: array
+pages/accounts/[id]?setCategory/refused errors.*[]: string
+pages/accounts/[id]?alwaysCategorize: object
+pages/accounts/[id]?alwaysCategorize action: string
+pages/accounts/[id]?alwaysCategorize categorized: number
+pages/accounts/[id]?alwaysCategorize success: boolean
+pages/accounts/[id]?alwaysCategorize/refused errors: object
+pages/accounts/[id]?alwaysCategorize/refused errors.*: array
+pages/accounts/[id]?alwaysCategorize/refused errors.*[]: string
+pages/accounts/[id]?addSnapshot: object
+pages/accounts/[id]?addSnapshot action: string
+pages/accounts/[id]?addSnapshot id: string
+pages/accounts/[id]?addSnapshot success: boolean
+pages/accounts/[id]?addSnapshot/refused errors: object
+pages/accounts/[id]?addSnapshot/refused errors.*: array
+pages/accounts/[id]?addSnapshot/refused errors.*[]: string
+pages/accounts/[id]?deleteSnapshot: object
+pages/accounts/[id]?deleteSnapshot action: string
+pages/accounts/[id]?deleteSnapshot id: string
+pages/accounts/[id]?deleteSnapshot success: boolean
+pages/accounts/[id]?deleteSnapshot/refused errors: object
+pages/accounts/[id]?deleteSnapshot/refused errors.*: array
+pages/accounts/[id]?deleteSnapshot/refused errors.*[]: string
+pages/accounts/[id]?addTrade: object
+pages/accounts/[id]?addTrade action: string
+pages/accounts/[id]?addTrade id: string
+pages/accounts/[id]?addTrade success: boolean
+pages/accounts/[id]?addTrade/refused errors: object
+pages/accounts/[id]?addTrade/refused errors.*: array
+pages/accounts/[id]?addTrade/refused errors.*[]: string
+pages/accounts/[id]?updateTrade: object
+pages/accounts/[id]?updateTrade action: string
+pages/accounts/[id]?updateTrade id: string
+pages/accounts/[id]?updateTrade success: boolean
+pages/accounts/[id]?updateTrade/refused errors: object
+pages/accounts/[id]?updateTrade/refused errors.*: array
+pages/accounts/[id]?updateTrade/refused errors.*[]: string
+pages/accounts/[id]?deleteTrade: object
+pages/accounts/[id]?deleteTrade action: string
+pages/accounts/[id]?deleteTrade id: string
+pages/accounts/[id]?deleteTrade success: boolean
+pages/accounts/[id]?deleteTrade/refused errors: object
+pages/accounts/[id]?deleteTrade/refused errors.*: array
+pages/accounts/[id]?deleteTrade/refused errors.*[]: string
+pages/accounts/[id]?addPortfolio: object
+pages/accounts/[id]?addPortfolio action: string
+pages/accounts/[id]?addPortfolio id: string
+pages/accounts/[id]?addPortfolio success: boolean
+pages/accounts/[id]?addPortfolio/refused errors: object
+pages/accounts/[id]?addPortfolio/refused errors.*: array
+pages/accounts/[id]?addPortfolio/refused errors.*[]: string
+pages/accounts/[id]?updatePortfolio: object
+pages/accounts/[id]?updatePortfolio action: string
+pages/accounts/[id]?updatePortfolio id: string
+pages/accounts/[id]?updatePortfolio success: boolean
+pages/accounts/[id]?updatePortfolio/refused errors: object
+pages/accounts/[id]?updatePortfolio/refused errors.*: array
+pages/accounts/[id]?updatePortfolio/refused errors.*[]: string
+pages/accounts/[id]?closePortfolio: object
+pages/accounts/[id]?closePortfolio action: string
+pages/accounts/[id]?closePortfolio id: string
+pages/accounts/[id]?closePortfolio success: boolean
+pages/accounts/[id]?closePortfolio/refused errors: object
+pages/accounts/[id]?closePortfolio/refused errors.*: array
+pages/accounts/[id]?closePortfolio/refused errors.*[]: string
+pages/accounts/[id]?reopenPortfolio: object
+pages/accounts/[id]?reopenPortfolio action: string
+pages/accounts/[id]?reopenPortfolio id: string
+pages/accounts/[id]?reopenPortfolio success: boolean
+pages/accounts/[id]?reopenPortfolio/refused errors: object
+pages/accounts/[id]?reopenPortfolio/refused errors.*: array
+pages/accounts/[id]?reopenPortfolio/refused errors.*[]: string
+pages/accounts/[id]?deletePortfolio: object
+pages/accounts/[id]?deletePortfolio action: string
+pages/accounts/[id]?deletePortfolio id: string
+pages/accounts/[id]?deletePortfolio success: boolean
+pages/accounts/[id]?deletePortfolio/refused errors: object
+pages/accounts/[id]?deletePortfolio/refused errors.*: array
+pages/accounts/[id]?deletePortfolio/refused errors.*[]: string
+pages/accounts/[id]?setPortfolioValues: object
+pages/accounts/[id]?setPortfolioValues action: string
+pages/accounts/[id]?setPortfolioValues success: boolean
+pages/accounts/[id]?setPortfolioValues/refused errors: object
+pages/accounts/[id]?setPortfolioValues/refused errors.*: array
+pages/accounts/[id]?setPortfolioValues/refused errors.*[]: string
+pages/accounts/[id]?deletePortfolioValue: object
+pages/accounts/[id]?deletePortfolioValue action: string
+pages/accounts/[id]?deletePortfolioValue success: boolean
+pages/accounts/[id]?deletePortfolioValue/refused errors: object
+pages/accounts/[id]?deletePortfolioValue/refused errors.*: array
+pages/accounts/[id]?deletePortfolioValue/refused errors.*[]: string
+pages/accounts/[id]/imports: object
+pages/accounts/[id]/imports account: object
+pages/accounts/[id]/imports account.archived: boolean
+pages/accounts/[id]/imports account.balance: number
+pages/accounts/[id]/imports account.cashBalance: number
+pages/accounts/[id]/imports account.contractNumber: null | string
+pages/accounts/[id]/imports account.currency: string
+pages/accounts/[id]/imports account.depositIban: null | string
+pages/accounts/[id]/imports account.fillFromTransfers: boolean
+pages/accounts/[id]/imports account.freeWithdrawal: null | number
+pages/accounts/[id]/imports account.freeWithdrawalPeriod: null | string
+pages/accounts/[id]/imports account.holdings: null | object
+pages/accounts/[id]/imports account.holdings.cost: number
+pages/accounts/[id]/imports account.holdings.estimated: boolean
+pages/accounts/[id]/imports account.holdings.value: number
+pages/accounts/[id]/imports account.iban: null | string
+pages/accounts/[id]/imports account.id: string
+pages/accounts/[id]/imports account.institution: null | object
+pages/accounts/[id]/imports account.institution.color: null | string
+pages/accounts/[id]/imports account.institution.id: string
+pages/accounts/[id]/imports account.institution.logoVersion: null | string
+pages/accounts/[id]/imports account.institution.name: string
+pages/accounts/[id]/imports account.institution.websiteUrl: null | string
+pages/accounts/[id]/imports account.lastBookingDate: null | string
+pages/accounts/[id]/imports account.lastCheckedAt: null | number
+pages/accounts/[id]/imports account.lastImportAt: null | number
+pages/accounts/[id]/imports account.name: string
+pages/accounts/[id]/imports account.noticeMonths: null | number
+pages/accounts/[id]/imports account.openingBalance: number
+pages/accounts/[id]/imports account.openingDate: null | string
+pages/accounts/[id]/imports account.shareBalance: number
+pages/accounts/[id]/imports account.shareBps: number
+pages/accounts/[id]/imports account.sharedWith: null | string
+pages/accounts/[id]/imports account.sortOrder: number
+pages/accounts/[id]/imports account.tradesMoveCash: boolean
+pages/accounts/[id]/imports account.type: string
+pages/accounts/[id]/imports account.websiteUrl: null | string
+pages/accounts/[id]/imports impacts: object
+pages/accounts/[id]/imports impacts.*: object
+pages/accounts/[id]/imports impacts.*.billAllocations: number
+pages/accounts/[id]/imports impacts.*.categorized: number
+pages/accounts/[id]/imports impacts.*.deductionYears: number
+pages/accounts/[id]/imports impacts.*.mirrors: number
+pages/accounts/[id]/imports impacts.*.notes: number
+pages/accounts/[id]/imports impacts.*.pillar3a: number
+pages/accounts/[id]/imports impacts.*.taxYears: number
+pages/accounts/[id]/imports impacts.*.transactions: number
+pages/accounts/[id]/imports impacts.*.transferLinks: number
+pages/accounts/[id]/imports imports: array
+pages/accounts/[id]/imports imports[]: object
+pages/accounts/[id]/imports imports[].accountId: string
+pages/accounts/[id]/imports imports[].accountName: string
+pages/accounts/[id]/imports imports[].closingBalance: null | number
+pages/accounts/[id]/imports imports[].closingBalanceDate: null | string
+pages/accounts/[id]/imports imports[].createdAt: number
+pages/accounts/[id]/imports imports[].currency: string
+pages/accounts/[id]/imports imports[].duplicateCount: number
+pages/accounts/[id]/imports imports[].fileName: string
+pages/accounts/[id]/imports imports[].format: string
+pages/accounts/[id]/imports imports[].id: string
+pages/accounts/[id]/imports imports[].newCount: number
+pages/accounts/[id]/imports imports[].openingBalance: null | number
+pages/accounts/[id]/imports imports[].openingBalanceDate: null | string
+pages/accounts/[id]/imports imports[].statementFrom: null | string
+pages/accounts/[id]/imports imports[].statementTo: null | string
+pages/accounts/[id]/imports imports[].warnings: array
+pages/accounts/[id]/imports imports[].warnings[]: string
+pages/accounts/[id]/imports?undo: object
+pages/accounts/[id]/imports?undo action: string
+pages/accounts/[id]/imports?undo id: string
+pages/accounts/[id]/imports?undo removedTransactions: number
+pages/accounts/[id]/imports?undo success: boolean
+pages/accounts/[id]/imports?undo/refused errors: object
+pages/accounts/[id]/imports?undo/refused errors.*: array
+pages/accounts/[id]/imports?undo/refused errors.*[]: string
+pages/bills: object
+pages/bills autoMatchPending: number
+pages/bills counts: object
+pages/bills counts.awaitingRefund: number
+pages/bills counts.cancelled: number
+pages/bills counts.dueSoon: number
+pages/bills counts.openOther: number
+pages/bills counts.overdue: number
+pages/bills counts.paid: number
+pages/bills counts.recentlyPaid: number
+pages/bills counts.total: number
+pages/bills groups: object
+pages/bills groups.awaitingRefund: array
+pages/bills groups.awaitingRefund[]: object
+pages/bills groups.awaitingRefund[].allocationCount: number
+pages/bills groups.awaitingRefund[].amount: null | number
+pages/bills groups.awaitingRefund[].cancelled: boolean
+pages/bills groups.awaitingRefund[].createdAt: number
+pages/bills groups.awaitingRefund[].creditorIban: null | string
+pages/bills groups.awaitingRefund[].creditorName: null | string
+pages/bills groups.awaitingRefund[].currency: string
+pages/bills groups.awaitingRefund[].documentId: null | string
+pages/bills groups.awaitingRefund[].dueDate: null | string
+pages/bills groups.awaitingRefund[].dueInDays: null | number
+pages/bills groups.awaitingRefund[].expectedAccountId: null | string
+pages/bills groups.awaitingRefund[].externalRef: null | string
+pages/bills groups.awaitingRefund[].externalSource: null | string
+pages/bills groups.awaitingRefund[].externalUrl: null | string
+pages/bills groups.awaitingRefund[].extraction: null | object
+pages/bills groups.awaitingRefund[].extraction.source: string
+pages/bills groups.awaitingRefund[].extraction.warnings: array
+pages/bills groups.awaitingRefund[].extraction.warnings[]: string
+pages/bills groups.awaitingRefund[].id: string
+pages/bills groups.awaitingRefund[].invoiceNumber: null | string
+pages/bills groups.awaitingRefund[].issueDate: null | string
+pages/bills groups.awaitingRefund[].kind: string
+pages/bills groups.awaitingRefund[].lastPaymentDate: null | string
+pages/bills groups.awaitingRefund[].message: null | string
+pages/bills groups.awaitingRefund[].notes: null | string
+pages/bills groups.awaitingRefund[].overdue: boolean
+pages/bills groups.awaitingRefund[].reference: null | string
+pages/bills groups.awaitingRefund[].referenceType: null | string
+pages/bills groups.awaitingRefund[].remaining: null | number
+pages/bills groups.awaitingRefund[].settled: number
+pages/bills groups.awaitingRefund[].status: string
+pages/bills groups.awaitingRefund[].taxYear: null | number
+pages/bills groups.awaitingRefund[].updatedAt: number
+pages/bills groups.dueSoon: array
+pages/bills groups.dueSoon[]: object
+pages/bills groups.dueSoon[].allocationCount: number
+pages/bills groups.dueSoon[].amount: null | number
+pages/bills groups.dueSoon[].cancelled: boolean
+pages/bills groups.dueSoon[].createdAt: number
+pages/bills groups.dueSoon[].creditorIban: null | string
+pages/bills groups.dueSoon[].creditorName: null | string
+pages/bills groups.dueSoon[].currency: string
+pages/bills groups.dueSoon[].documentId: null | string
+pages/bills groups.dueSoon[].dueDate: null | string
+pages/bills groups.dueSoon[].dueInDays: null | number
+pages/bills groups.dueSoon[].expectedAccountId: null | string
+pages/bills groups.dueSoon[].externalRef: null | string
+pages/bills groups.dueSoon[].externalSource: null | string
+pages/bills groups.dueSoon[].externalUrl: null | string
+pages/bills groups.dueSoon[].extraction: null | object
+pages/bills groups.dueSoon[].extraction.source: string
+pages/bills groups.dueSoon[].extraction.warnings: array
+pages/bills groups.dueSoon[].extraction.warnings[]: string
+pages/bills groups.dueSoon[].id: string
+pages/bills groups.dueSoon[].invoiceNumber: null | string
+pages/bills groups.dueSoon[].issueDate: null | string
+pages/bills groups.dueSoon[].kind: string
+pages/bills groups.dueSoon[].lastPaymentDate: null | string
+pages/bills groups.dueSoon[].message: null | string
+pages/bills groups.dueSoon[].notes: null | string
+pages/bills groups.dueSoon[].overdue: boolean
+pages/bills groups.dueSoon[].reference: null | string
+pages/bills groups.dueSoon[].referenceType: null | string
+pages/bills groups.dueSoon[].remaining: null | number
+pages/bills groups.dueSoon[].settled: number
+pages/bills groups.dueSoon[].status: string
+pages/bills groups.dueSoon[].taxYear: null | number
+pages/bills groups.dueSoon[].updatedAt: number
+pages/bills groups.overdue: array
+pages/bills groups.overdue[]: object
+pages/bills groups.overdue[].allocationCount: number
+pages/bills groups.overdue[].amount: null | number
+pages/bills groups.overdue[].cancelled: boolean
+pages/bills groups.overdue[].createdAt: number
+pages/bills groups.overdue[].creditorIban: null | string
+pages/bills groups.overdue[].creditorName: null | string
+pages/bills groups.overdue[].currency: string
+pages/bills groups.overdue[].documentId: null | string
+pages/bills groups.overdue[].dueDate: null | string
+pages/bills groups.overdue[].dueInDays: null | number
+pages/bills groups.overdue[].expectedAccountId: null | string
+pages/bills groups.overdue[].externalRef: null | string
+pages/bills groups.overdue[].externalSource: null | string
+pages/bills groups.overdue[].externalUrl: null | string
+pages/bills groups.overdue[].extraction: null | object
+pages/bills groups.overdue[].extraction.source: string
+pages/bills groups.overdue[].extraction.warnings: array
+pages/bills groups.overdue[].extraction.warnings[]: string
+pages/bills groups.overdue[].id: string
+pages/bills groups.overdue[].invoiceNumber: null | string
+pages/bills groups.overdue[].issueDate: null | string
+pages/bills groups.overdue[].kind: string
+pages/bills groups.overdue[].lastPaymentDate: null | string
+pages/bills groups.overdue[].message: null | string
+pages/bills groups.overdue[].notes: null | string
+pages/bills groups.overdue[].overdue: boolean
+pages/bills groups.overdue[].reference: null | string
+pages/bills groups.overdue[].referenceType: null | string
+pages/bills groups.overdue[].remaining: null | number
+pages/bills groups.overdue[].settled: number
+pages/bills groups.overdue[].status: string
+pages/bills groups.overdue[].taxYear: null | number
+pages/bills groups.overdue[].updatedAt: number
+pages/bills list: object
+pages/bills list.items: array
+pages/bills list.items[]: object
+pages/bills list.items[].allocationCount: number
+pages/bills list.items[].amount: null | number
+pages/bills list.items[].cancelled: boolean
+pages/bills list.items[].createdAt: number
+pages/bills list.items[].creditorIban: null | string
+pages/bills list.items[].creditorName: null | string
+pages/bills list.items[].currency: string
+pages/bills list.items[].documentId: null | string
+pages/bills list.items[].dueDate: null | string
+pages/bills list.items[].dueInDays: null | number
+pages/bills list.items[].expectedAccountId: null | string
+pages/bills list.items[].externalRef: null | string
+pages/bills list.items[].externalSource: null | string
+pages/bills list.items[].externalUrl: null | string
+pages/bills list.items[].extraction: null | object
+pages/bills list.items[].extraction.source: string
+pages/bills list.items[].extraction.warnings: array
+pages/bills list.items[].extraction.warnings[]: string
+pages/bills list.items[].id: string
+pages/bills list.items[].invoiceNumber: null | string
+pages/bills list.items[].issueDate: null | string
+pages/bills list.items[].kind: string
+pages/bills list.items[].lastPaymentDate: null | string
+pages/bills list.items[].message: null | string
+pages/bills list.items[].notes: null | string
+pages/bills list.items[].overdue: boolean
+pages/bills list.items[].reference: null | string
+pages/bills list.items[].referenceType: null | string
+pages/bills list.items[].remaining: null | number
+pages/bills list.items[].settled: number
+pages/bills list.items[].status: string
+pages/bills list.items[].taxYear: null | number
+pages/bills list.items[].updatedAt: number
+pages/bills list.page: number
+pages/bills list.pageCount: number
+pages/bills list.pageSize: number
+pages/bills list.total: number
+pages/bills matchingFailed: boolean
+pages/bills openLater: array
+pages/bills openLater[]: object
+pages/bills openLater[].allocationCount: number
+pages/bills openLater[].amount: null | number
+pages/bills openLater[].cancelled: boolean
+pages/bills openLater[].createdAt: number
+pages/bills openLater[].creditorIban: null | string
+pages/bills openLater[].creditorName: null | string
+pages/bills openLater[].currency: string
+pages/bills openLater[].documentId: null | string
+pages/bills openLater[].dueDate: null | string
+pages/bills openLater[].dueInDays: null | number
+pages/bills openLater[].expectedAccountId: null | string
+pages/bills openLater[].externalRef: null | string
+pages/bills openLater[].externalSource: null | string
+pages/bills openLater[].externalUrl: null | string
+pages/bills openLater[].extraction: null | object
+pages/bills openLater[].extraction.source: string
+pages/bills openLater[].extraction.warnings: array
+pages/bills openLater[].extraction.warnings[]: string
+pages/bills openLater[].id: string
+pages/bills openLater[].invoiceNumber: null | string
+pages/bills openLater[].issueDate: null | string
+pages/bills openLater[].kind: string
+pages/bills openLater[].lastPaymentDate: null | string
+pages/bills openLater[].message: null | string
+pages/bills openLater[].notes: null | string
+pages/bills openLater[].overdue: boolean
+pages/bills openLater[].reference: null | string
+pages/bills openLater[].referenceType: null | string
+pages/bills openLater[].remaining: null | number
+pages/bills openLater[].settled: number
+pages/bills openLater[].status: string
+pages/bills openLater[].taxYear: null | number
+pages/bills openLater[].updatedAt: number
+pages/bills query: object
+pages/bills query.page: number
+pages/bills query.q: string
+pages/bills query.status: string
+pages/bills suggestions: array
+pages/bills suggestions[]: object
+pages/bills suggestions[].ambiguous: boolean
+pages/bills suggestions[].amount: number
+pages/bills suggestions[].auto: boolean
+pages/bills suggestions[].bill: object
+pages/bills suggestions[].bill.amount: null | number
+pages/bills suggestions[].bill.creditorName: null | string
+pages/bills suggestions[].bill.currency: string
+pages/bills suggestions[].bill.dueDate: null | string
+pages/bills suggestions[].bill.id: string
+pages/bills suggestions[].bill.invoiceNumber: null | string
+pages/bills suggestions[].bill.kind: string
+pages/bills suggestions[].billId: string
+pages/bills suggestions[].confidence: string
+pages/bills suggestions[].ibanMismatch: boolean
+pages/bills suggestions[].otherBills: number
+pages/bills suggestions[].otherPayments: number
+pages/bills suggestions[].rule: string
+pages/bills suggestions[].transaction: object
+pages/bills suggestions[].transaction.accountId: string
+pages/bills suggestions[].transaction.accountName: string
+pages/bills suggestions[].transaction.amount: number
+pages/bills suggestions[].transaction.bookingDate: string
+pages/bills suggestions[].transaction.counterpartyName: null | string
+pages/bills suggestions[].transaction.currency: string
+pages/bills suggestions[].transaction.description: null | string
+pages/bills suggestions[].transaction.id: string
+pages/bills suggestions[].transaction.reference: null | string
+pages/bills suggestions[].transactionId: string
+pages/bills suggestionsTruncated: boolean
+pages/bills today: string
+pages/bills?matchNow: object
+pages/bills?matchNow action: string
+pages/bills?matchNow matched: number
+pages/bills?matchNow success: boolean
+pages/bills?matchNow/refused errors: object
+pages/bills?matchNow/refused errors.*: array
+pages/bills?matchNow/refused errors.*[]: string
+pages/bills?confirmSuggestion: object
+pages/bills?confirmSuggestion action: string
+pages/bills?confirmSuggestion success: boolean
+pages/bills?confirmSuggestion/refused errors: object
+pages/bills?confirmSuggestion/refused errors.*: array
+pages/bills?confirmSuggestion/refused errors.*[]: string
+pages/bills?dismissSuggestion: object
+pages/bills?dismissSuggestion action: string
+pages/bills?dismissSuggestion success: boolean
+pages/bills?dismissSuggestion/refused errors: object
+pages/bills?dismissSuggestion/refused errors.*: array
+pages/bills?dismissSuggestion/refused errors.*[]: string
+pages/bills/new: object
+pages/bills/new accounts: array
+pages/bills/new accounts[]: object
+pages/bills/new accounts[].currency: string
+pages/bills/new accounts[].id: string
+pages/bills/new accounts[].name: string
+pages/bills/new documentId: null | string
+pages/bills/new draft: null | object
+pages/bills/new draft.amount: string
+pages/bills/new draft.creditorIban: string
+pages/bills/new draft.creditorName: string
+pages/bills/new draft.currency: string
+pages/bills/new draft.dueDate: string
+pages/bills/new draft.invoiceNumber: string
+pages/bills/new draft.issueDate: string
+pages/bills/new draft.kind: string
+pages/bills/new draft.message: string
+pages/bills/new draft.reference: string
+pages/bills/new draft.referenceType: string
+pages/bills/new extraction: null | object
+pages/bills/new extraction.source: string
+pages/bills/new extraction.warnings: array
+pages/bills/new extraction.warnings[]: string
+pages/bills/new slips: array
+pages/bills/new slips[]: object
+pages/bills/new slips[].amount: null | number
+pages/bills/new slips[].billId: null | string
+pages/bills/new slips[].creditorName: string
+pages/bills/new slips[].currency: string
+pages/bills/new slips[].message: null | string
+pages/bills/new slips[].number: number
+pages/bills/new slips[].page: number
+pages/bills/new slips[].reference: null | string
+pages/bills/new slips[].selected: boolean
+pages/bills/new?upload: 
+pages/bills/new?upload/refused errors: object
+pages/bills/new?upload/refused errors.*: array
+pages/bills/new?upload/refused errors.*[]: string
+pages/bills/new?upload/refused errors.file: absent | array
+pages/bills/new?upload/refused errors.file[]: string
+pages/bills/new?create: 
+pages/bills/new?create/refused errors: object
+pages/bills/new?create/refused errors.*: array
+pages/bills/new?create/refused errors.*[]: string
+pages/bills/[id]: object
+pages/bills/[id] accounts: array
+pages/bills/[id] accounts[]: object
+pages/bills/[id] accounts[].currency: string
+pages/bills/[id] accounts[].id: string
+pages/bills/[id] accounts[].name: string
+pages/bills/[id] allocations: array
+pages/bills/[id] allocations[]: object
+pages/bills/[id] allocations[].amount: number
+pages/bills/[id] allocations[].billId: string
+pages/bills/[id] allocations[].createdAt: number
+pages/bills/[id] allocations[].id: string
+pages/bills/[id] allocations[].origin: string
+pages/bills/[id] allocations[].transaction: object
+pages/bills/[id] allocations[].transaction.accountId: string
+pages/bills/[id] allocations[].transaction.accountName: string
+pages/bills/[id] allocations[].transaction.amount: number
+pages/bills/[id] allocations[].transaction.bookingDate: string
+pages/bills/[id] allocations[].transaction.counterpartyName: null | string
+pages/bills/[id] allocations[].transaction.currency: string
+pages/bills/[id] allocations[].transaction.description: null | string
+pages/bills/[id] allocations[].transaction.id: string
+pages/bills/[id] allocations[].transaction.reference: null | string
+pages/bills/[id] bill: object
+pages/bills/[id] bill.allocationCount: number
+pages/bills/[id] bill.amount: null | number
+pages/bills/[id] bill.cancelled: boolean
+pages/bills/[id] bill.createdAt: number
+pages/bills/[id] bill.creditorIban: null | string
+pages/bills/[id] bill.creditorName: null | string
+pages/bills/[id] bill.currency: string
+pages/bills/[id] bill.documentId: null | string
+pages/bills/[id] bill.dueDate: null | string
+pages/bills/[id] bill.dueInDays: null | number
+pages/bills/[id] bill.expectedAccountId: null | string
+pages/bills/[id] bill.externalRef: null | string
+pages/bills/[id] bill.externalSource: null | string
+pages/bills/[id] bill.externalUrl: null | string
+pages/bills/[id] bill.extraction: null | object
+pages/bills/[id] bill.extraction.source: string
+pages/bills/[id] bill.extraction.warnings: array
+pages/bills/[id] bill.extraction.warnings[]: string
+pages/bills/[id] bill.id: string
+pages/bills/[id] bill.invoiceNumber: null | string
+pages/bills/[id] bill.issueDate: null | string
+pages/bills/[id] bill.kind: string
+pages/bills/[id] bill.lastPaymentDate: null | string
+pages/bills/[id] bill.message: null | string
+pages/bills/[id] bill.notes: null | string
+pages/bills/[id] bill.overdue: boolean
+pages/bills/[id] bill.reference: null | string
+pages/bills/[id] bill.referenceType: null | string
+pages/bills/[id] bill.remaining: null | number
+pages/bills/[id] bill.settled: number
+pages/bills/[id] bill.status: string
+pages/bills/[id] bill.taxYear: null | number
+pages/bills/[id] bill.updatedAt: number
+pages/bills/[id] candidateQuery: string
+pages/bills/[id] candidates: object
+pages/bills/[id] candidates.items: array
+pages/bills/[id] candidates.items[]: object
+pages/bills/[id] candidates.items[].accountId: string
+pages/bills/[id] candidates.items[].accountName: string
+pages/bills/[id] candidates.items[].amount: number
+pages/bills/[id] candidates.items[].bookingDate: string
+pages/bills/[id] candidates.items[].counterpartyName: null | string
+pages/bills/[id] candidates.items[].currency: string
+pages/bills/[id] candidates.items[].description: null | string
+pages/bills/[id] candidates.items[].id: string
+pages/bills/[id] candidates.items[].reference: null | string
+pages/bills/[id] candidates.items[].suggestedAmount: number
+pages/bills/[id] candidates.items[].unallocated: number
+pages/bills/[id] candidates.page: number
+pages/bills/[id] candidates.pageCount: number
+pages/bills/[id] candidates.pageSize: number
+pages/bills/[id] candidates.total: number
+pages/bills/[id] dismissed: array
+pages/bills/[id] dismissed[]: object
+pages/bills/[id] dismissed[].accountId: string
+pages/bills/[id] dismissed[].accountName: string
+pages/bills/[id] dismissed[].amount: number
+pages/bills/[id] dismissed[].bookingDate: string
+pages/bills/[id] dismissed[].counterpartyName: null | string
+pages/bills/[id] dismissed[].currency: string
+pages/bills/[id] dismissed[].description: null | string
+pages/bills/[id] dismissed[].id: string
+pages/bills/[id] dismissed[].reference: null | string
+pages/bills/[id] document: null | object
+pages/bills/[id] document.createdAt: number
+pages/bills/[id] document.fileName: string
+pages/bills/[id] document.id: string
+pages/bills/[id] document.mimeType: string
+pages/bills/[id] document.sha256: string
+pages/bills/[id] document.size: number
+pages/bills/[id] document.source: string
+pages/bills/[id] links: array
+pages/bills/[id] links[]: object
+pages/bills/[id] links[].id: string
+pages/bills/[id] links[].label: string
+pages/bills/[id] links[].source: string
+pages/bills/[id] links[].url: string
+pages/bills/[id] slipsWithoutBill: number
+pages/bills/[id] suggestions: array
+pages/bills/[id] suggestions[]: object
+pages/bills/[id] suggestions[].ambiguous: boolean
+pages/bills/[id] suggestions[].amount: number
+pages/bills/[id] suggestions[].auto: boolean
+pages/bills/[id] suggestions[].bill: object
+pages/bills/[id] suggestions[].bill.amount: null | number
+pages/bills/[id] suggestions[].bill.creditorName: null | string
+pages/bills/[id] suggestions[].bill.currency: string
+pages/bills/[id] suggestions[].bill.dueDate: null | string
+pages/bills/[id] suggestions[].bill.id: string
+pages/bills/[id] suggestions[].bill.invoiceNumber: null | string
+pages/bills/[id] suggestions[].bill.kind: string
+pages/bills/[id] suggestions[].billId: string
+pages/bills/[id] suggestions[].confidence: string
+pages/bills/[id] suggestions[].ibanMismatch: boolean
+pages/bills/[id] suggestions[].otherBills: number
+pages/bills/[id] suggestions[].otherPayments: number
+pages/bills/[id] suggestions[].rule: string
+pages/bills/[id] suggestions[].transaction: object
+pages/bills/[id] suggestions[].transaction.accountId: string
+pages/bills/[id] suggestions[].transaction.accountName: string
+pages/bills/[id] suggestions[].transaction.amount: number
+pages/bills/[id] suggestions[].transaction.bookingDate: string
+pages/bills/[id] suggestions[].transaction.counterpartyName: null | string
+pages/bills/[id] suggestions[].transaction.currency: string
+pages/bills/[id] suggestions[].transaction.description: null | string
+pages/bills/[id] suggestions[].transaction.id: string
+pages/bills/[id] suggestions[].transaction.reference: null | string
+pages/bills/[id] suggestions[].transactionId: string
+pages/bills/[id]?update: object
+pages/bills/[id]?update action: string
+pages/bills/[id]?update success: boolean
+pages/bills/[id]?update/refused errors: object
+pages/bills/[id]?update/refused errors.*: array
+pages/bills/[id]?update/refused errors.*[]: string
+pages/bills/[id]?cancel: object
+pages/bills/[id]?cancel action: string
+pages/bills/[id]?cancel success: boolean
+pages/bills/[id]?uncancel: object
+pages/bills/[id]?uncancel action: string
+pages/bills/[id]?uncancel success: boolean
+pages/bills/[id]?delete: 
+pages/bills/[id]?allocate: object
+pages/bills/[id]?allocate action: string
+pages/bills/[id]?allocate success: boolean
+pages/bills/[id]?allocate/refused errors: object
+pages/bills/[id]?allocate/refused errors.*: array
+pages/bills/[id]?allocate/refused errors.*[]: string
+pages/bills/[id]?removeAllocation: object
+pages/bills/[id]?removeAllocation action: string
+pages/bills/[id]?removeAllocation success: boolean
+pages/bills/[id]?removeAllocation/refused errors: object
+pages/bills/[id]?removeAllocation/refused errors.*: array
+pages/bills/[id]?removeAllocation/refused errors.*[]: string
+pages/bills/[id]?removeAllocation/refused errors.form: absent | array
+pages/bills/[id]?removeAllocation/refused errors.form[]: string
+pages/bills/[id]?dismissSuggestion: object
+pages/bills/[id]?dismissSuggestion action: string
+pages/bills/[id]?dismissSuggestion success: boolean
+pages/bills/[id]?dismissSuggestion/refused errors: object
+pages/bills/[id]?dismissSuggestion/refused errors.*: array
+pages/bills/[id]?dismissSuggestion/refused errors.*[]: string
+pages/bills/[id]?undismiss: object
+pages/bills/[id]?undismiss action: string
+pages/bills/[id]?undismiss success: boolean
+pages/bills/[id]?undismiss/refused errors: object
+pages/bills/[id]?undismiss/refused errors.*: array
+pages/bills/[id]?undismiss/refused errors.*[]: string
+pages/bills/[id]?attachDocument: object
+pages/bills/[id]?attachDocument action: string
+pages/bills/[id]?attachDocument success: boolean
+pages/bills/[id]?attachDocument/refused errors: object
+pages/bills/[id]?attachDocument/refused errors.*: array
+pages/bills/[id]?attachDocument/refused errors.*[]: string
+pages/bills/[id]?attachDocument/refused errors.file: absent | array
+pages/bills/[id]?attachDocument/refused errors.file[]: string
+pages/bills/[id]?reextract: object
+pages/bills/[id]?reextract action: string
+pages/bills/[id]?reextract draft: object
+pages/bills/[id]?reextract draft.amount: string
+pages/bills/[id]?reextract draft.creditorIban: string
+pages/bills/[id]?reextract draft.creditorName: string
+pages/bills/[id]?reextract draft.currency: string
+pages/bills/[id]?reextract draft.dueDate: string
+pages/bills/[id]?reextract draft.invoiceNumber: string
+pages/bills/[id]?reextract draft.issueDate: string
+pages/bills/[id]?reextract draft.kind: string
+pages/bills/[id]?reextract draft.message: string
+pages/bills/[id]?reextract draft.reference: string
+pages/bills/[id]?reextract draft.referenceType: string
+pages/bills/[id]?reextract extraction: object
+pages/bills/[id]?reextract extraction.source: string
+pages/bills/[id]?reextract extraction.warnings: array
+pages/bills/[id]?reextract extraction.warnings[]: string
+pages/bills/[id]?reextract success: boolean
+pages/bills/[id]?reextract/refused errors: object
+pages/bills/[id]?reextract/refused errors.form: array
+pages/bills/[id]?reextract/refused errors.form[]: string
+pages/budgets: object
+pages/budgets basis: string
+pages/budgets categories: array
+pages/budgets categories[]: object
+pages/budgets categories[].color: null | string
+pages/budgets categories[].icon: null | string
+pages/budgets categories[].id: string
+pages/budgets categories[].kind: string
+pages/budgets categories[].name: string
+pages/budgets categories[].parentId: null | string
+pages/budgets currencies: array
+pages/budgets currencies[]: string
+pages/budgets currentMonth: string
+pages/budgets hasShared: boolean
+pages/budgets month: string
+pages/budgets nextMonth: string
+pages/budgets previousMonth: string
+pages/budgets report: object
+pages/budgets report.currencies: array
+pages/budgets report.currencies[]: object
+pages/budgets report.currencies[].currency: string
+pages/budgets report.currencies[].rows: array
+pages/budgets report.currencies[].rows[]: object
+pages/budgets report.currencies[].rows[].budget: number
+pages/budgets report.currencies[].rows[].budgetId: string
+pages/budgets report.currencies[].rows[].categoryId: string
+pages/budgets report.currencies[].rows[].categoryName: string
+pages/budgets report.currencies[].rows[].color: null | string
+pages/budgets report.currencies[].rows[].icon: null | string
+pages/budgets report.currencies[].rows[].over: boolean
+pages/budgets report.currencies[].rows[].parentName: null | string
+pages/budgets report.currencies[].rows[].remaining: number
+pages/budgets report.currencies[].rows[].spent: number
+pages/budgets report.currencies[].totalBudget: number
+pages/budgets report.currencies[].totalSpent: number
+pages/budgets report.currencies[].unbudgeted: array
+pages/budgets report.currencies[].unbudgeted[]: object
+pages/budgets report.currencies[].unbudgeted[].categoryId: string
+pages/budgets report.currencies[].unbudgeted[].categoryName: string
+pages/budgets report.currencies[].unbudgeted[].color: null | string
+pages/budgets report.currencies[].unbudgeted[].icon: null | string
+pages/budgets report.currencies[].unbudgeted[].parentName: null | string
+pages/budgets report.currencies[].unbudgeted[].spent: number
+pages/budgets report.month: string
+pages/budgets?createBudget: object
+pages/budgets?createBudget action: string
+pages/budgets?createBudget success: boolean
+pages/budgets?createBudget/refused errors: object
+pages/budgets?createBudget/refused errors.*: array
+pages/budgets?createBudget/refused errors.*[]: string
+pages/budgets?updateBudget: object
+pages/budgets?updateBudget action: string
+pages/budgets?updateBudget success: boolean
+pages/budgets?updateBudget/refused errors: object
+pages/budgets?updateBudget/refused errors.*: array
+pages/budgets?updateBudget/refused errors.*[]: string
+pages/budgets?deleteBudget: object
+pages/budgets?deleteBudget action: string
+pages/budgets?deleteBudget success: boolean
+pages/budgets?deleteBudget/refused errors: object
+pages/budgets?deleteBudget/refused errors.*: array
+pages/budgets?deleteBudget/refused errors.*[]: string
+pages/forecast: object
+pages/forecast days: number
+pages/forecast forecast: object
+pages/forecast forecast.accounts: array
+pages/forecast forecast.accounts[]: object
+pages/forecast forecast.accounts[].accountId: string
+pages/forecast forecast.accounts[].currency: string
+pages/forecast forecast.accounts[].endBalance: number
+pages/forecast forecast.accounts[].hasBalance: boolean
+pages/forecast forecast.accounts[].lowest: object
+pages/forecast forecast.accounts[].lowest.balance: number
+pages/forecast forecast.accounts[].lowest.date: string
+pages/forecast forecast.accounts[].name: string
+pages/forecast forecast.accounts[].negativeDate: null | string
+pages/forecast forecast.accounts[].points: array
+pages/forecast forecast.accounts[].points[]: object
+pages/forecast forecast.accounts[].points[].balance: number
+pages/forecast forecast.accounts[].points[].date: string
+pages/forecast forecast.accounts[].startBalance: number
+pages/forecast forecast.accounts[].threshold: null | number
+pages/forecast forecast.accounts[].warning: null | object
+pages/forecast forecast.accounts[].warning.balance: number
+pages/forecast forecast.accounts[].warning.date: string
+pages/forecast forecast.accounts[].warning.limit: number
+pages/forecast forecast.accounts[].warning.negative: boolean
+pages/forecast forecast.days: number
+pages/forecast forecast.from: string
+pages/forecast forecast.items: array
+pages/forecast forecast.items[]: object
+pages/forecast forecast.items[].accountId: null | string
+pages/forecast forecast.items[].amount: number
+pages/forecast forecast.items[].currency: string
+pages/forecast forecast.items[].date: string
+pages/forecast forecast.items[].label: string
+pages/forecast forecast.items[].ref: absent | string
+pages/forecast forecast.items[].source: string
+pages/forecast forecast.to: string
+pages/forecast forecast.today: string
+pages/forecast forecast.unassigned: array
+pages/forecast forecast.unassigned[]: object
+pages/forecast forecast.unassigned[].count: number
+pages/forecast forecast.unassigned[].currency: string
+pages/forecast forecast.unassigned[].inflow: number
+pages/forecast forecast.unassigned[].outflow: number
+pages/forecast forecast.unprojectedBills: object
+pages/forecast forecast.unprojectedBills.noAmount: number
+pages/forecast forecast.unprojectedBills.noDueDate: number
+pages/forecast horizons: array
+pages/forecast horizons[]: number
+pages/forecast planned: array
+pages/forecast planned[]: object
+pages/forecast planned[].accountId: null | string
+pages/forecast planned[].amount: number
+pages/forecast planned[].currency: string
+pages/forecast planned[].date: string
+pages/forecast planned[].id: string
+pages/forecast planned[].label: string
+pages/forecast planned[].over: boolean
+pages/forecast settings: array
+pages/forecast settings[]: object
+pages/forecast settings[].accountId: string
+pages/forecast settings[].defaultPayment: boolean
+pages/forecast settings[].threshold: null | number
+pages/forecast suggestedRecurring: number
+pages/forecast today: string
+pages/forecast?createPlanned: object
+pages/forecast?createPlanned action: string
+pages/forecast?createPlanned success: boolean
+pages/forecast?createPlanned/refused errors: object
+pages/forecast?createPlanned/refused errors.*: array
+pages/forecast?createPlanned/refused errors.*[]: string
+pages/forecast?updatePlanned: object
+pages/forecast?updatePlanned action: string
+pages/forecast?updatePlanned success: boolean
+pages/forecast?updatePlanned/refused errors: object
+pages/forecast?updatePlanned/refused errors.*: array
+pages/forecast?updatePlanned/refused errors.*[]: string
+pages/forecast?deletePlanned: object
+pages/forecast?deletePlanned action: string
+pages/forecast?deletePlanned success: boolean
+pages/forecast?deletePlanned/refused errors: object
+pages/forecast?deletePlanned/refused errors.*: array
+pages/forecast?deletePlanned/refused errors.*[]: string
+pages/forecast?saveSettings: object
+pages/forecast?saveSettings action: string
+pages/forecast?saveSettings success: boolean
+pages/forecast?saveSettings/refused errors: object
+pages/forecast?saveSettings/refused errors.*: array
+pages/forecast?saveSettings/refused errors.*[]: string
+pages/import: object
+pages/import accounts: array
+pages/import accounts[]: object
+pages/import accounts[].currency: string
+pages/import accounts[].id: string
+pages/import accounts[].institution: null | object
+pages/import accounts[].institution.color: null | string
+pages/import accounts[].institution.id: string
+pages/import accounts[].institution.logoVersion: null | string
+pages/import accounts[].institution.name: string
+pages/import accounts[].institution.websiteUrl: null | string
+pages/import accounts[].institutionName: null | string
+pages/import accounts[].name: string
+pages/import inbox: object
+pages/import inbox.enabled: boolean
+pages/import inbox.entries: array
+pages/import inbox.entries[]: object
+pages/import inbox.entries[].accountName: null | string
+pages/import inbox.entries[].duplicateCount: null | number
+pages/import inbox.entries[].fileName: string
+pages/import inbox.entries[].id: string
+pages/import inbox.entries[].newCount: null | number
+pages/import inbox.entries[].reason: null | string
+pages/import inbox.entries[].status: string
+pages/import inbox.entries[].updatedAt: number
+pages/import inbox.folder: null | string
+pages/import inbox.lastScan: null | object
+pages/import inbox.lastScan.at: number
+pages/import inbox.lastScan.duplicate: number
+pages/import inbox.lastScan.failed: number
+pages/import inbox.lastScan.imported: number
+pages/import inbox.lastScan.review: number
+pages/import inbox.lastScan.skipped: number
+pages/import recentImports: array
+pages/import recentImports[]: object
+pages/import recentImports[].accountId: string
+pages/import recentImports[].accountName: string
+pages/import recentImports[].closingBalance: null | number
+pages/import recentImports[].closingBalanceDate: null | string
+pages/import recentImports[].createdAt: number
+pages/import recentImports[].currency: string
+pages/import recentImports[].duplicateCount: number
+pages/import recentImports[].fileName: string
+pages/import recentImports[].format: string
+pages/import recentImports[].id: string
+pages/import recentImports[].newCount: number
+pages/import recentImports[].openingBalance: null | number
+pages/import recentImports[].openingBalanceDate: null | string
+pages/import recentImports[].statementFrom: null | string
+pages/import recentImports[].statementTo: null | string
+pages/import recentImports[].warnings: array
+pages/import recentImports[].warnings[]: string
+pages/import selectedAccountId: null | string
+pages/import?reviewInbox: 
+pages/import?reviewInbox/refused errors: object
+pages/import?reviewInbox/refused errors.*: array
+pages/import?reviewInbox/refused errors.*[]: string
+pages/import?reviewInbox/refused errors.form: absent | array
+pages/import?reviewInbox/refused errors.form[]: string
+pages/import?upload: 
+pages/import?upload/refused errors: object
+pages/import?upload/refused errors.*: array
+pages/import?upload/refused errors.*[]: string
+pages/import?upload/refused errors.form: absent | array
+pages/import?upload/refused errors.form[]: string
+pages/import/[pendingId]: object
+pages/import/[pendingId] account: object
+pages/import/[pendingId] account.currency: string
+pages/import/[pendingId] account.iban: null | string
+pages/import/[pendingId] account.id: string
+pages/import/[pendingId] account.name: string
+pages/import/[pendingId] alreadyImportedAt: null | number
+pages/import/[pendingId] balanceWarnings: array
+pages/import/[pendingId] balanceWarnings[]: object
+pages/import/[pendingId] balanceWarnings[].code: string
+pages/import/[pendingId] balanceWarnings[].currency: string
+pages/import/[pendingId] balanceWarnings[].date: string
+pages/import/[pendingId] balanceWarnings[].fileAmount: number
+pages/import/[pendingId] balanceWarnings[].ledgerAmount: number
+pages/import/[pendingId] canConfirm: boolean
+pages/import/[pendingId] counts: object
+pages/import/[pendingId] counts.duplicate: number
+pages/import/[pendingId] counts.new: number
+pages/import/[pendingId] counts.replacesMirror: number
+pages/import/[pendingId] counts.total: number
+pages/import/[pendingId] errors: array
+pages/import/[pendingId] errors[]: string
+pages/import/[pendingId] fileName: string
+pages/import/[pendingId] filter: string
+pages/import/[pendingId] filteredTotal: number
+pages/import/[pendingId] format: string
+pages/import/[pendingId] needsMapping: boolean
+pages/import/[pendingId] page: number
+pages/import/[pendingId] pageCount: number
+pages/import/[pendingId] pageSize: number
+pages/import/[pendingId] pendingId: string
+pages/import/[pendingId] rows: array
+pages/import/[pendingId] rows[]: object
+pages/import/[pendingId] rows[].index: number
+pages/import/[pendingId] rows[].matchedBy: null | string
+pages/import/[pendingId] rows[].mirrorId: null | string
+pages/import/[pendingId] rows[].status: string
+pages/import/[pendingId] rows[].tx: object
+pages/import/[pendingId] rows[].tx.amount: number
+pages/import/[pendingId] rows[].tx.bookingDate: string
+pages/import/[pendingId] rows[].tx.counterpartyIban: null | string
+pages/import/[pendingId] rows[].tx.counterpartyName: null | string
+pages/import/[pendingId] rows[].tx.currency: string
+pages/import/[pendingId] rows[].tx.description: null | string
+pages/import/[pendingId] rows[].tx.externalId: string
+pages/import/[pendingId] rows[].tx.legacyExternalIds: absent | array
+pages/import/[pendingId] rows[].tx.legacyExternalIds[]: string
+pages/import/[pendingId] rows[].tx.originalAmount: null | number
+pages/import/[pendingId] rows[].tx.originalCurrency: null | string
+pages/import/[pendingId] rows[].tx.reference: null | string
+pages/import/[pendingId] rows[].tx.referenceType: null | string
+pages/import/[pendingId] rows[].tx.reversal: boolean
+pages/import/[pendingId] rows[].tx.valueDate: null | string
+pages/import/[pendingId] statement: null | object
+pages/import/[pendingId] statement.accountIban: null | string
+pages/import/[pendingId] statement.closingBalance: null | object
+pages/import/[pendingId] statement.closingBalance.amount: number
+pages/import/[pendingId] statement.closingBalance.currency: string
+pages/import/[pendingId] statement.closingBalance.date: string
+pages/import/[pendingId] statement.currency: string
+pages/import/[pendingId] statement.fromDate: null | string
+pages/import/[pendingId] statement.openingBalance: null | object
+pages/import/[pendingId] statement.openingBalance.amount: number
+pages/import/[pendingId] statement.openingBalance.currency: string
+pages/import/[pendingId] statement.openingBalance.date: string
+pages/import/[pendingId] statement.toDate: null | string
+pages/import/[pendingId] warnings: array
+pages/import/[pendingId] warnings[]: string
+pages/import/[pendingId]?confirm: 
+pages/import/[pendingId]?confirm/refused errors: object
+pages/import/[pendingId]?confirm/refused errors.*: array
+pages/import/[pendingId]?confirm/refused errors.*[]: string
+pages/import/[pendingId]?cancel: 
+pages/import/[pendingId]?cancel/refused errors: object
+pages/import/[pendingId]?cancel/refused errors.*: array
+pages/import/[pendingId]?cancel/refused errors.*[]: string
+pages/import/[pendingId]/mapping: object
+pages/import/[pendingId]/mapping account: object
+pages/import/[pendingId]/mapping account.currency: string
+pages/import/[pendingId]/mapping account.id: string
+pages/import/[pendingId]/mapping account.name: string
+pages/import/[pendingId]/mapping dataRowCount: number
+pages/import/[pendingId]/mapping detected: array
+pages/import/[pendingId]/mapping detected[]: object
+pages/import/[pendingId]/mapping detected[].index: number
+pages/import/[pendingId]/mapping detected[].name: string
+pages/import/[pendingId]/mapping detected[].samples: array
+pages/import/[pendingId]/mapping detected[].samples[]: string
+pages/import/[pendingId]/mapping draft: object
+pages/import/[pendingId]/mapping draft.amountMode: string
+pages/import/[pendingId]/mapping draft.columns: object
+pages/import/[pendingId]/mapping draft.columns.amount: absent | number | string
+pages/import/[pendingId]/mapping draft.columns.balance: absent | number | string
+pages/import/[pendingId]/mapping draft.columns.bookingDate: number | string
+pages/import/[pendingId]/mapping draft.columns.counterpartyIban: absent | number | string
+pages/import/[pendingId]/mapping draft.columns.counterpartyName: absent | number | string
+pages/import/[pendingId]/mapping draft.columns.credit: absent | number | string
+pages/import/[pendingId]/mapping draft.columns.currency: absent | number | string
+pages/import/[pendingId]/mapping draft.columns.debit: absent | number | string
+pages/import/[pendingId]/mapping draft.columns.description: absent | array | number | string
+pages/import/[pendingId]/mapping draft.columns.description[]: number | string
+pages/import/[pendingId]/mapping draft.columns.externalId: absent | number | string
+pages/import/[pendingId]/mapping draft.columns.indicator: absent | number | string
+pages/import/[pendingId]/mapping draft.columns.originalAmount: absent | number | string
+pages/import/[pendingId]/mapping draft.columns.originalCurrency: absent | number | string
+pages/import/[pendingId]/mapping draft.columns.reference: absent | number | string
+pages/import/[pendingId]/mapping draft.columns.valueDate: absent | number | string
+pages/import/[pendingId]/mapping draft.dateFormat: absent | string
+pages/import/[pendingId]/mapping draft.decimalSeparator: absent | string
+pages/import/[pendingId]/mapping draft.defaultCurrency: absent | string
+pages/import/[pendingId]/mapping draft.delimiter: absent | string
+pages/import/[pendingId]/mapping draft.encoding: absent | string
+pages/import/[pendingId]/mapping draft.headerRow: absent | number
+pages/import/[pendingId]/mapping draft.indicatorCreditValues: absent | array
+pages/import/[pendingId]/mapping draft.indicatorCreditValues[]: string
+pages/import/[pendingId]/mapping draft.indicatorDebitValues: absent | array
+pages/import/[pendingId]/mapping draft.indicatorDebitValues[]: string
+pages/import/[pendingId]/mapping draft.invertSign: absent | boolean
+pages/import/[pendingId]/mapping draft.skipFooterRows: absent | number
+pages/import/[pendingId]/mapping draft.thousandsSeparator: absent | string
+pages/import/[pendingId]/mapping draft.twoDigitYearPivot: absent | number
+pages/import/[pendingId]/mapping errors: array
+pages/import/[pendingId]/mapping errors[]: string
+pages/import/[pendingId]/mapping fileName: string
+pages/import/[pendingId]/mapping format: string
+pages/import/[pendingId]/mapping otherProfiles: array
+pages/import/[pendingId]/mapping otherProfiles[]: object
+pages/import/[pendingId]/mapping otherProfiles[].accountId: string
+pages/import/[pendingId]/mapping otherProfiles[].accountName: string
+pages/import/[pendingId]/mapping otherProfiles[].name: string
+pages/import/[pendingId]/mapping otherProfiles[].profile: object
+pages/import/[pendingId]/mapping otherProfiles[].profile.amountMode: string
+pages/import/[pendingId]/mapping otherProfiles[].profile.columns: object
+pages/import/[pendingId]/mapping otherProfiles[].profile.columns.amount: absent | number | string
+pages/import/[pendingId]/mapping otherProfiles[].profile.columns.balance: absent | number | string
+pages/import/[pendingId]/mapping otherProfiles[].profile.columns.bookingDate: number | string
+pages/import/[pendingId]/mapping otherProfiles[].profile.columns.counterpartyIban: absent | number | string
+pages/import/[pendingId]/mapping otherProfiles[].profile.columns.counterpartyName: absent | number | string
+pages/import/[pendingId]/mapping otherProfiles[].profile.columns.credit: absent | number | string
+pages/import/[pendingId]/mapping otherProfiles[].profile.columns.currency: absent | number | string
+pages/import/[pendingId]/mapping otherProfiles[].profile.columns.debit: absent | number | string
+pages/import/[pendingId]/mapping otherProfiles[].profile.columns.description: absent | array
+pages/import/[pendingId]/mapping otherProfiles[].profile.columns.description[]: number | string
+pages/import/[pendingId]/mapping otherProfiles[].profile.columns.externalId: absent | number | string
+pages/import/[pendingId]/mapping otherProfiles[].profile.columns.indicator: absent | number | string
+pages/import/[pendingId]/mapping otherProfiles[].profile.columns.originalAmount: absent | number | string
+pages/import/[pendingId]/mapping otherProfiles[].profile.columns.originalCurrency: absent | number | string
+pages/import/[pendingId]/mapping otherProfiles[].profile.columns.reference: absent | number | string
+pages/import/[pendingId]/mapping otherProfiles[].profile.columns.valueDate: absent | number | string
+pages/import/[pendingId]/mapping otherProfiles[].profile.dateFormat: string
+pages/import/[pendingId]/mapping otherProfiles[].profile.decimalSeparator: string
+pages/import/[pendingId]/mapping otherProfiles[].profile.defaultCurrency: absent | string
+pages/import/[pendingId]/mapping otherProfiles[].profile.delimiter: string
+pages/import/[pendingId]/mapping otherProfiles[].profile.encoding: string
+pages/import/[pendingId]/mapping otherProfiles[].profile.headerRow: number
+pages/import/[pendingId]/mapping otherProfiles[].profile.indicatorCreditValues: array
+pages/import/[pendingId]/mapping otherProfiles[].profile.indicatorCreditValues[]: string
+pages/import/[pendingId]/mapping otherProfiles[].profile.indicatorDebitValues: array
+pages/import/[pendingId]/mapping otherProfiles[].profile.indicatorDebitValues[]: string
+pages/import/[pendingId]/mapping otherProfiles[].profile.invertSign: boolean
+pages/import/[pendingId]/mapping otherProfiles[].profile.skipFooterRows: number
+pages/import/[pendingId]/mapping otherProfiles[].profile.thousandsSeparator: string
+pages/import/[pendingId]/mapping otherProfiles[].profile.twoDigitYearPivot: number
+pages/import/[pendingId]/mapping pendingId: string
+pages/import/[pendingId]/mapping preview: array
+pages/import/[pendingId]/mapping preview[]: object
+pages/import/[pendingId]/mapping preview[].error: absent | string
+pages/import/[pendingId]/mapping preview[].raw: array
+pages/import/[pendingId]/mapping preview[].raw[]: string
+pages/import/[pendingId]/mapping preview[].rowNumber: number
+pages/import/[pendingId]/mapping preview[].transaction: absent | object
+pages/import/[pendingId]/mapping preview[].transaction.amount: number
+pages/import/[pendingId]/mapping preview[].transaction.bookingDate: string
+pages/import/[pendingId]/mapping preview[].transaction.counterpartyIban: null | string
+pages/import/[pendingId]/mapping preview[].transaction.counterpartyName: null | string
+pages/import/[pendingId]/mapping preview[].transaction.currency: string
+pages/import/[pendingId]/mapping preview[].transaction.description: null | string
+pages/import/[pendingId]/mapping preview[].transaction.externalId: string
+pages/import/[pendingId]/mapping preview[].transaction.legacyExternalIds: absent | array
+pages/import/[pendingId]/mapping preview[].transaction.legacyExternalIds[]: string
+pages/import/[pendingId]/mapping preview[].transaction.originalAmount: null | number
+pages/import/[pendingId]/mapping preview[].transaction.originalCurrency: null | string
+pages/import/[pendingId]/mapping preview[].transaction.reference: null | string
+pages/import/[pendingId]/mapping preview[].transaction.referenceType: null | string
+pages/import/[pendingId]/mapping preview[].transaction.reversal: boolean
+pages/import/[pendingId]/mapping preview[].transaction.valueDate: null | string
+pages/import/[pendingId]/mapping profile: null | object
+pages/import/[pendingId]/mapping profile.amountMode: string
+pages/import/[pendingId]/mapping profile.columns: object
+pages/import/[pendingId]/mapping profile.columns.amount: absent | number | string
+pages/import/[pendingId]/mapping profile.columns.balance: absent | number | string
+pages/import/[pendingId]/mapping profile.columns.bookingDate: number | string
+pages/import/[pendingId]/mapping profile.columns.counterpartyIban: absent | number | string
+pages/import/[pendingId]/mapping profile.columns.counterpartyName: absent | number | string
+pages/import/[pendingId]/mapping profile.columns.credit: absent | number | string
+pages/import/[pendingId]/mapping profile.columns.currency: absent | number | string
+pages/import/[pendingId]/mapping profile.columns.debit: absent | number | string
+pages/import/[pendingId]/mapping profile.columns.description: absent | array
+pages/import/[pendingId]/mapping profile.columns.description[]: number | string
+pages/import/[pendingId]/mapping profile.columns.externalId: absent | number | string
+pages/import/[pendingId]/mapping profile.columns.indicator: absent | number | string
+pages/import/[pendingId]/mapping profile.columns.originalAmount: absent | number | string
+pages/import/[pendingId]/mapping profile.columns.originalCurrency: absent | number | string
+pages/import/[pendingId]/mapping profile.columns.reference: absent | number | string
+pages/import/[pendingId]/mapping profile.columns.valueDate: absent | number | string
+pages/import/[pendingId]/mapping profile.dateFormat: string
+pages/import/[pendingId]/mapping profile.decimalSeparator: string
+pages/import/[pendingId]/mapping profile.defaultCurrency: absent | string
+pages/import/[pendingId]/mapping profile.delimiter: string
+pages/import/[pendingId]/mapping profile.encoding: string
+pages/import/[pendingId]/mapping profile.headerRow: number
+pages/import/[pendingId]/mapping profile.indicatorCreditValues: array
+pages/import/[pendingId]/mapping profile.indicatorCreditValues[]: string
+pages/import/[pendingId]/mapping profile.indicatorDebitValues: array
+pages/import/[pendingId]/mapping profile.indicatorDebitValues[]: string
+pages/import/[pendingId]/mapping profile.invertSign: boolean
+pages/import/[pendingId]/mapping profile.skipFooterRows: number
+pages/import/[pendingId]/mapping profile.thousandsSeparator: string
+pages/import/[pendingId]/mapping profile.twoDigitYearPivot: number
+pages/import/[pendingId]/mapping rowCount: number
+pages/import/[pendingId]/mapping sampleRows: array
+pages/import/[pendingId]/mapping sampleRows[]: array
+pages/import/[pendingId]/mapping sampleRows[][]: string
+pages/import/[pendingId]/mapping saved: boolean
+pages/import/[pendingId]/mapping savedName: null | string
+pages/import/[pendingId]/mapping?save: 
+pages/import/[pendingId]/mapping?save/refused errors: object
+pages/import/[pendingId]/mapping?save/refused errors.*: array
+pages/import/[pendingId]/mapping?save/refused errors.*[]: string
+pages/import/[pendingId]/mapping?save/refused errors.form: absent | array
+pages/import/[pendingId]/mapping?save/refused errors.form[]: string
+pages/import/[pendingId]/mapping?save/refused errors.profile: absent | array
+pages/import/[pendingId]/mapping?save/refused errors.profile[]: string
+pages/investments: object
+pages/investments marketData: object
+pages/investments marketData.canLookup: boolean
+pages/investments marketData.enabled: boolean
+pages/investments overview: object
+pages/investments overview.securities: array
+pages/investments overview.securities[]: object
+pages/investments overview.securities[].currency: string
+pages/investments overview.securities[].name: string
+pages/investments overview.securities[].positions: array
+pages/investments overview.securities[].positions[]: object
+pages/investments overview.securities[].positions[].accountCurrency: string
+pages/investments overview.securities[].positions[].accountId: string
+pages/investments overview.securities[].positions[].accountName: string
+pages/investments overview.securities[].positions[].cost: number
+pages/investments overview.securities[].positions[].currency: string
+pages/investments overview.securities[].positions[].estimated: boolean
+pages/investments overview.securities[].positions[].fxRate: null | number
+pages/investments overview.securities[].positions[].gain: number
+pages/investments overview.securities[].positions[].institutionName: null | string
+pages/investments overview.securities[].positions[].name: string
+pages/investments overview.securities[].positions[].price: number
+pages/investments overview.securities[].positions[].priceDate: string
+pages/investments overview.securities[].positions[].priceSource: string
+pages/investments overview.securities[].positions[].quantity: number
+pages/investments overview.securities[].positions[].securityId: string
+pages/investments overview.securities[].positions[].value: number
+pages/investments overview.securities[].price: number
+pages/investments overview.securities[].priceDate: string
+pages/investments overview.securities[].priceSource: string
+pages/investments overview.securities[].quantity: number
+pages/investments overview.securities[].securityId: string
+pages/investments overview.securities[].totals: array
+pages/investments overview.securities[].totals[]: object
+pages/investments overview.securities[].totals[].cost: number
+pages/investments overview.securities[].totals[].currency: string
+pages/investments overview.securities[].totals[].estimated: boolean
+pages/investments overview.securities[].totals[].gain: number
+pages/investments overview.securities[].totals[].value: number
+pages/investments overview.totals: array
+pages/investments overview.totals[]: object
+pages/investments overview.totals[].cost: number
+pages/investments overview.totals[].currency: string
+pages/investments overview.totals[].estimated: boolean
+pages/investments overview.totals[].gain: number
+pages/investments overview.totals[].value: number
+pages/investments priceHistory: null | object
+pages/investments priceHistory.prices: array
+pages/investments priceHistory.prices[]: object
+pages/investments priceHistory.prices[].date: string
+pages/investments priceHistory.prices[].id: string
+pages/investments priceHistory.prices[].price: number
+pages/investments priceHistory.prices[].securityId: string
+pages/investments priceHistory.prices[].source: string
+pages/investments priceHistory.security: object
+pages/investments priceHistory.security.currency: string
+pages/investments priceHistory.security.id: string
+pages/investments priceHistory.security.isin: null | string
+pages/investments priceHistory.security.kind: string
+pages/investments priceHistory.security.name: string
+pages/investments priceHistory.security.symbol: null | string
+pages/investments priceHistory.total: number
+pages/investments securities: array
+pages/investments securities[]: object
+pages/investments securities[].currency: string
+pages/investments securities[].id: string
+pages/investments securities[].isin: null | string
+pages/investments securities[].kind: string
+pages/investments securities[].name: string
+pages/investments securities[].symbol: null | string
+pages/investments tradeAccounts: array
+pages/investments tradeAccounts[]: object
+pages/investments tradeAccounts[].currency: string
+pages/investments tradeAccounts[].id: string
+pages/investments tradeAccounts[].name: string
+pages/investments?createSecurity: object
+pages/investments?createSecurity action: string
+pages/investments?createSecurity id: string
+pages/investments?createSecurity success: boolean
+pages/investments?createSecurity/refused errors: object
+pages/investments?createSecurity/refused errors.*: array
+pages/investments?createSecurity/refused errors.*[]: string
+pages/investments?updateSecurity: object
+pages/investments?updateSecurity action: string
+pages/investments?updateSecurity id: string
+pages/investments?updateSecurity success: boolean
+pages/investments?updateSecurity/refused errors: object
+pages/investments?updateSecurity/refused errors.*: array
+pages/investments?updateSecurity/refused errors.*[]: string
+pages/investments?deleteSecurity: object
+pages/investments?deleteSecurity action: string
+pages/investments?deleteSecurity id: string
+pages/investments?deleteSecurity success: boolean
+pages/investments?deleteSecurity/refused errors: object
+pages/investments?deleteSecurity/refused errors.*: array
+pages/investments?deleteSecurity/refused errors.*[]: string
+pages/investments?lookup: object
+pages/investments?lookup action: string
+pages/investments?lookup matches: array
+pages/investments?lookup matches[]: object
+pages/investments?lookup matches[].currency: null | string
+pages/investments?lookup matches[].isin: null | string
+pages/investments?lookup matches[].kind: null | string
+pages/investments?lookup matches[].name: string
+pages/investments?lookup matches[].symbol: string
+pages/investments?lookup success: boolean
+pages/investments?lookup/refused errors: object
+pages/investments?lookup/refused errors.*: array
+pages/investments?lookup/refused errors.*[]: string
+pages/investments?lookup/refused errors.form: absent | array
+pages/investments?lookup/refused errors.form[]: string
+pages/investments?setPrice: object
+pages/investments?setPrice action: string
+pages/investments?setPrice success: boolean
+pages/investments?setPrice/refused errors: object
+pages/investments?setPrice/refused errors.*: array
+pages/investments?setPrice/refused errors.*[]: string
+pages/investments?deletePrice: object
+pages/investments?deletePrice action: string
+pages/investments?deletePrice success: boolean
+pages/investments?deletePrice/refused errors: object
+pages/investments?deletePrice/refused errors.*: array
+pages/investments?deletePrice/refused errors.*[]: string
+pages/payments: object
+pages/payments accounts: array
+pages/payments accounts[]: object
+pages/payments accounts[].archived: boolean
+pages/payments accounts[].currency: string
+pages/payments accounts[].id: string
+pages/payments accounts[].name: string
+pages/payments accounts[].type: string
+pages/payments categories: array
+pages/payments categories[]: object
+pages/payments categories[].color: null | string
+pages/payments categories[].icon: null | string
+pages/payments categories[].id: string
+pages/payments categories[].kind: string
+pages/payments categories[].name: string
+pages/payments categories[].parentId: null | string
+pages/payments filterErrors: object
+pages/payments filterErrors.*: array
+pages/payments filterErrors.*[]: string
+pages/payments filters: object
+pages/payments filters.account: array
+pages/payments filters.account[]: string
+pages/payments filters.category: string
+pages/payments filters.currency: string
+pages/payments filters.direct: boolean
+pages/payments filters.direction: string
+pages/payments filters.from: string
+pages/payments filters.max: string
+pages/payments filters.min: string
+pages/payments filters.q: string
+pages/payments filters.to: string
+pages/payments filters.transfers: boolean
+pages/payments filters.uncategorized: boolean
+pages/payments options: object
+pages/payments options.defaultSort: object
+pages/payments options.defaultSort.key: string
+pages/payments options.defaultSort.order: string
+pages/payments options.directions: array
+pages/payments options.directions[]: string
+pages/payments options.orders: array
+pages/payments options.orders[]: string
+pages/payments options.sorts: array
+pages/payments options.sorts[]: string
+pages/payments sort: object
+pages/payments sort.key: string
+pages/payments sort.order: string
+pages/payments today: string
+pages/payments totals: array
+pages/payments totals[]: object
+pages/payments totals[].count: number
+pages/payments totals[].currency: string
+pages/payments totals[].inflow: number
+pages/payments totals[].outflow: number
+pages/payments transactions: object
+pages/payments transactions.items: array
+pages/payments transactions.items[]: object
+pages/payments transactions.items[].accountId: string
+pages/payments transactions.items[].accountName: string
+pages/payments transactions.items[].accountType: string
+pages/payments transactions.items[].amount: number
+pages/payments transactions.items[].bookingDate: string
+pages/payments transactions.items[].categoryId: null | string
+pages/payments transactions.items[].categoryName: null | string
+pages/payments transactions.items[].counterpartyIban: null | string
+pages/payments transactions.items[].counterpartyName: null | string
+pages/payments transactions.items[].createdAt: number
+pages/payments transactions.items[].currency: string
+pages/payments transactions.items[].deductionYear: null | number
+pages/payments transactions.items[].description: null | string
+pages/payments transactions.items[].externalId: string
+pages/payments transactions.items[].id: string
+pages/payments transactions.items[].importId: null | string
+pages/payments transactions.items[].mirrorOf: null | object
+pages/payments transactions.items[].mirrorOf.accountId: string
+pages/payments transactions.items[].mirrorOf.accountName: string
+pages/payments transactions.items[].mirrorOf.noBankCounterpart: boolean
+pages/payments transactions.items[].mirrorOf.transactionId: string
+pages/payments transactions.items[].note: null | string
+pages/payments transactions.items[].originalAmount: null | number
+pages/payments transactions.items[].originalCurrency: null | string
+pages/payments transactions.items[].reference: null | string
+pages/payments transactions.items[].referenceType: null | string
+pages/payments transactions.items[].reversal: boolean
+pages/payments transactions.items[].source: string
+pages/payments transactions.items[].taxYear: null | number
+pages/payments transactions.items[].transfer: null | object
+pages/payments transactions.items[].transfer.direction: string
+pages/payments transactions.items[].transfer.id: string
+pages/payments transactions.items[].transfer.method: string
+pages/payments transactions.items[].transfer.peerAccountId: string
+pages/payments transactions.items[].transfer.peerAccountName: string
+pages/payments transactions.items[].transfer.peerTransactionId: null | string
+pages/payments transactions.items[].transfer.status: string
+pages/payments transactions.items[].valueDate: null | string
+pages/payments transactions.page: number
+pages/payments transactions.pageCount: number
+pages/payments transactions.pageSize: number
+pages/payments transactions.total: number
+pages/payments upcoming: array
+pages/payments upcoming[]: object
+pages/payments upcoming[].accountId: null | string
+pages/payments upcoming[].accountName: null | string
+pages/payments upcoming[].amount: number
+pages/payments upcoming[].currency: string
+pages/payments upcoming[].date: string
+pages/payments upcoming[].label: string
+pages/payments upcoming[].ref: null | string
+pages/payments upcoming[].source: string
+pages/payments upcomingDays: number
+pages/payments?categorize: object
+pages/payments?categorize action: string
+pages/payments?categorize categorized: number
+pages/payments?categorize success: boolean
+pages/payments?categorize/refused errors: object
+pages/payments?categorize/refused errors.*: array
+pages/payments?categorize/refused errors.*[]: string
+pages/payments?categorize/refused errors.categoryId: absent | array
+pages/payments?categorize/refused errors.categoryId[]: string
+pages/payments?categorize/refused errors.transactionId: absent | array
+pages/payments?categorize/refused errors.transactionId[]: string
+pages/pension: object
+pages/pension accounts: array
+pages/pension accounts[]: object
+pages/pension accounts[].archived: boolean
+pages/pension accounts[].id: string
+pages/pension accounts[].name: string
+pages/pension ages: array
+pages/pension ages[]: number
+pages/pension ahv: null | object
+pages/pension ahv.monthly: number
+pages/pension ahv.unconfirmed: boolean
+pages/pension certificates: array
+pages/pension certificates[]: object
+pages/pension certificates[].accountId: string
+pages/pension certificates[].accountName: string
+pages/pension certificates[].asOf: string
+pages/pension certificates[].early: array
+pages/pension certificates[].early[]: object
+pages/pension certificates[].early[].age: number
+pages/pension certificates[].early[].capital: number
+pages/pension certificates[].early[].yearlyPension: null | number
+pages/pension certificates[].homeWithdrawal: null | number
+pages/pension certificates[].id: string
+pages/pension certificates[].interestBps: number
+pages/pension certificates[].maxBuyIn: null | number
+pages/pension certificates[].problem: null | string
+pages/pension certificates[].projected: number
+pages/pension certificates[].savings: number
+pages/pension certificates[].yearlyPension: null | number
+pages/pension current: array
+pages/pension current[]: string
+pages/pension input: null | object
+pages/pension input.ahvMonthly: number
+pages/pension input.birthMonth: string
+pages/pension input.funds: array
+pages/pension input.funds[]: object
+pages/pension input.funds[].accountId: string
+pages/pension input.funds[].asOf: string
+pages/pension input.funds[].buyIn: number
+pages/pension input.funds[].early: array
+pages/pension input.funds[].early[]: object
+pages/pension input.funds[].early[].age: number
+pages/pension input.funds[].early[].capital: number
+pages/pension input.funds[].early[].yearlyPension: null | number
+pages/pension input.funds[].homeWithdrawal: null | number
+pages/pension input.funds[].interestBps: number
+pages/pension input.funds[].projected: number
+pages/pension input.funds[].savings: number
+pages/pension input.funds[].yearlyPension: null | number
+pages/pension input.lumpSumBps: number
+pages/pension input.pillar3a: object
+pages/pension input.pillar3a.value: number
+pages/pension input.pillar3a.yearly: number
+pages/pension input.retirementAge: number
+pages/pension input.today: string
+pages/pension missing: array
+pages/pension missing[]: string
+pages/pension pillar3a: object
+pages/pension pillar3a.value: number
+pages/pension pillar3a.yearly: number
+pages/pension profile: object
+pages/pension profile.ahvIncome: null | number
+pages/pension profile.ahvMissingYears: number
+pages/pension profile.ahvMonthly: null | number
+pages/pension profile.ahvSource: null | string
+pages/pension profile.birthMonth: null | string
+pages/pension profile.monthlySpending: null | number
+pages/pension projection: null | object
+pages/pension projection.buyInBlocksLumpSum: boolean
+pages/pension projection.capital: number
+pages/pension projection.conversionBps: null | number
+pages/pension projection.from: string
+pages/pension projection.lumpSum: number
+pages/pension projection.phases: array
+pages/pension projection.phases[]: object
+pages/pension projection.phases[].ahv: number
+pages/pension projection.phases[].from: string
+pages/pension projection.phases[].fromAge: number
+pages/pension projection.phases[].high: number
+pages/pension projection.phases[].low: number
+pages/pension projection.phases[].lumpSum: number
+pages/pension projection.phases[].pensionFund: number
+pages/pension projection.phases[].pillar3a: number
+pages/pension projection.phases[].total: number
+pages/pension projection.pillar3aCapital: number
+pages/pension projection.warnings: array
+pages/pension projection.warnings[]: string
+pages/pension scenario: object
+pages/pension scenario.age: number
+pages/pension scenario.buyIn: number
+pages/pension scenario.buyInAccountId: null | string
+pages/pension scenario.lumpBps: number
+pages/pension scenario.maxBuyIn: null | number
+pages/pension spending: null | object
+pages/pension spending.monthly: number
+pages/pension spending.own: boolean
+pages/pension today: string
+pages/pension uncounted: array
+pages/pension uncounted[]: object
+pages/pension uncounted[].accountId: string
+pages/pension uncounted[].name: string
+pages/pension uncounted[].reason: string
+pages/pension?saveCertificate: object
+pages/pension?saveCertificate accountId: string
+pages/pension?saveCertificate action: string
+pages/pension?saveCertificate balanceKept: boolean
+pages/pension?saveCertificate certificateId: string
+pages/pension?saveCertificate success: boolean
+pages/pension?saveCertificate/refused errors: object
+pages/pension?saveCertificate/refused errors.*: array
+pages/pension?saveCertificate/refused errors.*[]: string
+pages/pension?deleteCertificate: object
+pages/pension?deleteCertificate action: string
+pages/pension?deleteCertificate success: boolean
+pages/pension?deleteCertificate/refused errors: object
+pages/pension?deleteCertificate/refused errors.*: array
+pages/pension?deleteCertificate/refused errors.*[]: string
+pages/pension?saveProfile: object
+pages/pension?saveProfile action: string
+pages/pension?saveProfile success: boolean
+pages/pension?saveProfile/refused errors: object
+pages/pension?saveProfile/refused errors.*: array
+pages/pension?saveProfile/refused errors.*[]: string
+pages/pillar-3a: object
+pages/pillar-3a accounts: array
+pages/pillar-3a accounts[]: object
+pages/pillar-3a accounts[].archived: boolean
+pages/pillar-3a accounts[].id: string
+pages/pillar-3a accounts[].name: string
+pages/pillar-3a contributions: array
+pages/pillar-3a contributions[]: object
+pages/pillar-3a contributions[].accountId: string
+pages/pillar-3a contributions[].amount: number
+pages/pillar-3a contributions[].bookingDate: null | string
+pages/pillar-3a contributions[].date: string
+pages/pillar-3a contributions[].dateOverridden: boolean
+pages/pillar-3a contributions[].gapYears: array
+pages/pillar-3a contributions[].gapYears[]: number
+pages/pillar-3a contributions[].id: null | string
+pages/pillar-3a contributions[].key: string
+pages/pillar-3a contributions[].kind: string
+pages/pillar-3a contributions[].lateDecemberWarning: null | string
+pages/pillar-3a contributions[].note: null | string
+pages/pillar-3a contributions[].paidFromAccountId: null | string
+pages/pillar-3a contributions[].portfolioId: string
+pages/pillar-3a contributions[].portfolioName: string
+pages/pillar-3a contributions[].source: string
+pages/pillar-3a contributions[].transactionId: null | string
+pages/pillar-3a contributions[].year: number
+pages/pillar-3a overview: object
+pages/pillar-3a overview.ageBenefitDrawn: boolean
+pages/pillar-3a overview.gaps: array
+pages/pillar-3a overview.gaps[]: object
+pages/pillar-3a overview.gaps[].closedBy: null | string
+pages/pillar-3a overview.gaps[].gap: number
+pages/pillar-3a overview.gaps[].limit: number
+pages/pillar-3a overview.gaps[].ordinary: number
+pages/pillar-3a overview.gaps[].unconfirmed: boolean
+pages/pillar-3a overview.gaps[].year: number
+pages/pillar-3a overview.orphanAnnotations: array
+pages/pillar-3a overview.orphanAnnotations[]: object
+pages/pillar-3a overview.orphanAnnotations[].date: string
+pages/pillar-3a overview.orphanAnnotations[].gapYears: array
+pages/pillar-3a overview.orphanAnnotations[].gapYears[]: number
+pages/pillar-3a overview.orphanAnnotations[].id: string
+pages/pillar-3a overview.orphanAnnotations[].kind: string
+pages/pillar-3a overview.orphanAnnotations[].note: null | string
+pages/pillar-3a overview.orphanAnnotations[].portfolioId: string
+pages/pillar-3a overview.orphanAnnotations[].portfolioName: string
+pages/pillar-3a overview.orphanAnnotations[].transactionId: string
+pages/pillar-3a overview.portfolios: array
+pages/pillar-3a overview.portfolios[]: object
+pages/pillar-3a overview.portfolios[].accountId: string
+pages/pillar-3a overview.portfolios[].accountName: string
+pages/pillar-3a overview.portfolios[].archived: boolean
+pages/pillar-3a overview.portfolios[].closeReason: null | string
+pages/pillar-3a overview.portfolios[].closedOn: null | string
+pages/pillar-3a overview.portfolios[].contributed: number
+pages/pillar-3a overview.portfolios[].depositReference: null | string
+pages/pillar-3a overview.portfolios[].gain: null | number
+pages/pillar-3a overview.portfolios[].latestValue: null | number
+pages/pillar-3a overview.portfolios[].latestValueDate: null | string
+pages/pillar-3a overview.portfolios[].name: string
+pages/pillar-3a overview.portfolios[].portfolioId: string
+pages/pillar-3a overview.portfolios[].reportedGain: null | number
+pages/pillar-3a overview.portfolios[].returnBps: null | number
+pages/pillar-3a overview.portfolios[].strategy: null | string
+pages/pillar-3a overview.today: string
+pages/pillar-3a overview.totals: object
+pages/pillar-3a overview.totals.accountsValue: number
+pages/pillar-3a overview.totals.contributed: number
+pages/pillar-3a overview.totals.gain: number
+pages/pillar-3a overview.totals.value: number
+pages/pillar-3a overview.years: array
+pages/pillar-3a overview.years[]: object
+pages/pillar-3a overview.years[].buyIn: number
+pages/pillar-3a overview.years[].buyInEligible: boolean
+pages/pillar-3a overview.years[].closedBy: null | string
+pages/pillar-3a overview.years[].deduction: string
+pages/pillar-3a overview.years[].earnedIncome: null | number
+pages/pillar-3a overview.years[].gap: number
+pages/pillar-3a overview.years[].limit: number
+pages/pillar-3a overview.years[].limitUnconfirmed: boolean
+pages/pillar-3a overview.years[].ordinary: number
+pages/pillar-3a overview.years[].overLimit: number
+pages/pillar-3a overview.years[].settingInherited: boolean
+pages/pillar-3a overview.years[].year: number
+pages/pillar-3a performance: array
+pages/pillar-3a performance[]: object
+pages/pillar-3a performance[].points: array
+pages/pillar-3a performance[].points[]: object
+pages/pillar-3a performance[].points[].amount: number
+pages/pillar-3a performance[].points[].date: string
+pages/pillar-3a performance[].points[].gain: null | number
+pages/pillar-3a performance[].points[].gainBps: number
+pages/pillar-3a performance[].portfolioId: string
+pages/pillar-3a today: string
+pages/pillar-3a?setYear: object
+pages/pillar-3a?setYear action: string
+pages/pillar-3a?setYear success: boolean
+pages/pillar-3a?setYear year: number
+pages/pillar-3a?setYear/refused errors: object
+pages/pillar-3a?setYear/refused errors.*: array
+pages/pillar-3a?setYear/refused errors.*[]: string
+pages/pillar-3a?addContribution: object
+pages/pillar-3a?addContribution action: string
+pages/pillar-3a?addContribution success: boolean
+pages/pillar-3a?addContribution warnings: array
+pages/pillar-3a?addContribution warnings[]: string
+pages/pillar-3a?addContribution/refused errors: object
+pages/pillar-3a?addContribution/refused errors.*: array
+pages/pillar-3a?addContribution/refused errors.*[]: string
+pages/pillar-3a?updateContribution: object
+pages/pillar-3a?updateContribution action: string
+pages/pillar-3a?updateContribution success: boolean
+pages/pillar-3a?updateContribution warnings: array
+pages/pillar-3a?updateContribution warnings[]: string
+pages/pillar-3a?updateContribution/refused errors: object
+pages/pillar-3a?updateContribution/refused errors.*: array
+pages/pillar-3a?updateContribution/refused errors.*[]: string
+pages/pillar-3a?deleteContribution: object
+pages/pillar-3a?deleteContribution action: string
+pages/pillar-3a?deleteContribution success: boolean
+pages/pillar-3a?deleteContribution/refused errors: object
+pages/pillar-3a?deleteContribution/refused errors.*: array
+pages/pillar-3a?deleteContribution/refused errors.*[]: string
+pages/recurring: object
+pages/recurring series: array
+pages/recurring series[]: object
+pages/recurring series[].accountClosed: boolean
+pages/recurring series[].amount: number
+pages/recurring series[].annualCost: number
+pages/recurring series[].cadence: string
+pages/recurring series[].counterpartyIban: null | string
+pages/recurring series[].currency: string
+pages/recurring series[].firstDate: string
+pages/recurring series[].id: string
+pages/recurring series[].lastAmount: number
+pages/recurring series[].lastDate: string
+pages/recurring series[].monthlyCost: number
+pages/recurring series[].name: string
+pages/recurring series[].nextExpected: string
+pages/recurring series[].occurrences: number
+pages/recurring series[].overdue: boolean
+pages/recurring series[].priceChange: null | object
+pages/recurring series[].priceChange.delta: number
+pages/recurring series[].priceChange.latest: number
+pages/recurring series[].priceChange.previous: number
+pages/recurring series[].status: string
+pages/recurring totals: array
+pages/recurring totals[]: object
+pages/recurring totals[].currency: string
+pages/recurring totals[].inflowAnnual: number
+pages/recurring totals[].inflowMonthly: number
+pages/recurring totals[].outflowAnnual: number
+pages/recurring totals[].outflowMonthly: number
+pages/recurring?confirm: object
+pages/recurring?confirm action: string
+pages/recurring?confirm success: boolean
+pages/recurring?confirm/refused errors: object
+pages/recurring?confirm/refused errors.*: array
+pages/recurring?confirm/refused errors.*[]: string
+pages/recurring?dismiss: object
+pages/recurring?dismiss action: string
+pages/recurring?dismiss success: boolean
+pages/recurring?dismiss/refused errors: object
+pages/recurring?dismiss/refused errors.*: array
+pages/recurring?dismiss/refused errors.*[]: string
+pages/recurring?restore: object
+pages/recurring?restore action: string
+pages/recurring?restore success: boolean
+pages/recurring?restore/refused errors: object
+pages/recurring?restore/refused errors.*: array
+pages/recurring?restore/refused errors.*[]: string
+pages/recurring?edit: object
+pages/recurring?edit action: string
+pages/recurring?edit success: boolean
+pages/recurring?edit/refused errors: object
+pages/recurring?edit/refused errors.*: array
+pages/recurring?edit/refused errors.*[]: string
+pages/reports: object
+pages/reports accounts: array
+pages/reports accounts[]: object
+pages/reports accounts[].archived: boolean
+pages/reports accounts[].currency: string
+pages/reports accounts[].iban: null | string
+pages/reports accounts[].id: string
+pages/reports accounts[].name: string
+pages/reports hasShared: boolean
+pages/reports today: string
+pages/review: object
+pages/review currentYear: number
+pages/review firstYear: number
+pages/review review: object
+pages/review review.currencies: array
+pages/review review.currencies[]: object
+pages/review review.currencies[].changes: array
+pages/review review.currencies[].changes[]: object
+pages/review review.currencies[].changes[].amount: number
+pages/review review.currencies[].changes[].categoryId: null | string
+pages/review review.currencies[].changes[].change: number
+pages/review review.currencies[].changes[].changePct: null | number
+pages/review review.currencies[].changes[].color: null | string
+pages/review review.currencies[].changes[].name: string
+pages/review review.currencies[].changes[].previous: number
+pages/review review.currencies[].changes[].side: string
+pages/review review.currencies[].counterparties: array
+pages/review review.currencies[].counterparties[]: object
+pages/review review.currencies[].counterparties[].count: number
+pages/review review.currencies[].counterparties[].name: string
+pages/review review.currencies[].counterparties[].spent: number
+pages/review review.currencies[].currency: string
+pages/review review.currencies[].expenses: number
+pages/review review.currencies[].hasPreviousYear: boolean
+pages/review review.currencies[].income: number
+pages/review review.currencies[].largestExpenses: array
+pages/review review.currencies[].largestExpenses[]: object
+pages/review review.currencies[].largestExpenses[].amount: number
+pages/review review.currencies[].largestExpenses[].bookingDate: string
+pages/review review.currencies[].largestExpenses[].categoryName: null | string
+pages/review review.currencies[].largestExpenses[].counterparty: null | string
+pages/review review.currencies[].largestExpenses[].id: string
+pages/review review.currencies[].largestIncome: array
+pages/review review.currencies[].largestIncome[]: object
+pages/review review.currencies[].largestIncome[].amount: number
+pages/review review.currencies[].largestIncome[].bookingDate: string
+pages/review review.currencies[].largestIncome[].categoryName: null | string
+pages/review review.currencies[].largestIncome[].counterparty: null | string
+pages/review review.currencies[].largestIncome[].id: string
+pages/review review.currencies[].months: array
+pages/review review.currencies[].months[]: object
+pages/review review.currencies[].months[].expenses: number
+pages/review review.currencies[].months[].income: number
+pages/review review.currencies[].months[].month: string
+pages/review review.currencies[].net: number
+pages/review review.currencies[].netWorth: null | object
+pages/review review.currencies[].netWorth.change: number
+pages/review review.currencies[].netWorth.end: number
+pages/review review.currencies[].netWorth.start: number
+pages/review review.currencies[].sankey: object
+pages/review review.currencies[].sankey.left: array
+pages/review review.currencies[].sankey.left[]: object
+pages/review review.currencies[].sankey.left[].color: null | string
+pages/review review.currencies[].sankey.left[].column: number
+pages/review review.currencies[].sankey.left[].id: string
+pages/review review.currencies[].sankey.left[].kind: string
+pages/review review.currencies[].sankey.left[].label: string
+pages/review review.currencies[].sankey.left[].value: number
+pages/review review.currencies[].sankey.right: array
+pages/review review.currencies[].sankey.right[]: object
+pages/review review.currencies[].sankey.right[].color: null | string
+pages/review review.currencies[].sankey.right[].column: number
+pages/review review.currencies[].sankey.right[].id: string
+pages/review review.currencies[].sankey.right[].kind: string
+pages/review review.currencies[].sankey.right[].label: string
+pages/review review.currencies[].sankey.right[].value: number
+pages/review review.currencies[].sankey.total: null | object
+pages/review review.currencies[].sankey.total.color: null | string
+pages/review review.currencies[].sankey.total.column: number
+pages/review review.currencies[].sankey.total.id: string
+pages/review review.currencies[].sankey.total.kind: string
+pages/review review.currencies[].sankey.total.label: string
+pages/review review.currencies[].sankey.total.value: number
+pages/review review.currencies[].savingsRate: null | number
+pages/review review.excludedTransfers: number
+pages/review review.from: string
+pages/review review.partial: boolean
+pages/review review.to: string
+pages/review review.year: number
+pages/review year: number
+pages/taxes: object
+pages/taxes defaultCurrency: string
+pages/taxes defaultYear: number
+pages/taxes years: array
+pages/taxes years[]: object
+pages/taxes years[].authority: null | string
+pages/taxes years[].balance: object
+pages/taxes years[].balance.amountDue: number
+pages/taxes years[].balance.assessedTotal: null | number
+pages/taxes years[].balance.basis: string
+pages/taxes years[].balance.creditedByOffice: number
+pages/taxes years[].balance.difference: number
+pages/taxes years[].balance.outcome: string
+pages/taxes years[].balance.paidByMe: number
+pages/taxes years[].balance.refundExpected: number
+pages/taxes years[].balance.remaining: null | number
+pages/taxes years[].balance.remainingByMe: null | number
+pages/taxes years[].currency: string
+pages/taxes years[].discrepancies: number
+pages/taxes years[].hasStatement: boolean
+pages/taxes years[].reconciled: boolean
+pages/taxes years[].year: number
+pages/taxes?create: 
+pages/taxes?create/refused errors: object
+pages/taxes?create/refused errors.*: array
+pages/taxes?create/refused errors.*[]: string
+pages/taxes/[year]: object
+pages/taxes/[year] deductionMappings: array
+pages/taxes/[year] deductionMappings[]: object
+pages/taxes/[year] deductionMappings[].categoryId: string
+pages/taxes/[year] deductionMappings[].effective: null | string
+pages/taxes/[year] deductionMappings[].inherited: boolean
+pages/taxes/[year] deductionMappings[].name: string
+pages/taxes/[year] deductionMappings[].own: null | string
+pages/taxes/[year] deductionMappings[].parentId: null | string
+pages/taxes/[year] deductionMoves: number
+pages/taxes/[year] deductions: object
+pages/taxes/[year] deductions.excluded: array
+pages/taxes/[year] deductions.excluded[]: object
+pages/taxes/[year] deductions.excluded[].accountId: string
+pages/taxes/[year] deductions.excluded[].amount: number
+pages/taxes/[year] deductions.excluded[].categoryId: null | string
+pages/taxes/[year] deductions.excluded[].currency: string
+pages/taxes/[year] deductions.excluded[].date: string
+pages/taxes/[year] deductions.excluded[].excluded: boolean
+pages/taxes/[year] deductions.excluded[].explicitYear: boolean
+pages/taxes/[year] deductions.excluded[].key: string
+pages/taxes/[year] deductions.excluded[].label: null | string
+pages/taxes/[year] deductions.excluded[].source: string
+pages/taxes/[year] deductions.excluded[].transactionId: null | string
+pages/taxes/[year] deductions.excluded[].type: string
+pages/taxes/[year] deductions.totals: array
+pages/taxes/[year] deductions.totals[]: object
+pages/taxes/[year] deductions.totals[].currency: string
+pages/taxes/[year] deductions.totals[].lines: array
+pages/taxes/[year] deductions.totals[].lines[]: object
+pages/taxes/[year] deductions.totals[].lines[].accountId: string
+pages/taxes/[year] deductions.totals[].lines[].amount: number
+pages/taxes/[year] deductions.totals[].lines[].categoryId: null | string
+pages/taxes/[year] deductions.totals[].lines[].currency: string
+pages/taxes/[year] deductions.totals[].lines[].date: string
+pages/taxes/[year] deductions.totals[].lines[].excluded: boolean
+pages/taxes/[year] deductions.totals[].lines[].explicitYear: boolean
+pages/taxes/[year] deductions.totals[].lines[].key: string
+pages/taxes/[year] deductions.totals[].lines[].label: null | string
+pages/taxes/[year] deductions.totals[].lines[].source: string
+pages/taxes/[year] deductions.totals[].lines[].transactionId: null | string
+pages/taxes/[year] deductions.totals[].total: number
+pages/taxes/[year] deductions.totals[].type: string
+pages/taxes/[year] deductions.year: number
+pages/taxes/[year] pillar3a: null | object
+pages/taxes/[year] pillar3a.buyIn: number
+pages/taxes/[year] pillar3a.deductible: number
+pages/taxes/[year] pillar3a.excluded: number
+pages/taxes/[year] pillar3a.limit: null | number
+pages/taxes/[year] pillar3a.limitUnconfirmed: boolean
+pages/taxes/[year] pillar3a.ordinary: number
+pages/taxes/[year] reconciliation: object
+pages/taxes/[year] reconciliation.balance: object
+pages/taxes/[year] reconciliation.balance.amountDue: number
+pages/taxes/[year] reconciliation.balance.assessedTotal: null | number
+pages/taxes/[year] reconciliation.balance.basis: string
+pages/taxes/[year] reconciliation.balance.creditedByOffice: number
+pages/taxes/[year] reconciliation.balance.difference: number
+pages/taxes/[year] reconciliation.balance.outcome: string
+pages/taxes/[year] reconciliation.balance.paidByMe: number
+pages/taxes/[year] reconciliation.balance.refundExpected: number
+pages/taxes/[year] reconciliation.balance.remaining: null | number
+pages/taxes/[year] reconciliation.balance.remainingByMe: null | number
+pages/taxes/[year] reconciliation.counts: object
+pages/taxes/[year] reconciliation.counts.amount_mismatch: number
+pages/taxes/[year] reconciliation.counts.matched: number
+pages/taxes/[year] reconciliation.counts.missing_mine: number
+pages/taxes/[year] reconciliation.counts.missing_office: number
+pages/taxes/[year] reconciliation.otherCurrencyLines: number
+pages/taxes/[year] reconciliation.reconciled: boolean
+pages/taxes/[year] reconciliation.rows: array
+pages/taxes/[year] reconciliation.rows[]: object
+pages/taxes/[year] reconciliation.rows[].date: string
+pages/taxes/[year] reconciliation.rows[].difference: number
+pages/taxes/[year] reconciliation.rows[].kind: string
+pages/taxes/[year] reconciliation.rows[].mine: null | object
+pages/taxes/[year] reconciliation.rows[].mine.accountId: string
+pages/taxes/[year] reconciliation.rows[].mine.amount: number
+pages/taxes/[year] reconciliation.rows[].mine.billIds: array
+pages/taxes/[year] reconciliation.rows[].mine.billIds[]: string
+pages/taxes/[year] reconciliation.rows[].mine.currency: string
+pages/taxes/[year] reconciliation.rows[].mine.date: string
+pages/taxes/[year] reconciliation.rows[].mine.id: string
+pages/taxes/[year] reconciliation.rows[].mine.label: null | string
+pages/taxes/[year] reconciliation.rows[].mine.reference: null | string
+pages/taxes/[year] reconciliation.rows[].mine.transactionId: string
+pages/taxes/[year] reconciliation.rows[].mine.via: string
+pages/taxes/[year] reconciliation.rows[].office: null | object
+pages/taxes/[year] reconciliation.rows[].office.amount: number
+pages/taxes/[year] reconciliation.rows[].office.date: string
+pages/taxes/[year] reconciliation.rows[].office.description: null | string
+pages/taxes/[year] reconciliation.rows[].office.id: string
+pages/taxes/[year] reconciliation.rows[].office.reference: null | string
+pages/taxes/[year] reconciliation.suggestions: array
+pages/taxes/[year] reconciliation.suggestions[]: object
+pages/taxes/[year] reconciliation.suggestions[].accountId: string
+pages/taxes/[year] reconciliation.suggestions[].amount: number
+pages/taxes/[year] reconciliation.suggestions[].bookingDate: string
+pages/taxes/[year] reconciliation.suggestions[].creditId: string
+pages/taxes/[year] reconciliation.suggestions[].label: null | string
+pages/taxes/[year] reconciliation.suggestions[].transactionId: string
+pages/taxes/[year] reconciliation.year: object
+pages/taxes/[year] reconciliation.year.assessedTotal: null | number
+pages/taxes/[year] reconciliation.year.authority: null | string
+pages/taxes/[year] reconciliation.year.currency: string
+pages/taxes/[year] reconciliation.year.id: null | string
+pages/taxes/[year] reconciliation.year.notes: null | string
+pages/taxes/[year] reconciliation.year.year: number
+pages/taxes/[year]?saveDetails: object
+pages/taxes/[year]?saveDetails action: string
+pages/taxes/[year]?saveDetails success: boolean
+pages/taxes/[year]?saveDetails/refused errors: object
+pages/taxes/[year]?saveDetails/refused errors.*: array
+pages/taxes/[year]?saveDetails/refused errors.*[]: string
+pages/taxes/[year]?deleteYear: 
+pages/taxes/[year]?deleteYear/refused errors: object
+pages/taxes/[year]?deleteYear/refused errors.*: array
+pages/taxes/[year]?deleteYear/refused errors.*[]: string
+pages/taxes/[year]?addCredit: object
+pages/taxes/[year]?addCredit action: string
+pages/taxes/[year]?addCredit success: boolean
+pages/taxes/[year]?addCredit/refused errors: object
+pages/taxes/[year]?addCredit/refused errors.*: array
+pages/taxes/[year]?addCredit/refused errors.*[]: string
+pages/taxes/[year]?updateCredit: object
+pages/taxes/[year]?updateCredit action: string
+pages/taxes/[year]?updateCredit success: boolean
+pages/taxes/[year]?updateCredit/refused errors: object
+pages/taxes/[year]?updateCredit/refused errors.*: array
+pages/taxes/[year]?updateCredit/refused errors.*[]: string
+pages/taxes/[year]?deleteCredit: object
+pages/taxes/[year]?deleteCredit action: string
+pages/taxes/[year]?deleteCredit success: boolean
+pages/taxes/[year]?deleteCredit/refused errors: object
+pages/taxes/[year]?deleteCredit/refused errors.*: array
+pages/taxes/[year]?deleteCredit/refused errors.*[]: string
+pages/taxes/[year]?tag: object
+pages/taxes/[year]?tag action: string
+pages/taxes/[year]?tag success: boolean
+pages/taxes/[year]?tag/refused errors: object
+pages/taxes/[year]?tag/refused errors.*: array
+pages/taxes/[year]?tag/refused errors.*[]: string
+pages/taxes/[year]?untag: object
+pages/taxes/[year]?untag action: string
+pages/taxes/[year]?untag success: boolean
+pages/taxes/[year]?untag/refused errors: object
+pages/taxes/[year]?untag/refused errors.*: array
+pages/taxes/[year]?untag/refused errors.*[]: string
+pages/taxes/[year]?setDeduction: object
+pages/taxes/[year]?setDeduction action: string
+pages/taxes/[year]?setDeduction success: boolean
+pages/taxes/[year]?setDeduction/refused errors: object
+pages/taxes/[year]?setDeduction/refused errors.*: array
+pages/taxes/[year]?setDeduction/refused errors.*[]: string
+pages/taxes/[year]?excludeDeduction: object
+pages/taxes/[year]?excludeDeduction action: string
+pages/taxes/[year]?excludeDeduction success: boolean
+pages/taxes/[year]?excludeDeduction/refused errors: object
+pages/taxes/[year]?excludeDeduction/refused errors.*: array
+pages/taxes/[year]?excludeDeduction/refused errors.*[]: string
+pages/taxes/[year]?includeDeduction: object
+pages/taxes/[year]?includeDeduction action: string
+pages/taxes/[year]?includeDeduction success: boolean
+pages/taxes/[year]?includeDeduction/refused errors: object
+pages/taxes/[year]?includeDeduction/refused errors.*: array
+pages/taxes/[year]?includeDeduction/refused errors.*[]: string
+pages/taxes/[year]?undoDeductionMoves: object
+pages/taxes/[year]?undoDeductionMoves action: string
+pages/taxes/[year]?undoDeductionMoves success: boolean
+pages/taxes/[year]?dismissDeductionMoves: object
+pages/taxes/[year]?dismissDeductionMoves action: string
+pages/taxes/[year]?dismissDeductionMoves success: boolean
+pages/settings/account: object
+pages/settings/account user: object
+pages/settings/account user.displayName: null | string
+pages/settings/account user.id: string
+pages/settings/account user.role: string
+pages/settings/account user.username: string
+pages/settings/account?changePassword: object
+pages/settings/account?changePassword success: boolean
+pages/settings/account?changePassword/refused errors: object
+pages/settings/account?changePassword/refused errors.*: array
+pages/settings/account?changePassword/refused errors.*[]: string
+pages/settings/account?changePassword/refused errors.currentPassword: absent | array
+pages/settings/account?changePassword/refused errors.currentPassword[]: string
+pages/settings/account?changePassword/refused errors.form: absent | array
+pages/settings/account?changePassword/refused errors.form[]: string
+pages/settings/categories: object
+pages/settings/categories categories: array
+pages/settings/categories categories[]: object
+pages/settings/categories categories[].color: null | string
+pages/settings/categories categories[].icon: null | string
+pages/settings/categories categories[].id: string
+pages/settings/categories categories[].kind: string
+pages/settings/categories categories[].name: string
+pages/settings/categories categories[].parentId: null | string
+pages/settings/categories categories[].transactionCount: number
+pages/settings/categories rules: array
+pages/settings/categories rules[]: object
+pages/settings/categories rules[].amountSign: null | string
+pages/settings/categories rules[].categoryId: string
+pages/settings/categories rules[].categoryName: string
+pages/settings/categories rules[].counterpartyContains: null | string
+pages/settings/categories rules[].counterpartyIban: null | string
+pages/settings/categories rules[].descriptionContains: null | string
+pages/settings/categories rules[].id: string
+pages/settings/categories rules[].priority: number
+pages/settings/categories?createCategory: object
+pages/settings/categories?createCategory action: string
+pages/settings/categories?createCategory id: string
+pages/settings/categories?createCategory success: boolean
+pages/settings/categories?createCategory/refused errors: object
+pages/settings/categories?createCategory/refused errors.*: array
+pages/settings/categories?createCategory/refused errors.*[]: string
+pages/settings/categories?updateCategory: object
+pages/settings/categories?updateCategory action: string
+pages/settings/categories?updateCategory id: string
+pages/settings/categories?updateCategory success: boolean
+pages/settings/categories?updateCategory/refused errors: object
+pages/settings/categories?updateCategory/refused errors.*: array
+pages/settings/categories?updateCategory/refused errors.*[]: string
+pages/settings/categories?deleteCategory: object
+pages/settings/categories?deleteCategory action: string
+pages/settings/categories?deleteCategory id: string
+pages/settings/categories?deleteCategory success: boolean
+pages/settings/categories?deleteCategory/refused errors: object
+pages/settings/categories?deleteCategory/refused errors.*: array
+pages/settings/categories?deleteCategory/refused errors.*[]: string
+pages/settings/categories?createRule: object
+pages/settings/categories?createRule action: string
+pages/settings/categories?createRule id: string
+pages/settings/categories?createRule success: boolean
+pages/settings/categories?createRule/refused errors: object
+pages/settings/categories?createRule/refused errors.*: array
+pages/settings/categories?createRule/refused errors.*[]: string
+pages/settings/categories?updateRule: object
+pages/settings/categories?updateRule action: string
+pages/settings/categories?updateRule id: string
+pages/settings/categories?updateRule success: boolean
+pages/settings/categories?updateRule/refused errors: object
+pages/settings/categories?updateRule/refused errors.*: array
+pages/settings/categories?updateRule/refused errors.*[]: string
+pages/settings/categories?deleteRule: object
+pages/settings/categories?deleteRule action: string
+pages/settings/categories?deleteRule id: string
+pages/settings/categories?deleteRule success: boolean
+pages/settings/categories?deleteRule/refused errors: object
+pages/settings/categories?deleteRule/refused errors.*: array
+pages/settings/categories?deleteRule/refused errors.*[]: string
+pages/settings/categories?addCommonCategories: object
+pages/settings/categories?addCommonCategories action: string
+pages/settings/categories?addCommonCategories created: number
+pages/settings/categories?addCommonCategories success: boolean
+pages/settings/categories?addCommonCategories/refused errors: object
+pages/settings/categories?addCommonCategories/refused errors.*: array
+pages/settings/categories?addCommonCategories/refused errors.*[]: string
+pages/settings/categories?applyRules: object
+pages/settings/categories?applyRules action: string
+pages/settings/categories?applyRules categorized: number
+pages/settings/categories?applyRules scanned: number
+pages/settings/categories?applyRules success: boolean
+pages/settings/market-data: object
+pages/settings/market-data providerAvailable: boolean
+pages/settings/market-data settings: object
+pages/settings/market-data settings.enabled: boolean
+pages/settings/market-data settings.lastError: null | string
+pages/settings/market-data settings.lastRunAt: null | number
+pages/settings/market-data?save: object
+pages/settings/market-data?save action: string
+pages/settings/market-data?save enabled: boolean
+pages/settings/market-data?save success: boolean
+pages/settings/market-data?save/refused errors: object
+pages/settings/market-data?save/refused errors.*: array
+pages/settings/market-data?save/refused errors.*[]: string
+pages/settings/market-data?refresh: object
+pages/settings/market-data?refresh action: string
+pages/settings/market-data?refresh result: object
+pages/settings/market-data?refresh result.errors: array
+pages/settings/market-data?refresh result.errors[]: string
+pages/settings/market-data?refresh result.fxPairs: number
+pages/settings/market-data?refresh result.fxRates: number
+pages/settings/market-data?refresh result.prices: number
+pages/settings/market-data?refresh result.securities: number
+pages/settings/market-data?refresh success: boolean
+pages/settings/market-data?refresh/refused errors: object
+pages/settings/market-data?refresh/refused errors.*: array
+pages/settings/market-data?refresh/refused errors.*[]: string
+pages/settings/notifications: object
+pages/settings/notifications channels: array
+pages/settings/notifications channels[]: object
+pages/settings/notifications channels[].enabled: boolean
+pages/settings/notifications channels[].fields: object
+pages/settings/notifications channels[].fields.*: string
+pages/settings/notifications channels[].hasSecret: boolean
+pages/settings/notifications channels[].kind: string
+pages/settings/notifications channels[].lastError: null | string
+pages/settings/notifications channels[].lastErrorAt: null | number
+pages/settings/notifications channels[].lastSuccessAt: null | number
+pages/settings/notifications channels[].needsReentry: boolean
+pages/settings/notifications emailBlocked: null | string
+pages/settings/notifications kinds: array
+pages/settings/notifications kinds[]: string
+pages/settings/notifications settings: object
+pages/settings/notifications settings.billDueDays: number
+pages/settings/notifications settings.billDueEnabled: boolean
+pages/settings/notifications settings.billOverdueEnabled: boolean
+pages/settings/notifications settings.budgetEnabled: boolean
+pages/settings/notifications settings.budgetPercent: number
+pages/settings/notifications settings.lowBalanceEnabled: boolean
+pages/settings/notifications settings.pillar3aEnabled: boolean
+pages/settings/notifications settings.staleImportDays: number
+pages/settings/notifications settings.staleImportEnabled: boolean
+pages/settings/notifications?saveSettings: object
+pages/settings/notifications?saveSettings action: string
+pages/settings/notifications?saveSettings success: boolean
+pages/settings/notifications?saveSettings/refused errors: object
+pages/settings/notifications?saveSettings/refused errors.*: array
+pages/settings/notifications?saveSettings/refused errors.*[]: string
+pages/settings/notifications?saveChannel: object
+pages/settings/notifications?saveChannel action: string
+pages/settings/notifications?saveChannel kind: string
+pages/settings/notifications?saveChannel success: boolean
+pages/settings/notifications?saveChannel/refused errors: object
+pages/settings/notifications?saveChannel/refused errors.*: array
+pages/settings/notifications?saveChannel/refused errors.*[]: string
+pages/settings/notifications?saveChannel/refused errors.form: absent | array
+pages/settings/notifications?saveChannel/refused errors.form[]: string
+pages/settings/notifications?saveChannel/refused errors.token: absent | array
+pages/settings/notifications?saveChannel/refused errors.token[]: string
+pages/settings/notifications?toggleChannel: object
+pages/settings/notifications?toggleChannel action: string
+pages/settings/notifications?toggleChannel kind: string
+pages/settings/notifications?toggleChannel success: boolean
+pages/settings/notifications?toggleChannel/refused errors: object
+pages/settings/notifications?toggleChannel/refused errors.form: array
+pages/settings/notifications?toggleChannel/refused errors.form[]: string
+pages/settings/notifications?deleteChannel: object
+pages/settings/notifications?deleteChannel action: string
+pages/settings/notifications?deleteChannel kind: string
+pages/settings/notifications?deleteChannel success: boolean
+pages/settings/notifications?deleteChannel/refused errors: object
+pages/settings/notifications?deleteChannel/refused errors.form: array
+pages/settings/notifications?deleteChannel/refused errors.form[]: string
+pages/settings/notifications?testChannel: object
+pages/settings/notifications?testChannel action: string
+pages/settings/notifications?testChannel kind: string
+pages/settings/notifications?testChannel result: object
+pages/settings/notifications?testChannel result.ok: boolean
+pages/settings/notifications?testChannel result.reason: absent | string
+pages/settings/notifications?testChannel/refused errors: object
+pages/settings/notifications?testChannel/refused errors.form: array
+pages/settings/notifications?testChannel/refused errors.form[]: string
+pages/settings/preferences: object
+pages/settings/preferences preferences: object
+pages/settings/preferences preferences.blurAmounts: boolean
+pages/settings/preferences preferences.defaultCurrency: string
+pages/settings/preferences preferences.ibanDisplay: string
+pages/settings/preferences preferences.investmentCashLiquid: boolean
+pages/settings/preferences preferences.locale: string
+pages/settings/preferences preferences.pageSize: number
+pages/settings/preferences?save: object
+pages/settings/preferences?save success: boolean
+pages/settings/preferences?save/refused errors: object
+pages/settings/preferences?save/refused errors.*: array
+pages/settings/preferences?save/refused errors.*[]: string
+pages/settings/preferences?setBlur: object
+pages/settings/preferences?setBlur success: boolean
+pages/settings/preferences?setBlur/refused errors: object
+pages/settings/preferences?setBlur/refused errors.*: array
+pages/settings/preferences?setBlur/refused errors.*[]: string
+endpoints/imports/[pendingId]/preview: object
+endpoints/imports/[pendingId]/preview account: object
+endpoints/imports/[pendingId]/preview account.currency: string
+endpoints/imports/[pendingId]/preview account.id: string
+endpoints/imports/[pendingId]/preview account.name: string
+endpoints/imports/[pendingId]/preview dataRowCount: number
+endpoints/imports/[pendingId]/preview detected: array
+endpoints/imports/[pendingId]/preview detected[]: object
+endpoints/imports/[pendingId]/preview detected[].index: number
+endpoints/imports/[pendingId]/preview detected[].name: string
+endpoints/imports/[pendingId]/preview detected[].samples: array
+endpoints/imports/[pendingId]/preview detected[].samples[]: string
+endpoints/imports/[pendingId]/preview draft: object
+endpoints/imports/[pendingId]/preview draft.amountMode: string
+endpoints/imports/[pendingId]/preview draft.columns: object
+endpoints/imports/[pendingId]/preview draft.columns.amount: absent | number | string
+endpoints/imports/[pendingId]/preview draft.columns.balance: absent | number | string
+endpoints/imports/[pendingId]/preview draft.columns.bookingDate: number | string
+endpoints/imports/[pendingId]/preview draft.columns.counterpartyIban: absent | number | string
+endpoints/imports/[pendingId]/preview draft.columns.counterpartyName: absent | number | string
+endpoints/imports/[pendingId]/preview draft.columns.credit: absent | number | string
+endpoints/imports/[pendingId]/preview draft.columns.currency: absent | number | string
+endpoints/imports/[pendingId]/preview draft.columns.debit: absent | number | string
+endpoints/imports/[pendingId]/preview draft.columns.description: absent | array | number | string
+endpoints/imports/[pendingId]/preview draft.columns.description[]: number | string
+endpoints/imports/[pendingId]/preview draft.columns.externalId: absent | number | string
+endpoints/imports/[pendingId]/preview draft.columns.indicator: absent | number | string
+endpoints/imports/[pendingId]/preview draft.columns.originalAmount: absent | number | string
+endpoints/imports/[pendingId]/preview draft.columns.originalCurrency: absent | number | string
+endpoints/imports/[pendingId]/preview draft.columns.reference: absent | number | string
+endpoints/imports/[pendingId]/preview draft.columns.valueDate: absent | number | string
+endpoints/imports/[pendingId]/preview draft.dateFormat: absent | string
+endpoints/imports/[pendingId]/preview draft.decimalSeparator: absent | string
+endpoints/imports/[pendingId]/preview draft.defaultCurrency: absent | string
+endpoints/imports/[pendingId]/preview draft.delimiter: absent | string
+endpoints/imports/[pendingId]/preview draft.encoding: absent | string
+endpoints/imports/[pendingId]/preview draft.headerRow: absent | number
+endpoints/imports/[pendingId]/preview draft.indicatorCreditValues: absent | array
+endpoints/imports/[pendingId]/preview draft.indicatorCreditValues[]: string
+endpoints/imports/[pendingId]/preview draft.indicatorDebitValues: absent | array
+endpoints/imports/[pendingId]/preview draft.indicatorDebitValues[]: string
+endpoints/imports/[pendingId]/preview draft.invertSign: absent | boolean
+endpoints/imports/[pendingId]/preview draft.skipFooterRows: absent | number
+endpoints/imports/[pendingId]/preview draft.thousandsSeparator: absent | string
+endpoints/imports/[pendingId]/preview draft.twoDigitYearPivot: absent | number
+endpoints/imports/[pendingId]/preview errors: array
+endpoints/imports/[pendingId]/preview errors[]: string
+endpoints/imports/[pendingId]/preview fileName: string
+endpoints/imports/[pendingId]/preview format: string
+endpoints/imports/[pendingId]/preview pendingId: string
+endpoints/imports/[pendingId]/preview preview: array
+endpoints/imports/[pendingId]/preview preview[]: object
+endpoints/imports/[pendingId]/preview preview[].error: absent | string
+endpoints/imports/[pendingId]/preview preview[].raw: array
+endpoints/imports/[pendingId]/preview preview[].raw[]: string
+endpoints/imports/[pendingId]/preview preview[].rowNumber: number
+endpoints/imports/[pendingId]/preview preview[].transaction: absent | object
+endpoints/imports/[pendingId]/preview preview[].transaction.amount: number
+endpoints/imports/[pendingId]/preview preview[].transaction.bookingDate: string
+endpoints/imports/[pendingId]/preview preview[].transaction.counterpartyIban: null | string
+endpoints/imports/[pendingId]/preview preview[].transaction.counterpartyName: null | string
+endpoints/imports/[pendingId]/preview preview[].transaction.currency: string
+endpoints/imports/[pendingId]/preview preview[].transaction.description: null | string
+endpoints/imports/[pendingId]/preview preview[].transaction.externalId: string
+endpoints/imports/[pendingId]/preview preview[].transaction.legacyExternalIds: absent | array
+endpoints/imports/[pendingId]/preview preview[].transaction.legacyExternalIds[]: string
+endpoints/imports/[pendingId]/preview preview[].transaction.originalAmount: null | number
+endpoints/imports/[pendingId]/preview preview[].transaction.originalCurrency: null | string
+endpoints/imports/[pendingId]/preview preview[].transaction.reference: null | string
+endpoints/imports/[pendingId]/preview preview[].transaction.referenceType: null | string
+endpoints/imports/[pendingId]/preview preview[].transaction.reversal: boolean
+endpoints/imports/[pendingId]/preview preview[].transaction.valueDate: null | string
+endpoints/imports/[pendingId]/preview profile: null | object
+endpoints/imports/[pendingId]/preview profile.amountMode: string
+endpoints/imports/[pendingId]/preview profile.columns: object
+endpoints/imports/[pendingId]/preview profile.columns.amount: absent | number | string
+endpoints/imports/[pendingId]/preview profile.columns.balance: absent | number | string
+endpoints/imports/[pendingId]/preview profile.columns.bookingDate: number | string
+endpoints/imports/[pendingId]/preview profile.columns.counterpartyIban: absent | number | string
+endpoints/imports/[pendingId]/preview profile.columns.counterpartyName: absent | number | string
+endpoints/imports/[pendingId]/preview profile.columns.credit: absent | number | string
+endpoints/imports/[pendingId]/preview profile.columns.currency: absent | number | string
+endpoints/imports/[pendingId]/preview profile.columns.debit: absent | number | string
+endpoints/imports/[pendingId]/preview profile.columns.description: absent | array
+endpoints/imports/[pendingId]/preview profile.columns.description[]: number | string
+endpoints/imports/[pendingId]/preview profile.columns.externalId: absent | number | string
+endpoints/imports/[pendingId]/preview profile.columns.indicator: absent | number | string
+endpoints/imports/[pendingId]/preview profile.columns.originalAmount: absent | number | string
+endpoints/imports/[pendingId]/preview profile.columns.originalCurrency: absent | number | string
+endpoints/imports/[pendingId]/preview profile.columns.reference: absent | number | string
+endpoints/imports/[pendingId]/preview profile.columns.valueDate: absent | number | string
+endpoints/imports/[pendingId]/preview profile.dateFormat: string
+endpoints/imports/[pendingId]/preview profile.decimalSeparator: string
+endpoints/imports/[pendingId]/preview profile.defaultCurrency: absent | string
+endpoints/imports/[pendingId]/preview profile.delimiter: string
+endpoints/imports/[pendingId]/preview profile.encoding: string
+endpoints/imports/[pendingId]/preview profile.headerRow: number
+endpoints/imports/[pendingId]/preview profile.indicatorCreditValues: array
+endpoints/imports/[pendingId]/preview profile.indicatorCreditValues[]: string
+endpoints/imports/[pendingId]/preview profile.indicatorDebitValues: array
+endpoints/imports/[pendingId]/preview profile.indicatorDebitValues[]: string
+endpoints/imports/[pendingId]/preview profile.invertSign: boolean
+endpoints/imports/[pendingId]/preview profile.skipFooterRows: number
+endpoints/imports/[pendingId]/preview profile.thousandsSeparator: string
+endpoints/imports/[pendingId]/preview profile.twoDigitYearPivot: number
+endpoints/imports/[pendingId]/preview rowCount: number
+endpoints/imports/[pendingId]/preview sampleRows: array
+endpoints/imports/[pendingId]/preview sampleRows[]: array
+endpoints/imports/[pendingId]/preview sampleRows[][]: string
+endpoints/imports/[pendingId]/preview saved: boolean
+endpoints/imports/[pendingId]/preview savedName: null | string
+endpoints/pillar-3a/buy-in-check: object
+endpoints/pillar-3a/buy-in-check codes: absent | array
+endpoints/pillar-3a/buy-in-check codes[]: string
+endpoints/pillar-3a/buy-in-check errors: array
+endpoints/pillar-3a/buy-in-check errors[]: string
+endpoints/pillar-3a/buy-in-check warnings: array
+endpoints/pillar-3a/buy-in-check warnings[]: string
+auth/browser: object
+auth/browser expiresAt: string
+auth/browser path: string
+auth/browser request: string
+auth/browser secret: string
+auth/browser/token: object
+auth/browser/token expiresAt: string
+auth/browser/token status: string
+auth/browser/token token: string
+auth/browser/token user: object
+auth/browser/token user.displayName: null | string
+auth/browser/token user.id: string
+auth/browser/token user.role: string
+auth/browser/token user.username: string
+auth/login: object
+auth/login expiresAt: string
+auth/login pendingToken: absent | string
+auth/login status: string
+auth/login token: absent | string
+auth/login totp: absent | boolean
+auth/login user: absent | object
+auth/login user.displayName: null | string
+auth/login user.id: string
+auth/login user.role: string
+auth/login user.username: string
+auth/logout: object
+auth/logout ok: boolean
+auth/verify: object
+auth/verify expiresAt: string
+auth/verify status: string
+auth/verify token: string
+auth/verify user: object
+auth/verify user.displayName: null | string
+auth/verify user.id: string
+auth/verify user.role: string
+auth/verify user.username: string
+reminders: object
+reminders bills: array
+reminders bills[]: object
+reminders bills[].creditorName: null | string
+reminders bills[].currency: string
+reminders bills[].dueDate: string
+reminders bills[].id: string
+reminders bills[].invoiceNumber: null | string
+reminders bills[].remaining: null | number
+reminders events: array
+reminders events[]: object
+reminders events[].body: string
+reminders events[].key: string
+reminders events[].kind: string
+reminders events[].title: string
+reminders today: string
+server: object
+server apiLevel: number
+server app: string
+server setupRequired: boolean
+server version: string
+session: object
+session overdueBills: number
+session preferences: object
+session preferences.blurAmounts: boolean
+session preferences.defaultCurrency: string
+session preferences.ibanDisplay: string
+session preferences.investmentCashLiquid: boolean
+session preferences.locale: string
+session preferences.pageSize: number
+session sessionExpiresAt: null | string
+session today: string
+session twoFactor: boolean
+session user: object
+session user.displayName: null | string
+session user.id: string
+session user.role: string
+session user.username: string
+request {"app":"0.6.0","request":"GET server","answers":{"app":"kept"}}
+request {"app":"0.6.0","request":"POST auth/login","body":{"username":"carol","password":"<password>"},"answers":{"status":"ok"}}
+request {"app":"0.6.0","request":"POST auth/login","body":{"username":"dora","password":"<password>"},"answers":{"status":"second_factor","totp":true}}
+request {"app":"0.6.0","request":"POST auth/verify","body":{"pendingToken":"<pendingToken>","code":"<recoveryCode>"},"answers":{"status":"ok"}}
+request {"app":"0.7.0","request":"POST auth/browser","body":{}}
+request {"app":"0.7.0","request":"POST auth/browser/token","body":{"request":"<browserRequest>","secret":"<browserSecret>","code":"<browserCode>"},"answers":{"status":"ok"}}
+request {"app":"0.6.0","request":"POST auth/logout"}
+request {"app":"0.6.0","request":"GET session","answers":{"user":{"username":"alice"}}}
+request {"app":"0.6.0","request":"GET reminders?billDueDays=30&billOverdue=true&budgetPercent=50&staleImportDays=1"}
+request {"app":"0.9.0","request":"GET reminders?billDueDays=3&billOverdue=true&budgetPercent=100&staleImportDays=30&lowBalance=true&pillar3a=true"}
+request {"app":"0.6.0","request":"GET pages/dashboard?range=3m","answers":{"dashboard":{"range":"3m"}}}
+request {"app":"0.6.0","request":"GET pages/accounts/<checking>?from=<monthStart>&to=<today>&q=Example&min=-2000&max=-10","answers":{"filters":{"from":"<monthStart>","to":"<today>","q":"Example","min":"-2000","max":"-10"},"filterErrors":{}}}
+request {"app":"0.6.0","request":"GET pages/accounts/<checking>?page=2","answers":{"transactions":{"page":2}}}
+request {"app":"0.9.0","request":"GET pages/accounts/<checking>?tx=<importedTx>","answers":{"focused":{"id":"<importedTx>"}}}
+request {"app":"0.6.0","request":"GET pages/bills?q=Example&status=paid","answers":{"query":{"q":"Example","status":"paid"}}}
+request {"app":"0.6.0","request":"GET pages/bills?page=2"}
+request {"app":"0.6.0","request":"GET pages/bills/new?document=<document>","answers":{"documentId":"<document>"}}
+request {"app":"0.9.0","request":"GET pages/bills/new?document=<document>&slip=1","answers":{"documentId":"<document>"}}
+request {"app":"0.6.0","request":"GET pages/bills/<openBill>?q=Example&page=2","answers":{"candidateQuery":"Example"}}
+request {"app":"0.6.0","request":"GET pages/budgets?month=<month>&basis=share","answers":{"month":"<month>","basis":"share"}}
+request {"app":"0.6.0","request":"GET pages/forecast?days=60","answers":{"days":60}}
+request {"app":"0.6.0","request":"GET pages/import/<statement>?filter=new&page=1"}
+request {"app":"0.6.0","request":"GET pages/investments?prices=<etf>&all=1","answers":{"priceHistory":{"security":{"id":"<etf>"}}}}
+request {"app":"0.6.0","request":"GET pages/review?year=<taxYear>"}
+request {"app":"0.8.0","request":"GET pages/payments?account=<checking>,<euro>&from=<monthStart>&to=<today>&q=Example&min=-2000&max=-10&direction=out&currency=CHF&transfers=false&sort=amount&order=asc","answers":{"filters":{"account":["<checking>","<euro>"],"from":"<monthStart>","to":"<today>","q":"Example","min":"-2000","max":"-10","direction":"out","currency":"CHF","transfers":false},"filterErrors":{},"sort":{"key":"amount","order":"asc"}}}
+request {"app":"0.8.0","request":"GET pages/payments?category=<food>&direct=true","answers":{"filters":{"category":"<food>","direct":true}}}
+request {"app":"0.8.0","request":"GET pages/payments?uncategorized=true","answers":{"filters":{"uncategorized":true}}}
+request {"app":"0.8.0","request":"GET pages/payments?page=2","answers":{"transactions":{"page":2}}}
+request {"app":"0.9.0","request":"GET pages/pension?age=63&lump=25&buyIn=5000.00","answers":{"scenario":{"age":63,"lumpBps":2500,"buyIn":500000}}}
+request {"app":"0.6.0","request":"GET endpoints/bills/<openBill>/document","type":"application/pdf"}
+request {"app":"0.6.0","request":"GET endpoints/institutions/<bank>/logo","type":"image/svg+xml"}
+request {"app":"0.6.0","request":"GET endpoints/reports/statement?account=<checking>&from=<monthStart>&to=<today>","type":"application/pdf"}
+request {"app":"0.6.0","request":"GET endpoints/reports/bills","type":"application/pdf"}
+request {"app":"0.6.0","request":"GET endpoints/reports/net-worth?basis=share","type":"application/pdf"}
+request {"app":"0.6.0","request":"GET endpoints/reports/tax?year=<taxYear>","type":"application/pdf"}
+request {"app":"0.6.0","request":"GET endpoints/reports/tax-deductions?year=<taxYear>","type":"application/pdf"}
+request {"app":"0.9.0","request":"GET endpoints/reports/year-end?year=<taxYear>","type":"application/zip"}
+request {"app":"0.9.0","request":"GET endpoints/payments/export?account=<checking>&sort=date&order=desc","type":"text/csv"}
+request {"app":"0.6.0","request":"GET endpoints/pillar-3a/buy-in-check?date=<today>&amount=1000&gapYears=<taxYear>"}
+request {"app":"0.6.0","request":"GET endpoints/pillar-3a/buy-in-check?date=<contributionDate>&amount=5258&gapYears=<taxYear>&key=<contributionKey>"}
+request {"app":"0.6.0","request":"POST endpoints/imports/<csv>/preview","body":{"profile":{"delimiter":"auto","encoding":"auto","headerRow":1,"skipFooterRows":0,"dateFormat":"YYYY-MM-DD","decimalSeparator":".","thousandsSeparator":"","amountMode":"single","invertSign":false,"columns":{"bookingDate":"Date","amount":"Amount","description":["Description"]},"defaultCurrency":"CHF"}},"answers":{"errors":[]}}
+request {"app":"0.7.1","request":"POST pages/dashboard?_action=markChecked","body":{"accountId":"<checking>"}}
+request {"app":"0.6.0","request":"POST pages/accounts?_action=createInstitution","body":{"name":"Example Credit Union","bic":"EXAMCHZZ","color":"#00695c"}}
+request {"app":"0.7.1","request":"POST pages/accounts?_action=createInstitution","body":{"name":"Example Credit Union","bic":"","color":"","websiteUrl":"https://bank.example.org"}}
+request {"app":"0.6.0","request":"POST pages/accounts?_action=updateInstitution","body":{"id":"<bank>","name":"Example Bank renamed","bic":"EXAMCHZZ","color":"#1a73e8"},"edits":"institutions.<bank>"}
+request {"app":"0.7.1","request":"POST pages/accounts?_action=updateInstitution","body":{"id":"<bank>","name":"Example Bank","bic":"EXAMCHZZ","color":"#1a73e8","websiteUrl":""},"edits":"institutions.<bank>"}
+request {"app":"0.6.0","request":"POST pages/accounts?_action=deleteInstitution","body":{"id":"<unusedInstitution>"}}
+request {"app":"0.6.0","request":"POST pages/accounts?_action=createAccount","body":{"institutionId":"<bank>","type":"savings","fillFromTransfersField":"1","name":"Example Holiday Savings","currency":"CHF","iban":"","openingBalance":"1'000.00","openingDate":"<monthStart>","share":"100","sharedWith":"","noticeMonths":"3","freeWithdrawal":"5000","freeWithdrawalPeriod":"month","fillFromTransfers":"on"}}
+request {"app":"0.7.1","request":"POST pages/accounts?_action=createAccount","body":{"institutionId":"","type":"cash","fillFromTransfersField":"1","name":"Example Purse","currency":"CHF","iban":"","depositIbanField":"1","depositIban":"","openingBalance":"","openingDate":"","share":"","sharedWith":"","websiteUrl":""}}
+request {"app":"0.6.0","request":"POST pages/accounts?_action=createAccount","body":{"institutionId":"<broker>","type":"pillar_3a","fillFromTransfersField":"1","name":"Example Second 3a","currency":"CHF","iban":"","contractNumber":"EX-3A-0002","depositIban":"CH4431999123000889012","openingBalance":"","openingDate":""}}
+request {"app":"0.6.0","request":"POST pages/accounts/<checking>?_action=updateAccount","body":{"institutionId":"<bank>","type":"current","fillFromTransfersField":"1","name":"Example Checking renamed","currency":"CHF","iban":"CH9300762011623852957","openingBalance":"2500.00","openingDate":"","share":"100","sharedWith":""},"edits":"account"}
+request {"app":"0.7.1","request":"POST pages/accounts/<checking>?_action=updateAccount","body":{"institutionId":"<bank>","type":"current","fillFromTransfersField":"1","name":"Example Checking","currency":"CHF","iban":"CH9300762011623852957","depositIbanField":"1","depositIban":"","openingBalance":"2500.00","openingDate":"","share":"50","sharedWith":"Alice Example","websiteUrl":""},"edits":"account"}
+request {"app":"0.6.0","request":"POST pages/accounts/<savings>?_action=updateAccount","body":{"institutionId":"<bank>","type":"savings","fillFromTransfersField":"1","name":"Example Savings","currency":"CHF","iban":"CH5604835012345678009","openingBalance":"12000.00","openingDate":"<savingsOpening>","share":"100","sharedWith":"","noticeMonths":"6","freeWithdrawal":"5000.00","freeWithdrawalPeriod":"year","confirmRemoveMirrors":"1"},"edits":"account"}
+request {"app":"0.6.0","request":"POST pages/accounts/<pillar3a>?_action=updateAccount","body":{"institutionId":"<broker>","type":"pillar_3a","fillFromTransfersField":"1","name":"Example Pillar 3a","currency":"CHF","iban":"","contractNumber":"EX-3A-0009","depositIban":"CH4431999123000889012","openingBalance":"","openingDate":""},"edits":"account"}
+request {"app":"0.6.0","request":"POST pages/accounts/<wallet>?_action=archive"}
+request {"app":"0.6.0","request":"POST pages/accounts/<archived>?_action=unarchive"}
+request {"app":"0.7.1","request":"POST pages/accounts/<checking>?_action=markChecked"}
+request {"app":"0.6.0","request":"POST pages/accounts/<emptyAccount>?_action=deleteAccount","redirect":"/accounts"}
+request {"app":"0.6.0","request":"POST pages/accounts/<checking>?_action=addTransaction","body":{"bookingDate":"<today>","valueDate":"","amount":"-12.50","counterpartyName":"Example Kiosk","counterpartyIban":"","description":"Newspaper","reference":"","note":""}}
+request {"app":"0.9.0","request":"POST pages/accounts/<checking>?_action=addTransaction","body":{"bookingDate":"<today>","valueDate":"","amount":"12.50","counterpartyName":"","counterpartyIban":"","description":"","reference":"","note":"","categoryId":"<food>"}}
+request {"app":"0.6.0","request":"POST pages/accounts/<checking>?_action=updateTransaction","body":{"transactionId":"<manualTx>","bookingDate":"<manualTxDate>","valueDate":"","amount":"55.00","counterpartyName":"Alice Example","counterpartyIban":"","description":"Birthday gift","reference":"","note":"Cash from relatives"},"edits":"transactions.items.<manualTx>"}
+request {"app":"0.6.0","request":"POST pages/accounts/<checking>?_action=updateTransaction","body":{"transactionId":"<importedTx>","note":"Shared with Alice"},"edits":"transactions.items.<importedTx>"}
+request {"app":"0.6.0","request":"POST pages/accounts/<checking>?_action=setTaxYear","body":{"transactionId":"<importedTx>","taxYear":"<taxYear>"},"edits":"transactions.items.<importedTx>"}
+request {"app":"0.6.0","request":"POST pages/accounts/<checking>?_action=setDeductionYear","body":{"transactionId":"<importedTx>","deductionYear":"<taxYear>"},"edits":"transactions.items.<importedTx>"}
+request {"app":"0.6.0","request":"POST pages/accounts/<checking>?_action=deleteTransaction","body":{"transactionId":"<manualTx>"}}
+request {"app":"0.6.0","request":"POST pages/accounts/<checking>?_action=setCategory","body":{"transactionId":"<importedTx>","categoryId":""},"edits":"transactions.items.<importedTx>"}
+request {"app":"0.9.0","request":"POST pages/accounts/<checking>?_action=alwaysCategorize","body":{"transactionId":"<uncategorizedTx>","categoryId":"<food>"}}
+request {"app":"0.6.0","request":"POST pages/accounts/<checking>?_action=unlinkTransfer","body":{"transactionId":"<linkedTx>"}}
+request {"app":"0.6.0","request":"POST pages/accounts/<wallet>?_action=transferCandidates","body":{"transactionId":"<unlinkedTx>"}}
+request {"app":"0.6.0","request":"POST pages/accounts/<wallet>?_action=linkTransfer","body":{"transactionId":"<unlinkedTx>","peerId":"<unlinkedPeer>"}}
+request {"app":"0.6.0","request":"POST pages/accounts/<euro>?_action=resolveNeedsAmount","body":{"transferId":"<openTransferAlone>","amount":"72.00"}}
+request {"app":"0.6.0","request":"POST pages/accounts/<euro>?_action=linkNeedsAmount","body":{"transferId":"<openTransfer>","peerId":"<openTransferPeer>"}}
+request {"app":"0.6.0","request":"POST pages/accounts/<pension>?_action=enableFillFromTransfers","edits":"account"}
+request {"app":"0.6.0","request":"POST pages/accounts/<savings>?_action=addSnapshot","body":{"date":"<today>","amount":"12'600.00","note":""}}
+request {"app":"0.6.0","request":"POST pages/accounts/<savings>?_action=deleteSnapshot","body":{"snapshotId":"<snapshot>"}}
+request {"app":"0.6.0","request":"POST pages/accounts/<investment>?_action=addTrade","body":{"securityId":"<etf>","side":"buy","date":"<today>","quantity":"2.5","price":"58.40","fees":"3.00","amount":"149.00","note":""}}
+request {"app":"0.6.0","request":"POST pages/accounts/<investment>?_action=addTrade","body":{"securityId":"<etf>","side":"split","date":"<today>","splitNew":"3","splitOld":"1","note":""}}
+request {"app":"0.6.0","request":"POST pages/accounts/<investment>?_action=updateTrade","body":{"tradeId":"<trade>","securityId":"<stock>","side":"buy","date":"<tradeDate>","quantity":"20","price":"50","fees":"0.09","amount":"889.00","note":"First stock"},"edits":"trades.<trade>"}
+request {"app":"0.6.0","request":"POST pages/accounts/<investment>?_action=deleteTrade","body":{"tradeId":"<trade>"}}
+request {"app":"0.6.0","request":"POST pages/accounts/<pillar3a>?_action=addPortfolio","body":{"name":"Example Portfolio C","strategy":"","number":"","depositReference":"","openedOn":"<today>","sortOrder":""}}
+request {"app":"0.6.0","request":"POST pages/accounts/<pillar3a>?_action=updatePortfolio","body":{"portfolioId":"<closedPortfolio>","name":"Example Portfolio B renamed","strategy":"","number":"","depositReference":"","openedOn":"<closedPortfolioOpened>","sortOrder":"1"},"edits":"portfolios.<closedPortfolio>"}
+request {"app":"0.6.0","request":"POST pages/accounts/<pillar3a>?_action=closePortfolio","body":{"portfolioId":"<portfolio>","closedOn":"<today>","closeReason":"transfer"}}
+request {"app":"0.6.0","request":"POST pages/accounts/<pillar3a>?_action=reopenPortfolio","body":{"portfolioId":"<closedPortfolio>"},"edits":"portfolios.<closedPortfolio>"}
+request {"app":"0.6.0","request":"POST pages/accounts/<pillar3a>?_action=deletePortfolio","body":{"portfolioId":"<unusedPortfolio>"}}
+request {"app":"0.6.0","request":"POST pages/accounts/<pillar3a>?_action=setPortfolioValues","body":{"date":"<portfolioValueDate>","note":"","value:<portfolio>":"8470.00"},"edits":"portfolioValues.<portfolio>.<portfolioValue>"}
+request {"app":"0.7.1","request":"POST pages/accounts/<pillar3a>?_action=setPortfolioValues","body":{"date":"<portfolioValueDate>","note":"","value:<portfolio>":"8500.00","gain:<portfolio>":"970.00","gainPercent:<portfolio>":"12.5"},"edits":"portfolioValues.<portfolio>.<portfolioValue>"}
+request {"app":"0.6.0","request":"POST pages/accounts/<pillar3a>?_action=deletePortfolioValue","body":{"portfolioId":"<portfolio>","valueId":"<portfolioValue>"}}
+request {"app":"0.6.0","request":"POST pages/accounts/<creditCard>/imports?_action=undo","body":{"importId":"<import>"}}
+request {"app":"0.6.0","request":"POST pages/bills?_action=matchNow"}
+request {"app":"0.6.0","request":"POST pages/bills?_action=confirmSuggestion","body":{"billId":"<openBill>","transactionId":"<payment>","amount":"1949.75"}}
+request {"app":"0.6.0","request":"POST pages/bills?_action=dismissSuggestion","body":{"billId":"<openBill>","transactionId":"<payment>"}}
+request {"app":"0.6.0","request":"POST pages/bills/new?_action=upload","body":{"file":"file:bills/scanned-qr-bill.pdf"},"redirect":"/bills/new?document="}
+request {"app":"0.6.0","request":"POST pages/bills/new?_action=create","body":{"kind":"invoice","creditorName":"Example Supplier AG","creditorIban":"CH4431999123000889012","amount":"1949.75","currency":"CHF","issueDate":"","dueDate":"<today>","reference":"21 00000 00003 13947 14300 09017","referenceType":"QRR","message":"","invoiceNumber":"","expectedAccountId":"<checking>","notes":"","taxYear":"","documentId":"<document>"},"redirect":"/bills/"}
+request {"app":"0.6.0","request":"POST pages/bills/<partialBill>?_action=update","body":{"kind":"invoice","creditorName":"Example Dental Clinic","creditorIban":"","amount":"650.00","currency":"CHF","issueDate":"<partialBillIssued>","dueDate":"<partialBillDue>","reference":"","referenceType":"","message":"","invoiceNumber":"","expectedAccountId":"<checking>","notes":"","taxYear":""},"edits":"bill"}
+request {"app":"0.6.0","request":"POST pages/bills/<openBill>?_action=cancel"}
+request {"app":"0.6.0","request":"POST pages/bills/<cancelledBill>?_action=uncancel"}
+request {"app":"0.6.0","request":"POST pages/bills/<openBill>?_action=delete","redirect":"/bills"}
+request {"app":"0.6.0","request":"POST pages/bills/<openBill>?_action=allocate","body":{"transactionId":"<payment>","amount":"1949.75"}}
+request {"app":"0.6.0","request":"POST pages/bills/<partialBill>?_action=removeAllocation","body":{"allocationId":"<allocation>"}}
+request {"app":"0.6.0","request":"POST pages/bills/<openBill>?_action=dismissSuggestion","body":{"transactionId":"<payment>"}}
+request {"app":"0.6.0","request":"POST pages/bills/<openBill>?_action=undismiss","body":{"transactionId":"<dismissedPayment>"}}
+request {"app":"0.6.0","request":"POST pages/bills/<partialBill>?_action=attachDocument","body":{"file":"file:bills/scanned-qr-bill.pdf"}}
+request {"app":"0.6.0","request":"POST pages/bills/<openBill>?_action=reextract"}
+request {"app":"0.6.0","request":"POST pages/budgets?_action=createBudget","body":{"categoryId":"<health>","currency":"CHF","amount":"200"}}
+request {"app":"0.6.0","request":"POST pages/budgets?_action=updateBudget","body":{"id":"<budget>","categoryId":"<groceries>","currency":"CHF","amount":"450.00"},"edits":"report.currencies.CHF.rows.<budget>"}
+request {"app":"0.6.0","request":"POST pages/budgets?_action=deleteBudget","body":{"id":"<budget>"}}
+request {"app":"0.6.0","request":"POST pages/forecast?_action=createPlanned","body":{"label":"New glasses","date":"<soon>","direction":"expense","amount":"350","accountId":"<checking>"}}
+request {"app":"0.6.0","request":"POST pages/forecast?_action=createPlanned","body":{"label":"Course fee","date":"<soon>","direction":"income","amount":"99.90","accountId":"","currency":"EUR"}}
+request {"app":"0.6.0","request":"POST pages/forecast?_action=updatePlanned","body":{"id":"<planned>","label":"Car service","date":"<plannedDate>","direction":"expense","amount":"480.00","accountId":"<wallet>"},"edits":"planned.<planned>"}
+request {"app":"0.6.0","request":"POST pages/forecast?_action=deletePlanned","body":{"id":"<planned>"}}
+request {"app":"0.6.0","request":"POST pages/forecast?_action=saveSettings","body":{"accountId":"<checking>","threshold":"500","defaultPayment":"on"},"edits":"settings.<checking>"}
+request {"app":"0.6.0","request":"POST pages/import?_action=upload","body":{"accountId":"<checking>","file":"file:camt053/overlap-b.xml"},"redirect":"/import/"}
+request {"app":"0.6.0","request":"POST pages/import?_action=reviewInbox","body":{"entryId":"<inboxEntry>"},"redirect":"/import/"}
+request {"app":"0.6.0","request":"POST pages/import/<statement>?_action=confirm","redirect":"/accounts/<checking>?imported="}
+request {"app":"0.6.0","request":"POST pages/import/<statement>?_action=cancel","redirect":"/import"}
+request {"app":"0.6.0","request":"POST pages/import/<csv>/mapping?_action=save","body":{"name":"Example export","profile":"{\"delimiter\":\"auto\",\"encoding\":\"auto\",\"headerRow\":1,\"skipFooterRows\":0,\"dateFormat\":\"YYYY-MM-DD\",\"decimalSeparator\":\".\",\"thousandsSeparator\":\"\",\"amountMode\":\"single\",\"invertSign\":false,\"columns\":{\"bookingDate\":\"Date\",\"amount\":\"Amount\",\"counterpartyName\":\"Counterparty\",\"description\":[\"Description\"]},\"defaultCurrency\":\"CHF\"}"},"redirect":"/import/<csv>"}
+request {"app":"0.6.0","request":"POST pages/investments?_action=createSecurity","body":{"name":"Example Gold","kind":"other","isin":"","symbol":"","currency":"CHF"}}
+request {"app":"0.6.0","request":"POST pages/investments?_action=updateSecurity","body":{"securityId":"<etf>","name":"Example World ETF renamed","kind":"etf","isin":"EX0000000013","symbol":"EXWLD","currency":"CHF"},"edits":"securities.<etf>"}
+request {"app":"0.6.0","request":"POST pages/investments?_action=deleteSecurity","body":{"securityId":"<bond>"}}
+request {"app":"0.6.0","request":"POST pages/investments?_action=lookup","body":{"q":"example"}}
+request {"app":"0.6.0","request":"POST pages/investments?_action=setPrice","body":{"securityId":"<etf>","date":"<today>","price":"59.15"}}
+request {"app":"0.6.0","request":"POST pages/investments?_action=deletePrice","body":{"priceId":"<price>"}}
+request {"app":"0.9.0","request":"POST pages/payments?_action=categorize","body":{"transactionId":["<uncategorizedTx>","<importedTx>"],"categoryId":"<food>"},"answers":{"categorized":2}}
+request {"app":"0.9.0","request":"POST pages/payments?_action=categorize","body":{"transactionId":"<importedTx>","categoryId":""},"answers":{"categorized":1}}
+request {"app":"0.9.0","request":"POST pages/pension?_action=saveCertificate","body":{"id":"","accountId":"","accountName":"Example Second Fund","asOf":"<today>","savings":"46250.00","projected":"210000.00","interest":"","yearlyPension":"","maxBuyIn":"","homeWithdrawal":""}}
+request {"app":"0.9.0","request":"POST pages/pension?_action=saveCertificate","body":{"id":"<certificate>","accountId":"<pension>","asOf":"<certificateDate>","savings":"46250.00","projected":"215000.00","interest":"<certificateInterest>","yearlyPension":"10500.00","maxBuyIn":"30000.00","homeWithdrawal":"15000.00","earlyAge":["63","64"],"earlyCapital":["195000","202000"],"earlyPension":["9200","9800"],"accountName":""},"edits":"certificates.<certificate>"}
+request {"app":"0.9.0","request":"POST pages/pension?_action=deleteCertificate","body":{"id":"<certificate>"}}
+request {"app":"0.9.0","request":"POST pages/pension?_action=saveProfile","body":{"birthMonth":"1980-05","ahvSource":"amount","ahvMonthly":"2100","monthlySpending":""}}
+request {"app":"0.9.0","request":"POST pages/pension?_action=saveProfile","body":{"birthMonth":"<birthMonth>","ahvSource":"estimate","ahvMonthly":"","ahvIncome":"88000","ahvMissingYears":"2","monthlySpending":"5000"},"edits":"profile"}
+request {"app":"0.6.0","request":"POST pages/pillar-3a?_action=setYear","body":{"year":"<thisYear>","deduction":"large","earnedIncome":"95000"},"edits":"overview.years.<thisYear>"}
+request {"app":"0.6.0","request":"POST pages/pillar-3a?_action=setYear","body":{"year":"<thisYear>","deduction":"small"}}
+request {"app":"0.6.0","request":"POST pages/pillar-3a?_action=addContribution","body":{"portfolioId":"<portfolio>","amount":"1000","date":"<today>","kind":"ordinary","gapYears":"","note":""}}
+request {"app":"0.6.0","request":"POST pages/pillar-3a?_action=updateContribution","body":{"transactionId":"<detectedContribution>","date":"<detectedContributionDate>","kind":"ordinary","gapYears":"","note":"Credited later"},"edits":"contributions.<detectedContribution>"}
+request {"app":"0.6.0","request":"POST pages/pillar-3a?_action=updateContribution","body":{"contributionId":"<contribution>","portfolioId":"<portfolio>","amount":"5258.00","date":"<contributionDate>","kind":"ordinary","gapYears":"","note":"Paid in cash"},"edits":"contributions.<contribution>"}
+request {"app":"0.6.0","request":"POST pages/pillar-3a?_action=deleteContribution","body":{"contributionId":"<contribution>"}}
+request {"app":"0.6.0","request":"POST pages/pillar-3a?_action=deleteContribution","body":{"transactionId":"<annotatedContribution>"}}
+request {"app":"0.6.0","request":"POST pages/recurring?_action=confirm","body":{"id":"<series>"}}
+request {"app":"0.6.0","request":"POST pages/recurring?_action=dismiss","body":{"id":"<series>"}}
+request {"app":"0.6.0","request":"POST pages/recurring?_action=restore","body":{"id":"<dismissedSeries>"}}
+request {"app":"0.6.0","request":"POST pages/recurring?_action=edit","body":{"id":"<series>","name":"Rent","cadence":"monthly","amount":"1800.00"},"edits":"series.<series>"}
+request {"app":"0.6.0","request":"POST pages/taxes?_action=create","body":{"year":"<thisYear>","authority":"Example Tax Office","currency":"CHF","assessedTotal":"","notes":""},"redirect":"/taxes/<thisYear>"}
+request {"app":"0.6.0","request":"POST pages/taxes/<taxYear>?_action=saveDetails","body":{"year":"<taxYear>","authority":"Example Tax Office","currency":"CHF","assessedTotal":"5600.00","notes":"Assessment received, second instalment still disputed"},"edits":"reconciliation.year"}
+request {"app":"0.6.0","request":"POST pages/taxes/<taxYear>?_action=saveDetails","body":{"year":"<taxYear>","authority":"","currency":"CHF","assessedTotal":"","notes":""}}
+request {"app":"0.6.0","request":"POST pages/taxes/<taxYear>?_action=deleteYear","redirect":"/taxes"}
+request {"app":"0.6.0","request":"POST pages/taxes/<taxYear>?_action=addCredit","body":{"bookingDate":"<today>","amount":"900.00","reference":"","description":"Third instalment"}}
+request {"app":"0.9.0","request":"POST pages/taxes/<taxYear>?_action=updateCredit","body":{"creditId":"<credit>","bookingDate":"<creditDate>","amount":"3200.00","reference":"EX-TAX-1","description":"First instalment, corrected"},"edits":"reconciliation.rows.matched.office"}
+request {"app":"0.6.0","request":"POST pages/taxes/<taxYear>?_action=deleteCredit","body":{"creditId":"<credit>"}}
+request {"app":"0.6.0","request":"POST pages/taxes/<taxYear>?_action=tag","body":{"transactionId":"<importedTx>"}}
+request {"app":"0.6.0","request":"POST pages/taxes/<taxYear>?_action=untag","body":{"transactionId":"<taxPayment>"}}
+request {"app":"0.6.0","request":"POST pages/taxes/<taxYear>?_action=setDeduction","body":{"categoryId":"<insurance>","deductionType":"medical"}}
+request {"app":"0.6.0","request":"POST pages/taxes/<taxYear>?_action=excludeDeduction","body":{"transactionId":"<deduction>"}}
+request {"app":"0.6.0","request":"POST pages/taxes/<taxYear>?_action=includeDeduction","body":{"transactionId":"<excludedDeduction>"}}
+request {"app":"0.6.0","request":"POST pages/taxes/<taxYear>?_action=undoDeductionMoves"}
+request {"app":"0.6.0","request":"POST pages/taxes/<taxYear>?_action=dismissDeductionMoves"}
+request {"app":"0.6.0","request":"POST pages/settings/account?_action=changePassword","body":{"currentPassword":"<password>","newPassword":"another-horse-battery"}}
+request {"app":"0.6.0","request":"POST pages/settings/categories?_action=createCategory","body":{"name":"Pets","kind":"expense","parentId":"","color":"","icon":""}}
+request {"app":"0.6.0","request":"POST pages/settings/categories?_action=updateCategory","body":{"id":"<groceries>","name":"Food at home","kind":"expense","parentId":"<food>","color":"#ef6c00","icon":"shopping-cart"},"edits":"categories.<groceries>"}
+request {"app":"0.6.0","request":"POST pages/settings/categories?_action=deleteCategory","body":{"id":"<health>"}}
+request {"app":"0.6.0","request":"POST pages/settings/categories?_action=createRule","body":{"categoryId":"<food>","priority":"100","counterpartyContains":"Bakery","descriptionContains":"","counterpartyIban":"","amountSign":""}}
+request {"app":"0.6.0","request":"POST pages/settings/categories?_action=updateRule","body":{"id":"<rule>","categoryId":"<groceries>","priority":"15","counterpartyContains":"Grocer","descriptionContains":"","counterpartyIban":"","amountSign":"expense"},"edits":"rules.<rule>"}
+request {"app":"0.6.0","request":"POST pages/settings/categories?_action=deleteRule","body":{"id":"<rule>"}}
+request {"app":"0.9.0","request":"POST pages/settings/categories?_action=addCommonCategories","as":"dora"}
+request {"app":"0.6.0","request":"POST pages/settings/categories?_action=applyRules"}
+request {"app":"0.6.0","request":"POST pages/settings/market-data?_action=save","body":{"enabled":"on"}}
+request {"app":"0.6.0","request":"POST pages/settings/market-data?_action=save","body":{}}
+request {"app":"0.6.0","request":"POST pages/settings/market-data?_action=refresh"}
+request {"app":"0.6.0","request":"POST pages/settings/notifications?_action=saveSettings","body":{"billDueEnabled":"on","billDueDays":"5","billOverdueEnabled":"on","budgetPercent":"90","staleImportDays":"21"},"edits":"settings"}
+request {"app":"0.9.0","request":"POST pages/settings/notifications?_action=saveSettings","body":{"billDueEnabled":"on","billDueDays":"5","billOverdueEnabled":"on","budgetEnabled":"on","budgetPercent":"90","staleImportDays":"21","lowBalanceEnabled":"off","pillar3aEnabled":"on"},"edits":"settings"}
+request {"app":"0.6.0","request":"POST pages/settings/notifications?_action=saveChannel","body":{"kind":"ntfy","serverUrl":"https://ntfy.example.org","topic":"kept","token":""},"edits":"channels.ntfy"}
+request {"app":"0.6.0","request":"POST pages/settings/notifications?_action=saveChannel","body":{"kind":"webhook","url":"https://hooks.example.org/kept","secret":"","removeSecret":"on"},"edits":"channels.webhook"}
+request {"app":"0.6.0","request":"POST pages/settings/notifications?_action=toggleChannel","body":{"kind":"webhook","enabled":"false"},"edits":"channels.webhook"}
+request {"app":"0.6.0","request":"POST pages/settings/notifications?_action=deleteChannel","body":{"kind":"webhook"}}
+request {"app":"0.6.0","request":"POST pages/settings/notifications?_action=testChannel","body":{"kind":"webhook"},"answers":{"result":{"ok":true}}}
+request {"app":"0.6.0","request":"POST pages/settings/preferences?_action=save","body":{"ibanDisplay":"masked","locale":"de-CH","defaultCurrency":"CHF","pageSize":"25","investmentCashLiquid":"on"},"edits":"preferences"}
+request {"app":"0.9.0","request":"POST pages/settings/preferences?_action=setBlur","body":{"blurAmounts":"false"},"edits":"preferences"}

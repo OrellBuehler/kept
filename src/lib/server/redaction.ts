@@ -82,6 +82,8 @@ const paymentRules = (p: string): Rule[] => [
   rule(`${p}counterpartyName`, "counterparties"),
   rule(`${p}description`, "descriptions"),
   rule(`${p}note`, "notes"),
+  rule(`${p}splits[].amount`, "amounts"),
+  rule(`${p}splits[].note`, "notes"),
 ];
 
 const forecastLabel = (p: string): Rule[] => [
@@ -259,11 +261,13 @@ export const API_REDACTIONS: Record<string, readonly Rule[]> = {
   "GET /bills/[id]": billRules(""),
   "GET /transactions": [
     rule("items[].amount", "amounts"),
+    rule("items[].splits[].amount", "amounts"),
     rule("items[].counterpartyName", "counterparties"),
     rule("items[].description", "descriptions"),
   ],
   "GET /transactions/[id]": [
     rule("amount", "amounts"),
+    rule("splits[].amount", "amounts"),
     rule("counterpartyName", "counterparties"),
     rule("description", "descriptions"),
   ],

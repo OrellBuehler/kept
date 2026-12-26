@@ -28,11 +28,14 @@ import {
   getDB,
   likeContains,
   transactions,
+  transactionSplits,
 } from "$lib/server/db";
+import { hasSplit, splitsOf } from "$lib/server/ledger/splits";
 import { paymentOrderBy } from "$lib/server/ledger/payments";
 import { hides, refuseHidden, refuseSearch } from "$lib/server/redaction";
 import {
   accountAllowed,
+  categoryAllowed,
   transactionVisibility,
   type Visibility,
 } from "$lib/server/ledger/visibility";
@@ -60,6 +63,8 @@ export interface TransactionDto {
   counterpartyName: string | null;
   description: string | null;
   categoryId: string | null;
+  /** Parts filed under other categories; `categoryId` covers the rest. Empty when not split. */
+  splits: { categoryId: string | null; amount: Minor }[];
   /** Bills this payment is allocated to. */
   billIds: string[];
   url: string;
@@ -69,6 +74,27 @@ export interface TransactionDto {
 /** What the MCP server shows on top of the REST shape: the owner's note (never IBANs or references). */
 export interface TransactionDetailDto extends TransactionDto {
   note: string | null;
+  splits: {
+    categoryId: string | null;
+    amount: Minor;
+    note: string | null;
+  }[];
+}
+
+/** A restricted credential gets the parts of categories it may see, and no other. */
+async function visibleSplits(
+  userId: string,
+  visibility: Visibility,
+  ids: readonly string[],
+): Promise<Map<string, TransactionDetailDto["splits"]>> {
+  return new Map(
+    [...(await splitsOf(userId, ids))].map(([id, list]) => [
+      id,
+      list
+        .filter((s) => categoryAllowed(visibility, s.categoryId))
+        .map(({ categoryId, amount, note }) => ({ categoryId, amount, note })),
+    ]),
+  );
 }
 
 const MAX_SEARCH = 100;
@@ -175,6 +201,7 @@ async function allocatedBills(
 function toDetail(
   r: Row,
   allocated: Allocated | undefined,
+  splits: TransactionDetailDto["splits"] | undefined,
   origin: string,
 ): TransactionDetailDto {
   const updated = Math.max(
@@ -191,6 +218,7 @@ function toDetail(
     description: r.description,
     note: r.note,
     categoryId: r.categoryId,
+    splits: splits ?? [],
     billIds: allocated?.billIds ?? [],
     url: transactionUrl(origin, r.accountId, r.id),
     updatedAt: iso(new Date(updated)),
@@ -318,9 +346,21 @@ export async function listTransactionDetails(
   const where = and(
     eq(transactions.userId, userId),
     transactionVisibility(visibility),
-    query.uncategorized === true ? isNull(transactions.categoryId) : undefined,
+    query.uncategorized === true
+      ? or(
+          isNull(transactions.categoryId),
+          visibility.categoryIds === null
+            ? hasSplit(userId, isNull(transactionSplits.categoryId))
+            : undefined,
+        )
+      : undefined,
     query.uncategorized === false
-      ? isNotNull(transactions.categoryId)
+      ? or(
+          isNotNull(transactions.categoryId),
+          visibility.categoryIds === null
+            ? hasSplit(userId, isNotNull(transactionSplits.categoryId))
+            : undefined,
+        )
       : undefined,
     query.unmatched === undefined
       ? undefined
@@ -336,7 +376,16 @@ export async function listTransactionDetails(
             ),
         ),
     query.categoryId !== undefined
-      ? eq(transactions.categoryId, query.categoryId)
+      ? or(
+          eq(transactions.categoryId, query.categoryId),
+          // Matching a part the credential may not see would give it away.
+          categoryAllowed(visibility, query.categoryId)
+            ? hasSplit(
+                userId,
+                eq(transactionSplits.categoryId, query.categoryId),
+              )
+            : undefined,
+        )
       : undefined,
     query.accountId !== undefined
       ? eq(transactions.accountId, query.accountId)
@@ -386,9 +435,16 @@ export async function listTransactionDetails(
     userId,
     slice.map((r) => r.id),
   );
+  const splits = await visibleSplits(
+    userId,
+    visibility,
+    slice.map((r) => r.id),
+  );
   const last = slice[slice.length - 1];
   return {
-    items: slice.map((r) => toDetail(r, bills.get(r.id), origin)),
+    items: slice.map((r) =>
+      toDetail(r, bills.get(r.id), splits.get(r.id), origin),
+    ),
     nextCursor:
       rows.length > limit && last
         ? encodeCursor(
@@ -419,15 +475,20 @@ export async function getTransactionDetail(
   );
   if (!row) throw notFoundError("Transaction");
   const bills = await allocatedBills(userId, [row.id]);
-  return toDetail(row, bills.get(row.id), origin);
+  const splits = await visibleSplits(userId, visibility, [row.id]);
+  return toDetail(row, bills.get(row.id), splits.get(row.id), origin);
 }
 
 /** The REST shape: without the owner's note. */
 function publicShape({
   note: _note,
+  splits,
   ...dto
 }: TransactionDetailDto): TransactionDto {
-  return dto;
+  return {
+    ...dto,
+    splits: splits.map(({ categoryId, amount }) => ({ categoryId, amount })),
+  };
 }
 
 export async function listTransactionDtos(

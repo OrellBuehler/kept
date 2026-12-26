@@ -17,8 +17,16 @@ import {
   first,
   matchDismissals,
   transactions,
+  transactionSplits,
   afterCommit,
 } from "$lib/server/db";
+import {
+  lockCategoryRowsInTx,
+  partsFit,
+  splitStatesInTx,
+  writeSplitsInTx,
+  type SplitState,
+} from "$lib/server/ledger/set-splits";
 import {
   allocateRow,
   lockedTransactionRowInTx,
@@ -68,6 +76,7 @@ import { ledgerHandlers } from "./handlers-ledger";
 import { notificationHandlers } from "./handlers-notifications";
 import { pensionHandlers } from "./handlers-pension";
 import { pillar3aHandlers } from "./handlers-pillar3a";
+import { receiptHandler } from "./handlers-receipts";
 import { opOf, RevertError, type ChangeEntry, type Snapshot } from "./types";
 
 const str = (v: unknown) => v as string;
@@ -626,6 +635,7 @@ async function revertCategorize({
 
 function transactionBlocker(entry: ChangeEntry): string | null {
   if (entry.action === "transaction.categorize") return null;
+  if (entry.action === "transaction.split") return null;
   if (entry.action !== "transaction.update") {
     return "Adding or deleting a payment cannot be undone. Delete or re-enter it by hand.";
   }
@@ -637,6 +647,60 @@ function transactionBlocker(entry: ChangeEntry): string | null {
   return null;
 }
 
+/** Puts the parts of a split payment back to what they were. */
+async function revertSplit({
+  tx,
+  userId,
+  entry,
+}: RevertContext): Promise<Inverse> {
+  const before = snapshotOf(entry.before, "state");
+  const after = snapshotOf(entry.after, "state");
+  const parts = before.parts as SplitState[];
+  const id = entry.entityId;
+  await lockCategoryRowsInTx(
+    tx,
+    userId,
+    parts.flatMap((p) => p.categoryId ?? []),
+  );
+  await lockTransactionRowsInTx(tx, userId, [id]);
+  const row = await first(
+    tx
+      .select({
+        amount: transactions.amount,
+        counterpartyName: transactions.counterpartyName,
+        bookingDate: transactions.bookingDate,
+      })
+      .from(transactions)
+      .where(and(eq(transactions.userId, userId), eq(transactions.id, id)))
+      .limit(1),
+  );
+  if (!row) throw conflict("The payment no longer exists.");
+  assertUnchanged(
+    { parts: await splitStatesInTx(userId, id), ofAmount: row.amount },
+    { parts: after.parts, ofAmount: after.ofAmount },
+    "The payment",
+  );
+  for (const part of parts) {
+    if (
+      part.categoryId !== null &&
+      !(await categoryExists(tx, userId, part.categoryId))
+    ) {
+      throw conflict("A category of these parts no longer exists.");
+    }
+  }
+  if (!partsFit(row.amount, parts)) {
+    throw conflict("These parts no longer fit the payment.");
+  }
+  await writeSplitsInTx(tx, userId, id, parts);
+  return {
+    action: "transaction.split",
+    entityId: id,
+    summary: transactionSummary(row),
+    before: after,
+    after: before,
+  };
+}
+
 const transactionHandler: RevertHandler = {
   lock: (userId) => ledgerLock(userId),
   blocker: transactionBlocker,
@@ -645,6 +709,7 @@ const transactionHandler: RevertHandler = {
     if (entry.action === "transaction.categorize") {
       return await revertCategorize(ctx);
     }
+    if (entry.action === "transaction.split") return await revertSplit(ctx);
     const before = snapshotOf(entry.before, "state");
     const after = snapshotOf(entry.after, "state");
     const where = and(
@@ -731,6 +796,14 @@ async function categoryUsage(
     ),
     countWhere(
       tx,
+      transactionSplits,
+      and(
+        eq(transactionSplits.userId, userId),
+        eq(transactionSplits.categoryId, id),
+      ),
+    ),
+    countWhere(
+      tx,
       categoryRules,
       and(eq(categoryRules.userId, userId), eq(categoryRules.categoryId, id)),
     ),
@@ -756,6 +829,7 @@ async function countWhere(
   table:
     | typeof categories
     | typeof transactions
+    | typeof transactionSplits
     | typeof categoryRules
     | typeof budgets
     | typeof deductionMappings,
@@ -769,6 +843,7 @@ async function countWhere(
 interface DeletedCategory extends Snapshot {
   childIds?: string[];
   transactionIds?: string[];
+  splitIds?: string[];
   rules?: Array<
     {
       id: string;
@@ -941,6 +1016,20 @@ async function revertCategoryDelete({
     throw conflict(
       `${plural(moved, "payment")} of this category were filed elsewhere since.`,
     );
+  }
+  for (const ids of chunks(saved.splitIds ?? [])) {
+    const where = and(
+      eq(transactionSplits.userId, userId),
+      inArray(transactionSplits.id, ids),
+    );
+    const rows = await tx
+      .select({ categoryId: transactionSplits.categoryId })
+      .from(transactionSplits)
+      .where(where);
+    if (rows.some((r) => r.categoryId !== null)) {
+      throw conflict("Parts of split payments were filed elsewhere since.");
+    }
+    await tx.update(transactionSplits).set({ categoryId: id }).where(where);
   }
   for (const r of saved.rules ?? []) {
     await tx.insert(categoryRules).values({
@@ -1164,6 +1253,7 @@ export const HANDLERS: Readonly<Record<string, RevertHandler>> = {
   bill: billHandler,
   allocation: allocationHandler,
   match_dismissal: dismissalHandler,
+  receipt: receiptHandler,
   transaction: transactionHandler,
   category: categoryHandler,
   category_rule: ruleHandler,

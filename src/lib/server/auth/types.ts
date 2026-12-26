@@ -35,6 +35,7 @@ export class AuthError extends Error {
       | "totp_not_pending"
       | "totp_not_enabled"
       | "passkey_not_found"
+      | "no_second_factor"
       | "forbidden",
     message: string,
   ) {

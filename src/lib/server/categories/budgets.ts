@@ -1,5 +1,5 @@
-import { and, asc, eq, gte, isNull, lt, lte, ne } from "drizzle-orm";
-import { minor, shareOf, type Minor, type ShareBasis } from "$lib/money";
+import { and, asc, eq, gte, lte, ne } from "drizzle-orm";
+import { minor, type Minor, type ShareBasis } from "$lib/money";
 import {
   accounts,
   budgets,
@@ -14,6 +14,11 @@ import {
 import { recordChange, recordUpdate } from "$lib/server/audit/record";
 import { pick } from "$lib/server/audit/snapshots";
 import { LedgerError, notFound } from "$lib/server/ledger/errors";
+import {
+  categoryParts,
+  loadSplits,
+  shareParts,
+} from "$lib/server/ledger/splits";
 import { monthBounds } from "$lib/server/dashboard/dates";
 import {
   loadTransferExclusion,
@@ -232,12 +237,44 @@ const transferColumns = {
   source: transactions.source,
 };
 
+/** The month's payments with what counts their parts, transfers left out. */
+async function monthPayments(
+  userId: string,
+  month: string,
+  exclusion: TransferExclusion,
+) {
+  const { first, last } = monthBounds(month);
+  const inMonth = and(
+    gte(transactions.bookingDate, first),
+    lte(transactions.bookingDate, last),
+  );
+  const splits = await loadSplits(userId, inMonth);
+  const rows = await getDB()
+    .select({
+      ...transferColumns,
+      categoryId: transactions.categoryId,
+      shareBps: accounts.shareBps,
+    })
+    .from(transactions)
+    .innerJoin(accounts, eq(accounts.id, transactions.accountId))
+    .where(
+      and(
+        eq(transactions.userId, userId),
+        eq(accounts.userId, userId),
+        inMonth,
+      ),
+    );
+  return rows
+    .filter((r) => !exclusion.isTransfer(r))
+    .map((r) => ({ ...r, parts: categoryParts(r, splits.get(r.id)) }));
+}
+
 /**
  * Spending booked directly on each expense category in a "YYYY-MM" month.
  * Transfers between the user's own accounts do not count, linked or not: the
  * same definition as the month totals (`loadTransferExclusion`).
  * With basis "share" every transaction is scaled by the ownership share of
- * its account (rounded per transaction, see `shareOf`); stored amounts stay
+ * its account (rounded per transaction, see `shareParts`); stored amounts stay
  * at 100%.
  */
 async function ownSpend(
@@ -246,38 +283,33 @@ async function ownSpend(
   basis: ShareBasis,
   exclusion: TransferExclusion,
 ): Promise<OwnSpend[]> {
-  const { first, last } = monthBounds(month);
+  const expense = new Map(
+    (
+      await getDB()
+        .select({ id: categories.id, parentId: categories.parentId })
+        .from(categories)
+        .where(
+          and(eq(categories.userId, userId), eq(categories.kind, "expense")),
+        )
+    ).map((c) => [c.id, c.parentId]),
+  );
   const sums = new Map<string, OwnSpend>();
-  for (const r of await getDB()
-    .select({
-      ...transferColumns,
-      categoryId: transactions.categoryId,
-      parentId: categories.parentId,
-      shareBps: accounts.shareBps,
-    })
-    .from(transactions)
-    .innerJoin(categories, eq(categories.id, transactions.categoryId))
-    .innerJoin(accounts, eq(accounts.id, transactions.accountId))
-    .where(
-      and(
-        eq(transactions.userId, userId),
-        eq(categories.userId, userId),
-        eq(accounts.userId, userId),
-        eq(categories.kind, "expense"),
-        gte(transactions.bookingDate, first),
-        lte(transactions.bookingDate, last),
-      ),
-    )) {
-    if (exclusion.isTransfer(r)) continue;
-    const k = key(r.categoryId!, r.currency);
-    const entry = sums.get(k) ?? {
-      categoryId: r.categoryId!,
-      parentId: r.parentId,
-      currency: r.currency,
-      spent: 0,
-    };
-    entry.spent -= basis === "share" ? shareOf(r.amount, r.shareBps) : r.amount;
-    sums.set(k, entry);
+  for (const r of await monthPayments(userId, month, exclusion)) {
+    const parts =
+      basis === "share" ? shareParts(r.parts, r.amount, r.shareBps) : r.parts;
+    for (const part of parts) {
+      const id = part.categoryId;
+      if (id === null || !expense.has(id)) continue;
+      const k = key(id, r.currency);
+      const entry = sums.get(k) ?? {
+        categoryId: id,
+        parentId: expense.get(id)!,
+        currency: r.currency,
+        spent: 0,
+      };
+      entry.spent -= part.amount;
+      sums.set(k, entry);
+    }
   }
   return [...sums.values()];
 }
@@ -466,7 +498,7 @@ export interface CurrencySpending {
 export interface SpendingSummary {
   month: string;
   currencies: CurrencySpending[];
-  /** Expense transactions in the month without a category. */
+  /** Expense transactions in the month without a category, for all or a part of them. */
   uncategorizedCount: number;
 }
 
@@ -524,20 +556,10 @@ export async function spendingByCategory(
     })
     .filter((c) => c.items.length > 0);
 
-  const { first: monthFirst, last } = monthBounds(month);
   const uncategorizedCount = (
-    await db
-      .select(transferColumns)
-      .from(transactions)
-      .where(
-        and(
-          eq(transactions.userId, userId),
-          isNull(transactions.categoryId),
-          lt(transactions.amount, minor(0)),
-          gte(transactions.bookingDate, monthFirst),
-          lte(transactions.bookingDate, last),
-        ),
-      )
-  ).filter((t) => !exclusion.isTransfer(t)).length;
+    await monthPayments(userId, month, exclusion)
+  ).filter(
+    (t) => t.amount < 0 && t.parts.some((p) => p.categoryId === null),
+  ).length;
   return { month, currencies, uncategorizedCount };
 }

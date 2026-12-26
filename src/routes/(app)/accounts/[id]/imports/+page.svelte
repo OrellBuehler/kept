@@ -43,6 +43,7 @@
     const lines: [number, string, string][] = [
       [impact.categorized, "category you set", "categories you set"],
       [impact.notes, "note", "notes"],
+      [impact.withReceipts, "payment with receipts", "payments with receipts"],
       [impact.taxYears, "tax year assignment", "tax year assignments"],
       [
         impact.deductionYears,

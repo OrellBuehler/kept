@@ -1,3 +1,4 @@
+import { currencyExponent, minor, toDecimalString } from "$lib/money";
 import { formatReference } from "$lib/references";
 import { listCategories } from "$lib/server/categories";
 import { readSnapshot } from "$lib/server/db";
@@ -47,6 +48,17 @@ function row(payment: PaymentView): CsvCell[] {
       ? formatReference(reference)
       : reference,
     payment.categoryName,
+    payment.splits.length === 0
+      ? null
+      : payment.splits
+          .map(
+            (s) =>
+              `${s.categoryName ?? "Uncategorized"} ${toDecimalString(
+                minor(Math.abs(s.amount)),
+                currencyExponent(payment.currency),
+              )}`,
+          )
+          .join("; "),
     csvAmount(payment.amount, payment.currency),
     payment.currency,
     originalAmount !== null && originalCurrency !== null
@@ -86,6 +98,7 @@ export async function paymentsCsv(
       "Description",
       "Reference",
       "Category",
+      "Parts",
       "Amount",
       "Currency",
       "Original amount",

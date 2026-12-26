@@ -943,6 +943,7 @@ describe("checks and writes share a transaction", () => {
     const expected: Record<string, unknown> = { ...view };
     delete expected.mirrorOf;
     delete expected.transfer;
+    delete expected.splits;
     expect(plain).toMatchObject(expected);
     await expect(
       transaction(async (tx) => getTransactionRowInTx(tx, other.id, row.id)),
