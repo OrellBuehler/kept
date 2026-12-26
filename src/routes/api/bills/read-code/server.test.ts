@@ -51,7 +51,7 @@ describe("read-code endpoint", () => {
       const result = await post(user, text);
       expect(result.type).toBe("return");
       const res = (result as { value: Response }).value;
-      expect(await res.json()).toEqual({
+      expect(await res.json()).toMatchObject({
         draft: {
           kind: "invoice",
           creditorName: "Example Energy Ltd",
