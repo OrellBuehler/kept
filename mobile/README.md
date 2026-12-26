@@ -28,7 +28,8 @@ settings (two-step verification, passkeys), API tokens, Paperless and the admini
 and accounts without a recent import (Settings → Reminders). There is no push service: the app
 asks your server in the background (roughly every six hours, when the system allows it) and
 notifies locally, and it schedules the due-date reminders ahead so they arrive even while the
-server cannot be reached.
+server cannot be reached. A bill's reminder has buttons to copy the IBAN and to be reminded again
+the next day; on the iPhone the app icon shows how many bills are overdue.
 
 **Without a connection.** The apps keep a copy of the pages you opened last and show it, with the
 time it was loaded, when the server is slow or cannot be reached. The copies are encrypted with a

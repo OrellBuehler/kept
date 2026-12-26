@@ -300,6 +300,7 @@
       "app": "bills/[id]/document",
       "methods": ["GET"]
     },
+    "(app)/bills/[id]/payment-code": { "app": "", "methods": ["GET"] },
     "(app)/bills/pay/file": { "app": "bills/pay/file", "methods": ["POST"] },
     "(app)/institutions/[id]/logo": {
       "app": "institutions/[id]/logo",

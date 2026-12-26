@@ -129,6 +129,27 @@ func chooseSlip(ctx context.Context, userID, documentID string, slips []pdfread.
 	return chosen, billed, nil
 }
 
+// extractionOf is the cached extraction of a stored document, reading the PDF
+// when there is none.
+func extractionOf(ctx context.Context, userID, documentID string, refresh bool) (pdfread.BillExtraction, error) {
+	cacheMu.Lock()
+	extraction, cached := cache[userID+":"+documentID]
+	cacheMu.Unlock()
+	if cached && !refresh {
+		return extraction, nil
+	}
+	document, err := ReadDocument(ctx, userID, documentID)
+	if err != nil {
+		return extraction, err
+	}
+	read, err := pdfread.ExtractBillFromPDF(ctx, document.Bytes, pdfread.ExtractOptions{})
+	if err != nil {
+		return extraction, err
+	}
+	CacheExtraction(userID, documentID, *read)
+	return *read, nil
+}
+
 // DraftForDocument is the extraction of a stored document as a form draft. A PDF
 // that cannot be read yields no draft and the reason as a warning, so the user
 // can still fill the form by hand. With several payment slips and none asked
@@ -136,25 +157,14 @@ func chooseSlip(ctx context.Context, userID, documentID string, slips []pdfread.
 // bill, of the first one without.
 func DraftForDocument(ctx context.Context, userID, documentID string, options DraftOptions) (DocumentDraft, error) {
 	var none DocumentDraft
-	cacheMu.Lock()
-	extraction, cached := cache[userID+":"+documentID]
-	cacheMu.Unlock()
-	if options.Refresh || !cached {
-		document, err := ReadDocument(ctx, userID, documentID)
-		if err != nil {
+	extraction, err := extractionOf(ctx, userID, documentID, options.Refresh)
+	if err != nil {
+		var unreadable *pdfread.Error
+		if !errors.As(err, &unreadable) {
 			return none, err
 		}
-		read, err := pdfread.ExtractBillFromPDF(ctx, document.Bytes, pdfread.ExtractOptions{})
-		if err != nil {
-			var unreadable *pdfread.Error
-			if !errors.As(err, &unreadable) {
-				return none, err
-			}
-			log.Printf("bill extraction failed %s", unreadable.Code)
-			return DocumentDraft{Extraction: Extraction{"none", []string{PDFErrorMessage(unreadable.Code)}}, Slips: []SlipOption{}}, nil
-		}
-		extraction = *read
-		CacheExtraction(userID, documentID, extraction)
+		log.Printf("bill extraction failed %s", unreadable.Code)
+		return DocumentDraft{Extraction: Extraction{"none", []string{PDFErrorMessage(unreadable.Code)}}, Slips: []SlipOption{}}, nil
 	}
 	slips, source := extraction.Slips, extraction.Source
 	if len(slips) < 2 {

@@ -100,7 +100,7 @@ Look at `internal/ledger/categories.go`, `rules.go`, `internal/pages/settings/` 
 
 Imports go down this list only. Pages never import pages.
 
-`clock errs jsonx js` → `db model money quantity iban reference dates form crypto storage` → `bg events audit locks
+`clock errs jsonx js` → `db model money quantity iban reference dates form crypto qrcode storage` → `bg events audit locks
 visibility jobs safenet` → `auth web` → `investments` `pillarvalue` → `balances` → `pillar3a` `goals` → `transfers` →
 `ledger` (accounts, transactions, institutions, categories, rules, payments) → `budgets` → `qrbill` `pdfread` `bills` → `receipts` →
 `recurring` → `dashboard` → `forecast` `pension` `tax` `review` `search` `calendar` → `paymentfiles` → `importers` `imports` → `reports` `export` →

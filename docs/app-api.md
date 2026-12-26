@@ -414,14 +414,17 @@ one key per year).
       "invoiceNumber": null,
       "remaining": 12345,
       "currency": "CHF",
-      "dueDate": "2026-10-05"
+      "dueDate": "2026-10-05",
+      "creditorIban": "CH93…"
     }
   ]
 }
 ```
 
 `events` is what is worth a notification now; `key` is stable, so a device shows each key once.
-`bills` are the open bills with a due date, for notifications the device schedules ahead. The
+`bills` are the open bills with a due date, for notifications the device schedules ahead;
+`creditorIban` (or `null`) is for the notification's "Copy IBAN", which the apps leave out when the
+user hides IBANs. The
 server sends nothing to Apple or Google: the apps poll this endpoint and notify locally.
 
 The same two switches are `lowBalanceEnabled` and `pillar3aEnabled` in `settings` of the

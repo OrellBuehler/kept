@@ -311,6 +311,8 @@ final class SDKClient: @unchecked Sendable {
                     title: notice.title,
                     body: notice.body,
                     billId: notice.billId,
+                    billName: notice.billName,
+                    creditorIban: notice.creditorIban,
                     fireAt: nil
                 )
             }
@@ -323,12 +325,27 @@ final class SDKClient: @unchecked Sendable {
                     remaining: reminder.bill.remaining?.int64Value,
                     currency: reminder.bill.currency,
                     dueDate: reminder.bill.dueDate,
+                    creditorIban: reminder.bill.creditorIban,
                     daysBefore: Int(reminder.daysBefore),
                     fireAt: Date(timeIntervalSince1970: TimeInterval(reminder.fireAtEpochSeconds))
                 )
             }
-            return ReminderSchedule(now: now, scheduled: scheduled)
+            return ReminderSchedule(
+                now: now,
+                scheduled: scheduled,
+                openBillIds: plan.openBillIds,
+                overdueBills: Int(plan.overdueBills)
+            )
         }
+    }
+
+    /// Tomorrow at the reminder hour of the settings.
+    func tomorrowsReminderDate() -> Date {
+        let seconds = sdk.reminders.tomorrowEpochSeconds(
+            nowEpochSeconds: Int64(Date().timeIntervalSince1970),
+            timeZoneId: TimeZone.current.identifier
+        )
+        return Date(timeIntervalSince1970: TimeInterval(seconds))
     }
 
     func markRemindersShown(_ keys: [String]) {

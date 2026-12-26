@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reminder_copy_iban">Copy IBAN</string>
+    <string name="reminder_tomorrow">Remind me tomorrow</string>
+    <string name="reminder_iban_label">IBAN</string>
+    <string name="reminder_snoozed_title">Bill to pay</string>
+    <string name="reminder_snoozed_body">Remember to pay %1$s.</string>
+    <string name="reminder_bill_fallback_lower">a bill</string>
+</resources>

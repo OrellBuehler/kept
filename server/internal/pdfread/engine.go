@@ -259,7 +259,7 @@ func (e *engine) extract(data []byte) (*BillExtraction, error) {
 			if first && fields.DueDate == nil {
 				fields.DueDate = fromText.Fields.DueDate
 			}
-			out.Slips = append(out.Slips, PaymentSlip{slip.page, slip.qr, fields, first})
+			out.Slips = append(out.Slips, PaymentSlip{slip.page, slip.qr, slip.text, fields, first})
 			if first {
 				out.Fields = fields
 			}

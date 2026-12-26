@@ -46,6 +46,10 @@
   once, without a photo or upload. It needs a server of this release.
 - **iPhone**: "Add a payment", "Scan a bill" and "What is due?" work from Siri, Spotlight, the
   Shortcuts app and the Action button.
+- **Bills**: hand a bill to your banking app without typing. On the phone, share its PDF with the
+  app; on the web, show its QR code and scan it from the screen.
+- **Apps**: a bill's reminder has buttons to copy the IBAN and to be reminded again tomorrow, and
+  the iPhone's app icon shows how many bills are overdue. Copying the IBAN needs the updated server.
 
 ### Changed
 
