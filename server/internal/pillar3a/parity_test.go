@@ -8,6 +8,7 @@ import (
 )
 
 func TestParity(t *testing.T) {
+	parity.Unordered["pillar3a/values.setValues"] = true
 	parity.Run(t, parity.Funcs{
 		"pillar3a/contributions.addManualContribution":      AddManualContribution,
 		"pillar3a/contributions.checkBuyIn":                 CheckBuyIn,

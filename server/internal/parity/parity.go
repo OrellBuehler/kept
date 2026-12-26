@@ -50,6 +50,9 @@ type Funcs map[string]any
 // used here: they change with every recording.
 type Skip map[string]string
 
+// Unordered are functions that return a list in no promised order.
+var Unordered = map[string]bool{}
+
 func (s Skip) has(c recorded) bool {
 	at := c.Name + " @ " + c.Test
 	return s[c.Name] != "" || s[c.Test] != "" || s[at] != "" || s[fmt.Sprintf("%s #%d", at, c.nth)] != ""
@@ -449,6 +452,9 @@ func replay(c recorded, run func(c recorded, ctx context.Context) result) (probl
 		}
 		problems = append(problems, compareWorlds(want, got, expected, actual)...)
 		problems = append(problems, compareBlobs(ctx, want, got, c.After.Blobs, store)...)
+	}
+	if list, ok := c.Outcome["value"].([]any); ok && Unordered[c.Name] {
+		c.Outcome["value"] = map[string]any{"$set": list}
 	}
 	return append(compareOutcome(want, got, c.Outcome, res), problems...)
 }
