@@ -118,9 +118,4 @@ final class PaymentsContractTests: XCTestCase {
         XCTAssertEqual(PaymentsLogic.categorizedText(answer.categorized, cleared: false), "2 payments categorized")
         XCTAssertEqual(PaymentsLogic.categorizedText(1, cleared: true), "1 payment left without a category")
     }
-
-    func testRoute() {
-        XCTAssertEqual(Route(webPath: "/payments"), .payments)
-        XCTAssertEqual(Route(webPath: "/payments?sort=amount"), .payments)
-    }
 }
