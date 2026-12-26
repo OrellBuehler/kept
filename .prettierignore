@@ -12,3 +12,5 @@ src/lib/testing/fixtures/app-contract
 docs/review
 .spa
 server/internal/dist/dist
+server/internal/db/migrations
+server/internal/mcp/tools.json

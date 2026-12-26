@@ -8,11 +8,16 @@ for (const code of Intl.supportedValuesOf("currency")) {
   const digits = f.resolvedOptions().maximumFractionDigits;
   const parts = f.formatToParts(1);
   const prefix = parts
-    .slice(0, parts.findIndex((p) => p.type === "integer"))
+    .slice(
+      0,
+      parts.findIndex((p) => p.type === "integer"),
+    )
     .map((p) => p.value)
     .join("");
   if (digits === 2 && prefix === `${code}\u00a0`) continue;
-  rows.push(`\t${JSON.stringify(code)}: {${digits}, ${JSON.stringify(prefix)}},`);
+  rows.push(
+    `\t${JSON.stringify(code)}: {${digits}, ${JSON.stringify(prefix)}},`,
+  );
 }
 writeFileSync(
   join(import.meta.dir, "../internal/money/currencies_gen.go"),
