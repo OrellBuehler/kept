@@ -1,0 +1,382 @@
+{
+  "pages": {
+    "(app)": { "app": "dashboard", "load": true, "actions": ["markChecked"] },
+    "(app)/accounts": {
+      "app": "accounts",
+      "load": true,
+      "actions": [
+        "createAccount",
+        "createInstitution",
+        "deleteInstitution",
+        "updateInstitution"
+      ]
+    },
+    "(app)/accounts/[id]": {
+      "app": "accounts/[id]",
+      "load": true,
+      "actions": [
+        "addPortfolio",
+        "addReceipt",
+        "addSnapshot",
+        "addTrade",
+        "addTransaction",
+        "alwaysCategorize",
+        "archive",
+        "closePortfolio",
+        "deleteAccount",
+        "deletePortfolio",
+        "deletePortfolioValue",
+        "deleteSnapshot",
+        "deleteTrade",
+        "deleteTransaction",
+        "enableFillFromTransfers",
+        "linkNeedsAmount",
+        "linkTransfer",
+        "markChecked",
+        "removeReceipt",
+        "reopenPortfolio",
+        "resolveNeedsAmount",
+        "setCategory",
+        "setDeductionYear",
+        "setPortfolioValues",
+        "setSplits",
+        "setTaxYear",
+        "transferCandidates",
+        "unarchive",
+        "unlinkTransfer",
+        "updateAccount",
+        "updatePortfolio",
+        "updateTrade",
+        "updateTransaction"
+      ]
+    },
+    "(app)/accounts/[id]/imports": {
+      "app": "accounts/[id]/imports",
+      "load": true,
+      "actions": ["undo"]
+    },
+    "(app)/admin/backup": { "app": "", "load": true, "actions": ["download"] },
+    "(app)/admin/users": {
+      "app": "",
+      "load": true,
+      "actions": ["create", "delete", "resetPassword", "resetTwoFactor"]
+    },
+    "(app)/bills": {
+      "app": "bills",
+      "load": true,
+      "actions": ["confirmSuggestion", "dismissSuggestion", "matchNow"]
+    },
+    "(app)/bills/[id]": {
+      "app": "bills/[id]",
+      "load": true,
+      "actions": [
+        "allocate",
+        "attachDocument",
+        "cancel",
+        "delete",
+        "dismissSuggestion",
+        "reextract",
+        "removeAllocation",
+        "uncancel",
+        "undismiss",
+        "update"
+      ]
+    },
+    "(app)/bills/new": {
+      "app": "bills/new",
+      "load": true,
+      "actions": ["create", "upload"]
+    },
+    "(app)/bills/pay": {
+      "app": "",
+      "load": true,
+      "actions": ["discardFile", "fillAddresses", "saveAddress"]
+    },
+    "(app)/budgets": {
+      "app": "budgets",
+      "load": true,
+      "actions": ["createBudget", "deleteBudget", "updateBudget"]
+    },
+    "(app)/forecast": {
+      "app": "forecast",
+      "load": true,
+      "actions": [
+        "createPlanned",
+        "deletePlanned",
+        "saveSettings",
+        "updatePlanned"
+      ]
+    },
+    "(app)/goals": {
+      "app": "",
+      "load": true,
+      "actions": ["create", "delete", "update"]
+    },
+    "(app)/import": {
+      "app": "import",
+      "load": true,
+      "actions": ["reviewInbox", "upload"]
+    },
+    "(app)/import/[pendingId]": {
+      "app": "import/[pendingId]",
+      "load": true,
+      "actions": ["cancel", "changeAccount", "confirm"]
+    },
+    "(app)/import/[pendingId]/mapping": {
+      "app": "import/[pendingId]/mapping",
+      "load": true,
+      "actions": ["save"]
+    },
+    "(app)/investments": {
+      "app": "investments",
+      "load": true,
+      "actions": [
+        "createSecurity",
+        "deletePrice",
+        "deleteSecurity",
+        "lookup",
+        "setPrice",
+        "updateSecurity"
+      ]
+    },
+    "(app)/payments": {
+      "app": "payments",
+      "load": true,
+      "actions": ["categorize"]
+    },
+    "(app)/pension": {
+      "app": "pension",
+      "load": true,
+      "actions": ["deleteCertificate", "saveCertificate", "saveProfile"]
+    },
+    "(app)/pillar-3a": {
+      "app": "pillar-3a",
+      "load": true,
+      "actions": [
+        "addContribution",
+        "deleteContribution",
+        "setYear",
+        "updateContribution"
+      ]
+    },
+    "(app)/recurring": {
+      "app": "recurring",
+      "load": true,
+      "actions": ["confirm", "dismiss", "edit", "restore"]
+    },
+    "(app)/reports": { "app": "reports", "load": true, "actions": [] },
+    "(app)/review": { "app": "review", "load": true, "actions": [] },
+    "(app)/search": { "app": "", "load": true, "actions": [] },
+    "(app)/settings": { "app": "", "load": true, "actions": [] },
+    "(app)/settings/account": {
+      "app": "settings/account",
+      "load": true,
+      "actions": ["changePassword"]
+    },
+    "(app)/settings/api-tokens": {
+      "app": "",
+      "load": true,
+      "actions": [
+        "create",
+        "renameConnection",
+        "revoke",
+        "revokeConnection",
+        "updateConnectionHidden",
+        "updateHidden"
+      ]
+    },
+    "(app)/settings/calendar": {
+      "app": "",
+      "load": true,
+      "actions": ["create", "remove", "update"]
+    },
+    "(app)/settings/categories": {
+      "app": "settings/categories",
+      "load": true,
+      "actions": [
+        "addCommonCategories",
+        "applyRules",
+        "createCategory",
+        "createRule",
+        "deleteCategory",
+        "deleteRule",
+        "updateCategory",
+        "updateRule"
+      ]
+    },
+    "(app)/settings/changes": {
+      "app": "",
+      "load": true,
+      "actions": ["revert", "revertAll", "revertSelected"]
+    },
+    "(app)/settings/market-data": {
+      "app": "settings/market-data",
+      "load": true,
+      "actions": ["refresh", "save"]
+    },
+    "(app)/settings/notifications": {
+      "app": "settings/notifications",
+      "load": true,
+      "actions": [
+        "deleteChannel",
+        "saveChannel",
+        "saveSettings",
+        "testChannel",
+        "toggleChannel"
+      ]
+    },
+    "(app)/settings/paperless": {
+      "app": "",
+      "load": true,
+      "actions": [
+        "disconnect",
+        "rotateSecret",
+        "save",
+        "setMapping",
+        "setSource",
+        "syncNow",
+        "test",
+        "toggle",
+        "uploadReport"
+      ]
+    },
+    "(app)/settings/preferences": {
+      "app": "settings/preferences",
+      "load": true,
+      "actions": ["save", "setBlur"]
+    },
+    "(app)/settings/security": {
+      "app": "",
+      "load": true,
+      "actions": [
+        "cancelTotp",
+        "confirmTotp",
+        "deletePasskey",
+        "disableTotp",
+        "regenerateRecoveryCodes",
+        "renamePasskey",
+        "renewRecoveryCodes",
+        "startTotp",
+        "stepUp"
+      ]
+    },
+    "(app)/taxes": { "app": "taxes", "load": true, "actions": ["create"] },
+    "(app)/taxes/[year]": {
+      "app": "taxes/[year]",
+      "load": true,
+      "actions": [
+        "addCredit",
+        "deleteCredit",
+        "deleteYear",
+        "dismissDeductionMoves",
+        "excludeDeduction",
+        "includeDeduction",
+        "saveDetails",
+        "setDeduction",
+        "tag",
+        "undoDeductionMoves",
+        "untag",
+        "updateCredit"
+      ]
+    },
+    "login": { "app": "", "load": true, "actions": ["default"] },
+    "login/app": { "app": "", "load": true, "actions": ["default"] },
+    "login/verify": {
+      "app": "",
+      "load": true,
+      "actions": ["cancel", "verify"]
+    },
+    "logout": { "app": "", "load": true, "actions": ["default"] },
+    "oauth/authorize": {
+      "app": "",
+      "load": true,
+      "actions": ["approve", "deny"]
+    },
+    "setup": { "app": "", "load": true, "actions": ["default"] }
+  },
+  "endpoints": {
+    "(app)/admin/backup/download": { "app": "", "methods": ["GET"] },
+    "(app)/bills/[id]/document": {
+      "app": "bills/[id]/document",
+      "methods": ["GET"]
+    },
+    "(app)/bills/pay/file": { "app": "", "methods": ["POST"] },
+    "(app)/institutions/[id]/logo": {
+      "app": "institutions/[id]/logo",
+      "methods": ["GET"]
+    },
+    "(app)/payments/[id]/receipts/[receiptId]": {
+      "app": "",
+      "methods": ["GET"]
+    },
+    "(app)/payments/export": { "app": "payments/export", "methods": ["GET"] },
+    "(app)/reports/[kind]": { "app": "reports/[kind]", "methods": ["GET"] },
+    "(app)/reports/year-end": { "app": "reports/year-end", "methods": ["GET"] },
+    ".well-known/oauth-authorization-server": {
+      "app": "",
+      "methods": ["GET", "OPTIONS"]
+    },
+    ".well-known/oauth-protected-resource": {
+      "app": "",
+      "methods": ["GET", "OPTIONS"]
+    },
+    ".well-known/oauth-protected-resource/api/mcp": {
+      "app": "",
+      "methods": ["GET", "OPTIONS"]
+    },
+    "api/app/v1/auth/browser": { "app": "", "methods": ["POST"] },
+    "api/app/v1/auth/browser/token": { "app": "", "methods": ["POST"] },
+    "api/app/v1/auth/login": { "app": "", "methods": ["POST"] },
+    "api/app/v1/auth/logout": { "app": "", "methods": ["POST"] },
+    "api/app/v1/auth/verify": { "app": "", "methods": ["POST"] },
+    "api/app/v1/endpoints/[...path]": { "app": "", "methods": ["GET", "POST"] },
+    "api/app/v1/pages/[...path]": { "app": "", "methods": ["GET", "POST"] },
+    "api/app/v1/reminders": { "app": "", "methods": ["GET"] },
+    "api/app/v1/server": { "app": "", "methods": ["GET"] },
+    "api/app/v1/session": { "app": "", "methods": ["GET"] },
+    "api/auth/passkey/login/options": { "app": "", "methods": ["POST"] },
+    "api/auth/passkey/login/verify": { "app": "", "methods": ["POST"] },
+    "api/auth/passkey/register/options": { "app": "", "methods": ["POST"] },
+    "api/auth/passkey/register/verify": { "app": "", "methods": ["POST"] },
+    "api/auth/passkey/stepup/options": { "app": "", "methods": ["POST"] },
+    "api/auth/passkey/stepup/verify": { "app": "", "methods": ["POST"] },
+    "api/bills/read-code": { "app": "bills/read-code", "methods": ["POST"] },
+    "api/external/v1/[...rest]": {
+      "app": "",
+      "methods": ["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"]
+    },
+    "api/external/v1/accounts": { "app": "", "methods": ["GET"] },
+    "api/external/v1/bills": { "app": "", "methods": ["GET"] },
+    "api/external/v1/bills/[id]": { "app": "", "methods": ["GET"] },
+    "api/external/v1/bills/[id]/links": {
+      "app": "",
+      "methods": ["GET", "POST"]
+    },
+    "api/external/v1/categories": { "app": "", "methods": ["GET"] },
+    "api/external/v1/links/[linkId]": { "app": "", "methods": ["DELETE"] },
+    "api/external/v1/me": { "app": "", "methods": ["GET"] },
+    "api/external/v1/payments/upcoming": { "app": "", "methods": ["GET"] },
+    "api/external/v1/recurring-series": { "app": "", "methods": ["GET"] },
+    "api/external/v1/transactions": { "app": "", "methods": ["GET"] },
+    "api/external/v1/transactions/[id]": { "app": "", "methods": ["GET"] },
+    "api/external/v1/transactions/[id]/links": {
+      "app": "",
+      "methods": ["GET", "POST"]
+    },
+    "api/health": { "app": "", "methods": ["GET"] },
+    "api/imports/[pendingId]/preview": {
+      "app": "imports/[pendingId]/preview",
+      "methods": ["POST"]
+    },
+    "api/mcp": { "app": "", "methods": ["DELETE", "GET", "POST"] },
+    "api/pillar-3a/buy-in-check": {
+      "app": "pillar-3a/buy-in-check",
+      "methods": ["GET"]
+    },
+    "api/public/paperless/[token]": { "app": "", "methods": ["POST"] },
+    "calendar/[file]": { "app": "", "methods": ["GET", "HEAD"] },
+    "oauth/register": { "app": "", "methods": ["OPTIONS", "POST"] },
+    "oauth/revoke": { "app": "", "methods": ["OPTIONS", "POST"] },
+    "oauth/token": { "app": "", "methods": ["OPTIONS", "POST"] }
+  }
+}

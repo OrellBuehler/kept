@@ -27,7 +27,7 @@ updates:
       interval: "weekly"
 
   - package-ecosystem: "docker"
-    directories: ["/", "/server"]
+    directory: "/"
     schedule:
       interval: "weekly"
 

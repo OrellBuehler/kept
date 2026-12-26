@@ -69,6 +69,16 @@
   is left, what goes out per month, whether the money lasts), with the details below or folded.
 - **Apps**: Taxes, Investments and Pillar 3a show the answer first and fold the details, like the web.
 - **Bills**: "Find the payment" lists the likely payments first and marks the same amount or creditor.
+- **Docker**: the image now runs a new server, written in Go. It is 17 MB to download instead of 125 MB, and needs
+  about 30 MB of memory at rest instead of about 80 MB. Your data, settings, sign-ins, API tokens and apps stay as they are:
+  update as usual, with a backup first. What is different:
+  - The password of a locked-out administrator is reset with `docker exec -it kept /kept reset-password <username>`.
+  - The image has no shell, `wget` or `bun`. Remove a health check of your own that calls one of them; the image has its
+    own.
+  - Do not limit its memory to less than 512 MB: reading a PDF bill takes up to 250 MB for a moment, the first one after an
+    update 400 MB. With a read-only file system, give it a `/tmp`.
+  - The previous server stays available as `latest-bun`, or `-bun` behind any version. It works on the same data, so
+    you can go back to the one of the same version.
 
 ### Fixed
 
