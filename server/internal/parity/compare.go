@@ -24,11 +24,19 @@ import (
 	"github.com/OrellBuehler/kept/server/internal/web"
 )
 
+var resets []func()
+
+// OnReset adds to what is forgotten before each case, for limiters kept above auth.
+func OnReset(forget func()) { resets = append(resets, forget) }
+
 func resetLimiters() {
 	for _, l := range []*auth.Limiter{auth.LoginLimiter, auth.PasswordChangeLimiter, auth.SecondFactorLimiter, auth.TwoFactorManageLimiter,
 		auth.PasskeyLoginLimiter, auth.PasskeyOptionsLimiter, auth.AppSignInLimiter, auth.SetupLimiter, auth.AdminActionLimiter,
-		auth.APITokenConfirmLimiter, web.AppAuthFailureLimiter} {
+		auth.APITokenConfirmLimiter, auth.CalendarLinkLimiter, web.AppAuthFailureLimiter} {
 		l.Reset()
+	}
+	for _, forget := range resets {
+		forget()
 	}
 }
 
@@ -42,10 +50,14 @@ var (
 		regexp.MustCompile(`^\$argon2id\$`),
 		regexp.MustCompile(`^v1\.[\w-]+\.[\w-]+$`),
 		regexp.MustCompile(`^(kept_|kmcp_|kref_|kcode_)?[A-Za-z0-9_-]{22,90}$`),
+		// The part of an API token that is shown to tell tokens apart.
+		regexp.MustCompile(`^kept_[A-Za-z0-9_-]{6}$`),
 		regexp.MustCompile(`^[a-z0-9]{4,5}(-[a-z0-9]{4,5}){1,5}$`),
 		regexp.MustCompile(`^[A-Z2-7]{32,}$`),
 	}
 	embedded = regexp.MustCompile(`[A-Za-z0-9_-]{43}`)
+	// The random secret inside an authenticator enrolment address.
+	enrolment = regexp.MustCompile(`^(otpauth://totp/.*[?&]secret=)[A-Z2-7]{32}`)
 )
 
 // naming replaces ids made during the run by names, in an order that is the
@@ -57,6 +69,7 @@ type naming struct {
 }
 
 func newNaming(c recorded, before []table) *naming {
+	recordedNow = c.Now
 	n := &naming{now: int64(c.Now), known: map[string]bool{}, names: map[string]string{}}
 	note := func(s string) {
 		for _, id := range uuid.FindAllString(s, -1) {
@@ -209,7 +222,15 @@ func show(v any) string {
 	return s
 }
 
-func close2(a, b float64) bool { return math.Abs(a-b) <= timeTolerance && a > 1e12 }
+// recordedNow is the clock of the case being compared (set by newNaming).
+var recordedNow float64
+
+// close2 also takes a time the database filled in: the recorded one is from the
+// run that was recorded, ours from the real clock of this one.
+func close2(a, b float64) bool {
+	real := float64(time.Now().UnixMilli())
+	return a > 1e12 && (math.Abs(a-b) <= timeTolerance || math.Abs(a-recordedNow) < 60_000 && math.Abs(b-real) < 60_000)
+}
 
 func isoMoment(s string) (int64, bool) {
 	if len(s) < 20 || s[4] != '-' {
@@ -253,6 +274,9 @@ func same(want, got any) bool {
 			if r.MatchString(w) && r.MatchString(g) {
 				return true
 			}
+		}
+		if enrolment.MatchString(w) && enrolment.MatchString(g) {
+			return enrolment.ReplaceAllString(w, "$1") == enrolment.ReplaceAllString(g, "$1")
 		}
 		return embedded.MatchString(w) && embedded.ReplaceAllString(w, "<random>") == embedded.ReplaceAllString(g, "<random>")
 	default:

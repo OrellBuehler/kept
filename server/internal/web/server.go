@@ -42,7 +42,7 @@ func ReadConfig() (Config, error) {
 		HostHeader:     os.Getenv("HOST_HEADER"),
 		PortHeader:     os.Getenv("PORT_HEADER"),
 		XFFDepth:       1,
-		BodyLimit:      512 * 1024,
+		BodyLimit:      25 << 20,
 	}
 	bad := func(name, value, expected string) error {
 		return errors.New("Invalid value for environment variable " + name + ": " + strconv.Quote(value) + " (expected " + expected + ")")
@@ -332,6 +332,10 @@ func (s *Server) Handle(e *Event) *Response {
 		}
 		return r
 	}
+	// The token in a calendar address is its only credential; cookies are not read.
+	if auth.IsCalendarFeedPath(path) {
+		return s.dispatch(e)
+	}
 	if token, ok := e.Cookies.Get(auth.SessionCookie); ok && token != "" {
 		v, err := auth.ValidateSession(e.Ctx, token)
 		switch {
@@ -455,6 +459,16 @@ func (s *Server) dispatch(e *Event) *Response {
 
 func (s *Server) route(e *Event) *Response {
 	path := e.URL.EscapedPath()
+	// Pages have no slash at the end; a redirect for them, as before.
+	if short := strings.TrimRight(path, "/"); short != path && short != "" && !strings.HasPrefix(path, "//") && (e.Method == "GET" || e.Method == "HEAD") {
+		if page, _ := match(pages, short); page != nil {
+			to := short
+			if e.URL.RawQuery != "" {
+				to += "?" + e.URL.RawQuery
+			}
+			return NewResponse(308, "", nil).Set("Location", to)
+		}
+	}
 	if strings.HasPrefix(path, pageDataPrefix) {
 		return s.pageData(e, strings.TrimPrefix(path, pageDataPrefix))
 	}
