@@ -16,6 +16,10 @@
 - **Payments**: add a payment by hand from the payments page. Filter by this month, last month or
   this year, and by amount without a minus sign.
 - **Bills**: add a bill from a photo in the browser, too.
+- **Recovery codes for passkeys**: an account that only has passkeys gets ten recovery codes with its
+  first one, to sign in on the web and in the apps when the passkey is lost. Turning the
+  authenticator app off keeps the codes as long as a passkey is left. If you already use only
+  passkeys, make your codes under Settings → Security.
 
 ### Changed
 
@@ -28,9 +32,6 @@
 ### Fixed
 
 - Green amounts, account logos and the menu's group titles are easier to read.
-
-### Fixed
-
 - **Two-factor sign-in**: entering an authenticator or recovery code on the web ended in an error
   page, so did "Back to log in". Since 0.3.0 only a passkey, or the apps' own form, got past the
   second step.

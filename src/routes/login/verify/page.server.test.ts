@@ -6,7 +6,7 @@ import {
   MAX_PENDING_ATTEMPTS,
   getPendingLogin,
 } from "$lib/server/auth/challenges";
-import { authChallenges, getDB } from "$lib/server/db";
+import { authChallenges, getDB, passkeys } from "$lib/server/db";
 import {
   loginRateLimiter,
   secondFactorLimiter,
@@ -18,6 +18,7 @@ import {
 import { totpCode } from "$lib/server/auth/totp";
 import {
   confirmTotpEnrolment,
+  issueMissingRecoveryCodes,
   startTotpEnrolment,
 } from "$lib/server/auth/two-factor";
 import { createTestUser } from "$lib/testing/auth";
@@ -192,6 +193,35 @@ describe("two-step login", () => {
         actions.verify(codeEvent(second.token, codes[0]) as never),
       ),
     ).toMatchObject({ type: "fail", status: 400 });
+  });
+
+  it("a passkey-only account signs in with a recovery code once it has some", async () => {
+    const u = await createTestUser({ username: "alice" });
+    await getDB().insert(passkeys).values({
+      userId: u.id,
+      name: "k",
+      credentialId: "cred",
+      publicKey: "AQID",
+      deviceType: "singleDevice",
+      backedUp: false,
+    });
+    const { token } = await passwordStep(u);
+    const page = () =>
+      load(createTestEvent({ cookies: { [PENDING_COOKIE]: token! } }) as never);
+    expect(await page()).toMatchObject({
+      totp: false,
+      passkeys: true,
+      recoveryCodes: false,
+    });
+    const [code] = (await issueMissingRecoveryCodes(u.id))!;
+    expect(await page()).toMatchObject({ totp: false, recoveryCodes: true });
+    const event = codeEvent(token, code);
+    const r = await outcome(() => actions.verify(event as never));
+    expect(r).toMatchObject({ type: "redirect", location: "/bills" });
+    const cookies = event.cookies as unknown as FakeCookies;
+    expect(
+      (await validateSessionToken(cookies.get(SESSION_COOKIE)!))?.user.id,
+    ).toBe(u.id);
   });
 
   it("cancel removes the pending login", async () => {

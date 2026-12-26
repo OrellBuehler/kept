@@ -431,12 +431,17 @@ half-finished login expires after 5 minutes and grants access to nothing.
 
 - **Authenticator app (TOTP, RFC 6238):** scan the QR code or type the key, then confirm with a
   current code before it is switched on. The secret is stored encrypted with `KEPT_SECRET_KEY`.
-  Each code works once (replays within the same 30 second step are refused). Ten one-time
-  recovery codes are shown once, stored hashed, and can be regenerated. Disabling TOTP or
-  regenerating recovery codes needs your password and a code.
+  Each code works once (replays within the same 30 second step are refused). Disabling TOTP
+  needs your password and a code.
 - **Passkeys (WebAuthn):** register as many as you like, name, rename and delete them. A passkey
   can be used as the second step after the password, or on its own with **Sign in with a
   passkey** (passkeys always require user verification, so that counts as full authentication).
+- **Recovery codes:** you get ten with the first factor you set up, authenticator app or passkey.
+  Each works once, after the password, instead of the authenticator code or the passkey. They are
+  shown once, stored hashed, and can be replaced; that needs your password and a code or a passkey.
+  They stay as long as one factor is left; setting up the authenticator app makes a new set that
+  replaces the old one. An account that already used only passkeys before Kept made codes for them
+  has none: make a set under **Settings > Security**.
 - **Rate limiting:** the second step is rate limited like the password step, and five wrong codes
   discard the pending login so the password has to be entered again. An account also accepts at
   most 10 wrong codes in 15 minutes, whatever addresses they come from; after that, codes are
@@ -445,14 +450,16 @@ half-finished login expires after 5 minutes and grants access to nothing.
 - **Lost device:** an administrator can reset a user's two-factor under **Users**. This removes
   the authenticator, recovery codes and passkeys, signs the user out everywhere and records a
   `two_factor_reset` entry (who, whom, when; never any secrets) in the `auth_events` table and
-  the server log. If the only administrator loses their second factor, delete that user's rows
-  in `totp_credentials`, `recovery_codes` and `passkeys` directly in the database.
+  the server log. If the only administrator loses their second factor and has no recovery code
+  left, delete that user's rows in `totp_credentials`, `recovery_codes` and `passkeys` directly
+  in the database.
 - **Administrator confirmation:** creating or deleting users, resetting two-factor and downloading
   a backup ask the acting administrator for their password. With an authenticator app, a current
   code (or a recovery code) is required as well. An administrator whose only second factor is a
-  passkey must first confirm with a passkey on **Settings > Security** (valid for five minutes)
-  and then enter the password. Each action and its audit row are written in one transaction;
-  failed confirmations, rate-limit hits (once per window) and backup links are audited too.
+  passkey must first confirm with it (or a recovery code) on **Settings > Security** (valid for
+  five minutes) and then enter the password. Each action and its audit row are written in one
+  transaction; failed confirmations, rate-limit hits (once per window) and backup links are
+  audited too.
 
 **Passkeys and `ORIGIN`:** a passkey is tied to the relying party ID, which Kept takes from the
 host name of `ORIGIN` (for example `https://kept.example.org` gives `kept.example.org`), and the

@@ -272,6 +272,7 @@ const matrix: Record<string, Entry> = {
       "actions.disableTotp": (m, e) => m.actions.disableTotp(e),
       "actions.regenerateRecoveryCodes": (m, e) =>
         m.actions.regenerateRecoveryCodes(e),
+      "actions.renewRecoveryCodes": (m, e) => m.actions.renewRecoveryCodes(e),
       "actions.stepUp": (m, e) => m.actions.stepUp(e),
       "actions.renamePasskey": (m, e) => m.actions.renamePasskey(e),
       "actions.deletePasskey": (m, e) => m.actions.deletePasskey(e),
