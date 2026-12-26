@@ -39,4 +39,26 @@ class PaymentsContractTest {
         assertNull(page.categories.first { it.parentId == null }.parentId)
         assertTrue(page.filterErrors.isEmpty())
     }
+
+    @Test
+    fun readsThePlainAmountsAndTheTransfersOfNewerServers() {
+        val page =
+            ApiJson.decodeFromString<PaymentsPage>(
+                """{"filters":{"atLeast":"50","atMost":""},""" +
+                    """"totals":[{"currency":"CHF","count":3,"inflow":500,"outflow":-200,""" +
+                    """"transfers":{"count":1,"inflow":100,"outflow":0}}]}""",
+            )
+        assertEquals("50", page.filters.atLeast)
+        assertEquals("", page.filters.atMost)
+        assertEquals(
+            1,
+            page.totals
+                .single()
+                .transfers
+                ?.count,
+        )
+        val older = ApiJson.decodeFromString<PaymentsPage>("""{"filters":{},"totals":[{"currency":"CHF"}]}""")
+        assertNull(older.filters.atLeast)
+        assertNull(older.totals.single().transfers)
+    }
 }

@@ -28,6 +28,19 @@ fun interface PageSource {
     ): PageResponse
 }
 
+/**
+ * Page data with a long list that the server answers in parts (its `page` query). The app shows the
+ * parts below each other and fetches the next one while the user scrolls.
+ */
+interface PagedPage<T> {
+    /** The last part in this data, from 1. */
+    val part: Int
+    val partCount: Int
+
+    /** This data with the rows of [next] below its own. */
+    fun append(next: T): T
+}
+
 /** Loads a page of `/api/app/v1/pages/` and decodes its data. */
 suspend inline fun <reified T> PageSource.load(
     path: String,

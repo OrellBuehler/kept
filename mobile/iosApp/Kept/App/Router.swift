@@ -91,6 +91,10 @@ enum Route: Hashable {
 final class Router {
     var tab: AppTab = .overview
     var paths: [AppTab: [Route]] = [:]
+    /// Whether the "Add payment" form is open; it can be opened from anywhere.
+    var addingPayment = false
+    /// Counts the payments added through that form, so that a list on screen loads again.
+    var paymentsAdded = 0
 
     func path(for tab: AppTab) -> Binding<[Route]> {
         Binding(

@@ -2,28 +2,22 @@ package ch.orellbuehler.kept.ui.payments
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Sort
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
@@ -52,18 +46,7 @@ import ch.orellbuehler.kept.ui.components.ChoiceField
 import ch.orellbuehler.kept.ui.components.DateField
 import ch.orellbuehler.kept.ui.components.FormSheet
 
-@Composable
-private fun PaymentsSort.label(): String =
-    stringResource(
-        when (this) {
-            PaymentsSort.DATE -> R.string.payments_sort_date
-            PaymentsSort.AMOUNT -> R.string.payments_sort_amount
-            PaymentsSort.COUNTERPARTY -> R.string.payments_sort_counterparty
-            PaymentsSort.ACCOUNT -> R.string.payments_sort_account
-        },
-    )
-
-/** The search field, the sort menu and the button that opens the filters. */
+/** The search field and the button that opens the filters. */
 @Composable
 internal fun SearchRow(
     query: PaymentsQuery,
@@ -87,56 +70,12 @@ internal fun SearchRow(
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { if (text.trim() != query.q) onApply(query.copy(q = text.trim())) }),
         )
-        SortMenu(query, onApply)
         IconButton(onClick = onFilters) {
             BadgedBox(badge = { if (others > 0) Badge { Text(others.toString()) } }) {
                 Icon(Icons.Outlined.FilterList, contentDescription = stringResource(R.string.payments_filters))
             }
         }
     }
-}
-
-@Composable
-private fun SortMenu(
-    query: PaymentsQuery,
-    onApply: (PaymentsQuery) -> Unit,
-) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { open = true }) {
-            Icon(Icons.AutoMirrored.Outlined.Sort, contentDescription = stringResource(R.string.payments_sort))
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            PaymentsSort.entries.forEach { sort ->
-                MenuChoice(sort.label(), selected = query.sort == sort) {
-                    open = false
-                    if (query.sort != sort) onApply(query.sortedBy(sort))
-                }
-            }
-            HorizontalDivider()
-            MenuChoice(stringResource(R.string.payments_order_desc), selected = query.descending) {
-                open = false
-                if (!query.descending) onApply(query.copy(descending = true))
-            }
-            MenuChoice(stringResource(R.string.payments_order_asc), selected = !query.descending) {
-                open = false
-                if (query.descending) onApply(query.copy(descending = false))
-            }
-        }
-    }
-}
-
-@Composable
-private fun MenuChoice(
-    text: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    DropdownMenuItem(
-        text = { Text(text) },
-        leadingIcon = { if (selected) Icon(Icons.Outlined.Check, contentDescription = null) else Spacer(Modifier.size(24.dp)) },
-        onClick = onClick,
-    )
 }
 
 /** One chip per filter in effect, each removes its filter; "Clear" removes all of them. */
@@ -147,7 +86,7 @@ internal fun ActiveFilters(
     page: PaymentsPage,
     onApply: (PaymentsQuery) -> Unit,
 ) {
-    if (!query.hasFilters) return
+    if (!query.hasFilters && query.defaultSort) return
     val formats = LocalFormats.current
     val chips = mutableListOf<Pair<String, PaymentsQuery>>()
     query.accountIds.forEach { id ->
@@ -171,7 +110,14 @@ internal fun ActiveFilters(
     if (query.to.isNotBlank()) chips += stringResource(R.string.payments_chip_to, formats.date(query.to)) to query.copy(to = "")
     if (query.min.isNotBlank()) chips += stringResource(R.string.payments_chip_min, query.min) to query.copy(min = "")
     if (query.max.isNotBlank()) chips += stringResource(R.string.payments_chip_max, query.max) to query.copy(max = "")
+    if (query.atLeast.isNotBlank()) {
+        chips += stringResource(R.string.payments_chip_at_least, query.atLeast) to query.copy(atLeast = "")
+    }
+    if (query.atMost.isNotBlank()) chips += stringResource(R.string.payments_chip_at_most, query.atMost) to query.copy(atMost = "")
     if (query.q.isNotBlank()) chips += stringResource(R.string.payments_chip_search, query.q) to query.copy(q = "")
+    if (!query.defaultSort) {
+        chips += stringResource(R.string.payments_chip_sorted, stringResource(orderOf(query).label)) to query.ordered(PaymentsOrder.NEWEST)
+    }
     FlowRow(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -192,11 +138,12 @@ internal fun ActiveFilters(
                 },
             )
         }
-        TextButton(onClick = { onApply(query.cleared()) }) { Text(stringResource(R.string.clear)) }
+        if (query.hasFilters) TextButton(onClick = { onApply(query.cleared()) }) { Text(stringResource(R.string.clear)) }
     }
 }
 
-/** Accounts, direction, category, dates and the amount range. */
+/** Every filter and the sort in one place. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun FiltersSheet(
     initial: PaymentsQuery,
@@ -206,6 +153,8 @@ internal fun FiltersSheet(
 ) {
     var draft by remember { mutableStateOf(initial) }
     val errors = page.filterErrors
+    // An older server does not know the plain amounts and keeps the signed ones.
+    val plainAmounts = page.filters.atLeast != null
     FormSheet(
         title = stringResource(R.string.payments_filters),
         onDismiss = onDismiss,
@@ -213,6 +162,17 @@ internal fun FiltersSheet(
         busy = false,
         submitLabel = stringResource(R.string.payments_apply),
     ) {
+        ChoiceField(
+            label = stringResource(R.string.payments_filter_direction),
+            options =
+                listOf(
+                    Choice("all", stringResource(R.string.payments_direction_all)),
+                    Choice("in", stringResource(R.string.payments_direction_in)),
+                    Choice("out", stringResource(R.string.payments_direction_out)),
+                ),
+            selected = draft.direction,
+            onSelect = { draft = draft.copy(direction = it) },
+        )
         Text(stringResource(R.string.payments_filter_accounts), style = MaterialTheme.typography.titleSmall)
         Text(
             stringResource(R.string.payments_filter_accounts_hint),
@@ -240,17 +200,6 @@ internal fun FiltersSheet(
             }
         }
         ChoiceField(
-            label = stringResource(R.string.payments_filter_direction),
-            options =
-                listOf(
-                    Choice("all", stringResource(R.string.payments_direction_all)),
-                    Choice("in", stringResource(R.string.payments_direction_in)),
-                    Choice("out", stringResource(R.string.payments_direction_out)),
-                ),
-            selected = draft.direction,
-            onSelect = { draft = draft.copy(direction = it) },
-        )
-        ChoiceField(
             label = stringResource(R.string.payments_filter_category),
             options =
                 listOf(
@@ -261,6 +210,16 @@ internal fun FiltersSheet(
             onSelect = { draft = draft.withCategoryChoice(it).copy(direct = initial.direct && it == initial.category) },
             error = errors["category"]?.firstOrNull(),
         )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            DatePreset.entries.forEach { preset ->
+                val range = presetRange(preset, page.today) ?: return@forEach
+                FilterChip(
+                    selected = draft.from == range.first && draft.to == range.second,
+                    onClick = { draft = draft.copy(from = range.first, to = range.second) },
+                    label = { Text(stringResource(preset.label)) },
+                )
+            }
+        }
         DateField(
             label = stringResource(R.string.payments_filter_from),
             value = draft.from,
@@ -275,18 +234,39 @@ internal fun FiltersSheet(
             error = errors["to"]?.firstOrNull(),
             optional = true,
         )
-        AmountField(
-            label = stringResource(R.string.payments_filter_min),
-            value = draft.min,
-            onValueChange = { draft = draft.copy(min = it) },
-            error = errors["min"]?.firstOrNull(),
-            hint = stringResource(R.string.payments_amount_hint),
-        )
-        AmountField(
-            label = stringResource(R.string.payments_filter_max),
-            value = draft.max,
-            onValueChange = { draft = draft.copy(max = it) },
-            error = errors["max"]?.firstOrNull(),
+        if (plainAmounts) {
+            AmountField(
+                label = stringResource(R.string.payments_filter_at_least),
+                value = draft.atLeast,
+                onValueChange = { draft = draft.copy(atLeast = it) },
+                error = errors["atLeast"]?.firstOrNull(),
+            )
+            AmountField(
+                label = stringResource(R.string.payments_filter_at_most),
+                value = draft.atMost,
+                onValueChange = { draft = draft.copy(atMost = it) },
+                error = errors["atMost"]?.firstOrNull(),
+            )
+        } else {
+            AmountField(
+                label = stringResource(R.string.payments_filter_min),
+                value = draft.min,
+                onValueChange = { draft = draft.copy(min = it) },
+                error = errors["min"]?.firstOrNull(),
+                hint = stringResource(R.string.payments_amount_hint),
+            )
+            AmountField(
+                label = stringResource(R.string.payments_filter_max),
+                value = draft.max,
+                onValueChange = { draft = draft.copy(max = it) },
+                error = errors["max"]?.firstOrNull(),
+            )
+        }
+        ChoiceField(
+            label = stringResource(R.string.payments_sort),
+            options = PaymentsOrder.entries.map { Choice(it.name, stringResource(it.label)) },
+            selected = orderOf(draft).name,
+            onSelect = { draft = draft.ordered(PaymentsOrder.valueOf(it)) },
         )
         TextButton(onClick = { draft = draft.cleared() }, enabled = draft.hasFilters) {
             Text(stringResource(R.string.payments_clear_filters))

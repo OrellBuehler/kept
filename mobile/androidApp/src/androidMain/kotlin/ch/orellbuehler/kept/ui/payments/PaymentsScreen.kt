@@ -6,11 +6,16 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.MoreVert
@@ -18,6 +23,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -32,13 +38,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -60,10 +67,10 @@ import ch.orellbuehler.kept.ui.common.keptViewModel
 import ch.orellbuehler.kept.ui.components.AmountText
 import ch.orellbuehler.kept.ui.components.AmountTone
 import ch.orellbuehler.kept.ui.components.ListRow
+import ch.orellbuehler.kept.ui.components.LoadMore
 import ch.orellbuehler.kept.ui.components.PageScaffold
 import ch.orellbuehler.kept.ui.components.Pill
 import ch.orellbuehler.kept.ui.components.RowDivider
-import ch.orellbuehler.kept.ui.components.ScrollColumn
 import ch.orellbuehler.kept.ui.components.SectionCard
 import ch.orellbuehler.kept.ui.nav.Navigator
 import ch.orellbuehler.kept.ui.nav.Routes
@@ -86,20 +93,18 @@ private const val UPCOMING_PREVIEW = 5
 class PaymentsViewModel(
     sdk: KeptSdk,
     private val query: MutableStateFlow<PaymentsQuery> = MutableStateFlow(PaymentsQuery()),
-) : PageViewModel<PaymentsPage>(sdk, { it.load(PATH, query.value.toParams()) }) {
+) : PageViewModel<PaymentsPage>(
+        sdk,
+        { it.load(PATH, query.value.toParams()) },
+        fetchPart = { source, part -> source.load(PATH, query.value.toParams() + ("page" to part.toString())) },
+    ) {
     val paymentsQuery: StateFlow<PaymentsQuery> = query.asStateFlow()
 
-    /** Applies the filters or the sort and goes back to the first page. */
+    /** Applies the filters or the sort and starts the list over. */
     fun apply(next: PaymentsQuery) {
         clearSelection()
-        query.value = next.copy(page = 1)
-        refresh()
-    }
-
-    fun goToPage(page: Int) {
-        clearSelection()
-        query.value = query.value.copy(page = page.coerceAtLeast(1))
-        refresh()
+        query.value = next
+        restart()
     }
 
     private val mutableSelected = MutableStateFlow<Set<String>>(emptySet())
@@ -139,19 +144,28 @@ class PaymentsViewModel(
     /** A downloaded CSV that is ready to be shared, once each. */
     val exported: Flow<DownloadedFile> = exports.receiveAsFlow()
 
-    /** Downloads what the filters match, on all pages. */
+    /** Downloads everything the filters match. */
     fun export(cacheDir: File) {
         if (mutableExporting.value) return
         mutableExporting.value = true
         viewModelScope.launch {
             try {
-                exports.trySend(sdk.export("payments/export", query.value.toParams() - "page", cacheDir))
+                exports.trySend(sdk.export("payments/export", query.value.toParams(), cacheDir))
             } catch (e: KeptException) {
                 message(e.message.orEmpty())
             } finally {
                 mutableExporting.value = false
             }
         }
+    }
+
+    private var added: Int? = null
+
+    /** Whether a payment was added since the screen last looked; [count] is the navigator's. */
+    fun sawAdded(count: Int): Boolean {
+        val more = added?.let { count > it } == true
+        added = count
+        return more
     }
 
     /** A message of the payment opened over the list, or of the share sheet. */
@@ -173,7 +187,7 @@ fun PaymentsScreen(
     var opened by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
     val selected by vm.selected.collectAsStateWithLifecycle()
     val shown = (state as? Load.Ready)?.value
-    // Only rows of the page on screen count: one that is gone after a reload is no longer picked.
+    // Only rows on screen count: one that is gone after a reload is no longer picked.
     val picked =
         shown
             ?.transactions
@@ -186,6 +200,13 @@ fun PaymentsScreen(
     val context = LocalContext.current
     val exportTitle = stringResource(R.string.reports_export_title)
     val noExportTarget = stringResource(R.string.reports_no_export_target)
+    val addedMessage = stringResource(R.string.payments_added)
+    LaunchedEffect(vm, nav.paymentsAdded) {
+        if (vm.sawAdded(nav.paymentsAdded)) {
+            vm.refresh()
+            vm.show(addedMessage)
+        }
+    }
     LaunchedEffect(vm) {
         vm.exported.collect { if (!shareExport(context, it, exportTitle)) vm.show(noExportTarget) }
     }
@@ -207,22 +228,49 @@ fun PaymentsScreen(
                 else -> PaymentsMenu(exporting) { vm.export(context.cacheDir) }
             }
         },
+        floatingActionButton = {
+            if (shown != null && picked.isEmpty()) {
+                ExtendedFloatingActionButton(
+                    text = { Text(stringResource(R.string.payments_add)) },
+                    icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
+                    onClick = nav::addPayment,
+                )
+            }
+        },
         events = vm.events,
         onEvent = { if (it is UiEvent.Navigate) nav.openWebPath(it.webPath, replace = true) },
     ) { page, padding ->
-        ScrollColumn(padding) {
-            if (exporting) {
-                LinearProgressIndicator(Modifier.fillMaxWidth())
-                Text(stringResource(R.string.reports_exporting), style = MaterialTheme.typography.bodySmall)
+        val groups =
+            remember(page.transactions.items, query.sort) { paymentGroups(page.transactions.items, query.sort == PaymentsSort.DATE) }
+        LazyColumn(contentPadding = padding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (exporting) {
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                        Text(stringResource(R.string.reports_exporting), style = MaterialTheme.typography.bodySmall)
+                    }
+                    UpcomingCard(page, nav)
+                    SearchRow(query, onApply = vm::apply, onFilters = { filtersOpen = true })
+                    ActiveFilters(query, page, onApply = vm::apply)
+                    page.filterErrors.values.flatten().forEach {
+                        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Totals(page, query)
+                    if (page.transactions.total == 0) {
+                        SectionCard(contentPadding = false) {
+                            EmptyPayments(
+                                query.hasFilters,
+                                onClear = { vm.apply(query.cleared()) },
+                                onAccounts = { nav.open(Routes.ACCOUNTS) },
+                            )
+                        }
+                    }
+                }
             }
-            SearchRow(query, onApply = vm::apply, onFilters = { filtersOpen = true })
-            ActiveFilters(query, page, onApply = vm::apply)
-            page.filterErrors.values.flatten().forEach {
-                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            items(groups, key = { it.items.first().id }) { group ->
+                PaymentGroupCard(group, picked.toSet(), page.categories.isNotEmpty(), vm) { opened = it.accountId to it.id }
             }
-            UpcomingCard(page, nav)
-            TotalsCard(page, query)
-            PaymentsCard(page, picked.toSet(), query, vm, nav) { opened = it.accountId to it.id }
+            item { LoadMore(vm) }
         }
         if (filtersOpen) {
             FiltersSheet(
@@ -252,22 +300,20 @@ private fun UpcomingCard(
 ) {
     if (page.upcoming.isEmpty()) return
     val formats = LocalFormats.current
-    var open by rememberSaveable { mutableStateOf(true) }
+    var open by rememberSaveable { mutableStateOf(false) }
     var all by rememberSaveable { mutableStateOf(false) }
     val shown = if (all) page.upcoming else page.upcoming.take(UPCOMING_PREVIEW)
-    SectionCard(
-        title = stringResource(R.string.payments_upcoming_title),
-        subtitle = pluralStringResource(R.plurals.payments_upcoming_text, page.upcomingDays, page.upcomingDays),
-        contentPadding = false,
-        trailing = {
-            IconButton(onClick = { open = !open }) {
-                Icon(
-                    if (open) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                    contentDescription = stringResource(if (open) R.string.payments_collapse else R.string.payments_expand),
-                )
-            }
-        },
-    ) {
+    val next = page.upcoming.first()
+    val days = pluralStringResource(R.plurals.payments_days, page.upcomingDays, page.upcomingDays)
+    SectionCard(contentPadding = false) {
+        ListRow(
+            title = pluralStringResource(R.plurals.payments_upcoming, page.upcoming.size, days, page.upcoming.size),
+            subtitle = stringResource(R.string.payments_upcoming_next, formats.date(next.date), next.label),
+            onClick = { open = !open },
+        ) {
+            AmountText(next.amount, next.currency, tone = AmountTone.SIGNED, showPlus = next.amount != 0L)
+            Icon(if (open) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = null)
+        }
         if (!open) return@SectionCard
         shown.forEach { item ->
             RowDivider()
@@ -285,9 +331,7 @@ private fun UpcomingCard(
             TextButton(onClick = { all = !all }, modifier = Modifier.padding(horizontal = 8.dp)) {
                 Text(
                     if (all) {
-                        stringResource(
-                            R.string.payments_upcoming_show_less,
-                        )
+                        stringResource(R.string.payments_upcoming_show_less)
                     } else {
                         stringResource(R.string.payments_upcoming_show_all, page.upcoming.size)
                     },
@@ -297,100 +341,82 @@ private fun UpcomingCard(
     }
 }
 
-/** Money in and out of everything the filters match, one block per currency: currencies are never added up. */
+/** Money in and out of everything the filters match, one quiet line per currency: currencies are never added up. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TotalsCard(
+private fun Totals(
     page: PaymentsPage,
     query: PaymentsQuery,
 ) {
     if (page.totals.isEmpty()) return
-    SectionCard {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            page.totals.forEach { total ->
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        pluralStringResource(R.plurals.payments_total_count, total.count, total.currency, total.count),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Column {
-                            Text(
-                                stringResource(R.string.payments_money_in),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            AmountText(
-                                total.inflow,
-                                total.currency,
-                                tone = AmountTone.SIGNED,
-                                showPlus = total.inflow != 0L,
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                        }
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(
-                                stringResource(R.string.payments_money_out),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            AmountText(
-                                total.outflow,
-                                total.currency,
-                                tone = AmountTone.SIGNED,
-                                showPlus = total.outflow != 0L,
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                        }
-                    }
+    val style = MaterialTheme.typography.bodySmall
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        page.totals.map(::withoutTransfers).forEach { total ->
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(pluralStringResource(R.plurals.payments_total_count, total.count, total.count), style = style, color = muted)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(stringResource(R.string.payments_money_in), style = style, color = muted)
+                    AmountText(total.inflow, total.currency, tone = AmountTone.SIGNED, showPlus = total.inflow != 0L, style = style)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(stringResource(R.string.payments_money_out), style = style, color = muted)
+                    AmountText(total.outflow, total.currency, style = style)
                 }
             }
-            Text(
-                stringResource(totalsNote(query)),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        }
+        val leftOut = transfersLeftOut(page.totals)
+        if (leftOut > 0) {
+            Text(pluralStringResource(R.plurals.payments_transfers_left_out, leftOut, leftOut), style = style, color = muted)
+        } else if (showsTotalsNote(page.totals, query)) {
+            Text(stringResource(totalsNote(query)), style = style, color = muted)
         }
     }
 }
 
 @Composable
-private fun PaymentsCard(
-    page: PaymentsPage,
+private fun PaymentGroupCard(
+    group: PaymentGroup,
     picked: Set<String>,
-    query: PaymentsQuery,
+    selectable: Boolean,
     vm: PaymentsViewModel,
-    nav: Navigator,
     onOpen: (PaymentsTx) -> Unit,
 ) {
-    val list = page.transactions
-    SectionCard(contentPadding = false) {
-        if (list.total == 0) {
-            EmptyPayments(query.hasFilters, onClear = { vm.apply(query.cleared()) }, onAccounts = { nav.open(Routes.ACCOUNTS) })
-            return@SectionCard
+    val formats = LocalFormats.current
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        group.day?.let {
+            Text(
+                formats.date(it),
+                modifier = Modifier.padding(horizontal = 16.dp).semantics { heading() },
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
-        list.items.forEachIndexed { index, tx ->
-            if (index > 0) RowDivider()
-            when {
-                picked.isNotEmpty() ->
-                    PaymentRow(tx, Modifier.toggleable(tx.id in picked, role = Role.Checkbox) { vm.toggle(tx.id) }, tx.id in picked)
-                page.categories.isEmpty() -> PaymentRow(tx, Modifier.clickable { onOpen(tx) })
-                else ->
-                    PaymentRow(
-                        tx,
-                        Modifier.combinedClickable(
-                            onLongClickLabel = stringResource(R.string.payments_select),
-                            onLongClick = { vm.toggle(tx.id) },
-                            onClick = { onOpen(tx) },
-                        ),
-                    )
+        SectionCard(contentPadding = false) {
+            group.items.forEachIndexed { index, tx ->
+                if (index > 0) RowDivider()
+                val detail = if (group.day == null) "${formats.date(tx.bookingDate)} · ${tx.accountName}" else tx.accountName
+                when {
+                    picked.isNotEmpty() ->
+                        PaymentRow(
+                            tx,
+                            detail,
+                            Modifier.toggleable(tx.id in picked, role = Role.Checkbox) { vm.toggle(tx.id) },
+                            tx.id in picked,
+                        )
+                    !selectable -> PaymentRow(tx, detail, Modifier.clickable { onOpen(tx) })
+                    else ->
+                        PaymentRow(
+                            tx,
+                            detail,
+                            Modifier.combinedClickable(
+                                onLongClickLabel = stringResource(R.string.payments_select),
+                                onLongClick = { vm.toggle(tx.id) },
+                                onClick = { onOpen(tx) },
+                            ),
+                        )
+                }
             }
-        }
-        if (list.pageCount > 1) {
-            RowDivider()
-            val first = (list.page - 1) * list.pageSize + 1
-            val last = minOf(list.total, list.page * list.pageSize)
-            Pager(list.page, list.pageCount, first, last, list.total, vm::goToPage)
         }
     }
 }
@@ -419,14 +445,14 @@ private fun EmptyPayments(
     }
 }
 
-/** Counterparty (else description), date and account, category when there is one, and the signed amount. */
+/** Counterparty (else description), [detail] (the account), category when there is one, and the signed amount. */
 @Composable
 private fun PaymentRow(
     tx: PaymentsTx,
+    detail: String,
     modifier: Modifier,
     checked: Boolean? = null,
 ) {
-    val formats = LocalFormats.current
     Row(
         modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -441,7 +467,7 @@ private fun PaymentRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                "${formats.date(tx.bookingDate)} · ${tx.accountName}",
+                detail,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -510,32 +536,5 @@ private fun SelectionActions(
             }
             DropdownMenuItem(text = { Text(stringResource(R.string.payments_no_category)) }, onClick = { categorize(null) })
         }
-    }
-}
-
-@Composable
-private fun Pager(
-    page: Int,
-    pageCount: Int,
-    first: Int,
-    last: Int,
-    total: Int,
-    onPage: (Int) -> Unit,
-) {
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        TextButton(onClick = { onPage(page - 1) }, enabled = page > 1) { Text(stringResource(R.string.payments_previous)) }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(stringResource(R.string.payments_range, first, last, total), style = MaterialTheme.typography.bodySmall)
-            Text(
-                stringResource(R.string.payments_page_of, page, pageCount),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        TextButton(onClick = { onPage(page + 1) }, enabled = page < pageCount) { Text(stringResource(R.string.payments_next)) }
     }
 }

@@ -75,6 +75,12 @@ does the same. Actions are `await store.submit("action", form: FormFields([...])
 `.sheet` with `FormSheet`. Navigate with `NavigationLink(value: Route.…)` or the `Router` from
 the environment. `Features/Dashboard/` and `Features/Settings/SettingsView.swift` are the reference.
 
+A long list comes in parts (the page's `page` query) and loads the next one while the user scrolls,
+never with Previous/Next buttons: the page data implements `PagedPage` and the list ends with
+`LoadMore(vm)` (Android, in a `LazyColumn`; the view model also passes how to fetch part n, and calls
+`restart()` for new filters) or `LoadMoreRow(store:)` (iOS). `ui/payments/` and `Features/Payments/`
+show how.
+
 Rules for both:
 
 - Every feature ships on Android and iOS. Implement both, or say in the commit message which one

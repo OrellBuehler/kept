@@ -25,6 +25,7 @@ struct RootView: View {
 struct MainView: View {
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
+    @State private var addedPayment = false
 
     var body: some View {
         @Bindable var router = router
@@ -46,6 +47,15 @@ struct MainView: View {
                 stack(.more) { MoreView() }
             }
         }
+        .sheet(isPresented: $router.addingPayment, onDismiss: reportAddedPayment) {
+            AddPaymentSheet(onAdded: { addedPayment = true })
+        }
+    }
+
+    /// Counted once the form is gone, so the list can show its message.
+    private func reportAddedPayment() {
+        if addedPayment { router.paymentsAdded += 1 }
+        addedPayment = false
     }
 
     private func stack<Content: View>(_ tab: AppTab, @ViewBuilder root: () -> Content) -> some View {

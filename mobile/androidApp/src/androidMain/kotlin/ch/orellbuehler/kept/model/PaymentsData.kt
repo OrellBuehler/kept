@@ -14,7 +14,16 @@ data class PaymentsPage(
     val accounts: List<PaymentsAccount> = emptyList(),
     val categories: List<PaymentsCategory> = emptyList(),
     val filterErrors: Map<String, List<String>> = emptyMap(),
-)
+    val filters: PaymentsFilterEcho = PaymentsFilterEcho(),
+) : PagedPage<PaymentsPage> {
+    override val part: Int get() = transactions.page
+    override val partCount: Int get() = transactions.pageCount
+
+    override fun append(next: PaymentsPage): PaymentsPage {
+        val items = (transactions.items + next.transactions.items).distinctBy { it.id }
+        return copy(transactions = next.transactions.copy(items = items))
+    }
+}
 
 @Serializable
 data class PaymentsList(
@@ -46,6 +55,22 @@ data class PaymentsTotal(
     val count: Int = 0,
     val inflow: Long = 0,
     val outflow: Long = 0,
+    /** Transfers between own accounts counted in the figures above; null from older servers. */
+    val transfers: PaymentsTransfers? = null,
+)
+
+@Serializable
+data class PaymentsTransfers(
+    val count: Int = 0,
+    val inflow: Long = 0,
+    val outflow: Long = 0,
+)
+
+/** What the server read from the plain amount filters; null from older servers, which do not know them. */
+@Serializable
+data class PaymentsFilterEcho(
+    val atLeast: String? = null,
+    val atMost: String? = null,
 )
 
 /** Not booked yet: [source] is "bill" ([ref] is the bill id), "recurring" or "planned". */

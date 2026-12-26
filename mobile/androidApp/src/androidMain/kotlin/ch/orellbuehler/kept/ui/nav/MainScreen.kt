@@ -50,6 +50,7 @@ import ch.orellbuehler.kept.ui.imports.ImportPendingScreen
 import ch.orellbuehler.kept.ui.imports.ImportScreen
 import ch.orellbuehler.kept.ui.investments.InvestmentsScreen
 import ch.orellbuehler.kept.ui.more.MoreScreen
+import ch.orellbuehler.kept.ui.payments.AddPaymentSheet
 import ch.orellbuehler.kept.ui.payments.PaymentsScreen
 import ch.orellbuehler.kept.ui.payments.linkedQuery
 import ch.orellbuehler.kept.ui.pension.PensionScreen
@@ -148,6 +149,8 @@ fun MainScreen(app: AppViewModel) {
             NavHost(navController = controller, startDestination = Routes.OVERVIEW) { destinations(nav, app) }
         }
     }
+
+    if (nav.addingPayment) AddPaymentSheet(onDismiss = nav::closeAddPayment, onAdded = nav::paymentAdded)
 }
 
 private fun NavGraphBuilder.destinations(

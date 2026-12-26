@@ -25,6 +25,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -41,10 +42,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ch.orellbuehler.kept.Amounts
 import ch.orellbuehler.kept.R
+import ch.orellbuehler.kept.model.PagedPage
 import ch.orellbuehler.kept.ui.common.Load
 import ch.orellbuehler.kept.ui.common.LocalFormats
+import ch.orellbuehler.kept.ui.common.More
+import ch.orellbuehler.kept.ui.common.PageViewModel
 import ch.orellbuehler.kept.ui.common.UiEvent
 import kotlinx.coroutines.flow.Flow
 
@@ -151,6 +156,25 @@ fun ScrollColumn(
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) { content() }
+}
+
+/** The end of a list in parts: fetches the next one when it comes into view. Shows nothing once all are there. */
+@Composable
+fun <T : PagedPage<T>> LoadMore(vm: PageViewModel<T>) {
+    val state by vm.state.collectAsStateWithLifecycle()
+    val more by vm.more.collectAsStateWithLifecycle()
+    val ready = state as? Load.Ready ?: return
+    if (ready.value.part >= ready.value.partCount) return
+    LaunchedEffect(ready.value.part, ready.refreshing) { if (!ready.refreshing) vm.loadMore() }
+    Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        when (val end = more) {
+            is More.Failed -> {
+                Text(end.message, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+                TextButton(onClick = vm::loadMore) { Text(stringResource(R.string.retry)) }
+            }
+            else -> CircularProgressIndicator(Modifier.size(24.dp))
+        }
+    }
 }
 
 /** Centered icon, title and text: an error, or a list with nothing in it yet. */

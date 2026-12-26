@@ -26,7 +26,7 @@ final class PaymentsContractTests: XCTestCase {
         XCTAssertEqual(page.filters.currency, "")
         XCTAssertEqual(page.filters.direct, false)
         XCTAssertEqual(page.filters.transfers, true)
-        XCTAssertTrue(PaymentsLogic.linkChips(page.filters).isEmpty)
+        XCTAssertTrue(PaymentsLogic.chips(page, formats: Formats()).isEmpty)
         XCTAssertTrue(page.filterErrors.isEmpty)
         XCTAssertEqual(page.sort.key, "date")
         XCTAssertEqual(page.sort.order, "desc")
@@ -51,7 +51,23 @@ final class PaymentsContractTests: XCTestCase {
         XCTAssertEqual(PaymentsLogic.clearChanges["q"], "")
         XCTAssertEqual(PaymentsLogic.clearChanges["account"], "")
         XCTAssertNil(PaymentsLogic.clearChanges["sort"])
-        XCTAssertTrue(PaymentsLogic.activeFilters(page, formats: Formats()).isEmpty)
+    }
+
+    func testRowsAreGroupedByDayOnlyWhenSortedByDate() throws {
+        let items = try ContractTests.decode(PaymentsPage.self, "payments").transactions.items
+        let days = PaymentsLogic.groups(items, byDay: true)
+        XCTAssertEqual(Set(days.map(\.id)).count, days.count)
+        XCTAssertEqual(days.flatMap(\.items).map(\.id), items.map(\.id))
+        XCTAssertEqual(PaymentsLogic.groups(items, byDay: false).count, 1)
+        XCTAssertTrue(PaymentsLogic.groups([], byDay: false).isEmpty)
+    }
+
+    func testNextPartGoesBelow() throws {
+        let page = try ContractTests.decode(PaymentsPage.self, "payments")
+        XCTAssertEqual(page.part, 1)
+        XCTAssertGreaterThan(page.partCount, 1)
+        // A payment that moved to the next part meanwhile is not shown twice.
+        XCTAssertEqual(page.appending(page).transactions.items.count, page.transactions.items.count)
     }
 
     func testLinkQuery() throws {
@@ -81,7 +97,9 @@ final class PaymentsContractTests: XCTestCase {
     func testLinkFilters() throws {
         let linked = try filters(#","currency":"CHF","direct":true,"transfers":false"#)
         XCTAssertTrue(linked.isActive)
-        let chips = PaymentsLogic.linkChips(linked)
+        var page = try ContractTests.decode(PaymentsPage.self, "payments")
+        page.filters = linked
+        let chips = PaymentsLogic.chips(page, formats: Formats())
         XCTAssertEqual(chips.map(\.label), ["Without subcategories", "CHF", "Without own transfers"])
         let changes: [[String: String]] = [["direct": ""], ["currency": ""], ["transfers": ""]]
         XCTAssertEqual(chips.map(\.changes), changes)
@@ -92,7 +110,8 @@ final class PaymentsContractTests: XCTestCase {
 
         let older = try filters("")
         XCTAssertFalse(older.isActive)
-        XCTAssertTrue(PaymentsLogic.linkChips(older).isEmpty)
+        page.filters = older
+        XCTAssertTrue(PaymentsLogic.chips(page, formats: Formats()).isEmpty)
         XCTAssertEqual(PaymentsLogic.transfersNote(older), "Transfers between your accounts count on both sides.")
 
         XCTAssertNil(PaymentsLogic.categoryQuery("abc", previous: "abc")["direct"])
@@ -117,6 +136,60 @@ final class PaymentsContractTests: XCTestCase {
         )
         XCTAssertEqual(PaymentsLogic.categorizedText(answer.categorized, cleared: false), "2 payments categorized")
         XCTAssertEqual(PaymentsLogic.categorizedText(1, cleared: true), "1 payment left without a category")
+    }
+
+    func testDatePresets() throws {
+        let february = try XCTUnwrap(PaymentsDatePreset.thisMonth.range(today: "2028-02-10"))
+        XCTAssertEqual([february.from, february.to], ["2028-02-01", "2028-02-29"])
+        let december = try XCTUnwrap(PaymentsDatePreset.lastMonth.range(today: "2026-01-31"))
+        XCTAssertEqual([december.from, december.to], ["2025-12-01", "2025-12-31"])
+        let year = try XCTUnwrap(PaymentsDatePreset.thisYear.range(today: "2026-06-15"))
+        XCTAssertEqual([year.from, year.to], ["2026-01-01", "2026-12-31"])
+        XCTAssertNil(PaymentsDatePreset.thisMonth.range(today: ""))
+    }
+
+    func testTotalsLeaveOwnTransfersOut() throws {
+        let json = #"{"currency":"CHF","count":5,"inflow":1000,"outflow":-900,"#
+            + #""transfers":{"count":2,"inflow":300,"outflow":-300}}"#
+        let total = try JSONDecoder().decode(PaymentsPage.Total.self, from: Data(json.utf8))
+        let figures = PaymentsLogic.shownFigures(total)
+        XCTAssertEqual(figures.inflow, 700)
+        XCTAssertEqual(figures.outflow, -600)
+        XCTAssertEqual(
+            PaymentsLogic.totalsNote([total], filters: try filters("")),
+            "Transfers between your own accounts are left out (2)."
+        )
+        let olderJson = #"{"currency":"CHF","count":1,"inflow":5,"outflow":0}"#
+        let older = try JSONDecoder().decode(PaymentsPage.Total.self, from: Data(olderJson.utf8))
+        XCTAssertEqual(PaymentsLogic.shownFigures(older).inflow, 5)
+        XCTAssertNotNil(PaymentsLogic.totalsNote([older], filters: try filters("")))
+    }
+
+    func testPlainAmounts() throws {
+        let plain = try filters(#","atLeast":"50","atMost":"9""#)
+        XCTAssertTrue(plain.isActive)
+        XCTAssertNil(try filters("").atLeast)
+        XCTAssertEqual(PaymentsLogic.clearChanges["atLeast"], "")
+        XCTAssertEqual(PaymentsLogic.orderChanges("date:desc"), ["sort": "", "order": ""])
+        XCTAssertEqual(PaymentsLogic.orderChanges("amount:asc"), ["sort": "amount", "order": "asc"])
+    }
+
+    func testNewPayment() throws {
+        var draft = PaymentDraft(amount: "12.50", bookingDate: "2026-03-01")
+        XCTAssertEqual(draft.signedAmount, "-12.50")
+        XCTAssertEqual(draft.form.fields.first { $0.name == "bookingDate" }?.value, "2026-03-01")
+        XCTAssertNil(draft.form.fields.first { $0.name == "categoryId" })
+        draft.outgoing = false
+        draft.categoryId = "c1"
+        XCTAssertEqual(draft.signedAmount, "12.50")
+        XCTAssertEqual(draft.form.fields.first { $0.name == "categoryId" }?.value, "c1")
+
+        let accounts = try ContractTests.decode(PaymentsPage.self, "payments").accounts
+        let offered = PaymentsLogic.paymentAccounts(accounts)
+        let last = try XCTUnwrap(offered.last).id
+        XCTAssertEqual(PaymentsLogic.defaultAccountId(accounts, last: last), last)
+        XCTAssertEqual(PaymentsLogic.defaultAccountId(accounts, last: "gone"), offered.first?.id)
+        XCTAssertEqual(PaymentsLogic.defaultAccountId([], last: last), "")
     }
 
     func testRoute() {
