@@ -128,7 +128,7 @@ final class SettingsPagesContractTests: XCTestCase {
         XCTAssertEqual(ReminderScheduler.webPath(kind: "low-balance"), "/forecast")
         XCTAssertEqual(ReminderScheduler.webPath(kind: "pillar3a"), "/pillar-3a")
         XCTAssertNil(ReminderScheduler.webPath(kind: "bill-overdue"))
-        XCTAssertNil(ReminderScheduler.webPath(kind: "budget"))
+        XCTAssertEqual(ReminderScheduler.webPath(kind: "budget"), "/budgets")
         let router = Router()
         router.openFromReminder(webPath: "/pillar-3a")
         XCTAssertEqual(router.tab, .more)
