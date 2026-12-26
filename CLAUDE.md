@@ -140,10 +140,13 @@ mobile/                          Android and iOS apps (Kotlin Multiplatform); se
 - **Page data and action fields are an API.** The mobile apps reach every page in
   `src/routes/api/app/v1/registry.ts` through `/api/app/v1/pages/` (`docs/app-api.md`): the JSON shape of
   its `load` result and the field names of its form actions are what released apps depend on. Change them
-  additively only (add fields, never remove, rename or retype one). `contract.test.ts` compares every page
+  additively only (add fields, never remove, rename or retype one, or make one nullable or optional; a new
+  form field is optional and keeps the stored value when it is not sent). `contract.test.ts` compares every page
   with the fixtures in `src/lib/testing/fixtures/app-contract/`; after an additive change regenerate them with
   `UPDATE_APP_CONTRACT=1 bun run test src/routes/api/app/v1/contract.test.ts`. A new page the apps should
-  reach is added to the registry and the contract test.
+  reach is added to the registry and the contract test. `compat.test.ts` and `requests.test.ts` hold every released
+  app version to it (`src/lib/testing/fixtures/app-compat/README.md`): fix the server, not the recorded
+  request, and run `RECORD_APP_RELEASE=1 bun run test src/routes/api/app/v1/compat.test.ts` when raising the version.
 - **No swallowed errors.** No empty `catch`, no `catch { return null }` without logging and a
   user-visible outcome.
 - Never log transaction descriptions, counterparties, IBANs or amounts.
