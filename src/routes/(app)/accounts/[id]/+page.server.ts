@@ -41,6 +41,7 @@ import {
   amountField,
   idFormSchema,
   parseListQuery,
+  requestIdSchema,
   snapshotInputSchema,
   transactionInputSchema,
   transactionNoteSchema,
@@ -336,12 +337,14 @@ export const actions: Actions = {
     const values = safeValues(form, [...transactionFields, "categoryId"]);
     const parsed = parseForm(transactionInputSchema(account.currency), form);
     const category = parseForm(categoryChoiceSchema, form);
-    if (!parsed.ok || !category.ok) {
+    const sending = parseForm(requestIdSchema, form);
+    if (!parsed.ok || !category.ok || !sending.ok) {
       return fail(400, {
         action: "addTransaction",
         errors: {
           ...(parsed.ok ? {} : parsed.errors),
           ...(category.ok ? {} : category.errors),
+          ...(sending.ok ? {} : sending.errors),
         },
         values,
       });
@@ -352,6 +355,7 @@ export const actions: Actions = {
         account.id,
         parsed.data,
         category.data.categoryId,
+        sending.data.requestId,
       );
       return {
         success: true as const,

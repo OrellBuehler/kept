@@ -184,7 +184,10 @@ of payments that changed.
 Elsewhere: on `accounts/<id>`, `setCategory` answers with `offer` (`{ categoryId, payee }` or
 `null`), which `?_action=alwaysCategorize` with the same `transactionId` and `categoryId` accepts
 (a rule for the payee, filing its payments without a category). `addTransaction` takes an optional
-`categoryId`; without one the user's rules apply. On `settings/categories`,
+`categoryId`; without one the user's rules apply. A client that may send a payment late or a second
+time adds a `requestId` (a UUID of its own): a payment already saved under it, or found in a statement
+imported meanwhile, is not added again, and the answer has the `id` of the one that is there. On
+`settings/categories`,
 `?_action=addCommonCategories` adds a starting set while there are no categories.
 
 | Parameter       | Values                                                                                                                                                 |

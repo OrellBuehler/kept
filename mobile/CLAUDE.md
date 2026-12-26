@@ -108,6 +108,15 @@ as it loads through them; one that shows a store's data without them adds the ba
 the like out of the query. On Android read everything from the `PageSource` that `fetch` is given: it is
 run a second time against the copies.
 
+## Payments with Apple Pay (iOS)
+
+`LogApplePayIntent` is the action of a Wallet automation in Shortcuts. `shared` does the work
+(`CardPayments`, tested in `commonTest`): it reads the amount as Wallet writes it, keeps the payment in an
+`EncryptedFiles` of its own, and sends it with a `requestId`, so that a second try is not saved twice. It
+sends again when the app opens and in the background refresh. A payment in another currency, or one the
+server refuses, waits for the user in Settings > Apple Pay. What waits survives a session that ended by
+itself, but not signing out, and is only shown to the user who made it.
+
 ## iOS widgets
 
 `iosApp/KeptWidgets/` is an app extension. It has no network and no `shared`: it reads

@@ -98,6 +98,7 @@ struct MainView: View {
         case .settingsNotifications: NotificationsView()
         case .settingsAccount: AccountSettingsView()
         case .settingsMarketData: MarketDataView()
+        case .settingsApplePay: ApplePayView()
         }
     }
 }

@@ -52,6 +52,10 @@
   the phone and kept in the PDF, so it can be searched. With Apple Intelligence (iOS 26) more of the
   empty fields are filled in, also on the phone.
 - **Bills**: a payment term such as "30 Tage netto" gives the due date, counted from the invoice date.
+- **iPhone**: payments with Apple Pay in a shop can add themselves, through an automation in the
+  Shortcuts app; the app's settings say how to set it up. Without a connection to your server they
+  wait on the phone, encrypted, and are sent later. The import of the statement recognises them. It
+  needs the updated server.
 
 ### Changed
 

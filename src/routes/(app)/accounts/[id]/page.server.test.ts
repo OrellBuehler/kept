@@ -447,6 +447,31 @@ describe("account detail page", () => {
     expect((await listTransactions(u.id, acc.id)).total).toBe(0);
   });
 
+  it("saves a payment once when a phone sends it again", async () => {
+    const u = await createTestUser();
+    const acc = await seedAccount(u.id);
+    const fields = {
+      requestId: "5f0c2a52-6f0d-4a7e-9d3c-0b8f3c1f7a11",
+      bookingDate: "2024-03-01",
+      amount: "-12.50",
+      counterpartyName: "Example Shop",
+    };
+    const sent = await run("addTransaction", u, acc.id, fields);
+    const again = await run("addTransaction", u, acc.id, fields);
+    expect(sent).toMatchObject({ type: "return", value: { success: true } });
+    expect(again).toEqual(sent);
+    expect((await listTransactions(u.id, acc.id)).total).toBe(1);
+
+    const invalid = await run("addTransaction", u, acc.id, {
+      ...fields,
+      requestId: "1",
+    });
+    expect(invalid).toMatchObject({
+      type: "fail",
+      data: { errors: { requestId: ["This is not a request id."] } },
+    });
+  });
+
   it("validates transactions: zero amount, bad date", async () => {
     const u = await createTestUser();
     const acc = await seedAccount(u.id);
