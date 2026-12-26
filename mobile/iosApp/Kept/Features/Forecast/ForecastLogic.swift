@@ -72,7 +72,7 @@ extension ForecastLogic {
         let accounts = forecast.accounts
         let negative = negativeRisks(accounts, from: forecast.from)
         let underLimit = limitRisks(accounts, from: forecast.from)
-        let uncounted = uncounted(forecast)
+        let left = uncounted(forecast)
         let withoutBalance = accounts.filter { !$0.hasBalance }
         let noBalances = withoutBalance.count == accounts.count
         let unprojected = forecast.unprojectedBills.noDueDate + forecast.unprojectedBills.noAmount
@@ -83,7 +83,7 @@ extension ForecastLogic {
             tone = .warn
         } else if noBalances {
             tone = .unknown
-        } else if !uncounted.isEmpty || unprojected > 0 || !withoutBalance.isEmpty {
+        } else if !left.isEmpty || unprojected > 0 || !withoutBalance.isEmpty {
             tone = .incomplete
         } else {
             tone = .ok
@@ -91,7 +91,7 @@ extension ForecastLogic {
         return ForecastAnswer(
             tone: tone,
             risks: negative + underLimit,
-            uncounted: uncounted,
+            uncounted: left,
             suggested: page.suggestedRecurring ?? 0,
             unprojected: unprojected,
             withoutBalance: noBalances ? [] : withoutBalance,
