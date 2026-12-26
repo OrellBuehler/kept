@@ -61,11 +61,24 @@ async function webData(
     `${base}${p === "/" ? "" : p}/__data.json${query}`,
     { headers },
   );
-  const { nodes } = JSON.parse((await r.text()).split("\n")[0]!) as {
+  const [first, ...rest] = (await r.text()).split("\n");
+  const { nodes } = JSON.parse(first!) as {
     nodes: ({ type: string; data: unknown[] } | null)[];
   };
+  // What a load returns as a promise follows on lines of its own.
+  const later = new Map<number, unknown>();
+  for (const line of rest.filter(Boolean)) {
+    const chunk = JSON.parse(line) as { id: number; data?: unknown[] };
+    later.set(chunk.id, chunk.data && unflatten(chunk.data));
+  }
   const list = nodes.flatMap((n) =>
-    n?.type === "data" ? [unflatten(n.data) as unknown] : [],
+    n?.type === "data"
+      ? [
+          unflatten(n.data, {
+            Promise: (id: number) => later.get(id),
+          }) as unknown,
+        ]
+      : [],
   );
   return { page: list.at(-1), layout: list.at(-2) };
 }
