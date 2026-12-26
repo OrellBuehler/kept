@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"regexp"
+	"runtime/debug"
 	"slices"
 	"strconv"
 	"strings"
@@ -431,18 +432,17 @@ func (s *Server) failed(e *Event, err error) *Response {
 func (s *Server) call(e *Event, fn func() *Response) (res *Response) {
 	defer func() {
 		if p := recover(); p != nil {
-			log.Printf("panic in %s: %T", e.Route, p)
-			if Debug {
-				panic(p)
-			}
+			logPanic(e, p)
 			res = s.unexpected(e, errors.New("panic"))
 		}
 	}()
 	return fn()
 }
 
-// Debug lets a panic through. Tests only.
-var Debug bool
+// logPanic says where, never the value: it can hold data of the user.
+func logPanic(e *Event, p any) {
+	log.Printf("panic in %s: %T\n%s", e.Route, p, debug.Stack())
+}
 
 func (s *Server) dispatch(e *Event) *Response {
 	res := s.call(e, func() *Response { return s.route(e) })

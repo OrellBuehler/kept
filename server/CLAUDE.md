@@ -45,24 +45,24 @@ Look at `internal/ledger/categories.go`, `rules.go`, `internal/pages/settings/` 
 
 ## Building blocks (read the package comments and signatures before writing your own)
 
-| Package       | For                                                                                                       |
-| ------------- | --------------------------------------------------------------------------------------------------------- |
-| `db`          | `All/First/Value/Exec` with plain SQL and `?`, `Insert/InsertRow/InsertOn/InsertAll/Update/UpdateRows/Delete` with `db.Values`, `Tx/TxLock/TxValue`, `ReadSnapshotValue`, `AfterCommit`, `Cols[T](alias)`, `LikeContains` |
-| `model`       | one struct per table (generated)                                                                            |
-| `errs`        | `errs.NotFound("Bill")`, `errs.New/ForField(code, message, field)`; `errs.Describe(err)` for logs            |
-| `form`        | what Zod did: same checks, same order, same messages; shared fields in `form/fields.go`                      |
-| `jsonx`       | JSON as `JSON.stringify` writes it; `jsonx.Object` / `jsonx.Map[V]` keep insertion order; `jsonx.Set`        |
-| `js`          | string length, slicing, trimming, case, `localeCompare`, rounding as JavaScript does them                   |
-| `money`, `quantity`, `iban`, `reference`, `dates` | amounts (minor units), 1e-8 decimals, IBANs, QRR/SCOR, calendar arithmetic          |
-| `clock`       | the only source of the time (`clock.Now()`, `clock.Today()`)                                                |
-| `audit`       | the change log: `audit.Record`, `audit.RecordUpdate`, `audit.Pick`, `audit.Object`, summaries               |
-| `locks`       | names of the per-user locks, row locks of transactions                                                      |
-| `visibility`  | what an API token may see                                                                                   |
-| `storage`     | user files (`storage.Get(ctx)`), on disk or in S3                                                           |
-| `crypto`      | `Encrypt/Decrypt` of stored secrets, random tokens, SHA-256                                                 |
-| `bg`, `jobs`  | detached work (`bg.Go`), tickers and "only one process runs this" (`jobs.RunExclusive`)                     |
-| `events`      | what the core tells integrations (`BillChanged`)                                                            |
-| `web`         | `RegisterPage/RegisterEndpoint` in `init()`, `Event`, `FormAction`, `Fail`, `Redirect`, `Error`, `JSON`     |
+| Package                                           | For                                                                                                                                                                                                                       |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `db`                                              | `All/First/Value/Exec` with plain SQL and `?`, `Insert/InsertRow/InsertOn/InsertAll/Update/UpdateRows/Delete` with `db.Values`, `Tx/TxLock/TxValue`, `ReadSnapshotValue`, `AfterCommit`, `Cols[T](alias)`, `LikeContains` |
+| `model`                                           | one struct per table (generated)                                                                                                                                                                                          |
+| `errs`                                            | `errs.NotFound("Bill")`, `errs.New/ForField(code, message, field)`; `errs.Describe(err)` for logs                                                                                                                         |
+| `form`                                            | what Zod did: same checks, same order, same messages; shared fields in `form/fields.go`                                                                                                                                   |
+| `jsonx`                                           | JSON as `JSON.stringify` writes it; `jsonx.Object` / `jsonx.Map[V]` keep insertion order; `jsonx.Set`                                                                                                                     |
+| `js`                                              | string length, slicing, trimming, case, `localeCompare`, rounding as JavaScript does them                                                                                                                                 |
+| `money`, `quantity`, `iban`, `reference`, `dates` | amounts (minor units), 1e-8 decimals, IBANs, QRR/SCOR, calendar arithmetic                                                                                                                                                |
+| `clock`                                           | the only source of the time (`clock.Now()`, `clock.Today()`)                                                                                                                                                              |
+| `audit`                                           | the change log: `audit.Record`, `audit.RecordUpdate`, `audit.Pick`, `audit.Object`, summaries                                                                                                                             |
+| `locks`                                           | names of the per-user locks, row locks of transactions                                                                                                                                                                    |
+| `visibility`                                      | what an API token may see                                                                                                                                                                                                 |
+| `storage`                                         | user files (`storage.Get(ctx)`), on disk or in S3                                                                                                                                                                         |
+| `crypto`                                          | `Encrypt/Decrypt` of stored secrets, random tokens, SHA-256                                                                                                                                                               |
+| `bg`, `jobs`                                      | detached work (`bg.Go`), tickers and "only one process runs this" (`jobs.RunExclusive`)                                                                                                                                   |
+| `events`                                          | what the core tells integrations (`BillChanged`)                                                                                                                                                                          |
+| `web`                                             | `RegisterPage/RegisterEndpoint` in `init()`, `Event`, `FormAction`, `Fail`, `Redirect`, `Error`, `JSON`                                                                                                                   |
 
 ## Rules
 

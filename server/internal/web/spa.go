@@ -83,11 +83,22 @@ func (s *Server) pageData(e *Event, path string) *Response {
 	if load == nil {
 		return actionResult(dataResult("success", 200, jsonx.Object{}))
 	}
-	data, err := load(e)
+	data, err := guarded(e, load)
 	if data == nil && err == nil {
 		data = jsonx.Object{}
 	}
 	return actionResult(s.outcome(e, data, err))
+}
+
+// guarded turns a panic into an unexpected error, which the app can show.
+func guarded(e *Event, fn func(e *Event) (any, error)) (data any, err error) {
+	defer func() {
+		if p := recover(); p != nil {
+			logPanic(e, p)
+			err = errors.New("panic")
+		}
+	}()
+	return fn(e)
 }
 
 // submit runs a form action: `POST <page>?/name`, from the app's scripts
@@ -110,7 +121,7 @@ func (s *Server) submit(e *Event, page *Page) *Response {
 			err = NewError(405, "POST method not allowed. No form actions exist for this page")
 		}
 	} else {
-		data, err = run(e)
+		data, err = guarded(e, run)
 	}
 	if scripted {
 		return actionResult(s.outcome(e, data, err))

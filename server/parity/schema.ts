@@ -98,7 +98,9 @@ out.push("func init() {", ...tables, "}", "");
 const target = new URL("../internal/model/tables_gen.go", import.meta.url)
   .pathname;
 await Bun.write(target, out.join("\n"));
-Bun.spawnSync(["gofmt", "-w", target], { stdio: ["ignore", "inherit", "inherit"] });
+Bun.spawnSync(["gofmt", "-w", target], {
+  stdio: ["ignore", "inherit", "inherit"],
+});
 
 for (const dialect of ["sqlite", "postgres"]) {
   cpSync(
