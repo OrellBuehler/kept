@@ -134,6 +134,13 @@
       "when": 1798250563982,
       "tag": "0018_icy_chameleon",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798250652272,
+      "tag": "0019_slim_moon_knight",
+      "breakpoints": true
     }
   ]
 }

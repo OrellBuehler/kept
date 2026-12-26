@@ -858,6 +858,19 @@ type TransactionDocument struct {
 	UpdatedAt     db.Instant `db:"updated_at" json:"updatedAt"`
 }
 
+// TransactionSplit is a row of transaction_splits.
+type TransactionSplit struct {
+	ID            string     `db:"id" json:"id"`
+	UserID        string     `db:"user_id" json:"userId"`
+	TransactionID string     `db:"transaction_id" json:"transactionId"`
+	CategoryID    *string    `db:"category_id" json:"categoryId"`
+	Amount        int64      `db:"amount" json:"amount"`
+	Note          *string    `db:"note" json:"note"`
+	Seq           int64      `db:"seq" json:"seq"`
+	CreatedAt     db.Instant `db:"created_at" json:"createdAt"`
+	UpdatedAt     db.Instant `db:"updated_at" json:"updatedAt"`
+}
+
 // Transaction is a row of transactions.
 type Transaction struct {
 	ID                string     `db:"id" json:"id"`
@@ -1662,6 +1675,17 @@ func init() {
 		{Name: "user_id", Kind: db.Text},
 		{Name: "transaction_id", Kind: db.Text},
 		{Name: "document_id", Kind: db.Text},
+		{Name: "seq", Kind: db.Int, Gen: db.GenSeq},
+		{Name: "created_at", Kind: db.Time},
+		{Name: "updated_at", Kind: db.Time},
+	})
+	db.RegisterTable("transaction_splits", []db.Column{
+		{Name: "id", Kind: db.Text, Gen: db.GenID},
+		{Name: "user_id", Kind: db.Text},
+		{Name: "transaction_id", Kind: db.Text},
+		{Name: "category_id", Kind: db.Text},
+		{Name: "amount", Kind: db.Int},
+		{Name: "note", Kind: db.Text},
 		{Name: "seq", Kind: db.Int, Gen: db.GenSeq},
 		{Name: "created_at", Kind: db.Time},
 		{Name: "updated_at", Kind: db.Time},
