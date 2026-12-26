@@ -160,6 +160,8 @@ internal fun TransactionContent(
             enabled = !busy,
         )
         CategoryRuleRow(page, tx, vm, busy)
+        TransactionSplit(page, tx, vm, busy, errors)
+        TransactionReceipts(page, tx, vm, busy)
         TransactionDetails(tx)
         if (mirror) {
             Text(

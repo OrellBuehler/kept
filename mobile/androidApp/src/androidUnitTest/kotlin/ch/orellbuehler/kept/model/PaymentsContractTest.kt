@@ -27,6 +27,8 @@ class PaymentsContractTest {
         assertTrue(list.items.any { it.counterpartyName == null && it.description != null })
         assertTrue(list.items.any { it.categoryName != null && it.categoryId != null })
         assertTrue(list.items.any { it.categoryId == null && it.categoryName == null })
+        assertTrue(list.items.any { it.splits.isNotEmpty() && it.receipts == 1 })
+        assertTrue(list.items.any { it.splits.isEmpty() && it.receipts == 0 })
         assertTrue(page.totals.size >= 2)
         assertTrue(page.totals.all { it.currency.isNotEmpty() && it.count > 0 && it.inflow >= 0 && it.outflow <= 0 })
         assertEquals(90, page.upcomingDays)

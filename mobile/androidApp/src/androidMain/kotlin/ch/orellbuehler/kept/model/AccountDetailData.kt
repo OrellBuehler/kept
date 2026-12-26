@@ -29,6 +29,10 @@ data class AccountDetailPage(
     val transactionLinks: Map<String, List<AccountDetailLink>> = emptyMap(),
     /** The transaction `?tx=` asked for, wherever it sits in the list. */
     val focused: AccountDetailTx? = null,
+    /** Payments between own accounts: they cannot be split. */
+    val ownTransferIds: List<String> = emptyList(),
+    /** Files per payment id; null from servers without receipts. */
+    val receipts: Map<String, List<AccountDetailReceipt>>? = null,
 ) : PagedPage<AccountDetailPage> {
     override val part: Int get() = transactions.page
     override val partCount: Int get() = transactions.pageCount
@@ -38,6 +42,8 @@ data class AccountDetailPage(
         return copy(
             transactions = next.transactions.copy(items = items),
             transactionLinks = transactionLinks + next.transactionLinks,
+            ownTransferIds = (ownTransferIds + next.ownTransferIds).distinct(),
+            receipts = if (receipts == null) next.receipts else receipts + next.receipts.orEmpty(),
         )
     }
 
@@ -136,6 +142,8 @@ data class AccountDetailTx(
     val deductionYear: Int? = null,
     val mirrorOf: AccountDetailMirrorOf? = null,
     val transfer: AccountDetailTransfer? = null,
+    /** The parts filed under other categories, the rest stays under [categoryId]; null from servers without split payments. */
+    val splits: List<AccountDetailSplit>? = null,
 )
 
 @Serializable
@@ -320,4 +328,23 @@ data class AccountDetailFillResult(
     val paired: Int = 0,
     val mirrored: Int = 0,
     val needsAmount: Int = 0,
+)
+
+@Serializable
+data class AccountDetailSplit(
+    val id: String = "",
+    val categoryId: String? = null,
+    val categoryName: String? = null,
+    /** Signed like the payment. */
+    val amount: Long = 0,
+    val note: String? = null,
+)
+
+@Serializable
+data class AccountDetailReceipt(
+    val id: String = "",
+    val fileName: String = "",
+    val mimeType: String = "",
+    val size: Long = 0,
+    val createdAt: Long = 0,
 )

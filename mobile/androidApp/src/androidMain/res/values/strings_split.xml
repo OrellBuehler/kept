@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="split_title">Split between categories</string>
+    <string name="split_rest_part">%1$s (the rest)</string>
+    <string name="split_no_category">No category</string>
+    <string name="split_change">Change</string>
+    <string name="split_change_label">Change split</string>
+    <string name="split_remove">Remove split</string>
+    <string name="split_remove_title">Remove the split?</string>
+    <string name="split_remove_text">The whole payment then counts under its own category.</string>
+    <string name="split_part">Part %1$d</string>
+    <string name="split_remove_part">Remove part %1$d</string>
+    <string name="split_amount">Amount</string>
+    <string name="split_note">Note</string>
+    <string name="split_add_note">Add a note</string>
+    <string name="split_add_part">Add another part</string>
+    <string name="split_save">Save split</string>
+    <string name="split_stays_in">%1$s stays in %2$s</string>
+    <string name="split_stays_uncategorised">%1$s stays without a category</string>
+    <string name="split_too_much">The parts add up to more than the payment.</string>
+    <string name="split_used_up">The parts use up the whole payment.</string>
+    <string name="split_error_category">Choose a category.</string>
+    <string name="split_error_category_taken">Choose another category.</string>
+    <string name="split_error_amount_zero">Enter an amount above zero.</string>
+    <string name="split_error_amount_invalid">Enter a valid amount, e.g. 12.50.</string>
+    <string name="split_error_amount_range">Amount has too many decimal places or is too large.</string>
+    <string name="split_and_more">%1$s and %2$d more</string>
+</resources>

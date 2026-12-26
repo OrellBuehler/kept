@@ -237,4 +237,23 @@ class AccountsContractTest {
         assertEquals(1, filled.paired)
         assertEquals(2, filled.mirrored)
     }
+
+    @Test
+    fun decodesTheSplitsAndReceiptsOfAPayment() {
+        val page = Contract.page<AccountDetailPage>("accounts.id.checking")
+        val split = page.transactions.items.first { !it.splits.isNullOrEmpty() }
+        assertTrue(split.splits.orEmpty().all { it.id.isNotEmpty() && it.categoryId != null && it.amount < 0 })
+        assertTrue(split.splits.orEmpty().any { it.note != null })
+        assertTrue(page.ownTransferIds.isNotEmpty())
+        val receipt = assertNotNull(page.receipts)[split.id].orEmpty().single()
+        assertTrue(receipt.id.isNotEmpty() && receipt.fileName.isNotEmpty() && receipt.size > 0)
+        assertEquals("application/pdf", receipt.mimeType)
+        val older = ApiJson.decodeFromString<AccountDetailPage>("""{"account":{"id":"a"},"transactions":{"items":[{"id":"t"}]}}""")
+        assertNull(older.receipts)
+        assertNull(
+            older.transactions.items
+                .single()
+                .splits,
+        )
+    }
 }
