@@ -207,6 +207,11 @@ func (p *Parser) Abort(field, message string) {
 
 func (p *Parser) Issues() []Issue { return p.issues }
 
+// Failed: the field has a problem already.
+func (p *Parser) Failed(field string) bool {
+	return slices.ContainsFunc(p.issues, func(i Issue) bool { return i.Path == field })
+}
+
 // Errors groups the problems by field; nil when there are none.
 func (p *Parser) Errors() Errors {
 	var out Errors

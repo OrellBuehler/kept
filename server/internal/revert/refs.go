@@ -65,17 +65,21 @@ func CollectReferenceIDs(entries []Entry) map[string]jsonx.Set {
 			ids[own].Add(e.EntityID)
 		}
 		for _, snap := range []*Snapshot{e.Before, e.After} {
-			parts, _ := snap.Get("parts").([]any)
-			for _, p := range parts {
-				if part, ok := p.(jsonx.Object); ok {
-					if v, ok := part.Get("categoryId").(string); ok {
-						ids["category"].Add(v)
-					}
-				}
+			// A payment file lists its bills, and a split payment its parts, one level down.
+			rows := []any{}
+			if snap != nil {
+				rows = append(rows, snap.members)
 			}
-			for _, f := range referenceFields {
-				if v := snap.str(f.key); v != "" {
-					ids[f.kind].Add(v)
+			for _, list := range []string{"items", "parts"} {
+				more, _ := snap.Get(list).([]any)
+				rows = append(rows, more...)
+			}
+			for _, r := range rows {
+				row, _ := r.(jsonx.Object)
+				for _, f := range referenceFields {
+					if v, _ := row.Get(f.key).(string); v != "" {
+						ids[f.kind].Add(v)
+					}
 				}
 			}
 		}

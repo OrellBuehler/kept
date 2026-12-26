@@ -330,21 +330,30 @@ func ReadAppBody(e *Event) (map[string]any, *Response) {
 	return m, nil
 }
 
-// ReadJSONBody reads a JSON POST of the web app: content type and origin are
-// checked here because the form-post check does not cover JSON.
-func ReadJSONBody(e *Event) (map[string]any, error) {
+// ReadJSON reads a JSON POST of the web app, at most limit characters: content
+// type and origin are checked here because the form-post check does not cover JSON.
+func ReadJSON(e *Event, limit int) (any, error) {
 	if e.Header.Get("Origin") != e.Origin {
 		return nil, NewError(403, "Cross-origin request rejected")
 	}
 	if !jsonType.MatchString(e.Header.Get("Content-Type")) {
 		return nil, NewError(415, "Content-Type must be application/json")
 	}
-	if js.Len(string(e.Body)) > 50_000 {
+	if js.Len(string(e.Body)) > limit {
 		return nil, NewError(413, "Request body too large")
 	}
 	var v any
 	if err := json.Unmarshal(e.Body, &v); err != nil {
 		return nil, NewError(400, "Body is not valid JSON")
+	}
+	return v, nil
+}
+
+// ReadJSONBody is ReadJSON for an object of up to 50 000 characters.
+func ReadJSONBody(e *Event) (map[string]any, error) {
+	v, err := ReadJSON(e, 50_000)
+	if err != nil {
+		return nil, err
 	}
 	m, ok := v.(map[string]any)
 	if !ok {

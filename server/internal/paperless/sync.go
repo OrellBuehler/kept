@@ -470,7 +470,9 @@ type built struct {
 // not validate.
 func buildBillInput(d bills.Draft) built {
 	values := map[string]string{
-		"kind": d.Kind, "creditorName": d.CreditorName, "creditorIban": d.CreditorIBAN, "amount": d.Amount,
+		"kind": d.Kind, "creditorName": d.CreditorName, "creditorIban": d.CreditorIBAN, "creditorStreet": d.CreditorStreet,
+		"creditorHouseNumber": d.CreditorHouseNumber, "creditorPostalCode": d.CreditorPostalCode, "creditorTown": d.CreditorTown,
+		"creditorCountry": d.CreditorCountry, "amount": d.Amount,
 		"currency": d.Currency, "issueDate": d.IssueDate, "dueDate": d.DueDate, "reference": d.Reference,
 		"referenceType": d.ReferenceType, "message": d.Message, "invoiceNumber": d.InvoiceNumber,
 		"expectedAccountId": "", "notes": "", "taxYear": "",

@@ -114,30 +114,35 @@ type BillAllocation struct {
 
 // Bill is a row of bills.
 type Bill struct {
-	ID                string     `db:"id" json:"id"`
-	UserID            string     `db:"user_id" json:"userId"`
-	Kind              string     `db:"kind" json:"kind"`
-	CreditorName      *string    `db:"creditor_name" json:"creditorName"`
-	CreditorIBAN      *string    `db:"creditor_iban" json:"creditorIban"`
-	Amount            *int64     `db:"amount" json:"amount"`
-	Currency          string     `db:"currency" json:"currency"`
-	IssueDate         *string    `db:"issue_date" json:"issueDate"`
-	DueDate           *string    `db:"due_date" json:"dueDate"`
-	Reference         *string    `db:"reference" json:"reference"`
-	ReferenceType     *string    `db:"reference_type" json:"referenceType"`
-	Message           *string    `db:"message" json:"message"`
-	InvoiceNumber     *string    `db:"invoice_number" json:"invoiceNumber"`
-	Cancelled         bool       `db:"cancelled" json:"cancelled"`
-	DocumentID        *string    `db:"document_id" json:"documentId"`
-	ExpectedAccountID *string    `db:"expected_account_id" json:"expectedAccountId"`
-	Notes             *string    `db:"notes" json:"notes"`
-	TaxYear           *int64     `db:"tax_year" json:"taxYear"`
-	ExternalSource    *string    `db:"external_source" json:"externalSource"`
-	ExternalRef       *string    `db:"external_ref" json:"externalRef"`
-	ExternalURL       *string    `db:"external_url" json:"externalUrl"`
-	Extraction        *string    `db:"extraction" json:"extraction"`
-	CreatedAt         db.Instant `db:"created_at" json:"createdAt"`
-	UpdatedAt         db.Instant `db:"updated_at" json:"updatedAt"`
+	ID                  string     `db:"id" json:"id"`
+	UserID              string     `db:"user_id" json:"userId"`
+	Kind                string     `db:"kind" json:"kind"`
+	CreditorName        *string    `db:"creditor_name" json:"creditorName"`
+	CreditorIBAN        *string    `db:"creditor_iban" json:"creditorIban"`
+	CreditorStreet      *string    `db:"creditor_street" json:"creditorStreet"`
+	CreditorHouseNumber *string    `db:"creditor_house_number" json:"creditorHouseNumber"`
+	CreditorPostalCode  *string    `db:"creditor_postal_code" json:"creditorPostalCode"`
+	CreditorTown        *string    `db:"creditor_town" json:"creditorTown"`
+	CreditorCountry     *string    `db:"creditor_country" json:"creditorCountry"`
+	Amount              *int64     `db:"amount" json:"amount"`
+	Currency            string     `db:"currency" json:"currency"`
+	IssueDate           *string    `db:"issue_date" json:"issueDate"`
+	DueDate             *string    `db:"due_date" json:"dueDate"`
+	Reference           *string    `db:"reference" json:"reference"`
+	ReferenceType       *string    `db:"reference_type" json:"referenceType"`
+	Message             *string    `db:"message" json:"message"`
+	InvoiceNumber       *string    `db:"invoice_number" json:"invoiceNumber"`
+	Cancelled           bool       `db:"cancelled" json:"cancelled"`
+	DocumentID          *string    `db:"document_id" json:"documentId"`
+	ExpectedAccountID   *string    `db:"expected_account_id" json:"expectedAccountId"`
+	Notes               *string    `db:"notes" json:"notes"`
+	TaxYear             *int64     `db:"tax_year" json:"taxYear"`
+	ExternalSource      *string    `db:"external_source" json:"externalSource"`
+	ExternalRef         *string    `db:"external_ref" json:"externalRef"`
+	ExternalURL         *string    `db:"external_url" json:"externalUrl"`
+	Extraction          *string    `db:"extraction" json:"extraction"`
+	CreatedAt           db.Instant `db:"created_at" json:"createdAt"`
+	UpdatedAt           db.Instant `db:"updated_at" json:"updatedAt"`
 }
 
 // Budget is a row of budgets.
@@ -574,6 +579,34 @@ type Passkey struct {
 	LastUsedAt   *db.Instant `db:"last_used_at" json:"lastUsedAt"`
 	CreatedAt    db.Instant  `db:"created_at" json:"createdAt"`
 	UpdatedAt    db.Instant  `db:"updated_at" json:"updatedAt"`
+}
+
+// PaymentFileItem is a row of payment_file_items.
+type PaymentFileItem struct {
+	ID            string     `db:"id" json:"id"`
+	UserID        string     `db:"user_id" json:"userId"`
+	PaymentFileID string     `db:"payment_file_id" json:"paymentFileId"`
+	BillID        string     `db:"bill_id" json:"billId"`
+	Amount        int64      `db:"amount" json:"amount"`
+	Currency      string     `db:"currency" json:"currency"`
+	ExecutionDate string     `db:"execution_date" json:"executionDate"`
+	EndToEndID    string     `db:"end_to_end_id" json:"endToEndId"`
+	CreatedAt     db.Instant `db:"created_at" json:"createdAt"`
+	UpdatedAt     db.Instant `db:"updated_at" json:"updatedAt"`
+}
+
+// PaymentFile is a row of payment_files.
+type PaymentFile struct {
+	ID            string     `db:"id" json:"id"`
+	UserID        string     `db:"user_id" json:"userId"`
+	AccountID     string     `db:"account_id" json:"accountId"`
+	MessageID     string     `db:"message_id" json:"messageId"`
+	ExecutionDate *string    `db:"execution_date" json:"executionDate"`
+	DebtorName    string     `db:"debtor_name" json:"debtorName"`
+	Count         int64      `db:"count" json:"count"`
+	Seq           int64      `db:"seq" json:"seq"`
+	CreatedAt     db.Instant `db:"created_at" json:"createdAt"`
+	UpdatedAt     db.Instant `db:"updated_at" json:"updatedAt"`
 }
 
 // PendingImport is a row of pending_imports.
@@ -1045,6 +1078,11 @@ func init() {
 		{Name: "kind", Kind: db.Text},
 		{Name: "creditor_name", Kind: db.Text},
 		{Name: "creditor_iban", Kind: db.Text},
+		{Name: "creditor_street", Kind: db.Text},
+		{Name: "creditor_house_number", Kind: db.Text},
+		{Name: "creditor_postal_code", Kind: db.Text},
+		{Name: "creditor_town", Kind: db.Text},
+		{Name: "creditor_country", Kind: db.Text},
 		{Name: "amount", Kind: db.Int},
 		{Name: "currency", Kind: db.Text},
 		{Name: "issue_date", Kind: db.Text},
@@ -1436,6 +1474,30 @@ func init() {
 		{Name: "device_type", Kind: db.Text},
 		{Name: "backed_up", Kind: db.Bool},
 		{Name: "last_used_at", Kind: db.Time},
+		{Name: "created_at", Kind: db.Time},
+		{Name: "updated_at", Kind: db.Time},
+	})
+	db.RegisterTable("payment_file_items", []db.Column{
+		{Name: "id", Kind: db.Text, Gen: db.GenID},
+		{Name: "user_id", Kind: db.Text},
+		{Name: "payment_file_id", Kind: db.Text},
+		{Name: "bill_id", Kind: db.Text},
+		{Name: "amount", Kind: db.Int},
+		{Name: "currency", Kind: db.Text},
+		{Name: "execution_date", Kind: db.Text},
+		{Name: "end_to_end_id", Kind: db.Text},
+		{Name: "created_at", Kind: db.Time},
+		{Name: "updated_at", Kind: db.Time},
+	})
+	db.RegisterTable("payment_files", []db.Column{
+		{Name: "id", Kind: db.Text, Gen: db.GenID},
+		{Name: "user_id", Kind: db.Text},
+		{Name: "account_id", Kind: db.Text},
+		{Name: "message_id", Kind: db.Text},
+		{Name: "execution_date", Kind: db.Text},
+		{Name: "debtor_name", Kind: db.Text},
+		{Name: "count", Kind: db.Int},
+		{Name: "seq", Kind: db.Int, Gen: db.GenSeq},
 		{Name: "created_at", Kind: db.Time},
 		{Name: "updated_at", Kind: db.Time},
 	})
