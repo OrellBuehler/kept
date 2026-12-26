@@ -1,4 +1,6 @@
-package authpages
+// Package qrcode makes QR codes (ISO 18004) in byte mode at error correction
+// level M.
+package qrcode
 
 import (
 	"bytes"
@@ -7,20 +9,37 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"strconv"
+	"strings"
 )
 
-// A QR code (ISO 18004) in byte mode at error correction level M, up to version
-// 10: an authenticator enrolment address is under 200 bytes.
+type version struct{ codewords, correction, blocks int }
 
-type qrVersion struct {
-	codewords, correction, blocks int
-	alignment                     []int
+var versions = []version{
+	{26, 10, 1}, {44, 16, 1}, {70, 26, 1}, {100, 18, 2}, {134, 24, 2}, {172, 16, 4}, {196, 18, 4}, {242, 22, 4},
+	{292, 22, 5}, {346, 26, 5}, {404, 30, 5}, {466, 22, 8}, {532, 22, 9}, {581, 24, 9}, {655, 24, 10},
+	{733, 28, 10}, {815, 28, 11}, {901, 26, 13}, {991, 26, 14}, {1085, 26, 16}, {1156, 26, 17}, {1258, 28, 17},
+	{1364, 28, 18}, {1474, 28, 20}, {1588, 28, 21}, {1706, 28, 23}, {1828, 28, 25}, {1921, 28, 26},
+	{2051, 28, 28}, {2185, 28, 29}, {2323, 28, 31}, {2465, 28, 33}, {2611, 28, 35}, {2761, 28, 37},
+	{2876, 28, 38}, {3034, 28, 40}, {3196, 28, 43}, {3362, 28, 45}, {3532, 28, 47}, {3706, 28, 49},
 }
 
-var qrVersions = []qrVersion{
-	{26, 10, 1, nil}, {44, 16, 1, []int{6, 18}}, {70, 26, 1, []int{6, 22}}, {100, 18, 2, []int{6, 26}},
-	{134, 24, 2, []int{6, 30}}, {172, 16, 4, []int{6, 34}}, {196, 18, 4, []int{6, 22, 38}},
-	{242, 22, 4, []int{6, 24, 42}}, {292, 22, 5, []int{6, 26, 46}}, {346, 26, 5, []int{6, 28, 50}},
+// alignment is the rows and columns of a version's alignment patterns.
+func alignment(number, size int) []int {
+	if number == 1 {
+		return nil
+	}
+	count := number/7 + 2
+	step := (size - 13 + 2*count - 3) / (2*count - 2) * 2
+	if number == 32 {
+		step = 26
+	}
+	at := make([]int, count)
+	at[0] = 6
+	for i := 1; i < count; i++ {
+		at[i] = size - 7 - (count-1-i)*step
+	}
+	return at
 }
 
 // Arithmetic in GF(256) with the polynomial x^8+x^4+x^3+x^2+1.
@@ -65,20 +84,20 @@ func reedSolomon(data []byte, n int) []byte {
 
 // qrCodewords encodes text in the smallest version that holds it, with the
 // blocks interleaved.
-func qrCodewords(text string) (version int, out []byte, err error) {
-	var v qrVersion
+func codewords(text string) (number int, out []byte, err error) {
+	var v version
 	countBits := 8
-	for i := range qrVersions {
-		v = qrVersions[i]
+	for i := range versions {
+		v = versions[i]
 		if i >= 9 {
 			countBits = 16
 		}
 		if 4+countBits+8*len(text) <= 8*(v.codewords-v.correction*v.blocks) {
-			version = i + 1
+			number = i + 1
 			break
 		}
 	}
-	if version == 0 {
+	if number == 0 {
 		return 0, nil, errors.New("text too long for a QR code")
 	}
 	capacity := v.codewords - v.correction*v.blocks
@@ -126,20 +145,20 @@ func qrCodewords(text string) (version int, out []byte, err error) {
 			out = append(out, c[i])
 		}
 	}
-	return version, out, nil
+	return number, out, nil
 }
 
-type qrGrid struct {
+type grid struct {
 	size         int
 	dark, locked []bool
 }
 
-func (g *qrGrid) set(x, y int, dark bool) {
+func (g *grid) set(x, y int, dark bool) {
 	g.dark[y*g.size+x], g.locked[y*g.size+x] = dark, true
 }
 
-// qrBCH appends the check bits of the format and version information.
-func qrBCH(value, generator, bits int) int {
+// bch appends the check bits of the format and version information.
+func bch(value, generator, bits int) int {
 	rest := value << bits
 	for i := 31; i >= bits; i-- {
 		if rest>>i&1 == 1 {
@@ -149,9 +168,9 @@ func qrBCH(value, generator, bits int) int {
 	return value<<bits | rest
 }
 
-func (g *qrGrid) format(mask int) {
+func (g *grid) format(mask int) {
 	// The level M is written as 00.
-	bits := qrBCH(mask, 0x537, 10) ^ 0x5412
+	bits := bch(mask, 0x537, 10) ^ 0x5412
 	n := g.size
 	for i := range 15 {
 		on := bits>>i&1 == 1
@@ -176,9 +195,9 @@ func (g *qrGrid) format(mask int) {
 
 func distance(a, b int) int { return max(a-b, b-a) }
 
-func qrFunctionPatterns(version int) *qrGrid {
-	n := 17 + 4*version
-	g := &qrGrid{size: n, dark: make([]bool, n*n), locked: make([]bool, n*n)}
+func functionPatterns(number int) *grid {
+	n := 17 + 4*number
+	g := &grid{size: n, dark: make([]bool, n*n), locked: make([]bool, n*n)}
 	for i := range n {
 		g.set(i, 6, i%2 == 0)
 		g.set(6, i, i%2 == 0)
@@ -193,7 +212,7 @@ func qrFunctionPatterns(version int) *qrGrid {
 			}
 		}
 	}
-	at := qrVersions[version-1].alignment
+	at := alignment(number, n)
 	for i, cx := range at {
 		for j, cy := range at {
 			last := len(at) - 1
@@ -208,8 +227,8 @@ func qrFunctionPatterns(version int) *qrGrid {
 		}
 	}
 	g.format(0)
-	if version >= 7 {
-		bits := qrBCH(version, 0x1f25, 12)
+	if number >= 7 {
+		bits := bch(number, 0x1f25, 12)
 		for i := range 18 {
 			on := bits>>i&1 == 1
 			g.set(n-11+i%3, i/3, on)
@@ -220,7 +239,7 @@ func qrFunctionPatterns(version int) *qrGrid {
 }
 
 // place writes the codewords in the zigzag of two-module columns.
-func (g *qrGrid) place(data []byte) {
+func (g *grid) place(data []byte) {
 	n, bit := g.size, 0
 	for right := n - 1; right >= 1; right -= 2 {
 		if right == 6 {
@@ -244,7 +263,7 @@ func (g *qrGrid) place(data []byte) {
 	}
 }
 
-var qrMasks = []func(x, y int) bool{
+var masks = []func(x, y int) bool{
 	func(x, y int) bool { return (x+y)%2 == 0 },
 	func(_, y int) bool { return y%2 == 0 },
 	func(x, _ int) bool { return x%3 == 0 },
@@ -255,11 +274,11 @@ var qrMasks = []func(x, y int) bool{
 	func(x, y int) bool { return ((x+y)%2+x*y%3)%2 == 0 },
 }
 
-func (g *qrGrid) masked(mask int) *qrGrid {
-	out := &qrGrid{size: g.size, dark: append([]bool{}, g.dark...), locked: g.locked}
+func (g *grid) masked(mask int) *grid {
+	out := &grid{size: g.size, dark: append([]bool{}, g.dark...), locked: g.locked}
 	for y := range g.size {
 		for x := range g.size {
-			if i := y*g.size + x; !g.locked[i] && qrMasks[mask](x, y) {
+			if i := y*g.size + x; !g.locked[i] && masks[mask](x, y) {
 				out.dark[i] = !out.dark[i]
 			}
 		}
@@ -271,7 +290,7 @@ func (g *qrGrid) masked(mask int) *qrGrid {
 }
 
 // penalty scores how hard a masked symbol is to read.
-func (g *qrGrid) penalty() int {
+func (g *grid) penalty() int {
 	n, score, dark := g.size, 0, 0
 	for _, swap := range []bool{false, true} {
 		for a := range n {
@@ -320,19 +339,19 @@ func (g *qrGrid) penalty() int {
 	return score + distance(steps, 10)*10
 }
 
-// qrEncode makes the symbol of a text; mask -1 picks the best one.
-func qrEncode(text string, mask int) (*qrGrid, error) {
-	version, data, err := qrCodewords(text)
+// encode makes the symbol of a text; mask -1 picks the best one.
+func encode(text string, mask int) (*grid, error) {
+	number, data, err := codewords(text)
 	if err != nil {
 		return nil, err
 	}
-	g := qrFunctionPatterns(version)
+	g := functionPatterns(number)
 	g.place(data)
 	if mask >= 0 {
 		return g.masked(mask), nil
 	}
 	best := g.masked(0)
-	for m := 1; m < len(qrMasks); m++ {
+	for m := 1; m < len(masks); m++ {
 		if c := g.masked(m); c.penalty() < best.penalty() {
 			best = c
 		}
@@ -340,24 +359,20 @@ func qrEncode(text string, mask int) (*qrGrid, error) {
 	return best, nil
 }
 
-const (
-	qrPixels = 224
-	qrMargin = 1
-)
-
-// qrDataURL draws the QR code of a text as a PNG in a data URL.
-func qrDataURL(text string) (string, error) {
-	g, err := qrEncode(text, -1)
+// DataURL draws the QR code of a text as a PNG in a data URL.
+func DataURL(text string) (string, error) {
+	const pixels, margin = 224, 1
+	g, err := encode(text, -1)
 	if err != nil {
 		return "", err
 	}
-	img := image.NewPaletted(image.Rect(0, 0, qrPixels, qrPixels), color.Palette{color.White, color.Black})
-	scale := float64(qrPixels) / float64(g.size+2*qrMargin)
-	edge := qrMargin * scale
-	for y := range qrPixels {
-		for x := range qrPixels {
+	img := image.NewPaletted(image.Rect(0, 0, pixels, pixels), color.Palette{color.White, color.Black})
+	scale := float64(pixels) / float64(g.size+2*margin)
+	edge := margin * scale
+	for y := range pixels {
+		for x := range pixels {
 			fx, fy := float64(x), float64(y)
-			if fx < edge || fy < edge || fx >= qrPixels-edge || fy >= qrPixels-edge {
+			if fx < edge || fy < edge || fx >= pixels-edge || fy >= pixels-edge {
 				continue
 			}
 			column, row := min(int((fx-edge)/scale), g.size-1), min(int((fy-edge)/scale), g.size-1)
@@ -371,4 +386,42 @@ func qrDataURL(text string) (string, error) {
 		return "", err
 	}
 	return "data:image/png;base64," + base64.StdEncoding.EncodeToString(out.Bytes()), nil
+}
+
+// SVG draws the QR code of a text with the quiet zone of four modules that the
+// standard asks for.
+func SVG(text string) (string, error) {
+	const pixels, margin = "560", 4
+	g, err := encode(text, -1)
+	if err != nil {
+		return "", err
+	}
+	side := strconv.Itoa(g.size + 2*margin)
+	var out strings.Builder
+	out.WriteString(`<svg xmlns="http://www.w3.org/2000/svg" width="` + pixels + `" height="` + pixels + `" viewBox="0 0 ` + side + ` ` + side +
+		`" shape-rendering="crispEdges"><path fill="#ffffff" d="M0 0h` + side + `v` + side + `H0z"/><path stroke="#000000" d="`)
+	for y := range g.size {
+		row := g.dark[y*g.size : (y+1)*g.size]
+		drawn := 0
+		for x := 0; x < g.size; {
+			run := 0
+			for x+run < g.size && row[x+run] {
+				run++
+			}
+			if run == 0 {
+				x++
+				continue
+			}
+			if drawn == 0 {
+				out.WriteString("M" + strconv.Itoa(x+margin) + " " + strconv.Itoa(y+margin) + ".5")
+			} else {
+				out.WriteString("m" + strconv.Itoa(x-drawn) + " 0")
+			}
+			out.WriteString("h" + strconv.Itoa(run))
+			x += run
+			drawn = x
+		}
+	}
+	out.WriteString("\"/></svg>\n")
+	return out.String(), nil
 }
