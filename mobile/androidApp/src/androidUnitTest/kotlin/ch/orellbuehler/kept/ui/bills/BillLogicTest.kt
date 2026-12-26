@@ -218,7 +218,11 @@ class BillLogicTest {
         val values = draftToFormValues(draft, "CHF")
         assertEquals(
             listOf("Samplestrasse", "", "", "Example", "CH"),
-            values.fields().filter { it.first.startsWith("creditor") }.drop(2).map { it.second },
+            values
+                .fields()
+                .filter { it.first.startsWith("creditor") }
+                .drop(2)
+                .map { it.second },
         )
         assertEquals(values, BillFormValues.of(values.toList()))
         assertEquals(14, values.copy(creditorIban = "").fields().size)
