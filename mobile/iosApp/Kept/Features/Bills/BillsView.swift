@@ -138,9 +138,24 @@ private struct BillsToPayList: View {
         List {
             BillsViewPicker(page: page, showAll: $showAll)
             BillsMatching(store: store, page: page)
+            payButton
             toPaySection
             suggestionSections
             refundSection
+        }
+    }
+
+    @ViewBuilder
+    private var payButton: some View {
+        if !BillText.toPay(page).isEmpty {
+            Section {
+                NavigationLink(value: Route.payBills) {
+                    Label("Pay bills", systemImage: "banknote")
+                        .fontWeight(.semibold)
+                        .foregroundStyle(Color.accentColor)
+                }
+                .marksOpen(.payBills)
+            }
         }
     }
 

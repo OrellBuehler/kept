@@ -24,6 +24,8 @@ export interface Route<M> {
   routeId: string;
   web: string;
   module: () => Promise<M>;
+  /** An endpoint whose POST takes a form: the apps send it as JSON, like an action's. */
+  form?: true;
 }
 
 export interface Match<M> {
@@ -345,11 +347,17 @@ export async function runEndpoint(
   headers.delete("cookie");
   // The handlers accept JSON from their own origin only; a bearer request has none to forge.
   headers.set("origin", url.origin);
-  const request = new Request(url, {
-    method,
-    headers,
-    body: method === "POST" ? await event.request.arrayBuffer() : undefined,
-  });
+  let body: FormData | ArrayBuffer | undefined;
+  if (method === "POST" && match.route.form) {
+    const form = await readForm(event.request);
+    if (form instanceof Response) return form;
+    body = form;
+    headers.delete("content-type");
+    headers.delete("content-length");
+  } else if (method === "POST") {
+    body = await event.request.arrayBuffer();
+  }
+  const request = new Request(url, { method, headers, body });
   try {
     return await handler(bridgedEvent(event, match, request, url));
   } catch (err) {

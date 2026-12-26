@@ -5,6 +5,14 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- To offer "Open in calendar app" for a calendar address only when some app takes it. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="webcal" />
+        </intent>
+    </queries>
+
     <!-- usesCleartextTraffic: Kept is self-hosted, and a server in the home network is often
          reached over plain http. The app warns when the configured address is not https. -->
     <application

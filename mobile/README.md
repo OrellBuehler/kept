@@ -19,7 +19,7 @@ second page only works for members of the group). Or install the APK attached to
 ## What the apps do
 
 Everything the web does, on the same data: overview, accounts and transactions, bills (add one
-from a photo, a scan or a PDF, match payments), budgets, forecast, recurring payments, the year
+from a photo, a scan or a PDF, match payments, pay with one payment file), budgets, savings goals, forecast, recurring payments, the year
 in review, investments, pillar 3a, taxes, reports, imports and the settings for categories,
 preferences, notifications and market data. A few pages open in the browser instead: security
 settings (two-step verification, passkeys), API tokens, Paperless and the administrator pages.

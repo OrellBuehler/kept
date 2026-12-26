@@ -35,6 +35,14 @@ final class PaymentsContractTests: XCTestCase {
         XCTAssertEqual(page.sort.order, "desc")
     }
 
+    func testSplitsAndReceipts() throws {
+        let items = try ContractTests.decode(PaymentsPage.self, "payments").transactions.items
+        XCTAssertTrue(items.allSatisfy { $0.splits != nil && $0.receipts != nil })
+        let split = try XCTUnwrap(items.first { !($0.splits ?? []).isEmpty })
+        XCTAssertEqual(split.receipts, 1)
+        XCTAssertNotNil(split.splits?.first?.categoryName)
+    }
+
     func testLogic() throws {
         let page = try ContractTests.decode(PaymentsPage.self, "payments")
         let named = try XCTUnwrap(page.transactions.items.first { $0.counterpartyName != nil })

@@ -306,6 +306,15 @@ func appEndpoint(e *Event, method string) (*Response, error) {
 	p.Header.Del("Cookie")
 	// The handlers accept JSON from their own origin only; a bearer request has none to forge.
 	p.Header.Set("Origin", e.Origin)
+	if r.item.AppForm && method == "POST" {
+		f, refused := readAppForm(e)
+		if refused != nil {
+			return refused, nil
+		}
+		p.form = f
+		p.Header.Del("Content-Length")
+		p.Header.Set("Content-Type", "multipart/form-data")
+	}
 	return h(p)
 }
 

@@ -51,6 +51,7 @@ import ch.orellbuehler.kept.model.AccountDetailTrade
 import ch.orellbuehler.kept.model.AccountDetailTx
 import ch.orellbuehler.kept.model.ApiJson
 import ch.orellbuehler.kept.model.load
+import ch.orellbuehler.kept.ui.bills.UploadPrep
 import ch.orellbuehler.kept.ui.common.Load
 import ch.orellbuehler.kept.ui.common.PageViewModel
 import ch.orellbuehler.kept.ui.common.UiEvent
@@ -62,6 +63,7 @@ import ch.orellbuehler.kept.ui.nav.Routes
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerializationException
 
@@ -166,6 +168,50 @@ class AccountViewModel(
         transactionId: String,
         year: String,
     ) = submit(path, "setDeductionYear", idForm("transactionId" to transactionId, "deductionYear" to year.trim()))
+
+    // Splits and receipts
+    private val mutableReceiptUpload = MutableStateFlow<ReceiptUpload?>(null)
+    val receiptUpload: StateFlow<ReceiptUpload?> = mutableReceiptUpload.asStateFlow()
+
+    /** Saves the parts of a split payment; no rows removes the split. */
+    fun setSplits(
+        transactionId: String,
+        rows: List<SplitRow>,
+        onRefused: (String) -> Unit,
+        onSaved: () -> Unit = {},
+    ) = submit(path, "setSplits", splitForm(transactionId, rows), onRefused = onRefused) { onSaved() }
+
+    fun addReceipt(
+        transactionId: String,
+        file: UploadPrep.Ready,
+    ) {
+        mutableReceiptUpload.value = ReceiptUpload(transactionId, file.fileName)
+        val form = idForm("transactionId" to transactionId).file("file", file.fileName, "application/pdf", file.base64)
+        viewModelScope.launch {
+            // submit() ignores a call while another action runs, which may have started while the file was read.
+            busy.first { !it }
+            submit(
+                path,
+                "addReceipt",
+                form,
+                onRefused = { mutableReceiptUpload.value = ReceiptUpload(transactionId, file.fileName, it) },
+            ) { mutableReceiptUpload.value = null }
+        }
+    }
+
+    fun refuseReceipt(
+        transactionId: String,
+        fileName: String?,
+        reason: String,
+    ) {
+        mutableReceiptUpload.value = ReceiptUpload(transactionId, fileName, reason)
+    }
+
+    fun removeReceipt(
+        transactionId: String,
+        receiptId: String,
+        onRefused: (String) -> Unit,
+    ) = submit(path, "removeReceipt", idForm("transactionId" to transactionId, "receiptId" to receiptId), onRefused = onRefused)
 
     // Transfers
     fun unlinkTransfer(transactionId: String) = submit(path, "unlinkTransfer", idForm("transactionId" to transactionId), showRefusal = true)
@@ -328,7 +374,7 @@ fun AccountScreen(
     val busy by vm.busy.collectAsStateWithLifecycle()
     val errors by vm.formErrors.collectAsStateWithLifecycle()
     var dialog by remember { mutableStateOf<AccountDialog?>(null) }
-    var detailId by remember { mutableStateOf<String?>(null) }
+    var detailId by rememberSaveable { mutableStateOf<String?>(null) }
     var balancesOpen by rememberSaveable { mutableStateOf(false) }
     val query by vm.txQuery.collectAsStateWithLifecycle()
     val page = (state as? Load.Ready)?.value

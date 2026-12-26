@@ -44,6 +44,7 @@ struct SettingsView: View {
                 NavigationLink("Categories and rules", value: Route.settingsCategories)
                 NavigationLink("Preferences", value: Route.settingsPreferences)
                 NavigationLink("Server notifications", value: Route.settingsNotifications)
+                NavigationLink("Calendar", value: Route.settingsCalendar)
                 NavigationLink("Market data", value: Route.settingsMarketData)
                 NavigationLink("Password", value: Route.settingsAccount)
             }

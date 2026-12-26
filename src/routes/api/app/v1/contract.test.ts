@@ -391,7 +391,11 @@ const UPDATE = process.env.UPDATE_APP_CONTRACT === "1";
  * `*` stands for any fixture of that page.
  */
 const MAPS: Record<string, string[]> = {
-  "accounts.id.*": ["data.portfolioValues.*", "data.transactionLinks.*"],
+  "accounts.id.*": [
+    "data.portfolioValues.*",
+    "data.receipts.*",
+    "data.transactionLinks.*",
+  ],
   "accounts.id.imports": ["data.impacts.*"],
 };
 
@@ -623,12 +627,14 @@ describe("contract: every bridged page, against the committed fixtures", () => {
     await page("bills", "bills");
     await page("bills/new", "bills.new");
     await page("bills/new", "bills.new.document", `document=${ids.documentId}`);
+    await page("bills/pay", "bills.pay");
     await page(`bills/${b.open}`, "bills.id.open");
     await page(`bills/${b.partial}`, "bills.id.partial");
     await page(`bills/${b.paid}`, "bills.id.paid");
     await page(`bills/${b.creditNote}`, "bills.id.credit-note");
     await page("budgets", "budgets", `month=${ids.budgetMonth}`);
     await page("forecast", "forecast", "days=60");
+    await page("goals", "goals");
     await withInbox(user.username, () =>
       page("import", "import", `account=${a.checking}`),
     );
@@ -649,6 +655,7 @@ describe("contract: every bridged page, against the committed fixtures", () => {
     await page("taxes", "taxes");
     await page(`taxes/${ids.taxYear}`, "taxes.year");
     await page("settings/account", "settings.account");
+    await page("settings/calendar", "settings.calendar");
     await page("settings/categories", "settings.categories");
     await page("settings/market-data", "settings.market-data");
     await page("settings/notifications", "settings.notifications");

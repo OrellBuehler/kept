@@ -20,11 +20,13 @@ object Routes {
     const val ACCOUNT_IMPORTS = "accounts/{id}/imports"
     const val BILLS = "bills"
     const val BILL_NEW = "bills/new"
+    const val BILLS_PAY = "bills/pay"
 
     /** A new bill from a document the server already has; the app's own path, the web passes it as a query. */
     const val BILL_NEW_FROM_DOCUMENT = "bills/new/{document}"
     const val BILL = "bills/{id}"
     const val BUDGETS = "budgets"
+    const val GOALS = "goals"
     const val MORE = "more"
     const val PAYMENTS = "payments"
 
@@ -48,6 +50,7 @@ object Routes {
     const val SETTINGS_NOTIFICATIONS = "settings/notifications"
     const val SETTINGS_ACCOUNT = "settings/account"
     const val SETTINGS_MARKET_DATA = "settings/market-data"
+    const val SETTINGS_CALENDAR = "settings/calendar"
 
     val tabs = listOf(OVERVIEW, PAYMENTS, BILLS, ACCOUNTS, MORE)
 
@@ -86,8 +89,10 @@ object Routes {
                 ACCOUNT_IMPORTS,
                 BILLS,
                 BILL_NEW,
+                BILLS_PAY,
                 BILL,
                 BUDGETS,
+                GOALS,
                 PAYMENTS,
                 FORECAST,
                 RECURRING,
@@ -106,6 +111,7 @@ object Routes {
                 SETTINGS_NOTIFICATIONS,
                 SETTINGS_ACCOUNT,
                 SETTINGS_MARKET_DATA,
+                SETTINGS_CALENDAR,
             )
         val segments = path.split('/')
         val matches =

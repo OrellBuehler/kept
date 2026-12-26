@@ -170,6 +170,36 @@
   },
   {
     "app": "0.10.0",
+    "request": "GET endpoints/payments/<importedTx>/receipts/<receipt>",
+    "type": "application/pdf"
+  },
+  {
+    "app": "0.10.0",
+    "request": "POST endpoints/bills/pay/file",
+    "body": {
+      "accountId": "<checking>",
+      "billIds": ["<openBill>"],
+      "repeatBillIds": ["<openBill>"],
+      "debtorName": "Alice Example",
+      "when": "date",
+      "date": "<soon>"
+    },
+    "type": "application/xml"
+  },
+  {
+    "app": "0.10.0",
+    "request": "POST endpoints/bills/pay/file",
+    "body": {
+      "accountId": "<checking>",
+      "billIds": ["<openBill>"],
+      "repeatBillIds": ["<openBill>"],
+      "debtorName": "Alice Example",
+      "when": "due"
+    },
+    "type": "application/xml"
+  },
+  {
+    "app": "0.10.0",
     "request": "POST endpoints/bills/read-code",
     "body": {
       "text": "SPC\n0200\n1\nCH4431999123000889012\nS\nExample Energy Ltd\nSamplestrasse\n1\n8000\nZürich\nCH\n\n\n\n\n\n\n\n1949.75\nCHF\nS\nErika Muster\nBeispielweg\n7\n3000\nBern\nCH\nQRR\n210000000003139471430009017\nInvoice 2024-0815\nEPD\n//S1/10/INV-0815/11/240315/40/2:10;0:30"
@@ -560,6 +590,33 @@
     }
   },
   {
+    "app": "0.10.0",
+    "request": "POST pages/accounts/<checking>?_action=setSplits",
+    "body": {
+      "transactionId": "<importedTx>",
+      "partCategoryId": ["<health>", "<insurance>"],
+      "partAmount": ["4.20", "7.50"],
+      "partNote": ["Vitamins", ""]
+    },
+    "edits": {
+      "entity": "transactions.items.<importedTx>",
+      "changes": ["splits"]
+    }
+  },
+  {
+    "app": "0.10.0",
+    "request": "POST pages/accounts/<checking>?_action=addReceipt",
+    "body": {
+      "transactionId": "<importedTx>",
+      "file": "file:bills/scanned-qr-bill.pdf"
+    }
+  },
+  {
+    "app": "0.10.0",
+    "request": "POST pages/accounts/<checking>?_action=removeReceipt",
+    "body": { "transactionId": "<importedTx>", "receiptId": "<receipt>" }
+  },
+  {
     "app": "0.9.0",
     "request": "POST pages/accounts/<checking>?_action=alwaysCategorize",
     "body": { "transactionId": "<uncategorizedTx>", "categoryId": "<food>" }
@@ -791,6 +848,32 @@
     "redirect": "/bills/"
   },
   {
+    "app": "0.10.0",
+    "request": "POST pages/bills/new?_action=create",
+    "body": {
+      "kind": "invoice",
+      "creditorName": "Example Supplier AG",
+      "creditorIban": "CH4431999123000889012",
+      "amount": "49.75",
+      "currency": "CHF",
+      "issueDate": "",
+      "dueDate": "<today>",
+      "reference": "21 00000 00003 13947 14300 09017",
+      "referenceType": "QRR",
+      "message": "",
+      "invoiceNumber": "",
+      "expectedAccountId": "",
+      "notes": "",
+      "taxYear": "",
+      "creditorStreet": "Samplestrasse",
+      "creditorHouseNumber": "1",
+      "creditorPostalCode": "8000",
+      "creditorTown": "Zürich",
+      "creditorCountry": "CH"
+    },
+    "redirect": "/bills/"
+  },
+  {
     "app": "0.6.0",
     "request": "POST pages/bills/<partialBill>?_action=update",
     "body": {
@@ -849,6 +932,35 @@
   {
     "app": "0.6.0",
     "request": "POST pages/bills/<openBill>?_action=reextract"
+  },
+  {
+    "app": "0.10.0",
+    "request": "GET pages/bills/pay?bill=<openBill>",
+    "answers": { "preselected": ["<openBill>"] }
+  },
+  {
+    "app": "0.10.0",
+    "request": "POST pages/bills/pay?_action=fillAddresses",
+    "body": { "billIds": ["<openBill>"] }
+  },
+  {
+    "app": "0.10.0",
+    "request": "POST pages/bills/pay?_action=saveAddress",
+    "body": {
+      "billId": "<openBill>",
+      "creditorIban": "<openBillIban>",
+      "creditorStreet": "Example Street",
+      "creditorHouseNumber": "7",
+      "creditorPostalCode": "8000",
+      "creditorTown": "Example City",
+      "creditorCountry": "CH"
+    },
+    "edits": { "entity": "bills.<openBill>", "changes": ["creditorTown"] }
+  },
+  {
+    "app": "0.10.0",
+    "request": "POST pages/bills/pay?_action=discardFile",
+    "body": { "id": "<paymentFile>" }
   },
   {
     "app": "0.6.0",
@@ -924,6 +1036,34 @@
       "defaultPayment": "on"
     },
     "edits": { "entity": "settings.<checking>", "changes": ["threshold"] }
+  },
+  { "app": "0.10.0", "request": "GET pages/goals" },
+  {
+    "app": "0.10.0",
+    "request": "POST pages/goals?_action=create",
+    "body": {
+      "name": "Example Bicycle",
+      "accountId": "<checking>",
+      "target": "900",
+      "targetDate": ""
+    }
+  },
+  {
+    "app": "0.10.0",
+    "request": "POST pages/goals?_action=update",
+    "body": {
+      "id": "<goal>",
+      "name": "Example Holiday renamed",
+      "accountId": "<savings>",
+      "target": "20000.00",
+      "targetDate": "<goalDate>"
+    },
+    "edits": { "entity": "goals.<goal>", "changes": ["name"] }
+  },
+  {
+    "app": "0.10.0",
+    "request": "POST pages/goals?_action=delete",
+    "body": { "id": "<goal>" }
   },
   {
     "app": "0.6.0",
@@ -1308,6 +1448,24 @@
       "currentPassword": "<password>",
       "newPassword": "another-horse-battery"
     }
+  },
+  { "app": "0.10.0", "request": "GET pages/settings/calendar" },
+  {
+    "app": "0.10.0",
+    "request": "POST pages/settings/calendar?_action=create",
+    "body": { "name": "Example tablet", "showAmounts": "on" },
+    "answers": { "success": true }
+  },
+  {
+    "app": "0.10.0",
+    "request": "POST pages/settings/calendar?_action=update",
+    "body": { "id": "<calendarLink>", "name": "Example phone" },
+    "edits": { "entity": "links.<calendarLink>", "changes": ["showAmounts"] }
+  },
+  {
+    "app": "0.10.0",
+    "request": "POST pages/settings/calendar?_action=remove",
+    "body": { "id": "<calendarLink>" }
   },
   {
     "app": "0.6.0",

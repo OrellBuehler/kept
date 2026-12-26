@@ -16,6 +16,7 @@ import (
 func init() {
 	web.RegisterPage(web.Page{
 		Route: "(app)/bills/pay",
+		App:   "bills/pay",
 		Load:  pay,
 		Actions: map[string]web.Action{
 			"fillAddresses": fillAddresses,
@@ -41,6 +42,8 @@ func init() {
 	})
 	web.RegisterEndpoint(web.Endpoint{
 		Route:   "(app)/bills/pay/file",
+		App:     "bills/pay/file",
+		AppForm: true,
 		Methods: map[string]web.Handler{"POST": paymentFile},
 	})
 }

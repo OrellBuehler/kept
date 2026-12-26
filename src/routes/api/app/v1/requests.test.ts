@@ -24,6 +24,7 @@ import {
   migrateDatabase,
   openDatabase,
   setDB,
+  withExclusiveClient,
   type DB,
 } from "$lib/server/db";
 import { drainDetached } from "$lib/server/detached";
@@ -353,6 +354,9 @@ async function seed(): Promise<void> {
   const partialBill = await page(`bills/${b.partial}`);
   const budgets = await page(`budgets?month=${ids.budgetMonth}`);
   const forecast = await page("forecast");
+  const goals = await page("goals");
+  const payBills = await page("bills/pay");
+  const calendar = await page("settings/calendar");
   const inboxPage = await page("import");
   const investments = await page(`investments?prices=${ids.securities.etf}`);
   const pension = await page("pension");
@@ -377,6 +381,7 @@ async function seed(): Promise<void> {
     find(contributions.contributions, values);
   const certificate = find(pension.certificates);
   const planned = find(forecast.planned, { label: "Car service" });
+  const goal = find(goals.goals, { name: "Example Holiday" });
   const budget = find(at(budgets, "report.currencies"), { currency: "CHF" });
   const outside3a = contribution({ source: "manual" });
   const detected3a = contribution({ source: "detected", id: null });
@@ -413,6 +418,7 @@ async function seed(): Promise<void> {
       csv: ids.pending.csv,
       payment: ids.focusTransactionId,
       importedTx: imported.id,
+      receipt: find(at(checking, `receipts.${imported.id as string}`)).id,
       manualTx: manual.id,
       manualTxDate: manual.bookingDate,
       uncategorizedTx: find(items, { categoryId: null, transfer: null }).id,
@@ -439,6 +445,11 @@ async function seed(): Promise<void> {
       partialBillDue: at(partialBill, "bill.dueDate"),
       dismissedPayment: find(openBill.dismissed).id,
       budget: find(budget.rows, { categoryId: category("Groceries") }).budgetId,
+      goal: goal.id,
+      goalDate: goal.targetDate,
+      paymentFile: find(payBills.recentFiles).id,
+      openBillIban: at(openBill, "bill.creditorIban"),
+      calendarLink: find(calendar.links).id,
       planned: planned.id,
       plannedDate: planned.date,
       price: find(at(investments, "priceHistory.prices"), { source: "manual" })
@@ -519,6 +530,10 @@ describe("requests of the released apps", () => {
       search: async () => [],
     });
     await seed();
+    // The migrator leaves statements open, so closing may keep rows in the WAL, which is not copied.
+    await withExclusiveClient((client) =>
+      client.exec("PRAGMA wal_checkpoint(TRUNCATE)"),
+    );
     await close();
     if (process.env.KEPT_PARITY_OUT) keepDataset(process.env.KEPT_PARITY_OUT);
   }, 120_000);

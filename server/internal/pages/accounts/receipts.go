@@ -69,5 +69,5 @@ func receiptFile(e *web.Event) (*web.Response, error) {
 }
 
 func init() {
-	web.RegisterEndpoint(web.Endpoint{Route: "(app)/payments/[id]/receipts/[receiptId]", Methods: map[string]web.Handler{"GET": receiptFile}})
+	web.RegisterEndpoint(web.Endpoint{Route: "(app)/payments/[id]/receipts/[receiptId]", App: "payments/[id]/receipts/[receiptId]", Methods: map[string]web.Handler{"GET": receiptFile}})
 }

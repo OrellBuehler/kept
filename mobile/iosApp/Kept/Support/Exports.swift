@@ -7,7 +7,7 @@ struct ExportedFile: Identifiable {
     var id: String { url.path }
 }
 
-/// Files the server exports (CSV, ZIP): written into a folder of the cache and handed to the share sheet.
+/// Files the server exports (CSV, ZIP, payment files): written into a folder of the cache and handed to the share sheet.
 /// Only the newest is kept.
 enum Exports {
     nonisolated static var directory: URL {
@@ -17,6 +17,15 @@ enum Exports {
     nonisolated static func clear() {
         // Nothing to remove is the usual case.
         try? FileManager.default.removeItem(at: directory)
+    }
+
+    /// Writes a file that is in memory already. `name` is a plain file name.
+    static func write(_ data: Data, named name: String) throws -> ExportedFile {
+        clear()
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let url = directory.appendingPathComponent(name, isDirectory: false)
+        try data.write(to: url, options: .atomic)
+        return ExportedFile(url: url)
     }
 
     static func download(_ path: String, query: [String: String] = [:]) async throws -> ExportedFile {
