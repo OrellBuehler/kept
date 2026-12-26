@@ -3,8 +3,12 @@ import Foundation
 import XCTest
 
 final class DashboardLogicTests: XCTestCase {
-    private func account(_ json: String) throws -> Dashboard.Account {
-        try JSONDecoder().decode(Dashboard.Account.self, from: Data(json.utf8))
+    /// An account as the server sends it, with `fields` in it.
+    private func account(_ fields: String) throws -> Dashboard.Account {
+        let json = """
+        {"id": "a", "name": "Example", "type": "current", "currency": "CHF", "balance": 0, "shareBalance": 0, \(fields)}
+        """
+        return try JSONDecoder().decode(Dashboard.Account.self, from: Data(json.utf8))
     }
 
     func testNewFields() throws {
@@ -36,15 +40,15 @@ final class DashboardLogicTests: XCTestCase {
 
     func testStaleAndEmptyAccounts() throws {
         let stale = try account("""
-        {"id": "s", "name": "Example", "stale": true, "staleDays": 3, "lastImportAt": 1, "lastCheckedAt": 2}
+        "stale": true, "staleDays": 3, "lastImportAt": 1, "lastCheckedAt": 2
         """)
         XCTAssertEqual(DashboardLogic.staleText(stale, today: "2026-03-10"), "last checked 3 days ago")
         let snapshot = try account("""
-        {"id": "b", "name": "Example", "stale": true, "lastSnapshotDate": "2026-03-09"}
+        "stale": true, "lastSnapshotDate": "2026-03-09"
         """)
         XCTAssertEqual(DashboardLogic.staleText(snapshot, today: "2026-03-10"), "last balance 1 day ago")
         let empty = try account("""
-        {"id": "e", "name": "Example", "type": "current", "balance": 0, "stale": false, "noData": true}
+        "stale": false, "noData": true
         """)
         XCTAssertFalse(DashboardLogic.isStarted([empty]))
     }
