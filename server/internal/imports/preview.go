@@ -14,6 +14,7 @@ import (
 	"github.com/OrellBuehler/kept/server/internal/importers"
 	"github.com/OrellBuehler/kept/server/internal/jsonx"
 	"github.com/OrellBuehler/kept/server/internal/ledger"
+	"github.com/OrellBuehler/kept/server/internal/manualmatch"
 	"github.com/OrellBuehler/kept/server/internal/money"
 	"github.com/OrellBuehler/kept/server/internal/transfers"
 )
@@ -500,7 +501,7 @@ func BuildPreview(ctx context.Context, userID, pendingID string, options Preview
 		}
 	}
 	// The same for payments the user already added by hand.
-	var unmatched []StatementRow
+	var unmatched []manualmatch.Row
 	for _, r := range rows {
 		if r.Status == StatusNew {
 			unmatched = append(unmatched, statementRow(strconv.Itoa(r.Index), r.Tx))

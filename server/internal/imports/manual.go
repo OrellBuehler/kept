@@ -9,6 +9,7 @@ import (
 	"github.com/OrellBuehler/kept/server/internal/js"
 	"github.com/OrellBuehler/kept/server/internal/ledger"
 	"github.com/OrellBuehler/kept/server/internal/locks"
+	"github.com/OrellBuehler/kept/server/internal/manualmatch"
 	"github.com/OrellBuehler/kept/server/internal/model"
 	"github.com/OrellBuehler/kept/server/internal/transfers"
 )
@@ -42,17 +43,16 @@ type manualOriginal struct {
 
 const noteMax = 1000
 
-func statementRow(key string, t *importers.NormalizedTransaction) StatementRow {
-	return StatementRow{
-		paymentText: paymentText{t.BookingDate, t.Amount, t.CounterpartyName, t.CounterpartyIban, t.Description, t.Reference},
-		Key:         key,
-		ValueDate:   t.ValueDate,
-	}
+func statementRow(key string, t *importers.NormalizedTransaction) manualmatch.Row {
+	return manualmatch.Row{Key: key, ValueDate: t.ValueDate, Payment: manualmatch.Payment{
+		BookingDate: t.BookingDate, Amount: t.Amount, CounterpartyName: t.CounterpartyName,
+		CounterpartyIBAN: t.CounterpartyIban, Description: t.Description, Reference: t.Reference,
+	}}
 }
 
 // findManualMatches tells which rows of an incoming statement for accountID the
-// user already added by hand: row key -> that payment (see MatchManual).
-func findManualMatches(ctx context.Context, userID, accountID string, rows []StatementRow) (map[string]ManualPayment, error) {
+// user already added by hand: row key -> that payment (see manualmatch.Match).
+func findManualMatches(ctx context.Context, userID, accountID string, rows []manualmatch.Row) (map[string]ManualPayment, error) {
 	out := map[string]ManualPayment{}
 	if len(rows) == 0 {
 		return out, nil
@@ -81,13 +81,16 @@ func findManualMatches(ctx context.Context, userID, accountID string, rows []Sta
 	if err != nil {
 		return nil, err
 	}
-	manuals := make([]ManualRow, len(candidates))
+	manuals := make([]manualmatch.Manual, len(candidates))
 	byID := make(map[string]ManualPayment, len(candidates))
 	for i, c := range candidates {
-		manuals[i] = ManualRow{paymentText{c.BookingDate, c.Amount, c.CounterpartyName, c.CounterpartyIban, c.Description, c.Reference}, c.ID}
+		manuals[i] = manualmatch.Manual{ID: c.ID, Payment: manualmatch.Payment{
+			BookingDate: c.BookingDate, Amount: c.Amount, CounterpartyName: c.CounterpartyName,
+			CounterpartyIBAN: c.CounterpartyIban, Description: c.Description, Reference: c.Reference,
+		}}
 		byID[c.ID] = ManualPayment{c.ID, c.BookingDate, c.Amount, c.Currency, c.CounterpartyName, c.Description}
 	}
-	for key, id := range MatchManual(rows, manuals) {
+	for key, id := range manualmatch.Match(rows, manuals) {
 		out[key] = byID[id]
 	}
 	return out, nil
@@ -100,17 +103,17 @@ func mergedNote(typed *model.Transaction, bank *importers.NormalizedTransaction)
 	if typed.Note != nil {
 		return typed.Note
 	}
-	printed := NameWords(bank.CounterpartyName, bank.Description)
+	printed := manualmatch.NameWords(bank.CounterpartyName, bank.Description)
 	var kept []string
 	if typed.CounterpartyName != nil && bank.CounterpartyName != nil {
-		words := NameWords(typed.CounterpartyName)
-		if len(words) > 0 && sharedWords(words, printed) == 0 {
+		words := manualmatch.NameWords(typed.CounterpartyName)
+		if len(words) > 0 && manualmatch.SharedWords(words, printed) == 0 {
 			kept = append(kept, *typed.CounterpartyName)
 		}
 	}
 	if typed.Description != nil && bank.Description != nil {
-		words := NameWords(typed.Description)
-		if sharedWords(words, printed) < len(words) {
+		words := manualmatch.NameWords(typed.Description)
+		if manualmatch.SharedWords(words, printed) < len(words) {
 			kept = append(kept, *typed.Description)
 		}
 	}

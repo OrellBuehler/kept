@@ -8,6 +8,7 @@ import (
 
 	"github.com/OrellBuehler/kept/server/internal/bg"
 	"github.com/OrellBuehler/kept/server/internal/clock"
+	"github.com/OrellBuehler/kept/server/internal/manualmatch"
 	"github.com/OrellBuehler/kept/server/internal/parity"
 )
 
@@ -25,8 +26,8 @@ func TestParity(t *testing.T) {
 		"imports/history.listImports":            ListImports,
 		"imports/history.listRecentImports":      ListRecentImports,
 		"imports/history.undoImport":             UndoImport,
-		"imports/manual-match.matchManual":       MatchManual,
-		"imports/manual-match.nameWords":         NameWords,
+		"imports/manual-match.matchManual":       manualmatch.Match,
+		"imports/manual-match.nameWords":         manualmatch.NameWords,
 		"imports/mapping-context.guessProfile":   GuessProfile,
 		"imports/mapping-context.mappingContext": GetMappingContext,
 		"imports/pending.deletePending":          DeletePending,
