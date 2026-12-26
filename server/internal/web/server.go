@@ -406,7 +406,7 @@ func (s *Server) unexpected(e *Event, err error) *Response {
 
 func wantsJSON(e *Event) bool {
 	accept := e.Header.Get("Accept")
-	return auth.IsAPIPath(e.URL.EscapedPath()) || strings.Contains(accept, "application/json")
+	return auth.IsAPIPath(e.URL.EscapedPath()) || accept == "*/*" || strings.Contains(accept, "application/json")
 }
 
 // failed turns an endpoint's error into its answer.
