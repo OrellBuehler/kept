@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { minor } from "$lib/money";
-import { createCategory, type CategoryView } from "$lib/server/categories";
+import {
+  createCategory,
+  deleteCategory,
+  type CategoryView,
+} from "$lib/server/categories";
 import type { UpcomingPayment } from "$lib/server/forecast/upcoming";
 import type {
   CurrencyTotal,
@@ -11,6 +15,7 @@ import type {
 import { addDays } from "$lib/server/dashboard/dates";
 import { createPlannedItem } from "$lib/server/forecast";
 import { localToday } from "$lib/server/ledger/balances";
+import { setSplits } from "$lib/server/ledger/set-splits";
 import { createTestUser } from "$lib/testing/auth";
 import { seedBill } from "$lib/testing/bills";
 import { useTestDB } from "$lib/testing/db";
@@ -447,6 +452,37 @@ describe("categorising the selected payments", () => {
     ]);
     await categorize(w.u, { transactionId: w.t2.id, categoryId: "" });
     expect(await categories(w.u)).toEqual([null, w.food.id, null, w.food.id]);
+  });
+
+  it("keeps the category of a split payment listed for a part without one", async () => {
+    const w = await world();
+    const home = await createCategory(w.u.id, {
+      name: "Home",
+      kind: "expense",
+      parentId: null,
+      color: null,
+      icon: null,
+    });
+    await setSplits(w.u.id, w.t1.id, [
+      { categoryId: home.id, amount: minor(100), note: null },
+    ]);
+    await deleteCategory(w.u.id, home.id);
+    const rent = await createCategory(w.u.id, {
+      name: "Rent",
+      kind: "expense",
+      parentId: null,
+      color: null,
+      icon: null,
+    });
+    expect(ids(await data(w.u, "?uncategorized=true"))).toContain(w.t1.id);
+    expect(
+      await categorize(w.u, {
+        transactionId: [w.t1.id, w.t2.id],
+        categoryId: rent.id,
+        onlyUncategorized: "true",
+      }),
+    ).toMatchObject({ value: { success: true, categorized: 1 } });
+    expect(await categories(w.u)).toEqual([null, null, rent.id, w.food.id]);
   });
 
   it("needs a selection and only touches the user's own rows", async () => {

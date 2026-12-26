@@ -77,6 +77,7 @@ export interface ImportImpact {
   mirrors: number;
   /** Payments added by hand that the import confirmed: they stay, as they were added. */
   restored: number;
+  withReceipts: number;
 }
 
 /** What a payment added by hand held before a statement row took its place (see `takeOverManual`). */
@@ -93,3 +94,7 @@ export interface ManualOriginal {
   /** The note the row got when it was taken over; a later one is the user's and stays. */
   mergedNote: string | null;
 }
+
+/** Parts a payment can be split into, besides what stays under its own category. */
+export const MAX_SPLIT_PARTS = 20;
+export const MAX_SPLIT_NOTE = 100;

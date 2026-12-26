@@ -177,6 +177,11 @@
     return out;
   });
 
+  // Under a category filter the totals leave out the rest of a split payment.
+  const countsParts = $derived(
+    (filters.category !== "" || filters.uncategorized) &&
+      transactions.items.some((tx) => tx.splits.length > 0),
+  );
   const showAccount = $derived(
     data.accounts.length > 1 && filters.account.length !== 1,
   );
@@ -187,6 +192,7 @@
         currency: tx.currency,
         accountName: showAccount ? tx.accountName : null,
         search: filters.q,
+        receipts: tx.receipts,
         displayIban: (iban) => prefs.iban(iban),
         href: `${resolve("/(app)/accounts/[id]", { id: tx.accountId })}?tx=${tx.id}`,
       }),
@@ -586,6 +592,9 @@
           </a>
           <!-- eslint-enable svelte/no-navigation-without-resolve -->
         {/if}
+        {#if countsParts}
+          <p class="text-xs">Split payments count with their part.</p>
+        {/if}
       </div>
       <div class="ms-auto flex shrink-0 items-center gap-1">
         {#if data.categories.length > 0}
@@ -648,6 +657,11 @@
         aria-label="Categorize the selected payments"
         use:enhance={() => {
           applying = true;
+          const kept = filters.uncategorized
+            ? data.transactions.items.filter(
+                (t) => selected.has(t.id) && t.categoryId !== null,
+              ).length
+            : 0;
           return async ({ result, update }) => {
             applying = false;
             if (result.type === "success") {
@@ -657,6 +671,11 @@
                 bulkChoice === "none"
                   ? `${what} left without a category`
                   : `${what} categorized`,
+                kept === 0
+                  ? undefined
+                  : {
+                      description: `${kept} split ${kept === 1 ? "payment" : "payments"} left as before. Open a payment to file the part without a category.`,
+                    },
               );
               stopSelecting();
             } else {
@@ -687,6 +706,9 @@
           name="categoryId"
           value={bulkChoice === "none" ? "" : bulkChoice}
         />
+        {#if filters.uncategorized}
+          <input type="hidden" name="onlyUncategorized" value="true" />
+        {/if}
         <div class="ms-auto flex gap-2">
           <NativeSelect.Root
             aria-label="Category"

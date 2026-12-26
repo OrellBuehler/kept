@@ -14,6 +14,7 @@ import type {
 import { and, asc, eq, lt } from "drizzle-orm";
 import { first, getDB, isUniqueViolation, passkeys } from "$lib/server/db";
 import { logAuthEvent } from "./events";
+import { removeSecondFactor } from "./two-factor";
 import { AuthError, type SessionUser } from "./types";
 import { describeError } from "$lib/server/errors";
 
@@ -79,13 +80,15 @@ export async function deletePasskey(
   userId: string,
   passkeyId: string,
 ): Promise<void> {
-  const r = await getDB()
-    .delete(passkeys)
-    .where(and(eq(passkeys.id, passkeyId), eq(passkeys.userId, userId)))
-    .returning({ id: passkeys.id });
-  if (r.length !== 1) {
-    throw new AuthError("passkey_not_found", "Passkey not found.");
-  }
+  await removeSecondFactor(userId, async (tx) => {
+    const r = await tx
+      .delete(passkeys)
+      .where(and(eq(passkeys.id, passkeyId), eq(passkeys.userId, userId)))
+      .returning({ id: passkeys.id });
+    if (r.length !== 1) {
+      throw new AuthError("passkey_not_found", "Passkey not found.");
+    }
+  });
   await logAuthEvent("passkey_removed", userId);
 }
 

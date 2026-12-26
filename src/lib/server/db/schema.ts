@@ -679,6 +679,34 @@ export const transactions = table(
 );
 
 /**
+ * Parts of a payment filed under other categories. The payment's own category
+ * covers the rest, so the parts always add up to less than the payment.
+ */
+export const transactionSplits = table(
+  "transaction_splits",
+  {
+    id: id(),
+    userId: userId(),
+    transactionId: text("transaction_id")
+      .notNull()
+      .references(() => transactions.id, { onDelete: "cascade" }),
+    categoryId: text("category_id").references(() => categories.id, {
+      onDelete: "set null",
+    }),
+    /** Same sign as the payment, never zero. */
+    amount: minor("amount").notNull(),
+    note: text("note"),
+    seq: seq(),
+    ...timestamps(),
+  },
+  (t) => [
+    index("transaction_splits_user_id_idx").on(t.userId),
+    index("transaction_splits_transaction_id_idx").on(t.transactionId),
+    index("transaction_splits_category_id_idx").on(t.categoryId),
+  ],
+);
+
+/**
  * A payment between two of the user's own accounts. `linked` ties the two
  * booked sides together (out = the debit, in = the credit); `needs_amount` has
  * only the source side because the other account's currency differs and the
@@ -922,6 +950,32 @@ export const billAllocations = table(
     uniqueIndex("bill_allocations_pair_uq").on(t.billId, t.transactionId),
     index("bill_allocations_user_id_idx").on(t.userId),
     index("bill_allocations_transaction_id_idx").on(t.transactionId),
+  ],
+);
+
+/** A file attached to a payment (receipt, warranty); the file itself is a document. */
+export const transactionDocuments = table(
+  "transaction_documents",
+  {
+    id: id(),
+    userId: userId(),
+    transactionId: text("transaction_id")
+      .notNull()
+      .references(() => transactions.id, { onDelete: "cascade" }),
+    documentId: text("document_id")
+      .notNull()
+      .references(() => documents.id, { onDelete: "cascade" }),
+    seq: seq(),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex("transaction_documents_pair_uq").on(
+      t.transactionId,
+      t.documentId,
+    ),
+    index("transaction_documents_user_id_idx").on(t.userId),
+    index("transaction_documents_transaction_id_idx").on(t.transactionId),
+    index("transaction_documents_document_id_idx").on(t.documentId),
   ],
 );
 

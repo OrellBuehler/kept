@@ -6,13 +6,21 @@
 
 - **Savings goals**: set a target on an account, see how far you are and how much to put aside each
   month. Goals on the same account share its balance.
+- **Payments**: split a payment across several categories, for example groceries and household from one
+  supermarket visit. Budgets, reports and tax deductions count each part.
 - **Apps**: pages you opened before stay readable when the server cannot be reached. They are kept
   encrypted on the phone and say from when they are.
 - **Apps**: copy button for the message of a bill on the iPhone.
 - **Apps**: the first bill that is still to pay offers to turn on reminders.
 - **Apps**: add a payment right from Payments, with a short form.
+- **Recovery codes for passkeys**: an account that only has passkeys gets ten recovery codes with its
+  first one, to sign in on the web and in the apps when the passkey is lost. Turning the
+  authenticator app off keeps the codes as long as a passkey is left. If you already use only
+  passkeys, make your codes under Settings → Security.
 - **iPhone**: widgets for the next bills, what is left of the budget and the money available now, on
   the Home and Lock Screen. Amounts are hidden while the phone is locked.
+- **Payments**: attach receipts and warranties to a payment, as photos or PDFs. The year-end folder
+  contains the ones of tax payments and deductions.
 - **Web on the phone**: a bar at the bottom with Dashboard, Payments, Bills, Accounts and More.
 - **Search**: payments, bills and accounts in one place, by name, reference, IBAN or amount. Press
   Ctrl+K, or ⌘K on a Mac.

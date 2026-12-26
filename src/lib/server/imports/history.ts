@@ -21,7 +21,9 @@ import {
   getDB,
   imports,
   pillar3aContributions,
+  transactionDocuments,
   transactions,
+  transactionSplits,
   transfers,
   first,
   transaction,
@@ -137,6 +139,7 @@ const emptyImpact = (): ImportImpact => ({
   transferLinks: 0,
   mirrors: 0,
   restored: 0,
+  withReceipts: 0,
 });
 
 /**
@@ -190,6 +193,28 @@ export async function getImportImpacts(
     Object.assign(result.get(importId!)!, rest);
   }
 
+  // A payment filed only through its parts counts as categorized too.
+  const parts = await db
+    .select({
+      importId: transactions.importId,
+      n: countDistinct(transactionSplits.transactionId),
+    })
+    .from(transactionSplits)
+    .innerJoin(
+      transactions,
+      eq(transactions.id, transactionSplits.transactionId),
+    )
+    .where(
+      and(
+        eq(transactionSplits.userId, userId),
+        mine,
+        isNull(transactions.categoryId),
+        isNotNull(transactionSplits.categoryId),
+      ),
+    )
+    .groupBy(transactions.importId);
+  for (const r of parts) result.get(r.importId!)!.categorized += r.n;
+
   const allocations = await db
     .select({
       importId: transactions.importId,
@@ -214,6 +239,20 @@ export async function getImportImpacts(
     .where(and(eq(pillar3aContributions.userId, userId), mine))
     .groupBy(transactions.importId);
   for (const r of contributions) result.get(r.importId!)!.pillar3a = r.n;
+
+  const receipts = await db
+    .select({
+      importId: transactions.importId,
+      n: countDistinct(transactionDocuments.transactionId),
+    })
+    .from(transactionDocuments)
+    .innerJoin(
+      transactions,
+      eq(transactions.id, transactionDocuments.transactionId),
+    )
+    .where(and(eq(transactionDocuments.userId, userId), mine))
+    .groupBy(transactions.importId);
+  for (const r of receipts) result.get(r.importId!)!.withReceipts = r.n;
 
   const links = await db
     .select({ importId: transactions.importId, n: countDistinct(transfers.id) })

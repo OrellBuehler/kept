@@ -33,6 +33,8 @@ import {
 import { accountHasGoals } from "$lib/server/goals";
 import { LedgerError } from "$lib/server/ledger/errors";
 import { ledgerFailure, orNotFoundAsync } from "$lib/server/ledger/http";
+import { loadTransferExclusion } from "$lib/server/transfers/exclusion";
+import { setSplits } from "$lib/server/ledger/set-splits";
 import { listInstitutions } from "$lib/server/ledger/institutions";
 import {
   accountInputSchema,
@@ -42,6 +44,7 @@ import {
   snapshotInputSchema,
   transactionInputSchema,
   transactionNoteSchema,
+  splitPartsSchema,
 } from "$lib/server/ledger/schemas";
 import {
   createSnapshot,
@@ -73,6 +76,12 @@ import {
   type PortfolioValueView,
 } from "$lib/server/pillar3a";
 import { getPreferences } from "$lib/server/preferences";
+import { readReceiptFiles } from "$lib/server/receipts/http";
+import {
+  addReceipt,
+  receiptsByPayment,
+  removeReceipt,
+} from "$lib/server/receipts/receipts";
 import {
   countMirrors,
   enableFill,
@@ -176,6 +185,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
       list.map(({ id, label, url, source }) => ({ id, label, url, source })),
     ]),
   );
+  const ownTransfers = await loadTransferExclusion(user.id);
   const trades = await listTrades(user.id, account.id);
   const portfolios = await listPortfolios(user.id, account.id);
   const hasHoldings = account.type === "investment" || trades.length > 0;
@@ -206,7 +216,15 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
     })),
     transactions: transactionsPage,
     focused,
+    /** Shown payments that move money between the user's own accounts; they cannot be split. */
+    ownTransferIds: shownTransactions
+      .filter((t) => ownTransfers.isTransfer(t))
+      .map((t) => t.id),
     transactionLinks,
+    receipts: await receiptsByPayment(
+      user.id,
+      shownTransactions.map((t) => t.id),
+    ),
     snapshots: await listSnapshots(user.id, account.id),
     transfers: {
       /** Mirrored transactions on this account (for the confirm dialog when filling is turned off). */
@@ -383,6 +401,112 @@ export const actions: Actions = {
       };
     } catch (err) {
       return ledgerFailure("updateTransaction", err, values);
+    }
+  },
+
+  /** Replaces the parts of a split payment; no rows means it is no longer split. */
+  setSplits: async ({ locals, params, request }) => {
+    const user = requireUser(locals);
+    const account = await orNotFoundAsync(() => getAccount(user.id, params.id));
+    const form = await request.formData();
+    const values = safeValues(form, ["transactionId"]);
+    const idParsed = parseForm(idFormSchema("transactionId"), form);
+    const parts = splitPartsSchema(account.currency).safeParse({
+      partCategoryId: form.getAll("partCategoryId"),
+      partAmount: form.getAll("partAmount"),
+      partNote: form.getAll("partNote"),
+    });
+    if (!idParsed.ok || !parts.success) {
+      return fail(400, {
+        action: "setSplits",
+        errors: {
+          ...(idParsed.ok ? {} : idParsed.errors),
+          ...(parts.success ? {} : z.flattenError(parts.error).fieldErrors),
+        },
+        values,
+      });
+    }
+    const existing = await ownedTransaction(
+      user.id,
+      account.id,
+      idParsed.data.transactionId,
+    );
+    try {
+      await setSplits(user.id, existing.id, parts.data);
+      return {
+        success: true as const,
+        action: "setSplits" as const,
+        id: existing.id,
+      };
+    } catch (err) {
+      return ledgerFailure("setSplits", err, values);
+    }
+  },
+
+  addReceipt: async ({ locals, params, request }) => {
+    const user = requireUser(locals);
+    const account = await orNotFoundAsync(() => getAccount(user.id, params.id));
+    const form = await request.formData();
+    const values = safeValues(form, ["transactionId"]);
+    const parsed = parseForm(idFormSchema("transactionId"), form);
+    if (!parsed.ok) {
+      return fail(400, {
+        action: "addReceipt",
+        errors: parsed.errors,
+        values,
+      });
+    }
+    const existing = await ownedTransaction(
+      user.id,
+      account.id,
+      parsed.data.transactionId,
+    );
+    try {
+      const receiptIds: string[] = [];
+      for (const file of await readReceiptFiles(user.id, existing.id, form)) {
+        receiptIds.push((await addReceipt(user.id, existing.id, file)).id);
+      }
+      return {
+        success: true as const,
+        action: "addReceipt" as const,
+        id: existing.id,
+        receiptIds,
+      };
+    } catch (err) {
+      return ledgerFailure("addReceipt", err, values);
+    }
+  },
+
+  removeReceipt: async ({ locals, params, request }) => {
+    const user = requireUser(locals);
+    const account = await orNotFoundAsync(() => getAccount(user.id, params.id));
+    const form = await request.formData();
+    const values = safeValues(form, ["transactionId", "receiptId"]);
+    const parsed = parseForm(
+      idFormSchema("transactionId").and(idFormSchema("receiptId")),
+      form,
+    );
+    if (!parsed.ok) {
+      return fail(400, {
+        action: "removeReceipt",
+        errors: parsed.errors,
+        values,
+      });
+    }
+    const existing = await ownedTransaction(
+      user.id,
+      account.id,
+      parsed.data.transactionId,
+    );
+    try {
+      await removeReceipt(user.id, existing.id, parsed.data.receiptId);
+      return {
+        success: true as const,
+        action: "removeReceipt" as const,
+        id: existing.id,
+      };
+    } catch (err) {
+      return ledgerFailure("removeReceipt", err, values);
     }
   },
 

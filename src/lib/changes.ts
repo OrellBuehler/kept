@@ -32,6 +32,9 @@ export const ACTION_LABELS: Record<string, string> = {
   "transaction.update": "Edited a payment",
   "transaction.delete": "Deleted a payment",
   "transaction.categorize": "Set the category of several payments",
+  "receipt.create": "Added a receipt",
+  "receipt.delete": "Removed a receipt",
+  "transaction.split": "Split a payment",
   "category.create": "Created a category",
   "category.update": "Edited a category",
   "category.delete": "Deleted a category",
@@ -129,6 +132,7 @@ export const ENTITY_LABELS: Record<string, { one: string; many: string }> = {
     many: "Dismissed suggestions",
   },
   transaction: { one: "Payment", many: "Payments" },
+  receipt: { one: "Receipt", many: "Receipts" },
   category: { one: "Category", many: "Categories" },
   category_rule: { one: "Category rule", many: "Category rules" },
   account: { one: "Account", many: "Accounts" },
@@ -313,6 +317,8 @@ export const FIELD_LABELS: Record<string, string> = {
   pageSize: "Payments per page",
   investmentCashLiquid: "Count investment cash as available",
   childIds: "Subcategories",
+  parts: "Parts",
+  splitIds: "Parts of split payments",
   transactionIds: "Payments",
   deductionMappings: "Tax deduction mappings",
   categorized: "Payments categorized",
@@ -377,7 +383,11 @@ export function fieldLabel(key: string): string {
 }
 
 /** Bookkeeping that means nothing to the person reading the log. */
-const INTERNAL_FIELDS: ReadonlySet<string> = new Set(["seq", "byCategory"]);
+const INTERNAL_FIELDS: ReadonlySet<string> = new Set([
+  "seq",
+  "byCategory",
+  "ofAmount",
+]);
 
 /** Kept on both sides of an edit, changed or not, for reading its other values. */
 const CONTEXT_FIELDS: ReadonlySet<string> = new Set([
@@ -660,6 +670,31 @@ export function formatChangeValue(
   }
   if (Array.isArray(value)) {
     if (value.length === 0) return EMPTY;
+    if (field === "parts") {
+      return clip(
+        (
+          value as {
+            categoryId: string | null;
+            amount: number;
+            note?: string | null;
+          }[]
+        )
+          .map((p) => {
+            const name =
+              p.categoryId === null
+                ? "No category"
+                : reference("categoryId", p.categoryId, ctx);
+            const amount = formatChangeValue(
+              "amount",
+              Math.abs(p.amount),
+              ctx,
+              currency,
+            );
+            return `${name} ${amount}${p.note ? ` (${p.note})` : ""}`;
+          })
+          .join("; "),
+      );
+    }
     // The early values of a pension certificate: age, savings and pension.
     if (field === "early") {
       const money = (v: unknown) =>
@@ -777,6 +812,9 @@ export function revertEffect(action: string, entityLabelText: string): string {
   }
   if (action === "pillar3a_contribution.annotate") {
     return "The details set on this payment will be removed. The payment stays.";
+  }
+  if (action === "transaction.split") {
+    return "The parts of the payment will be set back to how they were.";
   }
   if (action.endsWith(".create") || action === "allocation.auto_match") {
     return `The ${what} that was created will be deleted again.`;

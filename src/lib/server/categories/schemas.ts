@@ -75,6 +75,8 @@ export const assignCategoriesSchema = z.object({
     .min(1, "Select at least one payment.")
     .max(MAX_PAGE_SIZE, `Select at most ${MAX_PAGE_SIZE} payments.`),
   categoryId: optionalOf(idSchema),
+  /** Sent by the list of uncategorized payments: a payment with a category keeps it. */
+  onlyUncategorized: optionalOf(z.literal("true")),
 });
 
 export const payeeRuleSchema = z.object({

@@ -1,9 +1,10 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import {
   billAllocations,
   bills,
   documents,
   getDB,
+  transactionDocuments,
   transactions,
 } from "$lib/server/db";
 import { extensionOf, safeFileName, uniqueName } from "./file-names";
@@ -111,6 +112,78 @@ export async function yearDocuments(
         extensionOf(bill.mimeType!, bill.fileName!),
       )}`,
       size: bill.size!,
+    });
+  }
+  return result;
+}
+
+const CHUNK = 400;
+
+/**
+ * The receipts of the given payments, oldest payment first. A file in `skip`
+ * (it is in the folder as a bill's document) is left out.
+ */
+export async function yearReceipts(
+  userId: string,
+  transactionIds: readonly string[],
+  skip: ReadonlySet<string>,
+): Promise<YearDocument[]> {
+  const rows = [];
+  for (let i = 0; i < transactionIds.length; i += CHUNK) {
+    rows.push(
+      ...(await getDB()
+        .select({
+          documentId: documents.id,
+          fileName: documents.fileName,
+          mimeType: documents.mimeType,
+          size: documents.size,
+          date: transactions.bookingDate,
+          payee: transactions.counterpartyName,
+          seq: transactionDocuments.seq,
+        })
+        .from(transactionDocuments)
+        .innerJoin(
+          transactions,
+          and(
+            eq(transactions.id, transactionDocuments.transactionId),
+            eq(transactions.userId, userId),
+          ),
+        )
+        .innerJoin(
+          documents,
+          and(
+            eq(documents.id, transactionDocuments.documentId),
+            eq(documents.userId, userId),
+          ),
+        )
+        .where(
+          and(
+            eq(transactionDocuments.userId, userId),
+            inArray(
+              transactionDocuments.transactionId,
+              transactionIds.slice(i, i + CHUNK),
+            ),
+          ),
+        )),
+    );
+  }
+  rows.sort((a, b) => a.date.localeCompare(b.date) || a.seq - b.seq);
+
+  const seen = new Set(skip);
+  const names = new Set<string>();
+  const result: YearDocument[] = [];
+  for (const row of rows) {
+    if (seen.has(row.documentId)) continue;
+    seen.add(row.documentId);
+    const title = row.payee?.trim() || row.fileName.replace(/\.[^.]*$/, "");
+    result.push({
+      documentId: row.documentId,
+      path: `receipts/${uniqueName(
+        names,
+        safeFileName(`${row.date} ${title}`),
+        extensionOf(row.mimeType, row.fileName),
+      )}`,
+      size: row.size,
     });
   }
   return result;

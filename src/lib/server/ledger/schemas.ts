@@ -1,6 +1,8 @@
 import { z } from "zod";
 import {
   ACCOUNT_TYPES,
+  MAX_SPLIT_NOTE,
+  MAX_SPLIT_PARTS,
   NOTICE_ACCOUNT_TYPES,
   WITHDRAWAL_PERIODS,
 } from "$lib/ledger-types";
@@ -547,4 +549,60 @@ export function parseListQuery(
     Math.max(1, int("pageSize", defaultPageSize)),
   );
   return { filters, raw, errors, page, pageSize };
+}
+
+// --- split payments -------------------------------------------------------
+
+/**
+ * The parts of a payment as three repeated fields in the same order:
+ * `partCategoryId`, `partAmount` (without sign, in the account's currency) and
+ * `partNote`. Rows with all three blank are ignored.
+ */
+export function splitPartsSchema(currency: string) {
+  return z
+    .object({
+      partCategoryId: z.array(z.string().trim()),
+      partAmount: z.array(z.string().trim()),
+      partNote: z.array(z.string().trim()),
+    })
+    .transform(({ partCategoryId, partAmount, partNote }, ctx) => {
+      const fail = (field: string, message: string) => {
+        ctx.issues.push({
+          code: "custom",
+          message,
+          path: [field],
+          input: undefined,
+        });
+      };
+      const parts: {
+        categoryId: string;
+        amount: Minor;
+        note: string | null;
+      }[] = [];
+      const rows = Math.max(partCategoryId.length, partAmount.length);
+      for (let i = 0; i < rows; i++) {
+        const categoryId = partCategoryId[i] ?? "";
+        const raw = partAmount[i] ?? "";
+        const note = partNote[i] ?? "";
+        if (categoryId === "" && raw === "" && note === "") continue;
+        if (categoryId === "") fail("partCategoryId", "Choose a category.");
+        if (note.length > MAX_SPLIT_NOTE) {
+          fail(
+            "partNote",
+            `Note must be at most ${MAX_SPLIT_NOTE} characters.`,
+          );
+        }
+        const amount = parseMoneyInput(raw, currency);
+        if (!amount.ok) fail("partAmount", amount.message);
+        else if (amount.value <= 0) {
+          fail("partAmount", "Enter an amount above zero.");
+        } else {
+          parts.push({ categoryId, amount: amount.value, note: note || null });
+        }
+      }
+      if (parts.length > MAX_SPLIT_PARTS) {
+        fail("form", `A payment can have at most ${MAX_SPLIT_PARTS} parts.`);
+      }
+      return parts;
+    });
 }

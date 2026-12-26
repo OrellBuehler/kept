@@ -240,8 +240,10 @@ describe("account detail page", () => {
       "hasGoals",
       "hasHoldings",
       "institutions",
+      "ownTransferIds",
       "portfolioValues",
       "portfolios",
+      "receipts",
       "securities",
       "showPortfolios",
       "snapshots",
@@ -1043,6 +1045,17 @@ describe("account page: transfer linking", () => {
     // The form always posts this marker: a missing toggle then means off.
     fillFromTransfersField: "1",
     ...over,
+  });
+
+  it("names the payments that cannot be split, linked or not", async () => {
+    const { u, a, out } = await setup(false);
+    await seedImportedTransaction(u.id, a.id, {
+      bookingDate: "2024-03-11",
+      amount: minor(-500),
+    });
+    const v = (await loadAs(u, a.id)) as { value: LoadData };
+    expect(v.value.transactions.total).toBe(2);
+    expect(v.value.ownTransferIds).toEqual([out.id]);
   });
 
   it("toggles fill from transfers through the account form, backfilling and clearing", async () => {

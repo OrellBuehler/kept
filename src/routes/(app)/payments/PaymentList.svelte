@@ -1,5 +1,6 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
+  import PaperclipIcon from "@lucide/svelte/icons/paperclip";
   import StickyNoteIcon from "@lucide/svelte/icons/sticky-note";
   import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert";
   import Amount from "$lib/components/Amount.svelte";
@@ -81,6 +82,12 @@
             aria-label="Has a note"
           />
         {/if}
+        {#if row.receipt}
+          <PaperclipIcon
+            class="text-muted-foreground size-3.5 shrink-0"
+            aria-label="Has a receipt"
+          />
+        {/if}
       </span>
       {#if row.extra}
         <span class="text-muted-foreground truncate text-xs">{row.extra}</span>
@@ -94,7 +101,13 @@
     )}
   >
     <span class="truncate">
-      {[...(groupByDay ? [] : [prefs.date(row.date)]), ...row.meta].join(" · ")}
+      {#if !groupByDay}{prefs.date(row.date)} ·{/if}
+      {#each row.meta as part, i (i)}
+        {i > 0 ? ` · ${part}` : part}{#if row.more?.at === i}
+          <span class="ms-1" aria-hidden="true">+{row.more.count}</span>
+          <span class="sr-only">and {row.more.count} more</span>
+        {/if}
+      {/each}
     </span>
     {#if row.warning}
       <span
