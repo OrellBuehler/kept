@@ -9,6 +9,8 @@ struct Pillar3aPage: Decodable, Sendable {
     let performance: [Performance]?
 
     var thisYear: Int { Int(today.prefix(4)) ?? 0 }
+    var currentYear: Year? { overview.years.first { $0.year == thisYear } }
+    var pastYears: [Year] { overview.years.filter { $0.year < thisYear } }
 
     struct Overview: Decodable, Sendable {
         let years: [Year]
@@ -141,6 +143,11 @@ struct Pillar3aLatestReturn: Sendable, Identifiable {
     var id: String { portfolioId }
 }
 
+/// What a year came to, in the web's order of precedence.
+enum Pillar3aYearStatus: Sendable, Equatable {
+    case noDeduction, overLimit, boughtIn, gap, full
+}
+
 /// Labels and pure helpers of the pillar 3a screens.
 enum Pillar3aText {
     static let deductions: [String] = ["small", "large", "none"]
@@ -152,6 +159,22 @@ enum Pillar3aText {
         case "none": return "No deduction"
         default: return deduction
         }
+    }
+
+    /// How many contributions show before "Show all".
+    static let contributionPreview = 3
+
+    nonisolated static func status(_ year: Pillar3aPage.Year) -> Pillar3aYearStatus {
+        if year.deduction == "none" { return .noDeduction }
+        if year.overLimit > 0 { return .overLimit }
+        if year.closedBy != nil { return .boughtIn }
+        return year.gap > 0 ? .gap : .full
+    }
+
+    /// A payment made after 20 December may only be credited next year, which matters while there is room left.
+    nonisolated static func isLate(gap: Int64, today: String) -> Bool {
+        guard gap > 0, today.count == 10, today.dropFirst(5).prefix(2) == "12" else { return false }
+        return (Int(today.suffix(2)) ?? 0) > 20
     }
 
     /// The latest reported return of each portfolio that has one, open portfolios first, like the portfolio list.
