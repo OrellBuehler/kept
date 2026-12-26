@@ -25,9 +25,9 @@ const privateHostsNote = "Private, LAN and localhost addresses are allowed on pu
 // lookups are the lists to choose from. A list that could not be loaded is null
 // and has a message, e.g. for a token without permission: ids are entered by hand.
 type lookups struct {
-	Tags         []paperless.TagOption         `json:"tags"`
-	SavedViews   []paperless.SavedViewOption   `json:"savedViews"`
-	CustomFields []paperless.CustomFieldOption `json:"customFields"`
+	Tags         *[]paperless.TagOption         `json:"tags"`
+	SavedViews   *[]paperless.SavedViewOption   `json:"savedViews"`
+	CustomFields *[]paperless.CustomFieldOption `json:"customFields"`
 	Errors       struct {
 		Tags         *string `json:"tags"`
 		SavedViews   *string `json:"savedViews"`
@@ -35,13 +35,13 @@ type lookups struct {
 	} `json:"errors"`
 }
 
-func attempt[T any](fn func() ([]T, error), out *[]T, problem **string) {
+func attempt[T any](fn func() ([]T, error), out **[]T, problem **string) {
 	v, err := fn()
 	if err != nil {
 		*problem = new(paperless.DescribeError(err))
 		return
 	}
-	*out = v
+	*out = &v
 }
 
 func loadLookups(ctx context.Context, userID string) *lookups {
@@ -68,6 +68,13 @@ type recentDocument struct {
 	BillID       *string `json:"billId"`
 	UpdatedAt    int64   `json:"updatedAt"`
 	PaperlessURL string  `json:"paperlessUrl"`
+}
+
+// pageConnection is the connection without the token of the webhook address,
+// which the page only gets as part of that address.
+type pageConnection struct {
+	paperless.ConnectionView
+	WebhookToken *string `json:"webhookToken,omitempty"`
 }
 
 type accountOption struct {
@@ -108,8 +115,7 @@ func load(e *web.Event) (any, error) {
 	if view == nil {
 		return out, nil
 	}
-	connection := *view
-	connection.WebhookToken = ""
+	connection := pageConnection{ConnectionView: *view}
 	rows, err := db.All[model.PaperlessDocument](e.Ctx, "SELECT "+db.Cols[model.PaperlessDocument]("")+" FROM paperless_documents WHERE user_id = ? ORDER BY updated_at DESC, id LIMIT 20", user.ID)
 	if err != nil {
 		return nil, err
