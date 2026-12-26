@@ -23,6 +23,13 @@ final class RouterTests: XCTestCase {
     }
 
     @MainActor
+    func testWebPathsOfGoalsPayingAndCalendar() {
+        XCTAssertEqual(Route(webPath: "/goals"), .goals)
+        XCTAssertEqual(Route(webPath: "/bills/pay?bill=b1"), .payBills)
+        XCTAssertEqual(Route(webPath: "/settings/calendar"), .settingsCalendar)
+    }
+
+    @MainActor
     private func opened(byReminder kind: String) -> Route? {
         let router = Router()
         if let path = ReminderScheduler.webPath(kind: kind) { router.openFromReminder(webPath: path) }
