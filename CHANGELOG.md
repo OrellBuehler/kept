@@ -65,6 +65,8 @@
 
 ### Fixed
 
+- **API**: deleting a link with `DELETE /api/external/v1/links/{linkId}` works without extra headers. It was
+  refused with 403.
 - Green amounts, account logos and the menu's group titles are easier to read.
 - **Import**: a payment you had already added by hand is no longer imported a second time. The preview
   lists what it recognised, and you can keep both when they are different payments. The payment keeps

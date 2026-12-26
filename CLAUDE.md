@@ -70,7 +70,7 @@ src/lib/server/auth/grant.ts     Grant: what a credential (API token or OAuth co
 src/lib/server/external-api/     the token REST API's gate, DTOs and helpers (`/api/external/v1`)
 src/lib/server/mcp/              the MCP server (`/api/mcp`, stateless Streamable HTTP): gate, tool registry (`tools/`), one scope list per tool
 src/lib/server/oauth/            OAuth authorization server for /api/mcp: clients (DCR), authorize/consent, codes, tokens, connections, sweep; endpoints under /oauth and /.well-known
-src/lib/server/csrf.ts           the form-post origin check (SvelteKit's own is off in vite.config.ts), minus the OAuth client endpoints
+src/lib/server/csrf.ts           the form-post origin check (SvelteKit's own is off in vite.config.ts), minus the OAuth client endpoints, the MCP server and the token API
 src/lib/server/events.ts         generic in-process events (integrations subscribe; core emits)
 src/lib/server/integrations/     optional adapters (paperless/) — the core never imports these
 src/lib/server/reports/          pdfmake document builders

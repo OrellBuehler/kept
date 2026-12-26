@@ -63,7 +63,7 @@ describe("the form-post origin check", () => {
     expect(isCsrfForbidden(request, url)).toBe(forbidden);
   });
 
-  it("exempts exactly the OAuth client endpoints, nothing that reads a cookie", () => {
+  it("exempts the OAuth client endpoints, nothing that reads a cookie", () => {
     const form = { "content-type": "application/x-www-form-urlencoded" };
     for (const path of ["/oauth/token", "/oauth/revoke", "/oauth/register"]) {
       const { request, url } = req("POST", form, path);
@@ -79,7 +79,9 @@ describe("the form-post origin check", () => {
       "/api/mcp/",
       "/api/mcp/x",
       "/api/mcpx",
-      "/api/external/v1/bills",
+      "/api/external/v1x",
+      "/api/external/v2/links/x",
+      "/api/external",
       "/api/app/v1/pages/x",
     ]) {
       const { request, url } = req("POST", form, path);
@@ -91,6 +93,16 @@ describe("the form-post origin check", () => {
     for (const method of ["DELETE", "POST", "GET"]) {
       const { request, url } = req(method, {}, "/api/mcp");
       expect(isCsrfForbidden(request, url), method).toBe(false);
+    }
+  });
+
+  it("lets a bodiless DELETE reach the token API, which ignores cookies", () => {
+    for (const path of [
+      "/api/external/v1/links/x",
+      "/api/%65xternal/v1/links/x",
+    ]) {
+      const { request, url } = req("DELETE", {}, path);
+      expect(isCsrfForbidden(request, url), path).toBe(false);
     }
   });
 
@@ -183,6 +195,21 @@ describe("the handle hook applies it (as in a production build)", () => {
     const event = createTestEvent({
       url: "http://localhost/api/mcp",
       method: "DELETE",
+    });
+    const res = await handle({
+      event: event as never,
+      resolve: reached as never,
+    });
+    expect(res.status).toBe(401);
+  });
+
+  it("never lets a session cookie through on the token API", async () => {
+    vi.stubEnv("DEV", false);
+    const event = createTestEvent({
+      url: "http://localhost/api/external/v1/links/x",
+      method: "DELETE",
+      headers: { origin: "https://evil.example.org" },
+      cookies: { kept_session: "x" },
     });
     const res = await handle({
       event: event as never,
