@@ -1,29 +1,30 @@
 # syntax=docker/dockerfile:1
+# The Go server of server/ with the web app inside, and nothing else.
 
 # Keep the tag in sync with .bun-version; Dependabot bumps tag and digest together.
-FROM oven/bun:1.4.5-alpine@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b AS base
-
-FROM base AS deps
+FROM --platform=$BUILDPLATFORM oven/bun:1.4.5-alpine@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b AS web
 WORKDIR /app
 COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile --ignore-scripts
-
-FROM base AS builder
-WORKDIR /app
-COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-# The second step is the command for a locked-out administrator (README). The
-# build writes the tsconfig it resolves `$lib` with.
-RUN bun --bun run build && \
-    bun build src/lib/server/auth/reset-password-cli.ts --target=bun \
-      --tsconfig-override='node_modules/$app/tsconfig.json' --outfile=build/reset-password.js
+RUN bun run build:spa
 
-FROM base AS prod-deps
-WORKDIR /app
-COPY package.json bun.lock ./
-RUN bun install --frozen-lockfile --production --ignore-scripts
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
+WORKDIR /src
+COPY server/go.mod server/go.sum ./
+RUN go mod download
+COPY server .
+COPY --from=web /app/server/internal/dist/dist ./internal/dist/dist
+ARG TARGETOS TARGETARCH
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags "-s -w" -o /out/kept ./cmd/kept
+# What a program expects from the system it runs on: certificates, a user, a place for temporary files.
+RUN mkdir -p /out/root/etc/ssl/certs /out/root/data /out/root/tmp && \
+    cp /etc/ssl/certs/ca-certificates.crt /out/root/etc/ssl/certs/ && \
+    echo 'kept:x:1001:1001::/data:/sbin/nologin' > /out/root/etc/passwd && \
+    echo 'kept:x:1001:' > /out/root/etc/group && \
+    chown 1001:1001 /out/root/data && chmod 1777 /out/root/tmp
 
-FROM base AS runner
+FROM scratch
 ARG APP_VERSION=dev
 ARG GIT_HASH=unknown
 ARG BUILD_TIMESTAMP=unknown
@@ -34,23 +35,14 @@ LABEL org.opencontainers.image.title="kept" \
       org.opencontainers.image.version="${APP_VERSION}" \
       org.opencontainers.image.revision="${GIT_HASH}" \
       org.opencontainers.image.created="${BUILD_TIMESTAMP}"
-WORKDIR /app
-RUN apk upgrade --no-cache && \
-    addgroup -S -g 1001 kept && adduser -S -u 1001 -G kept kept && \
-    mkdir -p /data && chown kept:kept /data
-COPY --from=prod-deps --chown=kept:kept /app/node_modules ./node_modules
-COPY --from=builder --chown=kept:kept /app/build ./build
-COPY --from=builder --chown=kept:kept /app/drizzle ./drizzle
-COPY --chown=kept:kept package.json ./
+COPY --from=build /out/root /
+COPY --from=build /out/kept /kept
 USER kept
-ENV NODE_ENV=production \
-    PORT=3000 \
+ENV PORT=3000 \
     HOST=0.0.0.0 \
     DATABASE_PATH=/data/kept.db \
-    BODY_SIZE_LIMIT=25M \
-    APP_VERSION=${APP_VERSION}
+    BODY_SIZE_LIMIT=25M
 VOLUME ["/data"]
 EXPOSE 3000
-HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
-    CMD wget -q -O /dev/null http://127.0.0.1:3000/api/health || exit 1
-CMD ["bun", "--smol", "./build/index.js"]
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 CMD ["/kept", "health"]
+ENTRYPOINT ["/kept"]

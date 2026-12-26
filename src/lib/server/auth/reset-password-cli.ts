@@ -1,5 +1,5 @@
 // For the only administrator who is locked out. Run on the server (see README);
-// the Dockerfile bundles it to build/reset-password.js.
+// Dockerfile.bun bundles it to build/reset-password.js.
 import { existsSync } from "node:fs";
 import { createInterface } from "node:readline/promises";
 import { Writable } from "node:stream";

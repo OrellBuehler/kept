@@ -78,8 +78,20 @@ src/lib/{money,iban,references}.ts  client-safe helpers for amounts, IBANs, QRR/
 drizzle/{sqlite,postgres}/       generated migrations, one folder per dialect (never edit by hand)
 src/routes/                      UI + API (`src/routes/api/`)
 src/lib/testing/fixtures/        synthetic sample files for importer tests
+server/                          the Go port of the server: what the released image runs; see server/CLAUDE.md
 mobile/                          Android and iOS apps (Kotlin Multiplatform); see mobile/CLAUDE.md
 ```
+
+## Two servers
+
+`Dockerfile` builds the Go server in `server/` with the web app inside: the image's normal tags. `Dockerfile.bun` builds the
+server in `src/` (`<version>-bun`), the way back. Both must work on the same database at any time.
+
+- The server in `src/` is the specification: change it first, with tests, then port the change to `server/`, in the same
+  pull request or the next one. Run `bun run server:schema` after `bun run db:generate` or a new route.
+- `go-server.yml` replays the test suite of `src/` against the Go server. It runs on main after every change of a server
+  and shows what is not ported; **a release publishes no image before it passes**.
+- A setting, a command or a behaviour people see is documented for the Go server.
 
 ## Invariants
 

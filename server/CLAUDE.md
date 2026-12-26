@@ -1,10 +1,14 @@
 # server/: the Go server
 
 The same server as `../src/lib/server` + `../src/routes/**/+*.ts`, as one binary without a runtime.
-Until it replaces the TypeScript server the two live side by side, and **the TypeScript code is the
-specification**: same routes, same answers, same texts, same rows, same files, same environment
-variables. An existing database (SQLite or PostgreSQL) must work with either server at any time, so the
+It is the server of the released image; the TypeScript server is published as `<version>-bun`, the way back.
+**The TypeScript code is the specification**: same routes, same answers, same texts, same rows, same files, same
+environment variables. An existing database (SQLite or PostgreSQL) must work with either server at any time, so the
 Go server never changes the schema on its own: migrations are copies of `../drizzle` (a test compares them).
+
+A feature starts in `../src` with its tests and is then ported here. `.github/workflows/go-server.yml` finds what is
+missing: recorded calls that are answered differently or not replayed, a page, action or endpoint without a
+counterpart (`cmd/kept/routes_test.go`), a schema that is not copied. A release waits for it.
 
 ## Commands (in `server/`)
 
@@ -14,6 +18,8 @@ go test ./internal/<package>         # unit tests and the replay of the recorded
 KEPT_PARITY_CASE=<id> go test ./internal/<package>   # one recorded call, with its arguments and outcome
 KEPT_PARITY_POSTGRES="$(devdb kept_go)" go test ./internal/<package>   # the same on PostgreSQL
 go run ./cmd/kept                    # the server
+bun run server:schema                # in the root: copies the schema, the migrations and the list of routes
+parity/record.sh corpus.db           # records the calls the tests replay (about 6 minutes)
 bun parity/peek.ts "<name>" [n]      # print recorded calls ("ledger/accounts.createAccount", "page:(app)/bills?/create")
 ```
 
@@ -85,7 +91,7 @@ Look at `internal/ledger/categories.go`, `rules.go`, `internal/pages/settings/` 
   database error (`errs.Describe(err)` instead).
 - Handle every error; return it or log it with a user-visible outcome.
 - Comments: carry over the ones that explain **why**; no comments that repeat the code. Do not mention
-  the TypeScript code in comments: it will be gone.
+  the TypeScript code in comments.
 - Prefer less code: plain functions, small structs next to their use, no interfaces for a single
   implementation, no option structs for one option. Standard library first; a new dependency needs a reason.
 - Tests next to the code, synthetic data only (this repository is public; see `../CLAUDE.md`).
