@@ -18,9 +18,16 @@ struct ImportView: View {
     @State private var fileError: String?
     @State private var showAllRecent = false
     @State private var showWatchFolder = false
+    @State private var fromShare: SharedStatement?
+    private let shared: UUID?
 
     @Environment(Router.self) private var router
     @Environment(\.formats) private var formats
+    @Environment(AppModel.self) private var model
+
+    init(shared: UUID? = nil) {
+        self.shared = shared
+    }
 
     private static let recentShown = 5
 
@@ -31,6 +38,18 @@ struct ImportView: View {
         .fileImporter(isPresented: $picking, allowedContentTypes: Self.contentTypes()) { result in
             pick(result)
         }
+        .onAppear { takeShared() }
+    }
+
+    private func takeShared() {
+        guard let shared, let statement = model.takeSharedStatement(shared) else { return }
+        fromShare = statement
+        picked = statement.file
+    }
+
+    private func dropShared() {
+        if let fromShare { _ = model.takeSharedStatement(fromShare.id) }
+        fromShare = nil
     }
 
     private func list(_ page: ImportPage) -> some View {
@@ -157,6 +176,7 @@ struct ImportView: View {
     private func pick(_ result: Result<URL, Error>) {
         fileError = nil
         store.formErrors = [:]
+        dropShared()
         switch result {
         case let .failure(error):
             fileError = error.localizedDescription
@@ -200,7 +220,14 @@ struct ImportView: View {
             contentType: ImportText.contentType(forFileName: file.name),
             data: file.data
         )
-        await store.submit("upload", form: form, reload: false)
+        let result = await store.submit("upload", form: form, reload: false)
+        guard let fromShare else { return }
+        if result == nil {
+            // Waits again, so that signing in again after a lost session does not lose it.
+            model.keepSharedStatement(fromShare)
+        } else {
+            dropShared()
+        }
     }
 
     // MARK: Waiting

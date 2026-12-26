@@ -48,6 +48,7 @@ interface Entry {
 
 const matrix: Record<string, Entry> = {
   "/src/routes/api/health/+server.ts": { access: "public" },
+  "/src/routes/calendar/[file]/+server.ts": { access: "public" },
   // The apps' API: a session token as bearer token (the hook), then the same
   // guards as the pages it bridges to. Sign-in and discovery are public.
   "/src/routes/api/app/v1/server/+server.ts": { access: "public" },
@@ -362,6 +363,15 @@ const matrix: Record<string, Entry> = {
       "actions.renameConnection": (m, e) => m.actions.renameConnection(e),
     },
   },
+  "/src/routes/(app)/settings/calendar/+page.server.ts": {
+    access: "user",
+    handlers: {
+      load: (m, e) => m.load(e),
+      "actions.create": (m, e) => m.actions.create(e),
+      "actions.update": (m, e) => m.actions.update(e),
+      "actions.remove": (m, e) => m.actions.remove(e),
+    },
+  },
   "/src/routes/(app)/settings/paperless/+page.server.ts": {
     access: "user",
     handlers: {
@@ -484,6 +494,15 @@ const matrix: Record<string, Entry> = {
       "actions.deleteBudget": (m, e) => m.actions.deleteBudget(e),
     },
   },
+  "/src/routes/(app)/goals/+page.server.ts": {
+    access: "user",
+    handlers: {
+      load: (m, e) => m.load(e),
+      "actions.create": (m, e) => m.actions.create(e),
+      "actions.update": (m, e) => m.actions.update(e),
+      "actions.delete": (m, e) => m.actions.delete(e),
+    },
+  },
   "/src/routes/(app)/forecast/+page.server.ts": {
     access: "user",
     handlers: {
@@ -508,6 +527,12 @@ const matrix: Record<string, Entry> = {
     handlers: {
       load: (m, e) => m.load(e),
       "actions.categorize": (m, e) => m.actions.categorize(e),
+    },
+  },
+  "/src/routes/(app)/search/+page.server.ts": {
+    access: "user",
+    handlers: {
+      load: (m, e) => m.load(e),
     },
   },
   "/src/routes/(app)/recurring/+page.server.ts": {
@@ -687,6 +712,17 @@ describe("route inventory", () => {
         expect(Object.keys(entry.handlers ?? {}), file).not.toHaveLength(0);
       }
     }
+  });
+
+  // SvelteKit answers every submission to such a page with a 500; tests that
+  // call an action directly do not notice.
+  it("no page has a default action next to named ones", async () => {
+    const mixed: string[] = [];
+    for (const [file, load] of Object.entries(loaders)) {
+      const { actions } = await load();
+      if (actions?.default && Object.keys(actions).length > 1) mixed.push(file);
+    }
+    expect(mixed).toEqual([]);
   });
 });
 

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { enhance } from "$app/forms";
+  import { resolve } from "$app/paths";
   import { toast } from "svelte-sonner";
   import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert";
   import * as Alert from "$lib/components/ui/alert/index.js";
@@ -313,6 +314,15 @@
       {/if}
     </Card.Content>
   </Card.Root>
+
+  <p class="text-muted-foreground text-sm">
+    <a
+      href={resolve("/(app)/settings/calendar")}
+      class="hover:text-foreground underline underline-offset-4"
+    >
+      Due dates can also appear in your calendar.
+    </a>
+  </p>
 </div>
 
 <Dialog.Root bind:open={dialogOpen}>

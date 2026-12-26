@@ -1,5 +1,6 @@
 package ch.orellbuehler.kept.ui.imports
 
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -24,6 +25,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -41,11 +43,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ch.orellbuehler.kept.FormBody
 import ch.orellbuehler.kept.KeptSdk
 import ch.orellbuehler.kept.R
+import ch.orellbuehler.kept.SessionState
 import ch.orellbuehler.kept.model.ImportInbox
 import ch.orellbuehler.kept.model.ImportInboxEntry
 import ch.orellbuehler.kept.model.ImportPage
 import ch.orellbuehler.kept.model.ImportRecent
 import ch.orellbuehler.kept.model.load
+import ch.orellbuehler.kept.ui.AppViewModel
+import ch.orellbuehler.kept.ui.bills.SharedDocument
 import ch.orellbuehler.kept.ui.common.LocalFormats
 import ch.orellbuehler.kept.ui.common.PageViewModel
 import ch.orellbuehler.kept.ui.common.UiEvent
@@ -75,12 +80,14 @@ class ImportViewModel(
     fun upload(
         accountId: String,
         file: ImportFileRead.Ready,
+        onRefused: () -> Unit,
     ) {
         submit(
             "import",
             "upload",
             FormBody().set("accountId", accountId.ifEmpty { null }).file("file", file.name, file.type, file.base64),
             reload = false,
+            onRefused = { onRefused() },
         )
     }
 
@@ -91,13 +98,22 @@ class ImportViewModel(
 
 private const val RECENT_SHOWN = 5
 
-/** Choose a statement file; the server reads it and the preview opens. */
+/** Choose a statement file; the server reads it and the preview opens. With [app] it takes a statement another app shared. */
 @Composable
-fun ImportScreen(nav: Navigator) {
+fun ImportScreen(
+    nav: Navigator,
+    app: AppViewModel,
+) {
     val vm = keptViewModel { ImportViewModel(it) }
     val state by vm.state.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     val errors by vm.formErrors.collectAsStateWithLifecycle()
+    val pending by app.shared.collectAsStateWithLifecycle()
+    var shared by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(pending) {
+        val statement = app.takeShared { it is SharedDocument.Statement } as SharedDocument.Statement?
+        if (statement != null) shared = statement.uri
+    }
     PageScaffold(
         title = stringResource(R.string.imports_title),
         state = state,
@@ -119,7 +135,7 @@ fun ImportScreen(nav: Navigator) {
                     )
                 }
             } else {
-                UploadCard(page, vm, busy, errors)
+                UploadCard(page, vm, busy, errors, app, shared, onSharedTaken = { shared = null })
             }
             WaitingSection(page.inbox.entries.filter { InboxStatus.fromApi(it.status) == InboxStatus.REVIEW }, busy, vm::reviewInbox)
             RecentSection(page.recentImports, hasAccounts = page.accounts.isNotEmpty(), nav)
@@ -134,6 +150,9 @@ private fun UploadCard(
     vm: ImportViewModel,
     busy: Boolean,
     errors: Map<String, String>,
+    app: AppViewModel,
+    shared: String?,
+    onSharedTaken: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -143,6 +162,7 @@ private fun UploadCard(
     var fileSize by rememberSaveable { mutableLongStateOf(-1L) }
     var clientError by rememberSaveable { mutableStateOf<String?>(null) }
     var reading by remember { mutableStateOf(false) }
+    var fromShare by rememberSaveable { mutableStateOf<String?>(null) }
 
     val unreadable = stringResource(R.string.imports_file_unreadable)
     val accountId = uploadAccountId(page, chosen)
@@ -155,7 +175,13 @@ private fun UploadCard(
         scope.launch {
             try {
                 when (val read = readImportFile(context, file)) {
-                    is ImportFileRead.Ready -> vm.upload(account, read)
+                    is ImportFileRead.Ready ->
+                        vm.upload(account, read) {
+                            // A shared file waits again when the session is gone.
+                            if (file.uri == fromShare && app.state.value !is SessionState.SignedIn) {
+                                app.share(SharedDocument.Statement(file.uri))
+                            }
+                        }
                     ImportFileRead.TooLarge -> clientError = tooLargeText(file.size, context)
                     ImportFileRead.Unreadable -> clientError = unreadable
                 }
@@ -174,25 +200,35 @@ private fun UploadCard(
         vm.clearFormErrors()
     }
 
+    /** Shows the file and sends it at once. */
+    suspend fun take(uri: Uri) {
+        val picked = describeFile(context, uri)
+        clear()
+        if (picked == null) {
+            clientError = unreadable
+            return
+        }
+        fileUri = picked.uri
+        fileName = picked.name
+        fileSize = picked.size
+        if (picked.size > MAX_IMPORT_BYTES) {
+            clientError = tooLargeText(picked.size, context)
+        } else {
+            upload(picked, uploadAccountId(page, ""))
+        }
+    }
+
+    LaunchedEffect(shared) {
+        if (shared != null) {
+            fromShare = shared
+            take(Uri.parse(shared))
+            onSharedTaken()
+        }
+    }
+
     val picker =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            if (uri == null) return@rememberLauncherForActivityResult
-            scope.launch {
-                val picked = describeFile(context, uri)
-                clear()
-                if (picked == null) {
-                    clientError = unreadable
-                } else {
-                    fileUri = picked.uri
-                    fileName = picked.name
-                    fileSize = picked.size
-                    if (picked.size > MAX_IMPORT_BYTES) {
-                        clientError = tooLargeText(picked.size, context)
-                    } else {
-                        upload(picked, uploadAccountId(page, ""))
-                    }
-                }
-            }
+            if (uri != null) scope.launch { take(uri) }
         }
 
     val working = busy || reading

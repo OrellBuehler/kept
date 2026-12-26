@@ -80,6 +80,7 @@
       {#if data.totp}
         <form
           method="POST"
+          action="?/verify&redirectTo={encodeURIComponent(data.redirectTo)}"
           class="flex flex-col gap-4"
           use:enhance={() => {
             pending = true;

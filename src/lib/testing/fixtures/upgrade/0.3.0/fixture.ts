@@ -116,6 +116,7 @@ export const archivedAccounts: Record<string, number> = {
 export const newTables = [
   "admin_audit_log",
   "api_tokens",
+  "calendar_links",
   "change_log",
   "deduction_year_migration",
   "external_links",
@@ -136,6 +137,7 @@ export const newTables = [
   "pillar_3a_years",
   "portfolio_values",
   "portfolios",
+  "savings_goals",
   "securities",
   "security_prices",
   "trades",
@@ -170,7 +172,7 @@ export const expected: Expected = {
     paperless_connections: ["instance_key"],
     paperless_documents: ["source_unverified", "stale_flagged_at"],
     tax_credits: ["seq"],
-    transactions: ["deduction_year", "mirror_of_id", "seq"],
+    transactions: ["deduction_year", "manual_original", "mirror_of_id", "seq"],
     user_preferences: ["investment_cash_liquid"],
     users: ["second_factor_failures", "second_factor_failures_since"],
   },
@@ -208,6 +210,7 @@ export const expected: Expected = {
         return {
           deduction_year:
             id in movedToDeductionYear ? int(movedToDeductionYear[id]) : none,
+          manual_original: none,
           mirror_of_id: none,
           seq: rowid(before),
         };

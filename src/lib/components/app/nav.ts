@@ -11,6 +11,7 @@ export type NavHref =
   | "/(app)/bills"
   | "/(app)/budgets"
   | "/(app)/forecast"
+  | "/(app)/goals"
   | "/(app)/recurring"
   | "/(app)/taxes"
   | "/(app)/review"

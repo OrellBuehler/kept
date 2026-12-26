@@ -24,8 +24,18 @@ const PUBLIC_EXACT = new Set([
 ]);
 const PUBLIC_PREFIXES = ["/api/public/", "/api/auth/passkey/login/"];
 
+/**
+ * A calendar subscription (`/calendar/<token>.ics`): the token in the address is
+ * the only credential, and cookies are never read. A mistyped address counts too:
+ * sent to the login page, it would leave its token in `redirectTo`.
+ */
+export function isCalendarFeedPath(pathname: string): boolean {
+  return pathname.startsWith("/calendar/");
+}
+
 export function isPublicPath(pathname: string): boolean {
   return (
+    isCalendarFeedPath(pathname) ||
     PUBLIC_EXACT.has(pathname) ||
     PUBLIC_PREFIXES.some((p) => pathname.startsWith(p)) ||
     OAUTH_METADATA_PREFIXES.some(

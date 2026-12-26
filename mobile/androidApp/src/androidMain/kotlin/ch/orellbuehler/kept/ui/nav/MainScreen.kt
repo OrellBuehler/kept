@@ -40,6 +40,8 @@ import ch.orellbuehler.kept.ui.accounts.AccountsScreen
 import ch.orellbuehler.kept.ui.bills.BillNewScreen
 import ch.orellbuehler.kept.ui.bills.BillScreen
 import ch.orellbuehler.kept.ui.bills.BillsScreen
+import ch.orellbuehler.kept.ui.bills.SharedDocument
+import ch.orellbuehler.kept.ui.bills.classifyShared
 import ch.orellbuehler.kept.ui.budgets.BudgetsScreen
 import ch.orellbuehler.kept.ui.common.LocalSdk
 import ch.orellbuehler.kept.ui.common.LocalSession
@@ -101,10 +103,15 @@ fun MainScreen(app: AppViewModel) {
         }
     }
 
-    // The new-bill screen takes it from there.
+    // The new-bill or the import screen takes it from there.
     val shared by app.shared.collectAsStateWithLifecycle()
     LaunchedEffect(shared) {
-        if (shared != null) nav.open(Routes.BILL_NEW)
+        when (val document = shared?.let(SharedDocument::decode)) {
+            null -> Unit
+            is SharedDocument.File -> app.classified(document, classifyShared(context.applicationContext, document.uri))
+            is SharedDocument.Statement -> nav.open(Routes.IMPORT)
+            else -> nav.open(Routes.BILL_NEW)
+        }
     }
 
     val pendingPath by app.pendingPath.collectAsStateWithLifecycle()
@@ -185,7 +192,7 @@ private fun NavGraphBuilder.destinations(
     composable(Routes.PENSION) { PensionScreen(nav) }
     composable(Routes.TAXES) { TaxesScreen(nav) }
     composable(Routes.TAX_YEAR) { TaxYearScreen(arg(it, "year"), nav) }
-    composable(Routes.IMPORT) { ImportScreen(nav) }
+    composable(Routes.IMPORT) { ImportScreen(nav, app) }
     composable(Routes.IMPORT_PENDING) { ImportPendingScreen(arg(it, "pendingId"), nav) }
     composable(Routes.IMPORT_MAPPING) { ImportMappingScreen(arg(it, "pendingId"), nav) }
     composable(Routes.SETTINGS) { SettingsScreen(nav, app) }

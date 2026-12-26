@@ -48,7 +48,8 @@ suggestion, or by hand — including part payments, overpayments and credit note
 
 **Any bank, no scraping.** ISO 20022 camt.053 and camt.054, SWIFT MT940, and any CSV or Excel
 export through a column mapping you set up once per account. Overlapping files never duplicate
-transactions, a gap in the balance history is pointed out, and every import can be undone.
+transactions, a payment you had already added by hand is recognised and updated instead of added
+again, a gap in the balance history is pointed out, and every import can be undone.
 
 **An assistant that only sees what you allow.** An [MCP server](docs/mcp.md) lets Claude or any
 MCP client read your bills and payments and, if you allow it, match and categorise them. You choose
@@ -61,23 +62,24 @@ iPhone, covering nearly everything the web app does.
 
 ## Features
 
-|                          |                                                                                                                                                                                          |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Accounts**             | Grouped by institution: current, savings, credit card, investment, pension, cash, property, mortgage, loan. Manual balance snapshots for accounts you don't import. Archive closed ones. |
-| **Shared accounts**      | Set "my share" (e.g. 50%) on an account you co-own; dashboard, net worth, budgets and reports can count it at your share. The co-owner needs no account.                                 |
-| **Payments**             | Every payment of every account in one list, with open bills and planned items coming up; filter, sort and total per currency.                                                            |
-| **Bills**                | QR-bill and text extraction from PDFs and photos, automatic and suggested matching, part payments, credit notes, documents attached.                                                     |
-| **Categories & budgets** | Your own categories (one level of subcategories), rules applied on import and re-runnable, monthly budgets per category and currency.                                                    |
-| **Forecast & recurring** | Where each balance is heading with recurring payments and planned items, low-balance warnings, subscriptions and standing orders detected from your payments.                            |
-| **Investments**          | Securities, trades (buy, sell, split), prices entered by hand or fetched, positions and gains. Pillar 3a contributions, limits, portfolios and returns.                                  |
-| **Pension**              | What AHV, your pension fund and pillar 3a pay a month in retirement, from the yearly pension certificate ([how](docs/pension.md)).                                                       |
-| **Taxes**                | Tag payments and bills with a tax year, enter the tax office's statement, and see what you paid against what they counted. Deductions by category.                                       |
-| **Insights**             | Net worth over time per currency, this month's income and spending, year in review, accounts whose last import is getting old.                                                           |
-| **Reports**              | PDF account statement, open bills, net worth and tax reconciliation; a year-end folder for the tax return; payments as CSV.                                                              |
-| **Notifications**        | Bills due, budgets used up, low balances, stale imports, room in pillar 3a — by ntfy, signed webhook or (for administrators) email; on the phone as local reminders.                     |
-| **Integrations**         | Optional [Paperless-ngx](#paperless-ngx) sync, a token [REST API](docs/external-api.md) for companion apps, the [MCP server](docs/mcp.md), a watch-folder import.                        |
-| **Security**             | Local users, an administrator who creates the others, every user sees only their own data, TOTP and passkeys, a change log that can revert.                                              |
-| **Your data**            | SQLite or PostgreSQL, local files or S3, scheduled SQLite backups, installable as a web app that caches nothing personal on the device.                                                  |
+|                          |                                                                                                                                                                                                                                                   |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Accounts**             | Grouped by institution: current, savings, credit card, investment, pension, cash, property, mortgage, loan. Manual balance snapshots for accounts you don't import. Archive closed ones.                                                          |
+| **Shared accounts**      | Set "my share" (e.g. 50%) on an account you co-own; dashboard, net worth, budgets and reports can count it at your share. The co-owner needs no account.                                                                                          |
+| **Payments**             | Every payment of every account in one list, with open bills and planned items coming up; filter, sort and total per currency.                                                                                                                     |
+| **Bills**                | QR-bill and text extraction from PDFs and photos, automatic and suggested matching, part payments, credit notes, documents attached.                                                                                                              |
+| **Categories & budgets** | Your own categories (one level of subcategories), rules applied on import and re-runnable, monthly budgets per category and currency.                                                                                                             |
+| **Forecast & recurring** | Where each balance is heading with recurring payments and planned items, low-balance warnings, subscriptions and standing orders detected from your payments.                                                                                     |
+| **Savings goals**        | A target amount and date on an account, with the progress from its balance and what to put aside each month.                                                                                                                                      |
+| **Investments**          | Securities, trades (buy, sell, split), prices entered by hand or fetched, positions and gains. Pillar 3a contributions, limits, portfolios and returns.                                                                                           |
+| **Pension**              | What AHV, your pension fund and pillar 3a pay a month in retirement, from the yearly pension certificate ([how](docs/pension.md)).                                                                                                                |
+| **Taxes**                | Tag payments and bills with a tax year, enter the tax office's statement, and see what you paid against what they counted. Deductions by category.                                                                                                |
+| **Insights**             | Net worth over time per currency, this month's income and spending, year in review, accounts whose last import is getting old.                                                                                                                    |
+| **Reports**              | PDF account statement, open bills, net worth and tax reconciliation; a year-end folder for the tax return; payments as CSV.                                                                                                                       |
+| **Notifications**        | Bills due, budgets used up, low balances, stale imports, room in pillar 3a — by ntfy, signed webhook or (for administrators) email; on the phone as local reminders. Due dates in your calendar through a private link ([how](docs/calendar.md)). |
+| **Integrations**         | Optional [Paperless-ngx](#paperless-ngx) sync, a token [REST API](docs/external-api.md) for companion apps, the [MCP server](docs/mcp.md), a watch-folder import.                                                                                 |
+| **Security**             | Local users, an administrator who creates the others, every user sees only their own data, TOTP and passkeys, a change log that can revert.                                                                                                       |
+| **Your data**            | SQLite or PostgreSQL, local files or S3, scheduled SQLite backups, installable as a web app that caches nothing personal on the device.                                                                                                           |
 
 eBill invoices can't be received directly by a self-hosted app. Download the invoice PDF in your
 e-banking and upload it as a bill — the QR data is read from it.
@@ -333,10 +335,11 @@ write access to the directory.
   files also need the column mapping saved for that account (map one file by hand once); without
   it the file waits in `review/`. A camt or MT940 file placed in an account folder is imported
   into that account, and the usual IBAN check still applies.
-- Files go through the same preview and confirm path as uploads: duplicates are skipped, and the
-  import shows up in history and can be undone. A file is imported automatically only when the
-  account is unambiguous and the preview has no warnings (for example a balance gap). Otherwise
-  it waits in `review/`; open the Import page and press **Review** to continue as a normal upload.
+- Files go through the same preview and confirm path as uploads: duplicates are skipped, payments
+  you added by hand are updated, and the import shows up in history and can be undone. A file is
+  imported automatically only when the account is unambiguous and the preview has no warnings (for
+  example a balance gap). Otherwise it waits in `review/`; open the Import page and press **Review**
+  to continue as a normal upload.
 - A file is never imported twice into the same account: files are identified by SHA-256. A repeat is
   moved to `processed/`. A file that covers several accounts can be dropped into the folder of each
   of them. A file from `failed/` is retried when you drop it in again, and so is a file

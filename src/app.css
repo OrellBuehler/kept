@@ -4,6 +4,40 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* The phone bottom bar. "height" reserves room in the page, "offset" lifts pinned
+   things and drops to zero while the on-screen keyboard hides the bar. */
+:root {
+  --bottom-bar-height: 0px;
+  --bottom-bar-offset: 0px;
+}
+
+@media screen and (width < 48rem) {
+  :root:has([data-bottom-bar]) {
+    --bottom-bar-height: calc(3.5rem + env(safe-area-inset-bottom, 0px));
+    --bottom-bar-offset: var(--bottom-bar-height);
+  }
+  :root[data-keyboard]:has([data-bottom-bar]) {
+    --bottom-bar-offset: 0px;
+  }
+  :root[data-keyboard] [data-bottom-bar] {
+    display: none;
+  }
+}
+
+/* The desktop sidebar is fixed, so the padding of the body does not move it. */
+[data-slot="sidebar-container"] {
+  inset-inline-start: env(safe-area-inset-left, 0px);
+  box-shadow: calc(-1 * env(safe-area-inset-left, 0px)) 0 0
+    hsl(var(--sidebar-background));
+}
+[data-slot="sidebar-inner"] {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+[data-slot="sheet-content"] {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
 @theme inline {
   --font-sans:
     "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
@@ -187,8 +221,11 @@
   html {
     -webkit-text-size-adjust: 100%;
     scroll-behavior: smooth;
+    scroll-padding-bottom: var(--bottom-bar-offset);
   }
   body {
+    padding-inline: env(safe-area-inset-left, 0px)
+      env(safe-area-inset-right, 0px);
     @apply bg-background text-foreground antialiased;
     text-rendering: optimizeLegibility;
   }

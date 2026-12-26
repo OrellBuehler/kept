@@ -42,6 +42,7 @@ export const actions: Actions = {
         action: "undo" as const,
         id: parsed.data.importId,
         removedTransactions: done.removedTransactions,
+        restoredManual: done.restoredManual,
       };
     } catch (err) {
       return ledgerFailure("undo", err);

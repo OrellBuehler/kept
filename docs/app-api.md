@@ -133,6 +133,22 @@ UPDATE_APP_CONTRACT=1 bun run test src/routes/api/app/v1/contract.test.ts
 
 `apiLevel` in `GET /server` is raised when an app has to know that something was added.
 
+## Import
+
+`GET /pages/import/<pendingId>` is the preview of an uploaded file. Each row has a `status`:
+`new`, `duplicate`, `duplicate_in_file`, `replaces_mirror` (takes the place of a transfer Kept
+filled in, `mirrorId`) or `replaces_manual` (a payment the user already added by hand, `manualId`).
+`counts.new` counts every row that will be imported, the two kinds of replacement included.
+
+`manualMatches` lists every `replaces_manual` row, whatever the page and filter:
+`{ index, tx, manual: { id, bookingDate, amount, currency, counterpartyName, description } }`,
+where `tx` is the row in the file. `?_action=confirm` updates those payments: they keep their id,
+category, note and links, and get the date and text of the file. For a pair that is not the same
+payment, send `separate` (repeatable) with its `manual.id`, and both are kept.
+
+Undoing an import turns such payments back into what was typed. On `/pages/accounts/<id>/imports`
+they are counted in `impacts.<import id>.restored`, and `?_action=undo` answers `restoredManual`.
+
 ## Payments
 
 `GET /pages/payments?…` is one list of every transaction of every account (current, savings, credit

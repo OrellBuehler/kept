@@ -4,16 +4,32 @@
 
 ### Added
 
+- **Savings goals**: set a target on an account, see how far you are and how much to put aside each
+  month. Goals on the same account share its balance.
 - **Apps**: pages you opened before stay readable when the server cannot be reached. They are kept
   encrypted on the phone and say from when they are.
-- **iPhone**: widgets for the next bills, what is left of the budget and the money available now, on
-  the Home and Lock Screen. Amounts are hidden while the phone is locked.
 - **Apps**: copy button for the message of a bill on the iPhone.
 - **Apps**: the first bill that is still to pay offers to turn on reminders.
 - **Apps**: add a payment right from Payments, with a short form.
+- **iPhone**: widgets for the next bills, what is left of the budget and the money available now, on
+  the Home and Lock Screen. Amounts are hidden while the phone is locked.
+- **Web on the phone**: a bar at the bottom with Dashboard, Payments, Bills, Accounts and More.
+- **Search**: payments, bills and accounts in one place, by name, reference, IBAN or amount. Press
+  Ctrl+K, or ⌘K on a Mac.
+- **Payments**: add a payment by hand from the payments page. Filter by this month, last month or
+  this year, and by amount without a minus sign.
+- **Bills**: add a bill from a photo in the browser, too.
+- **Bills**: due dates of open bills in your calendar. Create a private link under Settings, Calendar
+  and subscribe to it on the iPhone, in Google Calendar or on the computer ([how](docs/calendar.md)).
+- **Apps**: share a bank statement (camt XML, MT940, CSV or Excel) from your files, mail or bank app
+  into Kept. The import opens with the file already read, ready to review.
 
 ### Changed
 
+- **Payments**: money moved between your own accounts no longer counts in the totals. It is shown
+  below them.
+- **Import**: choose the file first. Kept finds the account from the IBAN or the saved columns, and
+  offers the right account when you picked another one.
 - **Apps**: Payments is a tab of its own, next to Overview, Bills and Accounts. Budgets moved to More,
   which is grouped into planning, wealth and year-end.
 - **Apps**: "payment" and "Uncategorized" everywhere, as on the web.
@@ -29,10 +45,19 @@
 - **Apps**: accounts, budgets, recurring payments and the forecast show the answer first (balance, what
   is left, what goes out per month, whether the money lasts), with the details below or folded.
 - **Apps**: Taxes, Investments and Pillar 3a show the answer first and fold the details, like the web.
+- **Bills**: "Find the payment" lists the likely payments first and marks the same amount or creditor.
 
 ### Fixed
 
+- Green amounts, account logos and the menu's group titles are easier to read.
+- **Import**: a payment you had already added by hand is no longer imported a second time. The preview
+  lists what it recognised, and you can keep both when they are different payments. The payment keeps
+  its category, note and bill, gets the bank's date and text, and undoing the import brings back what
+  you typed.
 - **Apps**: a reminder about a budget opens Budgets, one about an old statement opens Import.
+- **Two-factor sign-in**: entering an authenticator or recovery code on the web ended in an error
+  page, so did "Back to log in". Since 0.3.0 only a passkey, or the apps' own form, got past the
+  second step.
 
 ## 0.9.0
 

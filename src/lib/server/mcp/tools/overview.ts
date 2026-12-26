@@ -8,6 +8,7 @@ import {
   recurringQuery,
 } from "$lib/server/external-api/catalog";
 import { forecast, listPlannedItems } from "$lib/server/forecast";
+import { listGoals } from "$lib/server/goals";
 import { HORIZONS } from "$lib/server/forecast/schemas";
 import { listUpcomingPaymentDtos } from "$lib/server/external-api/payments";
 import { investmentsOverview } from "$lib/server/investments";
@@ -15,6 +16,7 @@ import { pillar3aOverview } from "$lib/server/pillar3a";
 import { listTaxYears, reconcileYear } from "$lib/server/tax";
 import type { TaxBalance } from "$lib/server/tax/matching";
 import { LedgerError } from "$lib/server/ledger/errors";
+import { accountAllowed } from "$lib/server/ledger/visibility";
 import {
   decimal,
   decimalOrNull,
@@ -45,6 +47,42 @@ function balanceOut(b: TaxBalance, currency: string) {
 }
 
 export const overviewTools = [
+  defineTool({
+    name: "list_savings_goals",
+    title: "List savings goals",
+    description:
+      "The owner's savings goals, open and overdue first, reached last: name, account, target and optional target date, saved, remaining, percent, status (open, reached or overdue) and, for an open goal with a date, monthsLeft and the amount to put aside each month (decimal strings in the account's currency). saved comes from the account's current balance including holdings; goals on one account share it, filled by target date, so nothing is counted twice. accountName is given only when the connection may also read accounts. A connection limited to some accounts only gets their goals.",
+    scopes: ["balances:read"],
+    annotations: { readOnlyHint: true },
+    input: {},
+    run: async (ctx) => {
+      // Computed over all goals first: they share balances.
+      const goals = (await listGoals(ctx.userId, ctx.today)).filter((g) =>
+        accountAllowed(ctx.grant, g.accountId),
+      );
+      const named = holds(ctx, "accounts:read");
+      return {
+        asOf: ctx.today,
+        items: goals.map((g) => ({
+          id: g.id,
+          name: g.name,
+          accountId: g.accountId,
+          accountName: named ? g.accountName : null,
+          accountArchived: g.accountArchived,
+          currency: g.currency,
+          target: decimal(g.target, g.currency),
+          targetDate: g.targetDate,
+          saved: decimal(g.saved, g.currency),
+          remaining: decimal(g.remaining, g.currency),
+          percent: g.percent,
+          status: g.status,
+          monthsLeft: g.monthsLeft,
+          monthly: decimalOrNull(g.monthly, g.currency),
+        })),
+      };
+    },
+  }),
+
   defineTool({
     name: "get_budgets",
     title: "Get budgets and spending for a month",

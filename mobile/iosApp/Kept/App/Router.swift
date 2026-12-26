@@ -16,6 +16,8 @@ enum Route: Hashable {
     case billFromDocument(String)
     /// A new bill for a file shared into the app (`AppModel.sharedBill`).
     case billShared(UUID)
+    /// The import screen for a statement shared into the app (`AppModel.sharedStatement`).
+    case importShared(UUID)
     /// Payments behind a figure: the query of a link into the web's list.
     case paymentsFiltered([String: String])
     case budgets
@@ -127,6 +129,12 @@ final class Router {
     func openSharedBill(_ id: UUID) {
         tab = .bills
         paths[.bills] = [.billShared(id)]
+    }
+
+    /// Opens the import screen for a statement shared into the app.
+    func openSharedStatement(_ id: UUID) {
+        tab = .more
+        paths[.more] = [.importShared(id)]
     }
 
     /// Opens a page a reminder is about. The pages it can name live under "More".

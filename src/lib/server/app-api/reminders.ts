@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { openDueBills } from "$lib/server/bills/status";
 import { evaluateTriggers } from "$lib/server/notifications/evaluate";
 import { gatherFacts } from "$lib/server/notifications/run";
 import type { TriggerSettings } from "$lib/server/notifications/types";
@@ -78,25 +79,13 @@ export async function reminders(
       ...e,
       kind: e.key.slice(0, e.key.indexOf(":")),
     })),
-    bills: facts.bills
-      .filter(
-        (b) =>
-          b.kind === "invoice" &&
-          (b.status === "open" || b.status === "partially_paid") &&
-          b.dueDate !== null,
-      )
-      .map((b) => ({
-        id: b.id,
-        creditorName: b.creditorName,
-        invoiceNumber: b.invoiceNumber,
-        remaining: b.remaining,
-        currency: b.currency,
-        dueDate: b.dueDate as string,
-      }))
-      .sort((a, b) =>
-        a.dueDate === b.dueDate
-          ? a.id.localeCompare(b.id)
-          : a.dueDate.localeCompare(b.dueDate),
-      ),
+    bills: openDueBills(facts.bills).map((b) => ({
+      id: b.id,
+      creditorName: b.creditorName,
+      invoiceNumber: b.invoiceNumber,
+      remaining: b.remaining,
+      currency: b.currency,
+      dueDate: b.dueDate,
+    })),
   };
 }

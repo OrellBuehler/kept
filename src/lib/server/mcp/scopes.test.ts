@@ -218,6 +218,7 @@ const ARGS: Record<string, (x: World) => Record<string, unknown>> = {
   list_recurring_payments: () => ({}),
   get_forecast: () => ({ days: 90 }),
   list_planned_items: () => ({}),
+  list_savings_goals: () => ({}),
   list_upcoming_payments: () => ({ days: 30 }),
   get_investments: () => ({}),
   get_pillar3a: () => ({}),

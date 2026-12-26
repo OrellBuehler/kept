@@ -160,7 +160,8 @@ export function paymentOrderBy(
 
 type Edge = Parameters<typeof boundIn>[2];
 
-async function amountCondition(
+/** The amount bounds of the filters, read in the currency of each account. */
+export async function paymentAmountCondition(
   userId: string,
   f: PaymentFilters,
 ): Promise<SQL | undefined> {
@@ -226,7 +227,7 @@ async function paymentWhere(
   return and(
     eq(transactions.userId, userId),
     ...filterConditions(shared),
-    await amountCondition(userId, f),
+    await paymentAmountCondition(userId, f),
     f.accountIds !== undefined
       ? f.accountIds.length === 0
         ? NOTHING

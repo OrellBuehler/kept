@@ -71,9 +71,9 @@
           ></iframe>
         {/key}
       {/if}
-      {@render upload("Replace PDF")}
+      {@render upload("Replace with PDF or photo")}
     </Card.Content>
   </Card.Root>
 {:else}
-  {@render upload("Attach a PDF")}
+  {@render upload("Attach a PDF or photo")}
 {/if}
