@@ -26,7 +26,7 @@ func testAssets(t *testing.T) *assets {
 	a, err := load(fstest.MapFS{
 		".gitkeep":                  {},
 		"200.html.gz":               packed("<!doctype html>"),
-		"csp.json":                  {Data: []byte(`{"header":"default-src 'self'"}`)},
+		"build.json":                {Data: []byte(`{"version":"1.2.3","csp":"default-src 'self'"}`)},
 		"sw.js.gz":                  packed(script),
 		"_app/immutable/x.js.gz":    packed(script),
 		"_app/immutable/font.woff2": {Data: []byte("font")},
@@ -55,7 +55,7 @@ func TestServe(t *testing.T) {
 	if html, csp := a.Shell(); string(html) != "<!doctype html>" || csp != "default-src 'self'" {
 		t.Fatalf("shell %q %q", html, csp)
 	}
-	for _, target := range []string{"/", "/200.html", "/csp.json", "/.gitkeep", "/sw.js.gz", "/accounts", "/_app/immutable/../sw.js"} {
+	for _, target := range []string{"/", "/200.html", "/build.json", "/.gitkeep", "/sw.js.gz", "/accounts", "/_app/immutable/../sw.js"} {
 		if _, _, served := get(a, "GET", target); served {
 			t.Errorf("%s was served", target)
 		}

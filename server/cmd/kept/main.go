@@ -25,19 +25,18 @@ import (
 	"github.com/OrellBuehler/kept/server/internal/bg"
 	"github.com/OrellBuehler/kept/server/internal/crypto"
 	"github.com/OrellBuehler/kept/server/internal/db"
+	"github.com/OrellBuehler/kept/server/internal/dist"
 	"github.com/OrellBuehler/kept/server/internal/errs"
 	"github.com/OrellBuehler/kept/server/internal/jobs"
 	"github.com/OrellBuehler/kept/server/internal/storage"
+	"github.com/OrellBuehler/kept/server/internal/version"
 	"github.com/OrellBuehler/kept/server/internal/web"
 )
 
-// version is set at build time: -ldflags "-X main.version=1.2.3".
-var version = "dev"
-
 func main() {
 	log.SetFlags(log.LstdFlags | log.Lmsgprefix)
-	if os.Getenv("APP_VERSION") == "" {
-		_ = os.Setenv("APP_VERSION", version)
+	if v := dist.Version(); v != "" {
+		version.Version = v
 	}
 	command := ""
 	if len(os.Args) > 1 {
@@ -50,14 +49,14 @@ func main() {
 	case "health":
 		err = health()
 	case "version", "--version":
-		fmt.Println(os.Getenv("APP_VERSION"))
+		fmt.Println(version.Version)
 	default:
 		run, ok := commands[command]
 		if !ok {
 			fmt.Fprintln(os.Stderr, "Usage: kept [serve | health | reset-password <username> | version]")
 			os.Exit(2)
 		}
-		os.Exit(run(os.Args[2:]))
+		err = run(os.Args[2:])
 	}
 	if err != nil {
 		log.Print(err)
@@ -135,13 +134,16 @@ func serve() error {
 		IdleTimeout:       2 * time.Minute,
 		ErrorLog:          log.New(quiet{}, "", 0),
 	}
-	stops := startJobs(ctx)
+	stops, err := startJobs(ctx)
+	if err != nil {
+		return err
+	}
 
 	stopped := make(chan os.Signal, 1)
 	signal.Notify(stopped, os.Interrupt, syscall.SIGTERM)
 	failed := make(chan error, 1)
 	go func() { failed <- server.Serve(listener) }()
-	log.Printf("Kept %s listening on %s", os.Getenv("APP_VERSION"), address)
+	log.Printf("Kept %s listening on %s", version.Version, address)
 
 	select {
 	case err := <-failed:

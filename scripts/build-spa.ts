@@ -168,8 +168,9 @@ async function build(expected: string[]) {
   await builder.buildApp();
 }
 
-// The policy goes out as a header, so the shell's inline script needs its hash.
-function writeCsp() {
+// What the server has to know: the version, and the policy, which goes out as a
+// header, so the shell's inline script needs its hash.
+function writeInfo() {
   const html = readFileSync(join(out, SHELL), "utf8");
   const hashes = [
     ...html.matchAll(/<script(?![^>]*\ssrc=)[^>]*>([\s\S]*?)<\/script>/g),
@@ -192,9 +193,12 @@ function writeCsp() {
       ].join(" "),
     )
     .join("; ");
+  const { version } = JSON.parse(
+    readFileSync(join(root, "package.json"), "utf8"),
+  );
   writeFileSync(
-    join(out, "csp.json"),
-    `${JSON.stringify({ header, directives }, null, 2)}\n`,
+    join(out, "build.json"),
+    `${JSON.stringify({ version, csp: header }, null, 2)}\n`,
   );
 }
 
@@ -204,7 +208,7 @@ function compress() {
   let raw = 0;
   let stored = 0;
   for (const file of walk(out)) {
-    if (file.endsWith("csp.json")) continue;
+    if (file.endsWith("build.json")) continue;
     const content = readFileSync(file);
     const gz = gzipSync(content, { level: 9 });
     const pays = gz.length < content.length * 0.95;
@@ -232,6 +236,6 @@ if (existsSync(out)) {
 mkdirSync(out, { recursive: true });
 writeFileSync(join(out, ".gitkeep"), "");
 await build(expected);
-writeCsp();
+writeInfo();
 compress();
 console.log(`built in ${((Date.now() - started) / 1000).toFixed(1)}s`);

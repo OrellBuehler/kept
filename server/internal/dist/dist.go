@@ -26,6 +26,7 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/OrellBuehler/kept/server/internal/web"
 )
@@ -35,7 +36,7 @@ var embedded embed.FS
 
 const (
 	shellName = "200.html"
-	cspName   = "csp.json"
+	infoName  = "build.json"
 	immutable = "_app/immutable/"
 )
 
@@ -65,11 +66,27 @@ type file struct {
 type assets struct {
 	files map[string]file
 	shell []byte
-	csp   string
+
+	csp, version string
 }
 
 // Assets is the embedded web app, nil when the binary was built without one.
 func Assets() web.Assets {
+	if a := built(); a != nil {
+		return a
+	}
+	return nil
+}
+
+// Version of the embedded web app, "" without one.
+func Version() string {
+	if a := built(); a != nil {
+		return a.version
+	}
+	return ""
+}
+
+var built = sync.OnceValue(func() *assets {
 	sub, err := fs.Sub(embedded, "dist")
 	if err == nil {
 		var a *assets
@@ -81,7 +98,7 @@ func Assets() web.Assets {
 		log.Fatalf("the embedded web app is broken: %v", err)
 	}
 	return nil
-}
+})
 
 func load(dir fs.FS) (*assets, error) {
 	a := &assets{files: map[string]file{}}
@@ -111,22 +128,22 @@ func load(dir fs.FS) (*assets, error) {
 	if a.shell, err = shell.plain(); err != nil {
 		return nil, fmt.Errorf("%s: %w", shellName, err)
 	}
-	var policy struct{ Header string }
-	data, ok := a.files[cspName]
+	var info struct{ Version, CSP string }
+	data, ok := a.files[infoName]
 	if !ok {
-		return nil, errors.New(cspName + " is missing")
+		return nil, errors.New(infoName + " is missing")
 	}
 	raw, err := data.plain()
 	if err == nil {
-		err = json.Unmarshal(raw, &policy)
+		err = json.Unmarshal(raw, &info)
 	}
-	if err != nil || policy.Header == "" {
-		return nil, errors.New(cspName + " has no policy")
+	if err != nil || info.CSP == "" || info.Version == "" {
+		return nil, errors.New(infoName + " is incomplete")
 	}
-	a.csp = policy.Header
+	a.csp, a.version = info.CSP, info.Version
 	// The shell is a page, behind the server's routes, not a file to fetch.
 	delete(a.files, shellName)
-	delete(a.files, cspName)
+	delete(a.files, infoName)
 	return a, nil
 }
 
