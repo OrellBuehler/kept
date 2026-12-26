@@ -721,10 +721,16 @@ func compareBlobs(ctx context.Context, want, got *naming, expected map[string]st
 	}
 	seen := map[string]bool{}
 	for _, k := range jsonx.SortedKeys(expected) {
+		seen[want.name(k)] = true
+	}
+	for _, k := range jsonx.SortedKeys(expected) {
 		name := want.name(k)
-		seen[name] = true
 		key, ok := mine[name]
 		if !ok {
+			if other := randomTwin(ctx, name, expected[k], mine, seen, store); other != "" {
+				seen[other] = true
+				continue
+			}
 			out = append(out, "file "+name+": missing")
 			continue
 		}
@@ -747,6 +753,26 @@ func compareBlobs(ctx context.Context, want, got *naming, expected map[string]st
 		}
 	}
 	return out
+}
+
+var tokenKey = regexp.MustCompile(`^(.*/)[A-Za-z0-9_-]{32}$`)
+
+// randomTwin is an unexpected blob that stands for a missing one: both end in a
+// random token, in the same folder, with the same content.
+func randomTwin(ctx context.Context, name, id string, mine map[string]string, seen map[string]bool, store storage.Store) string {
+	m := tokenKey.FindStringSubmatch(name)
+	want, err := blob(id)
+	if m == nil || err != nil {
+		return ""
+	}
+	for _, other := range jsonx.SortedKeys(mine) {
+		if o := tokenKey.FindStringSubmatch(other); o != nil && o[1] == m[1] && !seen[other] {
+			if b, _ := store.Get(ctx, mine[other]); string(b) == string(want) {
+				return other
+			}
+		}
+	}
+	return ""
 }
 
 type recordedEvent struct {
