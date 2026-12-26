@@ -170,6 +170,19 @@ func data(id string) (string, error) {
 	return body, err
 }
 
+// Dataset decodes something the recording keeps under a name of its own.
+func Dataset(t testing.TB, id string, out any) {
+	t.Helper()
+	open(t)
+	body, err := data(id)
+	if err == nil {
+		err = json.Unmarshal([]byte(body), out)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
 func names(t testing.TB, pattern string) []string {
 	rows, err := corpus.Query("SELECT DISTINCT name FROM cases WHERE name GLOB ? ORDER BY name", pattern)
 	if err != nil {

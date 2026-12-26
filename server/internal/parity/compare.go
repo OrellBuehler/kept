@@ -236,6 +236,10 @@ func close2(a, b float64) bool {
 	if a > 1e15 && math.Abs(a-b) <= timeTolerance*1000 {
 		return true
 	}
+	// OAuth counts in seconds.
+	if math.Abs(a-recordedNow/1000) < 60 && math.Abs(a-b) <= 1+timeTolerance/1000 {
+		return true
+	}
 	return a > 1e12 && (math.Abs(a-b) <= timeTolerance || math.Abs(a-recordedNow) < 60_000 && math.Abs(b-real) < 60_000)
 }
 
