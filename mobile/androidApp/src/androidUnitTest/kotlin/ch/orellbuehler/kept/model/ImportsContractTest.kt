@@ -241,7 +241,10 @@ class ImportsContractTest {
 
     @Test
     fun anOlderServerSendsNoMatches() {
-        val page = Contract.page<ImportPendingPage>("import.pendingId")
+        val page =
+            decodePage<ImportPendingPage>(
+                """{"pendingId":"p","account":{"id":"a","name":"Example","currency":"CHF"},"counts":{"new":1,"duplicate":0,"total":1}}""",
+            )
         assertNull(page.matchingAccount)
         assertTrue(page.manualMatches.isEmpty())
         assertEquals(0, page.counts.replacesManual)

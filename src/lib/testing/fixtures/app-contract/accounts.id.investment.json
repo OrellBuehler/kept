@@ -1,7 +1,8 @@
 {
   "data": {
+    "today": "2026-12-26",
     "account": {
-      "id": "6faa4697-2b8e-44c5-987f-7504c19e6db0",
+      "id": "76d1dd96-13e0-40f6-972a-2206a9cf5b79",
       "name": "Example Brokerage",
       "type": "investment",
       "currency": "CHF",
@@ -10,7 +11,7 @@
       "websiteUrl": null,
       "depositIban": null,
       "openingBalance": 2000000,
-      "openingDate": "2026-05-06",
+      "openingDate": "2026-06-09",
       "noticeMonths": null,
       "freeWithdrawal": null,
       "freeWithdrawalPeriod": null,
@@ -21,7 +22,7 @@
       "shareBps": 10000,
       "sharedWith": null,
       "institution": {
-        "id": "200d317e-d80f-4708-a041-86df1fc3d647",
+        "id": "868b37e0-cb17-4085-a6b7-3244f82b20e2",
         "name": "Example Broker",
         "color": null,
         "logoVersion": null,
@@ -35,7 +36,7 @@
         "estimated": false
       },
       "shareBalance": 2023320,
-      "lastBookingDate": "2026-08-04",
+      "lastBookingDate": "2026-09-07",
       "lastImportAt": null,
       "lastCheckedAt": null
     },
@@ -47,12 +48,12 @@
       "total": 2023320,
       "positions": [
         {
-          "securityId": "b5de52ea-77a2-4fc3-aaea-9b403cd68003",
+          "securityId": "aaf358b5-bda8-44c4-9cda-8089f3e91d2c",
           "name": "Example Stock Corp",
           "currency": "USD",
           "quantity": 2000000000,
           "price": 5400000000,
-          "priceDate": "2026-11-17",
+          "priceDate": "2026-12-21",
           "priceSource": "manual",
           "fxRate": 87000000,
           "value": 93960,
@@ -61,12 +62,12 @@
           "estimated": false
         },
         {
-          "securityId": "f8194273-f8c2-452c-a4d9-69627be25e8c",
+          "securityId": "da4875a6-c1c6-487f-82e2-aab709126a69",
           "name": "Example World ETF",
           "currency": "CHF",
           "quantity": 2400000000,
           "price": 5840000000,
-          "priceDate": "2026-11-19",
+          "priceDate": "2026-12-23",
           "priceSource": "provider",
           "fxRate": 100000000,
           "value": 140160,
@@ -79,16 +80,17 @@
     },
     "hasHoldings": true,
     "showPortfolios": false,
+    "hasGoals": false,
     "portfolios": [],
     "portfolioValues": {},
     "trades": [
       {
-        "id": "823c69aa-f76d-4434-9f51-d87054d3b22b",
-        "accountId": "6faa4697-2b8e-44c5-987f-7504c19e6db0",
-        "securityId": "f8194273-f8c2-452c-a4d9-69627be25e8c",
+        "id": "f94b7a15-41e5-402c-8b27-9d052c8ddaa8",
+        "accountId": "76d1dd96-13e0-40f6-972a-2206a9cf5b79",
+        "securityId": "da4875a6-c1c6-487f-82e2-aab709126a69",
         "securityName": "Example World ETF",
         "securityCurrency": "CHF",
-        "date": "2026-11-02",
+        "date": "2026-12-06",
         "side": "sell",
         "quantity": 600000000,
         "splitNew": null,
@@ -99,12 +101,12 @@
         "note": null
       },
       {
-        "id": "5f5ac126-b66a-4e95-857d-cee392fe20e7",
-        "accountId": "6faa4697-2b8e-44c5-987f-7504c19e6db0",
-        "securityId": "f8194273-f8c2-452c-a4d9-69627be25e8c",
+        "id": "bec3500b-0b12-4316-a5be-b4870b728da6",
+        "accountId": "76d1dd96-13e0-40f6-972a-2206a9cf5b79",
+        "securityId": "da4875a6-c1c6-487f-82e2-aab709126a69",
         "securityName": "Example World ETF",
         "securityCurrency": "CHF",
-        "date": "2026-09-23",
+        "date": "2026-10-27",
         "side": "split",
         "quantity": 200000000,
         "splitNew": 2,
@@ -115,12 +117,12 @@
         "note": "2:1 split"
       },
       {
-        "id": "3815a367-5d5a-43a7-9bc9-f7faa3356cf2",
-        "accountId": "6faa4697-2b8e-44c5-987f-7504c19e6db0",
-        "securityId": "b5de52ea-77a2-4fc3-aaea-9b403cd68003",
+        "id": "e99ffc4d-f994-4e8b-8b50-571b75c510c0",
+        "accountId": "76d1dd96-13e0-40f6-972a-2206a9cf5b79",
+        "securityId": "aaf358b5-bda8-44c4-9cda-8089f3e91d2c",
         "securityName": "Example Stock Corp",
         "securityCurrency": "USD",
-        "date": "2026-08-24",
+        "date": "2026-09-27",
         "side": "buy",
         "quantity": 2000000000,
         "splitNew": null,
@@ -131,12 +133,12 @@
         "note": null
       },
       {
-        "id": "c52b8a84-17b0-4ce0-97e4-21c01a9b697e",
-        "accountId": "6faa4697-2b8e-44c5-987f-7504c19e6db0",
-        "securityId": "f8194273-f8c2-452c-a4d9-69627be25e8c",
+        "id": "3dfb327c-6ddc-4355-ba7a-d5d387bf6056",
+        "accountId": "76d1dd96-13e0-40f6-972a-2206a9cf5b79",
+        "securityId": "da4875a6-c1c6-487f-82e2-aab709126a69",
         "securityName": "Example World ETF",
         "securityCurrency": "CHF",
-        "date": "2026-08-14",
+        "date": "2026-09-17",
         "side": "buy",
         "quantity": 500000000,
         "splitNew": null,
@@ -147,12 +149,12 @@
         "note": null
       },
       {
-        "id": "a67a792e-4762-4469-83ce-b6d59568ac09",
-        "accountId": "6faa4697-2b8e-44c5-987f-7504c19e6db0",
-        "securityId": "f8194273-f8c2-452c-a4d9-69627be25e8c",
+        "id": "38416f0a-6284-44ae-8517-eb00595c64db",
+        "accountId": "76d1dd96-13e0-40f6-972a-2206a9cf5b79",
+        "securityId": "da4875a6-c1c6-487f-82e2-aab709126a69",
         "securityName": "Example World ETF",
         "securityCurrency": "CHF",
-        "date": "2026-06-25",
+        "date": "2026-07-29",
         "side": "buy",
         "quantity": 1000000000,
         "splitNew": null,
@@ -165,7 +167,7 @@
     ],
     "securities": [
       {
-        "id": "df551038-cfed-4111-a4b9-9a32ba9e56ec",
+        "id": "641da82c-ec19-4771-be4f-92c8fe4cd58e",
         "name": "Example Bond Fund",
         "kind": "bond",
         "isin": "EX0000000021",
@@ -173,7 +175,7 @@
         "currency": "CHF"
       },
       {
-        "id": "b5de52ea-77a2-4fc3-aaea-9b403cd68003",
+        "id": "aaf358b5-bda8-44c4-9cda-8089f3e91d2c",
         "name": "Example Stock Corp",
         "kind": "stock",
         "isin": null,
@@ -181,7 +183,7 @@
         "currency": "USD"
       },
       {
-        "id": "f8194273-f8c2-452c-a4d9-69627be25e8c",
+        "id": "da4875a6-c1c6-487f-82e2-aab709126a69",
         "name": "Example World ETF",
         "kind": "etf",
         "isin": "EX0000000013",
@@ -191,23 +193,23 @@
     ],
     "institutions": [
       {
-        "id": "99143ab8-cc3f-4fcd-8349-9356c18f8136",
+        "id": "049816c4-0f78-462d-9ec3-74310529bd2e",
         "name": "Example Bank"
       },
       {
-        "id": "200d317e-d80f-4708-a041-86df1fc3d647",
+        "id": "868b37e0-cb17-4085-a6b7-3244f82b20e2",
         "name": "Example Broker"
       }
     ],
     "transactions": {
       "items": [
         {
-          "id": "3862c33f-9d4f-494f-ab17-7de93be051cb",
-          "accountId": "6faa4697-2b8e-44c5-987f-7504c19e6db0",
+          "id": "58b918c1-126f-4df6-a3a6-ad21aa9b3768",
+          "accountId": "76d1dd96-13e0-40f6-972a-2206a9cf5b79",
           "importId": null,
           "source": "manual",
-          "externalId": "manual:d5757700-f0d4-4588-8bcb-aa0f37ece49d",
-          "bookingDate": "2026-08-04",
+          "externalId": "manual:a78614e0-5707-473c-a006-3544bb991f75",
+          "bookingDate": "2026-09-07",
           "valueDate": null,
           "amount": -1250,
           "currency": "CHF",
@@ -223,7 +225,7 @@
           "categoryId": null,
           "taxYear": null,
           "deductionYear": null,
-          "createdAt": 1795372853310,
+          "createdAt": 1798256861865,
           "mirrorOf": null,
           "transfer": null
         }
@@ -243,7 +245,7 @@
     },
     "categories": [
       {
-        "id": "f20ab74a-8c45-419b-88b4-7b750bdecd94",
+        "id": "8d625c46-7339-4c2f-9a3f-34233a429c57",
         "name": "Donations",
         "parentId": null,
         "kind": "expense",
@@ -251,7 +253,7 @@
         "icon": "gift"
       },
       {
-        "id": "93d9bb1c-e756-4c96-ad92-206c29021ea5",
+        "id": "5e8bae64-c58e-444d-a299-3c08fabfd33a",
         "name": "Food",
         "parentId": null,
         "kind": "expense",
@@ -259,23 +261,23 @@
         "icon": "utensils"
       },
       {
-        "id": "c3b83b2f-eb1c-4b07-aefd-c80c1b024587",
+        "id": "2fb92b86-d905-49b7-b26f-5b54d99d437d",
         "name": "Groceries",
-        "parentId": "93d9bb1c-e756-4c96-ad92-206c29021ea5",
+        "parentId": "5e8bae64-c58e-444d-a299-3c08fabfd33a",
         "kind": "expense",
         "color": "#ef6c00",
         "icon": "shopping-cart"
       },
       {
-        "id": "3d201809-98ab-4e6a-9300-03adcf7de760",
+        "id": "dadfa958-4ace-43ef-a488-919445cdf476",
         "name": "Restaurants",
-        "parentId": "93d9bb1c-e756-4c96-ad92-206c29021ea5",
+        "parentId": "5e8bae64-c58e-444d-a299-3c08fabfd33a",
         "kind": "expense",
         "color": null,
         "icon": null
       },
       {
-        "id": "128d7d76-bb41-40e8-8218-c6a9b4ecb8db",
+        "id": "1d04d2e8-601c-4546-ab0a-b8d6360fa470",
         "name": "Gifts received",
         "parentId": null,
         "kind": "income",
@@ -283,7 +285,7 @@
         "icon": "gift"
       },
       {
-        "id": "5c3f07fe-c86e-4bd8-bbc4-134ab4de8cdc",
+        "id": "f92ae02e-3cae-4cb3-9420-4b5650c3f0ce",
         "name": "Health",
         "parentId": null,
         "kind": "expense",
@@ -291,15 +293,15 @@
         "icon": "heart-pulse"
       },
       {
-        "id": "8d465930-64cf-45f8-b1f6-6ae41bd7f372",
+        "id": "106b44ad-9b72-495a-87fe-62f0fb9de380",
         "name": "Pharmacy",
-        "parentId": "5c3f07fe-c86e-4bd8-bbc4-134ab4de8cdc",
+        "parentId": "f92ae02e-3cae-4cb3-9420-4b5650c3f0ce",
         "kind": "expense",
         "color": "#ad1457",
         "icon": "heart-pulse"
       },
       {
-        "id": "ce731cb5-c8b7-4c25-96d9-eb0c292c37c5",
+        "id": "b14a03fe-d546-4ad1-b058-f7f48c261d71",
         "name": "Housing",
         "parentId": null,
         "kind": "expense",
@@ -307,7 +309,7 @@
         "icon": "house"
       },
       {
-        "id": "b34c8640-c1b2-4076-be20-f9e3baa03d46",
+        "id": "14fa2402-9217-4762-b0a9-e33a351f6a03",
         "name": "Insurance",
         "parentId": null,
         "kind": "expense",
@@ -315,7 +317,7 @@
         "icon": "shield"
       },
       {
-        "id": "b5a6e353-7a7b-418d-ac9c-44e7f5de47fc",
+        "id": "f40218a3-00e7-4602-9dcb-082d0a0098ee",
         "name": "Salary",
         "parentId": null,
         "kind": "income",
@@ -323,7 +325,7 @@
         "icon": "wallet"
       },
       {
-        "id": "1b0f012e-3823-4639-8b1b-332b6e82add3",
+        "id": "86f7e66e-1e1b-4818-b7b9-eeac6363a33b",
         "name": "Subscriptions",
         "parentId": null,
         "kind": "expense",
@@ -331,7 +333,7 @@
         "icon": null
       },
       {
-        "id": "f59c55bb-b6e2-43c8-a9e2-b7d1ecef6776",
+        "id": "0c1b8672-dd5d-48e6-b32d-70f1ec0a9333",
         "name": "Transport",
         "parentId": null,
         "kind": "expense",
@@ -344,7 +346,9 @@
       "to": "",
       "q": "",
       "min": "",
-      "max": ""
+      "max": "",
+      "atLeast": "",
+      "atMost": ""
     },
     "filterErrors": {}
   }

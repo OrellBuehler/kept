@@ -89,6 +89,8 @@ class BillsContractTest {
         assertTrue(page.allocations.isEmpty())
         assertTrue(page.candidates.items.isNotEmpty())
         assertTrue(page.candidates.pageCount > 1)
+        assertTrue(page.candidates.items.any { it.sameAmount && it.sameCreditor })
+        assertTrue(page.suggestions.all { it.otherBills != null && it.otherPayments != null && it.ibanMismatch != null })
         assertEquals("", page.candidateQuery)
         assertEquals(page.candidates.items, page.append(page).candidates.items)
         assertTrue(page.accounts.isNotEmpty())

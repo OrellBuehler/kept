@@ -1,7 +1,7 @@
 {
   "data": {
     "account": {
-      "id": "09d4adeb-6055-4732-9aa7-55fcf812b195",
+      "id": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
       "name": "Example Checking",
       "type": "current",
       "currency": "CHF",
@@ -21,7 +21,7 @@
       "shareBps": 10000,
       "sharedWith": null,
       "institution": {
-        "id": "99143ab8-cc3f-4fcd-8349-9356c18f8136",
+        "id": "049816c4-0f78-462d-9ec3-74310529bd2e",
         "name": "Example Bank",
         "color": "#1a73e8",
         "logoVersion": "fa25202f7fd431e3",
@@ -31,14 +31,14 @@
       "cashBalance": 112860,
       "holdings": null,
       "shareBalance": 112860,
-      "lastBookingDate": "2026-11-21",
-      "lastImportAt": 1795372853185,
+      "lastBookingDate": "2026-12-25",
+      "lastImportAt": 1798256861732,
       "lastCheckedAt": null
     },
     "imports": [
       {
-        "id": "a07c7b04-bb7c-4e19-a065-ce8db60ea852",
-        "accountId": "09d4adeb-6055-4732-9aa7-55fcf812b195",
+        "id": "ec98bbb2-af93-4639-adb0-6bf797b0e041",
+        "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
         "accountName": "Example Checking",
         "currency": "CHF",
         "format": "camt053",
@@ -52,15 +52,15 @@
         "newCount": 0,
         "duplicateCount": 0,
         "warnings": [
-          "The file contains no transactions.",
-          "The file's opening balance (CHF 75.00 on 2025-01-01) does not match the ledger balance at the end of the previous day (CHF 1,232.50). This usually means a gap between imports or missing transactions.",
-          "After this import the ledger balance on 2025-01-31 would be CHF 1,232.50, but the file's closing balance is CHF 75.00. This usually means a gap between imports or missing transactions."
+          "The file contains no payments.",
+          "The file's opening balance (CHF 75.00 on 2025-01-01) does not match the ledger balance at the end of the previous day (CHF 1,232.50). This usually means a gap between imports or missing payments.",
+          "After this import the ledger balance on 2025-01-31 would be CHF 1,232.50, but the file's closing balance is CHF 75.00. This usually means a gap between imports or missing payments."
         ],
-        "createdAt": 1795372853185
+        "createdAt": 1798256861732
       },
       {
-        "id": "6ab7e5b0-c2d4-4954-9450-19422c9fa42a",
-        "accountId": "09d4adeb-6055-4732-9aa7-55fcf812b195",
+        "id": "a8d00649-1a35-4534-8db6-21d7652234a7",
+        "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
         "accountName": "Example Checking",
         "currency": "CHF",
         "format": "camt053",
@@ -74,11 +74,11 @@
         "newCount": 5,
         "duplicateCount": 0,
         "warnings": [],
-        "createdAt": 1795372853178
+        "createdAt": 1798256861694
       }
     ],
     "impacts": {
-      "6ab7e5b0-c2d4-4954-9450-19422c9fa42a": {
+      "a8d00649-1a35-4534-8db6-21d7652234a7": {
         "transactions": 5,
         "categorized": 3,
         "notes": 0,
@@ -87,9 +87,10 @@
         "billAllocations": 0,
         "pillar3a": 0,
         "transferLinks": 0,
-        "mirrors": 0
+        "mirrors": 0,
+        "restored": 0
       },
-      "a07c7b04-bb7c-4e19-a065-ce8db60ea852": {
+      "ec98bbb2-af93-4639-adb0-6bf797b0e041": {
         "transactions": 0,
         "categorized": 0,
         "notes": 0,
@@ -98,7 +99,8 @@
         "billAllocations": 0,
         "pillar3a": 0,
         "transferLinks": 0,
-        "mirrors": 0
+        "mirrors": 0,
+        "restored": 0
       }
     }
   }

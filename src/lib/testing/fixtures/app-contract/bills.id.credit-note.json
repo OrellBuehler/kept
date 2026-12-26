@@ -1,13 +1,13 @@
 {
   "data": {
     "bill": {
-      "id": "e28079cc-cbaf-4176-9bf8-f2802ad943bd",
+      "id": "cbd77a85-8add-4e24-9cb6-4d6072055214",
       "kind": "credit_note",
       "creditorName": "Example Supplier AG",
       "creditorIban": null,
       "amount": 7500,
       "currency": "CHF",
-      "issueDate": "2026-11-07",
+      "issueDate": "2026-12-11",
       "dueDate": null,
       "reference": null,
       "referenceType": null,
@@ -22,8 +22,8 @@
       "externalRef": null,
       "externalUrl": null,
       "extraction": null,
-      "createdAt": 1795372853293,
-      "updatedAt": 1795372853293,
+      "createdAt": 1798256861848,
+      "updatedAt": 1798256861848,
       "status": "credit_due",
       "settled": 0,
       "remaining": 7500,
@@ -39,47 +39,68 @@
     "candidates": {
       "items": [
         {
-          "id": "c7ccaa7d-065b-4859-9882-83a2d905510e",
-          "accountId": "09d4adeb-6055-4732-9aa7-55fcf812b195",
+          "id": "b95d3821-5fd7-438c-a8a3-5134d911a55a",
+          "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
           "accountName": "Example Checking",
-          "bookingDate": "2026-11-16",
+          "bookingDate": "2026-12-20",
           "amount": 5000,
           "currency": "CHF",
           "counterpartyName": "Alice Example",
           "description": "Birthday gift",
           "reference": null,
           "unallocated": 5000,
-          "suggestedAmount": 5000
+          "suggestedAmount": 5000,
+          "sameAmount": false,
+          "sameCreditor": false
         },
         {
-          "id": "92f443dc-a415-4910-8685-cad91647c044",
-          "accountId": "72b10af8-5a5b-4141-acaa-25c24a06aa91",
+          "id": "305763f8-927c-4bf3-98ba-b5f2fc73d995",
+          "accountId": "e472b62e-0c5b-4965-a28e-d76ca180e5a2",
           "accountName": "Example Credit Card",
-          "bookingDate": "2026-11-14",
+          "bookingDate": "2026-12-18",
           "amount": 4500,
           "currency": "CHF",
           "counterpartyName": "Example Online Shop",
           "description": "Order 1001 cancelled",
           "reference": null,
           "unallocated": 4500,
-          "suggestedAmount": 4500
+          "suggestedAmount": 4500,
+          "sameAmount": false,
+          "sameCreditor": false
         },
         {
-          "id": "30adfac6-59db-4f84-b8be-7a95447ba136",
-          "accountId": "e21427ce-594e-4e99-895e-8af59e193ded",
+          "id": "f22fe968-249c-4e5a-a151-5be43b11e37f",
+          "accountId": "01b90ca2-b556-442b-aecd-628033885984",
           "accountName": "Example Joint Account",
-          "bookingDate": "2026-11-08",
+          "bookingDate": "2026-12-12",
           "amount": 30000,
           "currency": "CHF",
           "counterpartyName": "Example Checking",
           "description": "Share of the shopping",
           "reference": null,
           "unallocated": 30000,
-          "suggestedAmount": 7500
+          "suggestedAmount": 7500,
+          "sameAmount": false,
+          "sameCreditor": false
         },
         {
-          "id": "dcab0cb9-4d6f-453b-93e7-7c881592988a",
-          "accountId": "09d4adeb-6055-4732-9aa7-55fcf812b195",
+          "id": "8543594d-da86-4800-b5ce-c3c7646e29cf",
+          "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
+          "accountName": "Example Checking",
+          "bookingDate": "2026-11-25",
+          "amount": 950000,
+          "currency": "CHF",
+          "counterpartyName": "Example Employer AG",
+          "description": "Salary",
+          "reference": null,
+          "unallocated": 950000,
+          "suggestedAmount": 7500,
+          "sameAmount": false,
+          "sameCreditor": false
+        },
+        {
+          "id": "b9f155ba-b6f8-4290-8ca6-3397c11203af",
+          "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
           "accountName": "Example Checking",
           "bookingDate": "2026-10-25",
           "amount": 950000,
@@ -88,11 +109,13 @@
           "description": "Salary",
           "reference": null,
           "unallocated": 950000,
-          "suggestedAmount": 7500
+          "suggestedAmount": 7500,
+          "sameAmount": false,
+          "sameCreditor": false
         },
         {
-          "id": "98522385-d0f3-4aff-8103-9f55cf3207fa",
-          "accountId": "09d4adeb-6055-4732-9aa7-55fcf812b195",
+          "id": "fc439dd3-b511-4c49-9d60-bd23e5cf6f07",
+          "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
           "accountName": "Example Checking",
           "bookingDate": "2026-09-25",
           "amount": 950000,
@@ -101,37 +124,28 @@
           "description": "Salary",
           "reference": null,
           "unallocated": 950000,
-          "suggestedAmount": 7500
+          "suggestedAmount": 7500,
+          "sameAmount": false,
+          "sameCreditor": false
         },
         {
-          "id": "2b259465-1777-47bc-b7d7-2782ecb767ec",
-          "accountId": "09d4adeb-6055-4732-9aa7-55fcf812b195",
-          "accountName": "Example Checking",
-          "bookingDate": "2026-08-25",
-          "amount": 950000,
-          "currency": "CHF",
-          "counterpartyName": "Example Employer AG",
-          "description": "Salary",
-          "reference": null,
-          "unallocated": 950000,
-          "suggestedAmount": 7500
-        },
-        {
-          "id": "fed2ac71-6e14-49b3-967d-16fe93355290",
-          "accountId": "af3fa869-9439-4579-a706-7561d78fa5e6",
+          "id": "158f3739-5392-40f0-abe0-c5565aefc3a9",
+          "accountId": "c6cbb1b9-23e0-4af0-9a18-9f73f9eda939",
           "accountName": "Example Old Account",
-          "bookingDate": "2026-01-26",
+          "bookingDate": "2026-03-01",
           "amount": 1000,
           "currency": "CHF",
           "counterpartyName": "Example Closing Bonus",
           "description": null,
           "reference": null,
           "unallocated": 1000,
-          "suggestedAmount": 1000
+          "suggestedAmount": 1000,
+          "sameAmount": false,
+          "sameCreditor": false
         },
         {
-          "id": "2a1a067f-e662-4f56-82e3-f929e45abb99",
-          "accountId": "72b10af8-5a5b-4141-acaa-25c24a06aa91",
+          "id": "656619f8-894d-4cc9-9a62-c3d78058bc8e",
+          "accountId": "e472b62e-0c5b-4965-a28e-d76ca180e5a2",
           "accountName": "Example Credit Card",
           "bookingDate": "2024-08-04",
           "amount": 400000,
@@ -140,11 +154,13 @@
           "description": "Salary",
           "reference": null,
           "unallocated": 400000,
-          "suggestedAmount": 7500
+          "suggestedAmount": 7500,
+          "sameAmount": false,
+          "sameCreditor": false
         },
         {
-          "id": "566bb31f-1c2a-4223-81ed-dcf4a04b561f",
-          "accountId": "09d4adeb-6055-4732-9aa7-55fcf812b195",
+          "id": "73bd8d33-b15a-4eb8-b390-8d6aff7733ac",
+          "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
           "accountName": "Example Checking",
           "bookingDate": "2024-07-09",
           "amount": 20000,
@@ -153,11 +169,13 @@
           "description": "Jane Example payment",
           "reference": null,
           "unallocated": 20000,
-          "suggestedAmount": 7500
+          "suggestedAmount": 7500,
+          "sameAmount": false,
+          "sameCreditor": false
         },
         {
-          "id": "4314fe64-4dc6-4102-bdad-edf5fdbc5d44",
-          "accountId": "09d4adeb-6055-4732-9aa7-55fcf812b195",
+          "id": "85949ae2-0617-4dd7-948a-2ac15d67bbe5",
+          "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
           "accountName": "Example Checking",
           "bookingDate": "2024-07-02",
           "amount": 10000,
@@ -166,7 +184,9 @@
           "description": "Jane Example payment",
           "reference": null,
           "unallocated": 10000,
-          "suggestedAmount": 7500
+          "suggestedAmount": 7500,
+          "sameAmount": false,
+          "sameCreditor": false
         }
       ],
       "total": 10,
@@ -177,47 +197,47 @@
     "candidateQuery": "",
     "accounts": [
       {
-        "id": "09d4adeb-6055-4732-9aa7-55fcf812b195",
+        "id": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
         "name": "Example Checking",
         "currency": "CHF"
       },
       {
-        "id": "deff505a-857f-49e6-818c-9e9905326f2a",
+        "id": "9e070049-f1b5-4f37-8c5b-9da22dba06a6",
         "name": "Example Savings",
         "currency": "CHF"
       },
       {
-        "id": "72b10af8-5a5b-4141-acaa-25c24a06aa91",
+        "id": "e472b62e-0c5b-4965-a28e-d76ca180e5a2",
         "name": "Example Credit Card",
         "currency": "CHF"
       },
       {
-        "id": "6faa4697-2b8e-44c5-987f-7504c19e6db0",
+        "id": "76d1dd96-13e0-40f6-972a-2206a9cf5b79",
         "name": "Example Brokerage",
         "currency": "CHF"
       },
       {
-        "id": "e830d6db-f28b-46e9-b3ed-865186f49705",
+        "id": "55939878-4160-4f58-9677-204832b7b6be",
         "name": "Example Pillar 3a",
         "currency": "CHF"
       },
       {
-        "id": "00c8febf-2a63-4e4d-9308-a538bdf99a12",
+        "id": "f59db82c-c111-4dca-90df-8ecb74bb6dbe",
         "name": "Example Pension Fund",
         "currency": "CHF"
       },
       {
-        "id": "5d4c0dbe-cff7-4a0c-bf61-4abf5e369332",
+        "id": "1eb54b1e-79b3-4cd0-becd-470ba01556ad",
         "name": "Example Euro Account",
         "currency": "EUR"
       },
       {
-        "id": "e21427ce-594e-4e99-895e-8af59e193ded",
+        "id": "01b90ca2-b556-442b-aecd-628033885984",
         "name": "Example Joint Account",
         "currency": "CHF"
       },
       {
-        "id": "7716fa56-e09a-452c-bbd0-777845cb71aa",
+        "id": "b8629ec1-be59-432e-ac1d-aa660c6a5dc2",
         "name": "Example Wallet",
         "currency": "CHF"
       }

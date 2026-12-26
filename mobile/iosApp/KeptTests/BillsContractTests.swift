@@ -42,6 +42,8 @@ final class BillsContractTests: XCTestCase {
         XCTAssertEqual(page.dismissed.count, 1)
         XCTAssertFalse(page.candidates.items.isEmpty)
         XCTAssertEqual(page.candidates.pageCount, 3)
+        XCTAssertTrue(page.candidates.items.contains { $0.sameAmount == true && $0.sameCreditor == true })
+        XCTAssertEqual(page.suggestions[0].ibanMismatch, false)
         XCTAssertTrue(page.candidates.items.contains { $0.counterpartyName == nil })
         XCTAssertTrue(page.allocations.isEmpty)
         XCTAssertFalse(page.accounts.isEmpty)

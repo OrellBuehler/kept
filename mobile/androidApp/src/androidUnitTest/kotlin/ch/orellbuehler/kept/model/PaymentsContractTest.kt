@@ -38,6 +38,9 @@ class PaymentsContractTest {
         assertTrue(page.categories.any { it.parentId != null })
         assertNull(page.categories.first { it.parentId == null }.parentId)
         assertTrue(page.filterErrors.isEmpty())
+        assertEquals("", page.filters.atLeast)
+        assertEquals("", page.filters.atMost)
+        assertTrue(page.totals.any { (it.transfers?.count ?: 0) > 0 })
     }
 
     @Test

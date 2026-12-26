@@ -26,6 +26,7 @@ final class ImportsContractTests: XCTestCase {
         XCTAssertTrue(page.canConfirm)
         XCTAssertFalse(page.needsMapping)
         XCTAssertEqual(page.counts.total, 5)
+        XCTAssertEqual(page.counts.replacesManual, 0)
     }
 
     func testPendingPageNeedingMapping() throws {
