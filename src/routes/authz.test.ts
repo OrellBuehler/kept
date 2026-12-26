@@ -703,6 +703,17 @@ describe("route inventory", () => {
       }
     }
   });
+
+  // SvelteKit answers every submission to such a page with a 500; tests that
+  // call an action directly do not notice.
+  it("no page has a default action next to named ones", async () => {
+    const mixed: string[] = [];
+    for (const [file, load] of Object.entries(loaders)) {
+      const { actions } = await load();
+      if (actions?.default && Object.keys(actions).length > 1) mixed.push(file);
+    }
+    expect(mixed).toEqual([]);
+  });
 });
 
 describe("app API bridge", () => {
