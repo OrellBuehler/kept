@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/OrellBuehler/kept/server/internal/audit"
@@ -314,7 +315,8 @@ func ReadAppBody(e *Event) (map[string]any, *Response) {
 	if !jsonType.MatchString(e.Header.Get("Content-Type")) {
 		return nil, Message(415, "Content-Type must be application/json.")
 	}
-	if len(e.Body) > 40_000 || js.Len(string(e.Body)) > 10_000 {
+	declared, _ := strconv.ParseInt(e.Header.Get("Content-Length"), 10, 64)
+	if declared > 10_000 || len(e.Body) > 40_000 || js.Len(string(e.Body)) > 10_000 {
 		return nil, Message(413, "Request body too large.")
 	}
 	var v any

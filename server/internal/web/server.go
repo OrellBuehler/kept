@@ -314,7 +314,7 @@ func (s *Server) HandleSecured(e *Event) *Response {
 
 // Handle answers a request that is not a file of the web app.
 func (s *Server) Handle(e *Event) *Response {
-	if r := csrfRefusal(e); r != nil {
+	if r := csrfRefusal(e); r != nil && !NoOriginCheck {
 		return r
 	}
 	path := e.URL.EscapedPath()

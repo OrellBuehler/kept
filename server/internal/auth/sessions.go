@@ -35,6 +35,11 @@ type ValidatedSession struct {
 
 // ValidateSession returns the session of a token, or nil when it has ended.
 func ValidateSession(ctx context.Context, token string) (*ValidatedSession, error) {
+	return ValidateSessionAt(ctx, token, clock.Now())
+}
+
+// ValidateSessionAt is ValidateSession at a given moment.
+func ValidateSessionAt(ctx context.Context, token string, now db.Instant) (*ValidatedSession, error) {
 	id := HashToken(token)
 	row, err := db.First[struct {
 		SessionUser
@@ -44,7 +49,6 @@ func ValidateSession(ctx context.Context, token string) (*ValidatedSession, erro
 	if row == nil || err != nil {
 		return nil, err
 	}
-	now := clock.Now()
 	if row.ExpiresAt <= now {
 		_, err := db.Delete(ctx, "sessions", "id = ?", id)
 		return nil, err

@@ -52,6 +52,11 @@ func Err(code, message string) *errs.Error {
 	return &errs.Error{Code: code, Message: message, Name: "AuthError"}
 }
 
+func isAuthError(err error) bool {
+	e := errs.As(err)
+	return e != nil && e.Name == "AuthError"
+}
+
 // Kinds of credentials a grant comes from.
 const (
 	KindAPIToken      = "api_token"

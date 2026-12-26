@@ -4,6 +4,7 @@ import (
 	"container/list"
 	"math"
 	"slices"
+	"strconv"
 	"sync"
 	"time"
 
@@ -28,6 +29,8 @@ const (
 	maxTrackedSuccesses = 10_000
 	sweepThreshold      = 5000
 	Unlimited           = math.MaxInt
+	// Unknown calendar link tokens per client address before that address is told to back off.
+	CalendarFailuresPerIP = 20
 )
 
 const RateLimitedCode = "rate_limited"
@@ -40,7 +43,18 @@ func RateLimited(minutes int64) *errs.Error {
 	}
 	e := errs.Newf(RateLimitedCode, "Too many attempts, try again in %d %s.", minutes, unit)
 	e.Name = "RateLimitedError"
+	e.Reason = strconv.FormatInt(minutes, 10)
 	return e
+}
+
+// RetryAfterMinutes is how long a RateLimitedError asks to wait; false for other errors.
+func RetryAfterMinutes(err error) (int64, bool) {
+	e := errs.As(err)
+	if e == nil || e.Code != RateLimitedCode {
+		return 0, false
+	}
+	n, parseErr := strconv.ParseInt(e.Reason, 10, 64)
+	return n, parseErr == nil
 }
 
 // ordered is a map that remembers insertion order, for evicting the stalest entry.
@@ -312,4 +326,7 @@ var (
 	AdminActionLimiter = perUser(MaxFailuresPerUserIP)
 	// APITokenConfirmLimiter: confirmation when creating an API token, by user id (ip "-").
 	APITokenConfirmLimiter = perUser(MaxFailuresPerUserIP)
+	// CalendarLinkLimiter counts refused calendar link tokens per address; a
+	// request with a valid link gives its attempt back.
+	CalendarLinkLimiter = NewLimiter(WindowMs, CalendarFailuresPerIP, CalendarFailuresPerIP, Unlimited)
 )
