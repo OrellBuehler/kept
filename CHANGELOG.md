@@ -4,18 +4,10 @@
 
 ### Added
 
-- **Apps**: copy button for the message of a bill on the iPhone.
-- **Apps**: the first bill that is still to pay offers to turn on reminders.
-
-### Changed
-
-- **Apps**: Payments is a tab of its own, next to Overview, Bills and Accounts. Budgets moved to More,
-  which is grouped into planning, wealth and year-end.
-- **Apps**: "payment" and "Uncategorized" everywhere, as on the web.
-
-### Fixed
-
-- **Apps**: a reminder about a budget opens Budgets, one about an old statement opens Import.
+- **Apps**: pages you opened before stay readable when the server cannot be reached. They are kept
+  encrypted on the phone and say from when they are.
+- **iPhone**: widgets for the next bills, what is left of the budget and the money available now, on
+  the Home and Lock Screen. Amounts are hidden while the phone is locked.
 
 ## 0.9.0
 

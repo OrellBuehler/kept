@@ -135,6 +135,12 @@ struct ActionResult: Sendable {
     }
 }
 
+/// A page as this device kept it when it was last loaded.
+struct SavedPage<T: Sendable>: Sendable {
+    let value: T
+    let loadedAt: Date
+}
+
 struct DownloadedFile: Sendable {
     let data: Data
     let contentType: String

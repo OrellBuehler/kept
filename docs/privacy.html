@@ -135,7 +135,7 @@
     <main class="doc" id="content">
       <span class="kicker">Kept apps and website</span>
       <h1>Privacy policy</h1>
-      <p class="meta">Last updated: 21 November 2026</p>
+      <p class="meta">Last updated: 25 December 2026</p>
 
       <div class="summary">
         <p>
@@ -178,8 +178,9 @@
       </p>
       <p>
         Everything an app shows is fetched from that server when you open a
-        screen. The apps keep no database of your accounts or transactions on
-        the device.
+        screen. The apps keep an encrypted copy of the pages you opened last, so
+        that you can still read them when the server cannot be reached. A copy
+        shows the time it was loaded.
       </p>
 
       <h2>What the apps store on your device</h2>
@@ -190,6 +191,20 @@
           The session token that keeps you signed in. On Android it is encrypted
           with a key held in the Android Keystore. On iPhone it is in the
           Keychain, readable only on this device.
+        </li>
+        <li>
+          Copies of the pages you opened last, 80 at most, with the accounts,
+          payments and bills on them. They are encrypted with a key held in the
+          Android Keystore or the iPhone's Keychain and are left out of backups.
+          Settings, imports and forms are not copied.
+        </li>
+        <li>
+          On iPhone the few figures the widgets show: your next bills, this
+          month's budgets and the money available now. They are in the Keychain,
+          where only the app and its widgets can read them. While the phone is
+          locked the widgets hide amounts; the names and due dates of bills stay
+          visible, so add the bills widget to the Lock Screen only if that is
+          fine with you.
         </li>
         <li>
           Your reminder settings and the list of reminders already shown, so
@@ -205,8 +220,8 @@
       <p>
         On Android these settings are excluded from the system's cloud backup.
         On iPhone the server address, user name and reminder settings can be
-        part of a backup of the device that you make yourself; the session token
-        cannot.
+        part of a backup of the device that you make yourself; the session
+        token, the copied pages and the widgets' figures cannot.
       </p>
 
       <h2>Permissions and what they are for</h2>
@@ -238,7 +253,8 @@
         <li>
           <strong>Background refresh:</strong> if reminders are on, the app asks
           your server in the background what is due, roughly every six hours
-          when the system allows it, and notifies on the device.
+          when the system allows it, and notifies on the device. On iPhone it
+          also does so to update the widgets, if you added one.
         </li>
       </ul>
 
@@ -255,8 +271,9 @@
       <ul>
         <li>
           <strong>Sign out</strong> ends the session on your server (when it can
-          be reached) and removes the session token and the user name from the
-          device. You stay connected to the server and can sign in again.
+          be reached) and removes the session token, the user name, the copied
+          pages and the widgets' figures from the device. You stay connected to
+          the server and can sign in again.
         </li>
         <li>
           <strong>Disconnect from this server</strong> also removes the server
@@ -266,7 +283,9 @@
         </li>
         <li>
           <strong>Deleting the app</strong> removes everything it stored on the
-          device.
+          device, except that an iPhone can keep Keychain entries (the session
+          token and the widgets' figures), which no other app can read. Sign out
+          first to remove those too.
         </li>
       </ul>
       <p>

@@ -7,9 +7,12 @@ import ch.orellbuehler.kept.FormBody
 import ch.orellbuehler.kept.KeptErrorKind
 import ch.orellbuehler.kept.KeptException
 import ch.orellbuehler.kept.KeptSdk
+import ch.orellbuehler.kept.PageResponse
 import ch.orellbuehler.kept.model.PageRedirect
+import ch.orellbuehler.kept.model.PageSource
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,6 +20,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+/** How long a first load may take before the copy kept on the device is shown. */
+private const val COPY_AFTER_MILLIS = 1_000L
 
 /** What a screen shows for the data it loads. */
 sealed interface Load<out T> {
@@ -31,6 +37,8 @@ sealed interface Load<out T> {
     data class Ready<T>(
         val value: T,
         val refreshing: Boolean = false,
+        /** When the server answered a value that is a copy kept on this device (epoch millis); null when it is live. */
+        val asOf: Long? = null,
     ) : Load<T>
 }
 
@@ -55,10 +63,14 @@ sealed interface UiEvent {
  *
  * A subclass passes how to fetch its data and calls [submit] for each action. Field errors of a
  * refused form are in [formErrors] ("form" holds the ones that belong to no field).
+ *
+ * While the server is slow or out of reach the last answer kept on the device is shown, read by
+ * running [fetchCopy] against the copies.
  */
 open class PageViewModel<T>(
     protected val sdk: KeptSdk,
-    private val fetch: suspend (KeptSdk) -> T,
+    private val fetch: suspend (PageSource) -> T,
+    private val fetchCopy: suspend (PageSource) -> T = fetch,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow<Load<T>>(Load.Loading)
     val state: StateFlow<Load<T>> = mutableState.asStateFlow()
@@ -86,21 +98,62 @@ open class PageViewModel<T>(
         loadJob =
             viewModelScope.launch {
                 mutableState.update { if (it is Load.Ready) it.copy(refreshing = true) else Load.Loading }
+                val early =
+                    launch {
+                        if (!sdk.reachable) {
+                            showCopy()
+                        } else if (mutableState.value !is Load.Ready) {
+                            delay(COPY_AFTER_MILLIS)
+                            showCopy()
+                        }
+                    }
                 try {
-                    mutableState.value = Load.Ready(fetch(sdk))
+                    val value = fetch { path, query -> sdk.page(path, query) }
+                    early.cancel()
+                    mutableState.value = Load.Ready(value)
                 } catch (e: PageRedirect) {
+                    early.cancel()
                     eventChannel.trySend(UiEvent.Navigate(e.location))
                 } catch (e: KeptException) {
+                    early.cancel()
+                    val offline = e.kind == KeptErrorKind.NETWORK
+                    val copy = if (offline) copy() else null
                     val current = mutableState.value
-                    if (current is Load.Ready) {
+                    // A copy of something that is gone by now, or closed to the user, does not stay on screen.
+                    val gone = e.kind == KeptErrorKind.NOT_FOUND || e.kind == KeptErrorKind.FORBIDDEN
+                    val goneCopy = gone && current is Load.Ready && current.asOf != null
+                    if (copy != null) {
+                        // No message: the screen says how old a copy is.
+                        mutableState.value = copy
+                    } else if (current is Load.Ready && !goneCopy) {
                         // Keep what is on screen and say that it could not be refreshed.
                         mutableState.value = current.copy(refreshing = false)
                         eventChannel.trySend(UiEvent.Message(e.message.orEmpty()))
                     } else {
-                        mutableState.value = Load.Failed(e.message.orEmpty(), e.kind == KeptErrorKind.NETWORK)
+                        mutableState.value = Load.Failed(e.message.orEmpty(), offline)
                     }
                 }
             }
+    }
+
+    private suspend fun showCopy() {
+        copy()?.let { mutableState.value = it.copy(refreshing = true) }
+    }
+
+    /** What [fetchCopy] makes of the kept pages, as old as the oldest of them; null when one is missing. */
+    private suspend fun copy(): Load.Ready<T>? {
+        var oldest = Long.MAX_VALUE
+        return try {
+            val value =
+                fetchCopy { path, query ->
+                    val kept = sdk.copies.page(path, query) ?: throw KeptException(KeptErrorKind.NETWORK, "No copy.")
+                    oldest = minOf(oldest, kept.loadedAtEpochMillis)
+                    PageResponse(kept.json, null)
+                }
+            Load.Ready(value, asOf = oldest)
+        } catch (e: KeptException) {
+            null
+        }
     }
 
     fun clearFormErrors() {

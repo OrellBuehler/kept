@@ -435,6 +435,41 @@ export interface TransactionFilters {
   q?: string;
   minAmount?: Minor;
   maxAmount?: Minor;
+  /** Compared with the absolute amount, so money in and out alike. */
+  atLeast?: Minor;
+  atMost?: Minor;
+}
+
+/** Decimals an amount bound may have; more than any currency's minor unit. */
+const PRECISION = 4;
+
+/** A decimal bound in the minor units of `currency`: a min rounds up, a max rounds down. */
+export function boundIn(
+  raw: string,
+  currency: string,
+  edge: "min" | "max",
+): Minor {
+  const exponent = Math.min(currencyExponent(currency), PRECISION);
+  const scale = 10 ** (PRECISION - exponent);
+  const fine = parseAmount(raw, PRECISION);
+  const remainder = fine % scale;
+  const floor = (fine - remainder) / scale - (remainder < 0 ? 1 : 0);
+  return minor(edge === "min" && remainder !== 0 ? floor + 1 : floor);
+}
+
+export function isAmountBound(raw: string): boolean {
+  try {
+    parseAmount(raw, PRECISION);
+    return true;
+  } catch (err) {
+    if (err instanceof SyntaxError || err instanceof RangeError) return false;
+    throw err;
+  }
+}
+
+/** The text of an `atLeast`/`atMost` bound without its sign; null when it is no amount. */
+export function plainAmountBound(raw: string): string | null {
+  return isAmountBound(raw) ? raw.replace(/[+-]/, "") : null;
 }
 
 export const DEFAULT_PAGE_SIZE = 50;
@@ -443,7 +478,15 @@ export const MAX_PAGE_SIZE = 200;
 export interface ParsedListQuery {
   filters: TransactionFilters;
   /** Raw values as typed, for re-filling the filter form. */
-  raw: { from: string; to: string; q: string; min: string; max: string };
+  raw: {
+    from: string;
+    to: string;
+    q: string;
+    min: string;
+    max: string;
+    atLeast: string;
+    atMost: string;
+  };
   /** Invalid filters are ignored and reported here, keyed by param name. */
   errors: Record<string, string[]>;
   page: number;
@@ -462,6 +505,8 @@ export function parseListQuery(
     q: get("q"),
     min: get("min"),
     max: get("max"),
+    atLeast: get("atLeast"),
+    atMost: get("atMost"),
   };
   const filters: TransactionFilters = {};
   const errors: Record<string, string[]> = {};
@@ -481,6 +526,15 @@ export function parseListQuery(
     const r = parseMoneyInput(raw[param], currency);
     if (r.ok) filters[key] = r.value;
     else errors[param] = [r.message];
+  }
+  for (const [key, edge] of [
+    ["atLeast", "min"],
+    ["atMost", "max"],
+  ] as const) {
+    if (raw[key] === "") continue;
+    const bound = plainAmountBound(raw[key]);
+    if (bound !== null) filters[key] = boundIn(bound, currency, edge);
+    else errors[key] = ["Enter a valid amount, e.g. 12.50."];
   }
 
   const int = (k: string, fallback: number) => {

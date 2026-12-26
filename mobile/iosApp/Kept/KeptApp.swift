@@ -29,9 +29,11 @@ struct KeptApp: App {
                     await ReminderScheduler.sync()
                 }
             }
+            if phase == .background { WidgetFeed.appLeft() }
         }
         .backgroundTask(.appRefresh(ReminderScheduler.taskIdentifier)) {
             await ReminderScheduler.backgroundRefresh()
+            await WidgetFeed.shared.backgroundRefresh()
         }
     }
 }
