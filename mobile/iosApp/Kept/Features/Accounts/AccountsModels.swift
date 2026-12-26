@@ -71,6 +71,10 @@ struct AccountPage: Decodable, Sendable {
     let institutions: [InstitutionOption]
     var transactions: TxList
     let focused: Tx?
+    /// Shown payments that move money between the user's own accounts; nil from older servers.
+    var ownTransferIds: [String]?
+    /// Payment id to its files; nil from older servers, which have no receipts.
+    var receipts: [String: [Receipt]]?
     var transactionLinks: [String: [ExternalLink]]
     let snapshots: [Snapshot]
     let transfers: Transfers
@@ -234,6 +238,8 @@ struct AccountPage: Decodable, Sendable {
         let deductionYear: Int?
         let mirrorOf: MirrorOf?
         let transfer: TransferLink?
+        /// The parts of a split payment; nil from older servers.
+        let splits: [Split]?
 
         struct MirrorOf: Decodable, Sendable {
             let accountId: String
@@ -253,6 +259,22 @@ struct AccountPage: Decodable, Sendable {
             let peerAccountName: String
             let peerTransactionId: String?
         }
+    }
+
+    /// A part of a split payment; `amount` is signed like the payment.
+    struct Split: Decodable, Sendable, Identifiable {
+        let id: String
+        let categoryId: String?
+        let categoryName: String?
+        let amount: Int64
+        let note: String?
+    }
+
+    struct Receipt: Decodable, Sendable, Identifiable {
+        let id: String
+        let fileName: String
+        let mimeType: String
+        let size: Int
     }
 
     struct Transfers: Decodable, Sendable {
@@ -319,6 +341,8 @@ extension AccountPage: PagedPage {
             total: next.transactions.total
         )
         page.transactionLinks.merge(next.transactionLinks) { _, new in new }
+        if let ids = next.ownTransferIds { page.ownTransferIds = (ownTransferIds ?? []) + ids }
+        if let files = next.receipts { page.receipts = (receipts ?? [:]).merging(files) { _, new in new } }
         return page
     }
 }

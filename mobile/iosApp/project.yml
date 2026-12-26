@@ -58,7 +58,7 @@ targets:
         # the home network over plain http. The app warns when the address is not https.
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
-        NSCameraUsageDescription: Kept uses the camera to scan a bill you want to add.
+        NSCameraUsageDescription: Kept uses the camera to scan a bill or a receipt you want to add.
         # "Share" and "Open with": a PDF or picture starts a new bill (Features/Bills/SharedBill.swift),
         # a bank statement opens the import (Features/Imports/SharedStatement.swift).
         CFBundleDocumentTypes:

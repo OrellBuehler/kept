@@ -90,6 +90,7 @@ struct AccountPaymentDays: View {
             AccountDetailTxRow(
                 transaction: transaction,
                 category: page.category(withId: transaction.categoryId)?.name,
+                receipts: page.receipts?[transaction.id]?.count ?? 0,
                 currency: page.account.currency
             )
         }
@@ -122,16 +123,14 @@ struct AccountPaymentDays: View {
 struct AccountDetailTxRow: View {
     let transaction: AccountPage.Tx
     let category: String?
+    let receipts: Int
     let currency: String
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
                 titleLine
-                Text(AccountsLogic.meta(transaction, category: category))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                metaLine
                 if let warning = AccountsLogic.warning(transaction) {
                     Text(warning).font(.caption).foregroundStyle(KeptColor.warning)
                 }
@@ -142,6 +141,19 @@ struct AccountDetailTxRow: View {
         }
     }
 
+    private var metaLine: some View {
+        let parts = transaction.splits?.count ?? 0
+        let name = TransactionSplitLogic.listCategory(category, parts: parts)
+        return HStack(spacing: 4) {
+            Text(AccountsLogic.meta(transaction, category: name)).lineLimit(1)
+            if parts > 0 {
+                Text("+\(parts)").accessibilityLabel("and \(parts) more")
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+    }
+
     private var titleLine: some View {
         HStack(spacing: 4) {
             Text(AccountsLogic.title(transaction)).lineLimit(1)
@@ -150,6 +162,12 @@ struct AccountDetailTxRow: View {
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                     .accessibilityLabel("Has a note")
+            }
+            if receipts > 0 {
+                Image(systemName: "paperclip")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel(TransactionReceiptLogic.countLabel(receipts))
             }
         }
     }

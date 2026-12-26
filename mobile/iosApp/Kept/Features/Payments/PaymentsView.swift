@@ -447,18 +447,12 @@ struct PaymentsRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(PaymentsLogic.title(transaction)).lineLimit(2)
+                titleLine
                 if let subtitle = PaymentsLogic.subtitle(transaction) {
                     Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                if let category = transaction.categoryName, !category.isEmpty {
-                    HStack(spacing: 4) {
-                        Image(systemName: "tag").font(.caption2)
-                        Text(category).font(.caption).lineLimit(1)
-                    }
-                    .foregroundStyle(.secondary)
-                }
+                categoryLine
                 if let transfer = transaction.transfer {
                     Pill(transferLabel(transfer))
                 }
@@ -466,6 +460,34 @@ struct PaymentsRow: View {
             Spacer(minLength: 8)
             AmountText(transaction.amount, transaction.currency, tone: .signed, showPlus: true)
                 .fontWeight(.medium)
+        }
+    }
+
+    private var titleLine: some View {
+        let receipts = transaction.receipts ?? 0
+        return HStack(spacing: 4) {
+            Text(PaymentsLogic.title(transaction)).lineLimit(2)
+            if receipts > 0 {
+                Image(systemName: "paperclip")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel(TransactionReceiptLogic.countLabel(receipts))
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var categoryLine: some View {
+        let parts = transaction.splits?.count ?? 0
+        if let category = TransactionSplitLogic.listCategory(transaction.categoryName, parts: parts) {
+            HStack(spacing: 4) {
+                Image(systemName: "tag").font(.caption2)
+                Text(category).font(.caption).lineLimit(1)
+                if parts > 0 {
+                    Text("+\(parts)").font(.caption).accessibilityLabel("and \(parts) more")
+                }
+            }
+            .foregroundStyle(.secondary)
         }
     }
 
