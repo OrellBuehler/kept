@@ -27,6 +27,13 @@ extension Router {
     }
 }
 
+/// What decides whether the sidebar stays. Where it has no room it goes away after every choice.
+private struct WideLayout: Hashable {
+    let hasList: Bool
+    let sidebarFits: Bool
+    let item: SidebarItem?
+}
+
 /// The signed-in app on an iPad: a sidebar with every page, and the page beside it. Payments, Bills and
 /// Accounts show their list and what is open from it side by side. A link in the list replaces what
 /// the stack beside it shows. There is no tab bar: it and split views do not share the top of the
@@ -35,32 +42,33 @@ struct WideView: View {
     @Environment(Router.self) private var router
     /// Nil until measured. The columns are only laid out then, so none of them appears just to go away.
     @State private var width: CGFloat?
-    /// What the user did with the sidebar, as long as it is not what happens anyway.
-    @State private var sidebarChosen: Bool?
+    @State private var visibility: NavigationSplitViewVisibility = .all
 
     private var hasList: Bool { router.tab != .overview && router.tab != .more }
 
     /// Whether the window has room for the sidebar beside the page.
     private var sidebarFits: Bool { (width ?? 0) >= (hasList ? 1100 : 1000) }
 
-    private var showsSidebar: Bool { sidebarChosen ?? sidebarFits }
+    private var layout: WideLayout {
+        WideLayout(hasList: hasList, sidebarFits: sidebarFits, item: sidebarFits ? nil : router.sidebarItem)
+    }
 
     var body: some View {
         Group {
             if width == nil {
                 Color(.systemGroupedBackground).ignoresSafeArea()
             } else if hasList {
-                NavigationSplitView(columnVisibility: visibility(besideList: true)) {
+                NavigationSplitView(columnVisibility: $visibility) {
                     Sidebar()
                 } content: {
                     list
                         .listStyle(.insetGrouped)
-                        .navigationSplitViewColumnWidth(min: 320, ideal: 380, max: 440)
+                        .navigationSplitViewColumnWidth(min: 340, ideal: 380, max: 440)
                 } detail: {
                     details
                 }
             } else {
-                NavigationSplitView(columnVisibility: visibility(besideList: false)) {
+                NavigationSplitView(columnVisibility: $visibility) {
                     Sidebar()
                 } detail: {
                     page
@@ -73,26 +81,16 @@ struct WideView: View {
         } action: { value in
             width = value
         }
-        .onChange(of: sidebarFits) { sidebarChosen = nil }
-        .onChange(of: router.sidebarItem) {
-            if !sidebarFits { sidebarChosen = nil }
-        }
-    }
-
-    /// The list always stays; only the sidebar comes and goes. Each layout reports only for itself: the
-    /// one that goes away may still have something to say.
-    private func visibility(besideList: Bool) -> Binding<NavigationSplitViewVisibility> {
-        Binding(
-            get: {
-                if showsSidebar { return .all }
-                return besideList ? .doubleColumn : .detailOnly
-            },
-            set: { value in
-                guard besideList == hasList else { return }
-                let shown = besideList ? value == .all : value != .detailOnly
-                sidebarChosen = shown == sidebarFits ? nil : shown
+        .task(id: layout) {
+            // A split view that appears shows all its columns whatever it is told, and follows what changes then.
+            try? await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled else { return }
+            if sidebarFits {
+                visibility = .all
+            } else {
+                visibility = hasList ? .doubleColumn : .detailOnly
             }
-        )
+        }
     }
 
     @ViewBuilder
@@ -182,7 +180,7 @@ private struct Sidebar: View {
             }
         }
         .navigationTitle("Kept")
-        .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 320)
+        .navigationSplitViewColumnWidth(min: 200, ideal: 220, max: 300)
     }
 
     /// The tag comes last: a badge around it hides it from the selection.

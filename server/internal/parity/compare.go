@@ -85,6 +85,7 @@ func newNaming(c recorded, before []table) *naming {
 			for _, v := range r {
 				if s, ok := v.(string); ok {
 					note(s)
+					n.known[s] = true
 				}
 			}
 		}
@@ -588,14 +589,18 @@ func compareWorlds(want, got *naming, expected, actual []table) []string {
 						continue
 					}
 					s := fmt.Sprint(r[j])
-					for _, re := range random[:3] {
-						// The hash of a file is not made up, and tells rows apart.
-						if re.MatchString(s) && t.Columns[j] != "sha256" {
+					// A value from before the call is the same on both sides and tells rows apart.
+					// Their order does not: PostgreSQL may put a new row before an older one.
+					if !side.n.known[s] {
+						for _, re := range random[:3] {
+							// The hash of a file is not made up, and tells rows apart.
+							if re.MatchString(s) && t.Columns[j] != "sha256" {
+								s = "<random>"
+							}
+						}
+						if t.Columns[j] == "id" && tokenID.MatchString(s) {
 							s = "<random>"
 						}
-					}
-					if t.Columns[j] == "id" && tokenID.MatchString(s) {
-						s = "<random>"
 					}
 					if cols[j].Kind == db.JSONKind {
 						// Key order may differ.
