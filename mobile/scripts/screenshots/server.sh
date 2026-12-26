@@ -57,9 +57,12 @@ page() {
 }
 account=$(page accounts | jq -r '[.data.accounts[] | select(.type == "current")][0].id')
 bill=$(page bills | jq -r '[.data.list.items[] | select(.status == "open")][0].id // .data.list.items[0].id')
+payment=$(page payments | jq -r --arg account "$account" \
+  '[.data.transactions.items[] | select(.accountId == $account and .transfer == null)][0].id')
 curl -sSf -X POST -H 'Content-Type: application/json' -H "Authorization: Bearer $token" "$API/auth/logout" >/dev/null
-if [ -z "$account" ] || [ "$account" = "null" ] || [ -z "$bill" ] || [ "$bill" = "null" ]; then
-  echo "the seeded account or bill was not found" >&2
+if [ -z "$account" ] || [ "$account" = "null" ] || [ -z "$bill" ] || [ "$bill" = "null" ] ||
+  [ -z "$payment" ] || [ "$payment" = "null" ]; then
+  echo "the seeded account, bill or payment was not found" >&2
   exit 1
 fi
 
@@ -71,6 +74,8 @@ fi
 cat >"$WORK/screens" <<EOF
 overview / light
 overview-dark / dark
+payments /payments light
+payment /payments/$account/$payment light
 accounts /accounts light
 account /accounts/$account light
 bills /bills light

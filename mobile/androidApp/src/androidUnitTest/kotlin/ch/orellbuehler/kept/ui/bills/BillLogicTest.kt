@@ -1,10 +1,13 @@
 package ch.orellbuehler.kept.ui.bills
 
 import ch.orellbuehler.kept.model.ApiJson
+import ch.orellbuehler.kept.model.BillCandidate
 import ch.orellbuehler.kept.model.BillDraft
 import ch.orellbuehler.kept.model.BillExtraction
+import ch.orellbuehler.kept.model.BillGroups
 import ch.orellbuehler.kept.model.BillItem
 import ch.orellbuehler.kept.model.BillSuggestion
+import ch.orellbuehler.kept.model.BillsPage
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -66,13 +69,6 @@ class BillLogicTest {
     }
 
     @Test
-    fun pageRangeCountsRows() {
-        assertEquals(0 to 0, pageRange(1, 25, 0))
-        assertEquals(1 to 25, pageRange(1, 25, 53))
-        assertEquals(51 to 53, pageRange(3, 25, 53))
-    }
-
-    @Test
     fun dueHintFollowsTheWeb() {
         assertEquals(DueHint.Overdue(3), dueHint(bill(overdue = true, dueInDays = -3)))
         assertEquals(DueHint.Today, dueHint(bill(dueInDays = 0)))
@@ -119,12 +115,55 @@ class BillLogicTest {
     }
 
     @Test
-    fun paidAndCancelledBillsCollapseTheMatching() {
-        val paid = bill(status = "paid")
-        assertTrue(candidatesCollapsed(paid, null, ""))
-        assertEquals(false, candidatesCollapsed(paid, "b", ""))
-        assertEquals(false, candidatesCollapsed(paid, null, "rent"))
-        assertEquals(false, candidatesCollapsed(bill(), null, ""))
+    fun toPayListsEveryOpenBillOnceInUrgencyOrder() {
+        val late = bill().copy(id = "late")
+        val soon = bill().copy(id = "soon")
+        val later = bill().copy(id = "later")
+        val page =
+            BillsPage(
+                groups = BillGroups(overdue = listOf(late), dueSoon = listOf(soon)),
+                openLater = listOf(later, soon),
+            )
+        assertEquals(listOf("late", "soon", "later"), billsToPay(page).map { it.id })
+    }
+
+    @Test
+    fun suggestionsAreGroupedByPayment() {
+        val first = suggestion(""""ambiguous":true""")
+        val second = first.copy(billId = "c", bill = first.bill.copy(id = "c"))
+        val other = first.copy(transactionId = "u")
+        val groups = suggestionGroups(listOf(first, other, second))
+        assertEquals(listOf(2, 1), groups.map { it.size })
+        assertTrue(sameBillTwice(groups.first()))
+        assertEquals(false, sameBillTwice(groups.last()))
+    }
+
+    @Test
+    fun theNextStepDependsOnTheStatus() {
+        assertEquals(FindLabel.THE_PAYMENT, findLabel(bill()))
+        assertEquals(FindLabel.ANOTHER, findLabel(bill(status = "partially_paid")))
+        assertEquals(FindLabel.REFUND, findLabel(bill(status = "credit_due")))
+        assertEquals(FindLabel.LINK, findLabel(bill(status = "paid")))
+        assertEquals(FindLabel.LINK_ANOTHER, findLabel(bill(status = "paid").copy(allocationCount = 1)))
+        assertTrue(isUnsettled(bill(status = "overpaid")))
+        assertEquals(false, isUnsettled(bill(status = "cancelled")))
+    }
+
+    @Test
+    fun theStateOfABillFollowsTheWeb() {
+        assertEquals(BillState.Unpaid(true), billState(bill(overdue = true)))
+        assertEquals(BillState.PartlyPaid(500), billState(bill(status = "partially_paid", remaining = 500)))
+        assertEquals(BillState.RefundWaiting(null), billState(bill(status = "credit_due")))
+        assertEquals(BillState.Overpaid(200, false), billState(bill(status = "overpaid").copy(settled = 10200)))
+        assertEquals(BillState.Paid("2026-03-01", false), billState(bill(status = "paid").copy(lastPaymentDate = "2026-03-01")))
+    }
+
+    @Test
+    fun likelyCandidatesAreMarkedWhenTheServerSaysSo() {
+        val old = ApiJson.decodeFromString<BillCandidate>("""{"id":"t"}""")
+        assertEquals(emptyList(), candidateMatches(old))
+        val ranked = ApiJson.decodeFromString<BillCandidate>("""{"id":"t","sameAmount":true,"sameCreditor":true}""")
+        assertEquals(listOf(CandidateMatch.AMOUNT, CandidateMatch.PAYEE), candidateMatches(ranked))
     }
 
     @Test

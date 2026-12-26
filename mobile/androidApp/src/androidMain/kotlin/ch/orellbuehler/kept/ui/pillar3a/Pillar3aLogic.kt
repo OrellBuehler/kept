@@ -3,6 +3,7 @@ package ch.orellbuehler.kept.ui.pillar3a
 import ch.orellbuehler.kept.Amounts
 import ch.orellbuehler.kept.model.Pillar3aContribution
 import ch.orellbuehler.kept.model.Pillar3aGap
+import ch.orellbuehler.kept.model.Pillar3aPage
 import ch.orellbuehler.kept.model.Pillar3aPerformance
 import ch.orellbuehler.kept.model.Pillar3aPerformancePoint
 import ch.orellbuehler.kept.model.Pillar3aPortfolio
@@ -132,6 +133,33 @@ fun performanceRows(
             ?.takeIf { it.isNotEmpty() }
             ?.let { PerformanceRow(portfolio, it) }
     }
+
+/** What a year came to, in the web's order of precedence. */
+enum class YearStatus { NO_DEDUCTION, OVER_LIMIT, BOUGHT_IN, GAP, FULL }
+
+fun yearStatus(row: Pillar3aYear): YearStatus =
+    when {
+        row.deduction == "none" -> YearStatus.NO_DEDUCTION
+        row.overLimit > 0 -> YearStatus.OVER_LIMIT
+        row.closedBy != null -> YearStatus.BOUGHT_IN
+        row.gap > 0 -> YearStatus.GAP
+        else -> YearStatus.FULL
+    }
+
+val Pillar3aPage.thisYear: Int get() = today.take(4).toIntOrNull() ?: 0
+
+val Pillar3aPage.currentYear: Pillar3aYear? get() = overview.years.firstOrNull { it.year == thisYear }
+
+val Pillar3aPage.pastYears: List<Pillar3aYear> get() = overview.years.filter { it.year < thisYear }
+
+/** A payment made after 20 December may only be credited next year, which matters while there is room left. */
+fun isLate(
+    row: Pillar3aYear,
+    today: String,
+): Boolean = row.gap > 0 && today.length == 10 && today.substring(5, 7) == "12" && today.substring(8).toInt() > 20
+
+/** How many contributions show before "Show all". */
+const val CONTRIBUTION_PREVIEW = 3
 
 /** How much of the year's limit the ordinary contributions fill, 0..1. */
 fun limitFraction(row: Pillar3aYear): Float = if (row.limit > 0) (row.ordinary.toFloat() / row.limit.toFloat()).coerceIn(0f, 1f) else 0f

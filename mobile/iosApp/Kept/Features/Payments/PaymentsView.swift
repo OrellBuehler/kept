@@ -3,16 +3,20 @@ import SwiftUI
 /// Every payment of every account in one list, newest first: sortable, filterable, with what is still expected on top.
 struct PaymentsView: View {
     @State private var store: PageStore<PaymentsPage>
+    private let isTab: Bool
 
-    /// `query` filters the list from the start, for the figures that link into it.
-    init(query: [String: String] = [:]) {
+    /// `query` filters the list from the start, for the figures that link into it. The tab itself keeps
+    /// the open payment in the router, so that an iPad can show it beside the list.
+    init(query: [String: String] = [:], isTab: Bool = false) {
+        self.isTab = isTab
         _store = State(initialValue: PageStore<PaymentsPage>(path: "payments", query: query))
     }
 
     var body: some View {
         PageView("Payments", store: store) { page in
-            PaymentsBody(store: store, page: page)
+            PaymentsBody(store: store, page: page, isTab: isTab)
         }
+        .reloadsBesideDetails(store)
     }
 }
 
@@ -20,12 +24,16 @@ struct PaymentsView: View {
 struct PaymentsBody: View {
     let store: PageStore<PaymentsPage>
     let page: PaymentsPage
+    let isTab: Bool
 
     @Environment(\.formats) private var formats
+    @Environment(\.wide) private var wide
+    @Environment(Router.self) private var router
     @State private var showFilters = false
+    @State private var upcomingOpen = false
     @State private var showAllUpcoming = false
     @State private var search = ""
-    @State private var opened: PaymentsPage.Tx?
+    @State private var opened: OpenPayment?
     /// "Select": taps mark rows instead of opening them.
     @State private var selecting = false
     @State private var selected: Set<String> = []
@@ -37,8 +45,9 @@ struct PaymentsBody: View {
     var body: some View {
         List {
             upcomingSection
-            totalsSection
-            paymentsSection
+            overviewSection
+            paymentGroups
+            LoadMoreRow(store: store)
         }
         .searchable(text: $search, prompt: "Search payments")
         .onSubmit(of: .search) { applyQuery(["q": search]) }
@@ -47,6 +56,9 @@ struct PaymentsBody: View {
             if value.isEmpty && !current.isEmpty { applyQuery(["q": ""]) }
         }
         .toolbar { toolbar }
+        .onChange(of: router.paymentsAdded) { _, _ in
+            Task { await store.load() }
+        }
         .safeAreaInset(edge: .bottom) {
             if selecting { selectionBar }
         }
@@ -56,8 +68,45 @@ struct PaymentsBody: View {
         .sheet(isPresented: $showFilters) {
             PaymentsFiltersSheet(page: page, onApply: { changes in applyQuery(changes) })
         }
-        .sheet(item: $opened, onDismiss: { Task { await store.load() } }) { transaction in
-            PaymentSheet(accountId: transaction.accountId, transactionId: transaction.id)
+        .sheet(item: sheetPayment, onDismiss: { Task { await store.load() } }) { payment in
+            PaymentSheet(accountId: payment.accountId, transactionId: payment.id)
+        }
+    }
+
+    // MARK: The open payment
+
+    private var besideList: Bool { isTab && wide }
+
+    private var sheetPayment: Binding<OpenPayment?> {
+        Binding(
+            get: {
+                if besideList { return nil }
+                return isTab ? router.payment : opened
+            },
+            set: { value in
+                if besideList { return }
+                if isTab { router.payment = value } else { opened = value }
+            }
+        )
+    }
+
+    private func open(_ transaction: PaymentsPage.Tx) {
+        let payment = OpenPayment(accountId: transaction.accountId, id: transaction.id)
+        if isTab { router.openPayment(payment) } else { opened = payment }
+    }
+
+    private func isOpenBeside(_ transaction: PaymentsPage.Tx) -> Bool {
+        besideList && router.payment?.id == transaction.id && router.paths[.payments, default: []].isEmpty
+    }
+
+    /// Leads to a page. Beside the list there may be a payment, which has no stack to put the page on.
+    @ViewBuilder
+    private func link<Content: View>(_ route: Route, @ViewBuilder label: () -> Content) -> some View {
+        if besideList {
+            Button { router.paths[.payments] = [route] } label: { label() }
+                .tint(.primary)
+        } else {
+            NavigationLink(value: route) { label() }
         }
     }
 
@@ -76,7 +125,14 @@ struct PaymentsBody: View {
             .accessibilityLabel("Filters")
         }
         ToolbarItem(placement: .primaryAction) {
-            sortMenu
+            if !selecting {
+                Button {
+                    router.addingPayment = true
+                } label: {
+                    Image(systemName: "plus")
+                }
+                .accessibilityLabel("Add payment")
+            }
         }
         ToolbarItem(placement: .primaryAction) {
             if selecting {
@@ -106,66 +162,41 @@ struct PaymentsBody: View {
         .accessibilityLabel(exporting ? "Exporting" : "More")
     }
 
-    private var sortMenu: some View {
-        Menu {
-            Picker("Sort by", selection: sortKey) {
-                ForEach(PaymentsLogic.sorts) { option in
-                    Text(option.label).tag(option.value)
-                }
-            }
-            Picker("Order", selection: sortOrder) {
-                Text("Ascending").tag("asc")
-                Text("Descending").tag("desc")
-            }
-        } label: {
-            Image(systemName: "arrow.up.arrow.down")
-        }
-        .accessibilityLabel("Sort")
-    }
-
-    /// A new sort key goes back to that key's natural order (newest and largest first, names A to Z).
-    private var sortKey: Binding<String> {
-        Binding(
-            get: { page.sort.key },
-            set: { value in
-                store.query["sort"] = value
-                store.query["order"] = nil
-                reload()
-            }
-        )
-    }
-
-    private var sortOrder: Binding<String> {
-        Binding(
-            get: { page.sort.order },
-            set: { value in
-                store.query["order"] = value
-                reload()
-            }
-        )
-    }
-
     // MARK: Upcoming
 
     @ViewBuilder
     private var upcomingSection: some View {
-        if !page.upcoming.isEmpty {
-            let items = Array(page.upcoming.enumerated())
-            let limit = showAllUpcoming ? items.count : Swift.min(items.count, upcomingPreview)
-            let toggleLabel: String = showAllUpcoming ? "Show fewer" : "Show all \(items.count)"
+        if let next = page.upcoming.first {
             Section {
-                ForEach(Array(items.prefix(limit)), id: \.offset) { _, item in
-                    upcomingRow(item)
+                DisclosureGroup(isExpanded: $upcomingOpen) {
+                    upcomingList
+                } label: {
+                    upcomingSummary(next)
                 }
-                if items.count > upcomingPreview {
-                    Button(toggleLabel) {
-                        showAllUpcoming.toggle()
-                    }
-                }
-            } header: {
-                Text("Upcoming")
-            } footer: {
-                Text("Open bills, planned and recurring payments in the next \(page.upcomingDays) days.")
+            }
+        }
+    }
+
+    private func upcomingSummary(_ next: PaymentsPage.Upcoming) -> some View {
+        let days: String = page.upcomingDays == 1 ? "1 day" : "\(page.upcomingDays) days"
+        let title: String = "\(page.upcoming.count) upcoming in " + days
+        let subtitle: String = "Next: " + formats.date(next.date) + ", " + next.label
+        return ValueRow(title, subtitle: subtitle) {
+            AmountText(next.amount, next.currency, tone: .signed)
+        }
+    }
+
+    @ViewBuilder
+    private var upcomingList: some View {
+        let items = Array(page.upcoming.enumerated())
+        let limit = showAllUpcoming ? items.count : Swift.min(items.count, upcomingPreview)
+        ForEach(Array(items.prefix(limit)), id: \.offset) { _, item in
+            upcomingRow(item)
+        }
+        if items.count > upcomingPreview {
+            let toggleLabel: String = showAllUpcoming ? "Show fewer" : "Show all \(items.count)"
+            Button(toggleLabel) {
+                showAllUpcoming.toggle()
             }
         }
     }
@@ -173,11 +204,11 @@ struct PaymentsBody: View {
     @ViewBuilder
     private func upcomingRow(_ item: PaymentsPage.Upcoming) -> some View {
         if item.source == "bill", let ref = item.ref {
-            NavigationLink(value: Route.bill(ref)) {
+            link(.bill(ref)) {
                 upcomingContent(item)
             }
         } else if item.source == "recurring" {
-            NavigationLink(value: Route.recurring) {
+            link(.recurring) {
                 upcomingContent(item)
             }
         } else {
@@ -194,66 +225,116 @@ struct PaymentsBody: View {
         }
     }
 
-    // MARK: Totals
+    // MARK: Chips and totals
 
     @ViewBuilder
-    private var totalsSection: some View {
-        if !page.totals.isEmpty {
+    private var overviewSection: some View {
+        let chips = PaymentsLogic.chips(page, formats: formats)
+        if !chips.isEmpty || !page.totals.isEmpty || page.transactions.items.isEmpty {
             Section {
-                ForEach(page.totals) { total in
-                    totalRow(total)
-                }
-            } header: {
-                Text("Money in and out")
-            } footer: {
-                Text(totalsNote)
+                if !chips.isEmpty { chipRow(chips) }
+                if !page.totals.isEmpty { totals }
+                if page.transactions.items.isEmpty { emptyState }
             }
         }
     }
 
-    private var totalsNote: String {
-        let lead = page.filters.isActive ? "Of the payments that match the filters." : "Of all payments."
-        return lead + " " + PaymentsLogic.transfersNote(page.filters)
+    private func chipRow(_ chips: [PaymentsFilterChip]) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(chips) { chip in
+                    Button {
+                        applyQuery(chip.changes)
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(chip.label)
+                            Image(systemName: "xmark")
+                        }
+                        .font(.caption)
+                    }
+                    .accessibilityLabel("Remove filter \(chip.label)")
+                }
+                if page.filters.isActive {
+                    Button("Clear") { applyQuery(PaymentsLogic.clearChanges) }
+                        .font(.caption)
+                }
+            }
+            // Bordered: each chip takes its own taps inside the list row.
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
+            .controlSize(.small)
+        }
     }
 
-    private func totalRow(_ total: PaymentsPage.Total) -> some View {
-        ValueRow(total.currency, subtitle: PaymentsLogic.countText(total.count)) {
-            HStack(spacing: 6) {
-                Text("In").font(.caption).foregroundStyle(.secondary)
-                AmountText(total.inflow, total.currency, tone: .signed, showPlus: true)
+    /// One quiet line per currency: currencies are never added up.
+    private var totals: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(page.totals) { total in
+                totalLine(total)
             }
-            HStack(spacing: 6) {
-                Text("Out").font(.caption).foregroundStyle(.secondary)
-                AmountText(total.outflow, total.currency, tone: .signed)
+            if let note = PaymentsLogic.totalsNote(page.totals, filters: page.filters) {
+                Text(note).foregroundStyle(.secondary)
             }
+        }
+        .font(.caption)
+    }
+
+    private func totalLine(_ total: PaymentsPage.Total) -> some View {
+        let figures = PaymentsLogic.shownFigures(total)
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                totalCount(total)
+                totalIn(figures.inflow, total.currency)
+                totalOut(figures.outflow, total.currency)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                totalCount(total)
+                totalIn(figures.inflow, total.currency)
+                totalOut(figures.outflow, total.currency)
+            }
+        }
+    }
+
+    private func totalCount(_ total: PaymentsPage.Total) -> some View {
+        Text(PaymentsLogic.countText(total.count)).foregroundStyle(.secondary)
+    }
+
+    private func totalIn(_ amount: Int64, _ currency: String) -> some View {
+        HStack(spacing: 4) {
+            Text("Money in").foregroundStyle(.secondary)
+            AmountText(amount, currency, tone: .signed, showPlus: true)
+        }
+    }
+
+    private func totalOut(_ amount: Int64, _ currency: String) -> some View {
+        HStack(spacing: 4) {
+            Text("Money out").foregroundStyle(.secondary)
+            AmountText(amount, currency)
         }
     }
 
     // MARK: Payments
 
-    private var paymentsSection: some View {
-        Section {
-            summary
-            if page.transactions.items.isEmpty {
-                emptyState
-            } else {
-                ForEach(page.transactions.items) { transaction in
-                    paymentRow(transaction)
+    private var paymentGroups: some View {
+        let groups = PaymentsLogic.groups(page.transactions.items, byDay: page.sort.key == "date")
+        return ForEach(groups) { group in
+            Section {
+                ForEach(group.items) { transaction in
+                    paymentRow(transaction, showsDate: group.day == nil)
                 }
-                if page.transactions.pageCount > 1 { pager }
+            } header: {
+                if let day = group.day { Text(formats.date(day)).textCase(nil) }
             }
-        } header: {
-            Text("Payments")
         }
     }
 
-    private func paymentRow(_ transaction: PaymentsPage.Tx) -> some View {
+    private func paymentRow(_ transaction: PaymentsPage.Tx, showsDate: Bool) -> some View {
         let marked = selected.contains(transaction.id)
         return Button {
             if selecting {
                 toggle(transaction.id)
             } else {
-                opened = transaction
+                open(transaction)
             }
         } label: {
             HStack(alignment: .top, spacing: 10) {
@@ -262,65 +343,12 @@ struct PaymentsBody: View {
                         .foregroundStyle(marked ? Color.accentColor : Color.secondary)
                         .accessibilityHidden(true)
                 }
-                PaymentsRow(transaction: transaction)
+                PaymentsRow(transaction: transaction, showsDate: showsDate)
             }
         }
         .tint(.primary)
+        .listRowBackground(isOpenBeside(transaction) ? Color.accentColor.opacity(0.15) : nil)
         .accessibilityAddTraits(selecting && marked ? .isSelected : [])
-    }
-
-    private var summary: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text(summaryText).font(.footnote).foregroundStyle(.secondary)
-                Spacer()
-                if page.filters.isActive {
-                    Button("Clear") { applyQuery(PaymentsLogic.clearChanges) }
-                        .font(.footnote)
-                        .buttonStyle(.borderless)
-                }
-            }
-            if !activeText.isEmpty {
-                Text(activeText).font(.caption).foregroundStyle(.secondary)
-            }
-            linkChips
-        }
-    }
-
-    @ViewBuilder
-    private var linkChips: some View {
-        let chips = PaymentsLogic.linkChips(page.filters)
-        if !chips.isEmpty {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    ForEach(chips) { chip in
-                        Button {
-                            applyQuery(chip.changes)
-                        } label: {
-                            HStack(spacing: 4) {
-                                Text(chip.label)
-                                Image(systemName: "xmark")
-                            }
-                            .font(.caption)
-                        }
-                        .accessibilityLabel("Remove filter \(chip.label)")
-                    }
-                }
-                // Bordered: each chip takes its own taps inside the list row.
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.capsule)
-                .controlSize(.small)
-            }
-        }
-    }
-
-    private var summaryText: String {
-        let count = PaymentsLogic.countText(page.transactions.total)
-        return page.filters.isActive ? count + " match the filters" : count
-    }
-
-    private var activeText: String {
-        return PaymentsLogic.activeFilters(page, formats: formats).joined(separator: " · ")
     }
 
     @ViewBuilder
@@ -328,23 +356,8 @@ struct PaymentsBody: View {
         if page.filters.isActive {
             Text("Nothing matches these filters. Try a wider range or clear them.").foregroundStyle(.secondary)
         } else {
-            Text("No payments yet. Import a statement, or add a payment to an account.").foregroundStyle(.secondary)
+            Text("No payments yet. Import a statement, or add a payment.").foregroundStyle(.secondary)
         }
-    }
-
-    private var pager: some View {
-        HStack {
-            Button("Previous") { goToPage(page.transactions.page - 1) }
-                .disabled(page.transactions.page <= 1)
-            Spacer()
-            Text("Page \(page.transactions.page) of \(page.transactions.pageCount)")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-            Spacer()
-            Button("Next") { goToPage(page.transactions.page + 1) }
-                .disabled(page.transactions.page >= page.transactions.pageCount)
-        }
-        .buttonStyle(.borderless)
     }
 
     // MARK: Selection
@@ -385,7 +398,7 @@ struct PaymentsBody: View {
     }
 
     private func categorize(_ categoryId: String?) async {
-        // Only what this page shows can be selected.
+        // Only what is on screen can be selected.
         let ids = page.transactions.items.map(\.id).filter { selected.contains($0) }
         if ids.isEmpty { return }
         let form = PaymentsLogic.categorizeForm(ids: ids, categoryId: categoryId)
@@ -398,15 +411,13 @@ struct PaymentsBody: View {
 
     // MARK: Export
 
-    /// The payments the filters match, on all pages, as CSV.
+    /// Everything the filters match, as CSV.
     private func export() async {
         if exporting { return }
         exporting = true
         defer { exporting = false }
-        var query = store.query
-        query["page"] = nil
         do {
-            exported = try await Exports.download("payments/export", query: query)
+            exported = try await Exports.download("payments/export", query: store.query)
         } catch let error as KeptError {
             store.message = error.message
         } catch is CancellationError {
@@ -418,15 +429,8 @@ struct PaymentsBody: View {
 
     // MARK: Query
 
-    private func goToPage(_ number: Int) {
-        selected = []
-        store.query["page"] = number <= 1 ? nil : String(number)
-        Task { await store.load() }
-    }
-
     private func reload() {
         selected = []
-        store.query["page"] = nil
         Task { await store.load() }
     }
 
@@ -439,9 +443,10 @@ struct PaymentsBody: View {
     }
 }
 
-/// One payment: counterparty or description, date and account, category, signed amount.
+/// One payment: counterparty or description, date (outside a day's group) and account, category, signed amount.
 struct PaymentsRow: View {
     let transaction: PaymentsPage.Tx
+    let showsDate: Bool
 
     @Environment(\.formats) private var formats
 
@@ -467,10 +472,12 @@ struct PaymentsRow: View {
             Spacer(minLength: 8)
             AmountText(transaction.amount, transaction.currency, tone: .signed, showPlus: true)
                 .fontWeight(.medium)
+                .layoutPriority(1)
         }
     }
 
     private var detail: String {
+        guard showsDate else { return transaction.accountName }
         return formats.date(transaction.bookingDate) + " · " + transaction.accountName
     }
 

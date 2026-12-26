@@ -397,10 +397,12 @@ class AccountFormsTest {
     @Test
     fun asksTheServerOnlyForWhatIsFiltered() {
         assertEquals(emptyMap(), TxQuery().toParams())
-        val query = TxQuery(from = "2026-01-01", q = " shop ", min = "-100", page = 3)
-        assertEquals(mapOf("from" to "2026-01-01", "q" to "shop", "min" to "-100", "page" to "3"), query.toParams())
+        val query = TxQuery(from = "2026-01-01", q = " shop ", min = "-100")
+        assertEquals(mapOf("from" to "2026-01-01", "q" to "shop", "min" to "-100"), query.toParams())
         assertTrue(query.hasFilters)
-        assertFalse(TxQuery(page = 2).hasFilters)
+        val plain = TxQuery(atLeast = "10", atMost = " 20 ")
+        assertEquals(mapOf("atLeast" to "10", "atMost" to "20"), plain.toParams())
+        assertEquals(2, plain.filterCount)
         // A payment opened from the payments screen: not a filter.
         assertEquals(mapOf("tx" to "t1"), TxQuery(tx = "t1").toParams())
         assertFalse(TxQuery(tx = "t1").hasFilters)

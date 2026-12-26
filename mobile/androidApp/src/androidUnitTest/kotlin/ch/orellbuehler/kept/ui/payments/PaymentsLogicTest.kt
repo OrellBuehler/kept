@@ -1,7 +1,12 @@
 package ch.orellbuehler.kept.ui.payments
 
 import ch.orellbuehler.kept.R
+import ch.orellbuehler.kept.model.PaymentsAccount
 import ch.orellbuehler.kept.model.PaymentsCategory
+import ch.orellbuehler.kept.model.PaymentsList
+import ch.orellbuehler.kept.model.PaymentsPage
+import ch.orellbuehler.kept.model.PaymentsTotal
+import ch.orellbuehler.kept.model.PaymentsTransfers
 import ch.orellbuehler.kept.model.PaymentsTx
 import ch.orellbuehler.kept.ui.nav.Routes
 import kotlin.test.Test
@@ -40,7 +45,6 @@ class PaymentsLogicTest {
                 direction = "out",
                 sort = PaymentsSort.AMOUNT,
                 descending = false,
-                page = 3,
             )
         assertEquals(
             mapOf(
@@ -54,7 +58,6 @@ class PaymentsLogicTest {
                 "direction" to "out",
                 "sort" to "amount",
                 "order" to "asc",
-                "page" to "3",
             ),
             query.toParams(),
         )
@@ -81,11 +84,10 @@ class PaymentsLogicTest {
     }
 
     @Test
-    fun pickingASortStartsInItsNaturalDirectionOnTheFirstPage() {
-        val byName = PaymentsQuery(page = 4).sortedBy(PaymentsSort.COUNTERPARTY)
+    fun pickingASortStartsInItsNaturalDirection() {
+        val byName = PaymentsQuery().sortedBy(PaymentsSort.COUNTERPARTY)
         assertEquals("counterparty", byName.toParams()["sort"])
         assertEquals("asc", byName.toParams()["order"])
-        assertNull(byName.toParams()["page"])
         assertEquals("desc", byName.sortedBy(PaymentsSort.AMOUNT).toParams()["order"])
     }
 
@@ -95,6 +97,36 @@ class PaymentsLogicTest {
         assertFalse(cleared.hasFilters)
         assertEquals(PaymentsSort.ACCOUNT, cleared.sort)
         assertTrue(cleared.descending)
+    }
+
+    @Test
+    fun rowsAreGroupedByDayOnlyWhenSortedByDate() {
+        val rows = listOf("2026-01-03", "2026-01-03", "2026-01-01").mapIndexed { i, day -> PaymentsTx(id = "$i", bookingDate = day) }
+        assertEquals(listOf("2026-01-03" to 2, "2026-01-01" to 1), paymentGroups(rows, byDay = true).map { it.day to it.items.size })
+        assertEquals(listOf(null to 3), paymentGroups(rows, byDay = false).map { it.day to it.items.size })
+    }
+
+    @Test
+    fun theNextPartGoesBelowTheRowsAlreadyShown() {
+        fun part(
+            number: Int,
+            vararg ids: String,
+        ) = PaymentsPage(
+            transactions =
+                PaymentsList(
+                    ids.map {
+                        PaymentsTx(id = it)
+                    },
+                    total = 3,
+                    page = number,
+                    pageCount = 2,
+                ),
+            upcomingDays = number,
+        )
+        val both = part(1, "a", "b").append(part(2, "b", "c"))
+        assertEquals(listOf("a", "b", "c"), both.transactions.items.map { it.id })
+        assertEquals(2, both.part)
+        assertEquals(1, both.upcomingDays)
     }
 
     @Test
@@ -167,10 +199,10 @@ class PaymentsLogicTest {
     }
 
     @Test
-    fun pagingSortingSearchingAndExportingKeepTheLinksFilters() {
+    fun sortingSearchingAndExportingKeepTheLinksFilters() {
         val link = PaymentsQuery(category = "c1", currency = "CHF", direct = true, transfers = false)
         val kept = mapOf("category" to "c1", "currency" to "CHF", "direct" to "true", "transfers" to "false")
-        listOf(link.copy(page = 2), link.sortedBy(PaymentsSort.AMOUNT), link.copy(q = "shop")).forEach {
+        listOf(link, link.sortedBy(PaymentsSort.AMOUNT), link.copy(q = "shop")).forEach {
             assertEquals(kept, it.toParams().filterKeys { key -> key in kept })
         }
         assertEquals(4, link.filterCount)
@@ -202,5 +234,55 @@ class PaymentsLogicTest {
         assertEquals("2028-02-01" to "2028-02-29", monthRange("2028-02"))
         assertEquals("2026-12-01" to "2026-12-31", monthRange("2026-12"))
         assertNull(monthRange(""))
+    }
+
+    @Test
+    fun plainAmountsAreSentAndCountAsFilters() {
+        val query = PaymentsQuery(atLeast = " 50 ", atMost = "100")
+        assertEquals(mapOf("atLeast" to "50", "atMost" to "100", "sort" to "date", "order" to "desc"), query.toParams())
+        assertEquals(2, query.filterCount)
+        assertEquals(PaymentsQuery(), query.cleared())
+    }
+
+    @Test
+    fun everySortChoiceRoundTrips() {
+        PaymentsOrder.entries.forEach { assertEquals(it, orderOf(PaymentsQuery().ordered(it))) }
+        assertTrue(PaymentsQuery().defaultSort)
+        assertFalse(PaymentsQuery().ordered(PaymentsOrder.OLDEST).defaultSort)
+    }
+
+    @Test
+    fun theDatePresetsRunOverWholeMonthsAndYears() {
+        assertEquals("2028-02-01" to "2028-02-29", presetRange(DatePreset.THIS_MONTH, "2028-02-10"))
+        assertEquals("2025-12-01" to "2025-12-31", presetRange(DatePreset.LAST_MONTH, "2026-01-31"))
+        assertEquals("2026-01-01" to "2026-12-31", presetRange(DatePreset.THIS_YEAR, "2026-06-15"))
+        assertNull(presetRange(DatePreset.THIS_MONTH, ""))
+    }
+
+    @Test
+    fun ownTransfersAreTakenOutOfTheTotals() {
+        val total =
+            PaymentsTotal("CHF", count = 5, inflow = 1_000, outflow = -900, transfers = PaymentsTransfers(2, 300, -300))
+        val shown = withoutTransfers(total)
+        assertEquals(700L to -600L, shown.inflow to shown.outflow)
+        assertEquals(2, transfersLeftOut(listOf(total)))
+        assertFalse(showsTotalsNote(listOf(total), PaymentsQuery()))
+        assertTrue(showsTotalsNote(listOf(total), PaymentsQuery(transfers = false)))
+
+        val older = total.copy(transfers = null)
+        assertEquals(older, withoutTransfers(older))
+        assertEquals(0, transfersLeftOut(listOf(older)))
+        assertTrue(showsTotalsNote(listOf(older), PaymentsQuery()))
+    }
+
+    @Test
+    fun aNewPaymentStartsWithTheLastUsedActiveAccount() {
+        val accounts =
+            listOf(PaymentsAccount("old", archived = true), PaymentsAccount("a"), PaymentsAccount("b"))
+        assertEquals("b", defaultAccountId(accounts, "b"))
+        assertEquals("a", defaultAccountId(accounts, "old"))
+        assertEquals("a", defaultAccountId(accounts, null))
+        assertEquals("old", defaultAccountId(accounts.take(1), null))
+        assertEquals("", defaultAccountId(emptyList(), "a"))
     }
 }

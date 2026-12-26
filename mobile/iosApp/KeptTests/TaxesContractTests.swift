@@ -69,8 +69,6 @@ final class TaxesContractTests: XCTestCase {
     }
 
     func testLabels() {
-        XCTAssertEqual(TaxText.rowLabel("amount_mismatch"), "Amount differs")
-        XCTAssertEqual(TaxText.rowLabel("matched"), "Matched")
         XCTAssertEqual(TaxText.deductionLabel("debt_interest"), "Debt interest")
         XCTAssertEqual(TaxText.deductionLabel("other"), "Other deductions")
         XCTAssertEqual(TaxText.differencesText(1), "1 difference")
@@ -82,17 +80,19 @@ final class TaxesContractTests: XCTestCase {
 
     func testOutcome() throws {
         let page = try ContractTests.decode(TaxYearPage.self, "taxes.year")
-        let due = page.reconciliation.balance
-        XCTAssertEqual(TaxText.outcomeLabel(due), "Due")
-        XCTAssertEqual(TaxText.outcomeAmount(due), 21_000)
+        let reconciliation = page.reconciliation
+        XCTAssertEqual(TaxText.outcome(reconciliation.balance) { "\($0)" }, "21000 still to pay")
+        XCTAssertEqual(TaxText.headline(reconciliation) { "\($0)" }, "21000 is still to pay for 2025")
+        XCTAssertTrue(reconciliation.hasStatement)
+        XCTAssertEqual(reconciliation.openByOwnPayments, -160_000)
+        XCTAssertTrue(reconciliation.payments.contains { $0.via == "bill" && $0.billIds?.isEmpty == false })
 
         let json = """
         {"paidByMe":0,"creditedByOffice":0,"difference":0,"assessedTotal":null,"remaining":null,
         "remainingByMe":null,"outcome":"unknown","amountDue":0,"refundExpected":0}
         """
         let unknown = try JSONDecoder().decode(TaxBalance.self, from: Data(json.utf8))
-        XCTAssertEqual(TaxText.outcomeLabel(unknown), "No assessment")
-        XCTAssertNil(TaxText.outcomeAmount(unknown))
+        XCTAssertEqual(TaxText.outcome(unknown) { "\($0)" }, "Final amount not known yet")
         XCTAssertNil(unknown.assessedTotal)
         XCTAssertFalse(unknown.byPayments)
     }
@@ -104,8 +104,7 @@ final class TaxesContractTests: XCTestCase {
         """
         let settled = try JSONDecoder().decode(TaxBalance.self, from: Data(json.utf8))
         XCTAssertTrue(settled.byPayments)
-        XCTAssertEqual(TaxText.outcomeLabel(settled), "Your payments cover the final amount")
-        XCTAssertEqual(TaxText.paymentsOutcome(settled) { "\($0)" }, "Your payments cover the final amount")
+        XCTAssertEqual(TaxText.outcome(settled) { "\($0)" }, "Your payments cover the final amount")
     }
 
     func testForms() {

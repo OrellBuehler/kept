@@ -2,8 +2,12 @@ package ch.orellbuehler.kept.ui.imports
 
 import ch.orellbuehler.kept.model.ImportAccount
 import ch.orellbuehler.kept.model.ImportCounts
+import ch.orellbuehler.kept.model.ImportManualMatch
+import ch.orellbuehler.kept.model.ImportManualPayment
+import ch.orellbuehler.kept.model.ImportPage
 import ch.orellbuehler.kept.model.ImportPendingAccount
 import ch.orellbuehler.kept.model.ImportPendingPage
+import ch.orellbuehler.kept.model.ImportPendingRow
 import ch.orellbuehler.kept.model.ImportTx
 import ch.orellbuehler.kept.ui.common.Formats
 import java.io.ByteArrayInputStream
@@ -97,6 +101,8 @@ class ImportLogicTest {
         assertEquals(ImportRowStatus.REPLACES_MIRROR, ImportRowStatus.fromApi("replaces_mirror"))
         assertEquals(ImportRowStatus.DUPLICATE, ImportRowStatus.fromApi("duplicate"))
         assertEquals(ImportRowStatus.DUPLICATE_IN_FILE, ImportRowStatus.fromApi("duplicate_in_file"))
+        assertEquals(ImportRowStatus.REPLACES_MANUAL, ImportRowStatus.fromApi("replaces_manual"))
+        assertEquals(ImportRowStatus.UNKNOWN, ImportRowStatus.fromApi("later_status"))
         assertEquals(InboxStatus.REVIEW, InboxStatus.fromApi("review"))
         assertEquals(InboxStatus.FAILED, InboxStatus.fromApi("failed"))
         assertEquals(InboxStatus.IMPORTED, InboxStatus.fromApi("imported"))
@@ -129,26 +135,45 @@ class ImportLogicTest {
     }
 
     @Test
-    fun theImportButtonFollowsTheFile() {
-        assertEquals(ConfirmState.Import(2), confirmState(page()))
-        assertEquals(ConfirmState.NothingNew, confirmState(page(counts = ImportCounts(new = 0, duplicate = 5, total = 5))))
-        assertEquals(ConfirmState.Blocked, confirmState(page(canConfirm = false)))
-        assertEquals(ConfirmState.Blocked, confirmState(page(canConfirm = false, counts = ImportCounts())))
+    fun theMainButtonFollowsTheFile() {
+        val nothing = ImportCounts(new = 0, duplicate = 5, total = 5)
+        assertEquals(PreviewStep.Import(2), previewStep(page()))
+        assertEquals(PreviewStep.Done, previewStep(page(counts = nothing)))
+        assertEquals(PreviewStep.AnotherFile, previewStep(page(canConfirm = false)))
+        val sheet = page(canConfirm = false, counts = ImportCounts()).copy(format = "csv", errors = listOf("Row 2: invalid date"))
+        assertEquals(PreviewStep.CheckColumns, previewStep(sheet))
+        assertEquals(PreviewStep.AnotherFile, previewStep(sheet.copy(errors = listOf("File is empty"))))
+        assertEquals(PreviewStep.SetUpColumns, previewStep(sheet.copy(needsMapping = true)))
     }
 
     @Test
-    fun rowRangesFollowThePage() {
-        val third =
-            ImportPendingPage(
-                pendingId = "p",
-                account = ImportPendingAccount("a"),
-                page = 3,
-                pageSize = 100,
-                pageCount = 3,
-                filteredTotal = 230,
-            )
-        assertEquals(201 to 230, rowRange(third))
-        assertEquals(1 to 100, rowRange(third.copy(page = 1)))
+    fun theSampleHoldsTheFirstRowsTheImportAddsOrReplaces() {
+        val statuses = listOf("duplicate", "new", "replaces_manual", "later_status", "replaces_mirror", "new", "new", "new", "new")
+        val rows = statuses.mapIndexed { index, status -> ImportPendingRow(index = index, status = status) }
+        assertEquals(listOf(1, 2, 4, 5, 6), sampleRows(rows).map { it.index })
+    }
+
+    @Test
+    fun onlyTheSwitchedOffMatchesAreSentAsSeparate() {
+        val matches = listOf("a", "b").map { ImportManualMatch(manual = ImportManualPayment(it)) }
+        assertEquals(listOf("b"), separateIds(matches, setOf("b", "gone")))
+        assertTrue(separateIds(matches, emptySet()).isEmpty())
+    }
+
+    @Test
+    fun theAccountIsSentOnlyWhenThereIsNothingToFind() {
+        val two = ImportPage(accounts = listOf(ImportAccount("a"), ImportAccount("b")))
+        assertEquals("", uploadAccountId(two, ""))
+        assertEquals("b", uploadAccountId(two, "b"))
+        assertEquals("a", uploadAccountId(ImportPage(accounts = listOf(ImportAccount("a"))), ""))
+    }
+
+    @Test
+    fun theNextPartOfTheListIsAppended() {
+        val first = page().copy(rows = listOf(ImportPendingRow(index = 1)), pageCount = 2)
+        val joined = first.append(first.copy(rows = listOf(ImportPendingRow(index = 1), ImportPendingRow(index = 2)), page = 2))
+        assertEquals(listOf(1, 2), joined.rows.map { it.index })
+        assertEquals(2, joined.part)
     }
 
     @Test

@@ -100,6 +100,7 @@ data class TaxPayment(
     val label: String? = null,
     /** "tagged" (the transaction carries the year) or "bill" (allocated to a bill that does). */
     val via: String = "tagged",
+    val billIds: List<String> = emptyList(),
 )
 
 /** A line of the tax office's statement: positive counted, negative repaid. */

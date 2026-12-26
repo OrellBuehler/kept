@@ -511,7 +511,7 @@ that are due, without a push service. On the iPhone you can add a payment, scan 
 due from Siri, Spotlight, the Shortcuts app and the Action button. The Android app is in beta on Google Play: join the
 [kept-test group](https://groups.google.com/g/kept-test), then [become a tester](https://play.google.com/apps/testing/ch.orellbuehler.kept) with the same Google account.
 The APK is also attached to the [releases](https://github.com/OrellBuehler/kept/releases). The
-iPhone app is on the [App Store](https://apps.apple.com/app/id6837830860). See [mobile/README.md](mobile/README.md) for what they
+iPhone and iPad app is on the [App Store](https://apps.apple.com/app/id6837830860). See [mobile/README.md](mobile/README.md) for what they
 cover, how to build them and how they are released, and [docs/app-api.md](docs/app-api.md) for the
 API they use.
 

@@ -27,6 +27,7 @@ data class NeedsAmount(
     val transferId: String,
     val sourceAccountId: String = "",
     val sourceAccountName: String = "",
+    val targetAccountId: String = "",
     val targetAccountName: String = "",
     val targetCurrency: String = "",
     val bookingDate: String = "",
@@ -41,11 +42,15 @@ data class Dashboard(
     val hasShared: Boolean = false,
     val netWorth: NetWorth = NetWorth(),
     val accounts: List<DashboardAccount> = emptyList(),
+    /** Money available now and behind notice periods, per currency. */
+    val liquidity: List<Liquidity> = emptyList(),
     val invested: List<Invested> = emptyList(),
     val month: MonthSummary = MonthSummary(),
     /** The month counted at the user's share of shared accounts; null when nothing is shared. */
     val shareMonth: MonthSummary? = null,
     val spending: Spending = Spending(),
+    /** [spending] with shared accounts in full; null when nothing is shared. */
+    val spendingTotal: Spending? = null,
     val bills: DashboardBills = DashboardBills(),
     val unmatched: Unmatched = Unmatched(),
     val staleAccounts: Int = 0,
@@ -103,14 +108,53 @@ data class DashboardAccount(
     val lastBookingDate: String? = null,
     val lastImportAt: Long? = null,
     val lastCheckedAt: Long? = null,
+    val lastSnapshotDate: String? = null,
     val stale: Boolean = false,
     val noData: Boolean = false,
     val staleDays: Int? = null,
 )
 
 @Serializable
+data class Liquidity(
+    val currency: String,
+    val now: SharedAmount = SharedAmount(),
+    val ladder: List<NoticeStep> = emptyList(),
+    val excluded: List<Excluded> = emptyList(),
+)
+
+/** An amount in full and at the user's share of shared accounts. */
+@Serializable
+data class SharedAmount(
+    val balance: Long = 0,
+    val shareBalance: Long = 0,
+)
+
+@Serializable
+data class NoticeStep(
+    val months: Int = 0,
+    val availableFrom: String = "",
+    val balance: Long = 0,
+    val shareBalance: Long = 0,
+    val accounts: List<NoticeAccount> = emptyList(),
+)
+
+@Serializable
+data class NoticeAccount(
+    val id: String,
+    val name: String = "",
+)
+
+/** Why money is not counted as available: "pension", "investment_cash", ... */
+@Serializable
+data class Excluded(
+    val reason: String = "",
+)
+
+@Serializable
 data class Invested(
     val currency: String,
+    val value: Long = 0,
+    val gain: Long = 0,
     val shareValue: Long = 0,
     val shareGain: Long = 0,
     val estimated: Boolean = false,
@@ -167,6 +211,8 @@ data class DashboardBills(
 data class BillBucket(
     val count: Int = 0,
     val totals: List<CurrencyAmount> = emptyList(),
+    /** Bills of the bucket that have no amount. */
+    val openAmountCount: Int = 0,
 )
 
 @Serializable

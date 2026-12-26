@@ -58,7 +58,7 @@ struct BillCodeScanning: ViewModifier {
         if DataScannerViewController.isSupported {
             scan.presented = true
         } else {
-            scan.error = "This iPhone cannot scan codes. Upload the bill instead."
+            scan.error = "This device cannot scan codes. Upload the bill instead."
         }
     }
 

@@ -67,8 +67,12 @@ struct AccountHoldingsSection: View {
                 Text("No trades. Trades do not add payments: your imported statements already contain the money side.")
                     .foregroundStyle(.secondary)
             }
-            ForEach(page.trades) { trade in
-                tradeRow(trade)
+            if !page.trades.isEmpty {
+                DisclosureGroup("Trades (\(page.trades.count))") {
+                    ForEach(page.trades) { trade in
+                        tradeRow(trade)
+                    }
+                }
             }
             Button {
                 sheet = .addTrade
@@ -79,7 +83,7 @@ struct AccountHoldingsSection: View {
             Text("Trades")
         } footer: {
             if !page.snapshots.isEmpty && !page.trades.isEmpty {
-                Text("Balance snapshots now count as the cash balance only. A snapshot that recorded the total value, holdings included, counts them twice: remove it or replace it with the cash balance.")
+                Text("Recorded balances now count as cash only. One that includes your holdings counts them twice: remove it, or record just the cash.")
             }
         }
     }

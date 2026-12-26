@@ -1,9 +1,11 @@
 package ch.orellbuehler.kept.ui.bills
 
 import ch.orellbuehler.kept.Amounts
+import ch.orellbuehler.kept.model.BillCandidate
 import ch.orellbuehler.kept.model.BillDraft
 import ch.orellbuehler.kept.model.BillItem
 import ch.orellbuehler.kept.model.BillSuggestion
+import ch.orellbuehler.kept.model.BillsPage
 
 /** The values the bill list can be filtered by, in the order the web offers them. */
 val billStatusFilters = listOf("all", "open", "overdue", "paid", "refund", "cancelled")
@@ -33,13 +35,6 @@ fun candidateQuery(
         if (q.isNotBlank()) put("q", q.trim())
         if (page > 1) put("page", page.toString())
     }
-
-/** "1–25 of 53" for a page of a list: the first and last row number on it. */
-fun pageRange(
-    page: Int,
-    pageSize: Int,
-    total: Int,
-): Pair<Int, Int> = if (total == 0) 0 to 0 else ((page - 1) * pageSize + 1) to minOf(total, page * pageSize)
 
 /** How soon a bill is due, as the web's `dueHint`; null when it would add nothing. */
 sealed interface DueHint {
@@ -86,12 +81,88 @@ fun warningsBesidesSlips(
     slips: Int,
 ): List<String> = if (slips < 2) warnings else warnings.filterNot { it.startsWith("The PDF has $slips payment slips.") }
 
-/** A paid or cancelled bill hides the manual matching until the user asks for it. */
-fun candidatesCollapsed(
-    bill: BillItem,
-    shownFor: String?,
-    query: String,
-): Boolean = (bill.status == "paid" || bill.status == "cancelled") && shownFor != bill.id && query.isEmpty()
+/** What is still to pay, most urgent first, as the web's "To pay" view. */
+fun billsToPay(page: BillsPage): List<BillItem> = (page.groups.overdue + page.groups.dueSoon + page.openLater).distinctBy { it.id }
+
+/** One group per payment, listing every bill it could have paid. */
+fun suggestionGroups(suggestions: List<BillSuggestion>): List<List<BillSuggestion>> =
+    suggestions.groupBy { it.transactionId }.values.toList()
+
+/** Two of the bills a payment fits look like one bill entered twice. */
+fun sameBillTwice(group: List<BillSuggestion>): Boolean =
+    group.map { Triple(it.bill.creditorName, it.bill.amount, it.bill.currency) }.distinct().size < group.size
+
+/** What linking a payment is called for this bill. */
+enum class FindLabel {
+    REFUND,
+    ANOTHER,
+    THE_PAYMENT,
+    LINK_ANOTHER,
+    LINK,
+}
+
+fun findLabel(bill: BillItem): FindLabel =
+    when {
+        isRefundDue(bill) -> FindLabel.REFUND
+        bill.status == "partially_paid" -> FindLabel.ANOTHER
+        bill.status == "open" -> FindLabel.THE_PAYMENT
+        bill.allocationCount > 0 -> FindLabel.LINK_ANOTHER
+        else -> FindLabel.LINK
+    }
+
+/** True while money is still to be paid or to come back: linking a payment is then the next step. */
+fun isUnsettled(bill: BillItem): Boolean = bill.status != "paid" && bill.status != "cancelled"
+
+fun isToPay(bill: BillItem): Boolean = bill.status == "open" || bill.status == "partially_paid"
+
+/** Where a bill stands, as the sentence at the top of its page says it. */
+sealed interface BillState {
+    data class Paid(
+        val date: String?,
+        val creditNote: Boolean,
+    ) : BillState
+
+    data object Cancelled : BillState
+
+    data class RefundWaiting(
+        val amount: Long?,
+    ) : BillState
+
+    data class Overpaid(
+        val extra: Long,
+        val creditNote: Boolean,
+    ) : BillState
+
+    data class PartlyPaid(
+        val remaining: Long,
+    ) : BillState
+
+    data class Unpaid(
+        val overdue: Boolean,
+    ) : BillState
+}
+
+fun billState(bill: BillItem): BillState =
+    when {
+        bill.status == "paid" -> BillState.Paid(bill.lastPaymentDate, bill.isCreditNote)
+        bill.status == "cancelled" -> BillState.Cancelled
+        bill.status == "credit_due" -> BillState.RefundWaiting(bill.remaining?.takeIf { bill.settled != 0L })
+        bill.status == "overpaid" -> BillState.Overpaid(bill.settled - (bill.amount ?: 0), bill.isCreditNote)
+        bill.status == "partially_paid" && bill.remaining != null -> BillState.PartlyPaid(bill.remaining)
+        else -> BillState.Unpaid(bill.overdue)
+    }
+
+/** Why the server thinks a payment is the one. */
+enum class CandidateMatch {
+    AMOUNT,
+    PAYEE,
+}
+
+fun candidateMatches(candidate: BillCandidate): List<CandidateMatch> =
+    listOfNotNull(
+        CandidateMatch.AMOUNT.takeIf { candidate.sameAmount },
+        CandidateMatch.PAYEE.takeIf { candidate.sameCreditor },
+    )
 
 /** Why a suggested payment needs a look. */
 enum class SuggestionNote {

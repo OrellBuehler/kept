@@ -6,8 +6,21 @@ struct InvestmentsPage: Decodable, Sendable {
     let overview: Overview
     let securities: [Security]
     let marketData: MarketData
+    /// The accounts a trade can be added to; nil from older servers.
+    let tradeAccounts: [TradeAccount]?
     /// Present when the page was loaded with `prices=<security id>`.
     let priceHistory: PriceHistory?
+
+    struct TradeAccount: Decodable, Sendable, Identifiable {
+        let id: String
+        let name: String
+        let currency: String
+    }
+
+    var notHeld: [Security] {
+        let held = Set(overview.securities.map(\.securityId))
+        return securities.filter { !held.contains($0.id) }
+    }
 
     struct Overview: Decodable, Sendable {
         let totals: [Total]
@@ -107,6 +120,15 @@ enum InvestmentsText {
         case "other": return "Other"
         default: return kind
         }
+    }
+
+    /// The gain on the cost in hundredths of a percent, rounded like the web; nil without a cost.
+    nonisolated static func gainBasisPoints(gain: Int64, cost: Int64) -> Int? {
+        guard cost > 0 else { return nil }
+        let top = gain * 20_000 + cost
+        let bottom = cost * 2
+        let quotient = top / bottom
+        return Int(top % bottom < 0 ? quotient - 1 : quotient)
     }
 
     /// Where a price comes from; "trade" is the fallback to the last trade price.

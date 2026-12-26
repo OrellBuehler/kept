@@ -88,6 +88,12 @@ enum Route: Hashable {
     }
 }
 
+/// A payment that is open over the list of payments or beside it.
+struct OpenPayment: Hashable, Identifiable {
+    let accountId: String
+    let id: String
+}
+
 /// Navigation state: the selected tab and one stack per tab. Screens get it from the environment
 /// (`@Environment(Router.self) private var router`) and call `push`, `pop` or `follow`.
 @MainActor
@@ -95,6 +101,11 @@ enum Route: Hashable {
 final class Router {
     var tab: AppTab = .overview
     var paths: [AppTab: [Route]] = [:]
+    var payment: OpenPayment?
+    /// Whether the "Add payment" form is open; it can be opened from anywhere.
+    var addingPayment = false
+    /// Counts the payments added through that form, so that a list on screen loads again.
+    var paymentsAdded = 0
 
     func path(for tab: AppTab) -> Binding<[Route]> {
         Binding(
@@ -121,6 +132,13 @@ final class Router {
     func openBill(_ id: String) {
         tab = .bills
         paths[.bills] = [.bill(id)]
+    }
+
+    /// Opens a payment with the list of payments.
+    func openPayment(_ payment: OpenPayment) {
+        tab = .payments
+        paths[.payments] = []
+        self.payment = payment
     }
 
     /// Starts a new bill for a file shared into the app.
@@ -172,7 +190,13 @@ final class Router {
 
     #if DEBUG
         /// Opens a web path as the only screen on the stack of the tab it belongs to (store screenshots).
+        /// `/payments/<account>/<payment>` is not a page of the web: it opens a payment with the list.
         func open(webPath: String) {
+            let parts = webPath.split(separator: "/").map(String.init)
+            if parts.count == 3, parts[0] == "payments" {
+                openPayment(OpenPayment(accountId: parts[1], id: parts[2]))
+                return
+            }
             guard let route = Route(webPath: webPath) else {
                 follow(webPath: webPath)
                 return

@@ -32,10 +32,10 @@ struct ForecastPlannedSheet: View {
 
     var body: some View {
         FormSheet(
-            item == nil ? "Add planned item" : "Edit planned item",
+            item == nil ? "Add planned payment" : "Edit planned payment",
             busy: store.busy,
             error: store.formErrors["form"],
-            submitLabel: item == nil ? "Add item" : "Save",
+            submitLabel: item == nil ? "Add" : "Save",
             onSubmit: { await save() },
             content: { fields }
         )
@@ -54,7 +54,7 @@ struct ForecastPlannedSheet: View {
             }
             FieldError(store.formErrors["direction"])
         } footer: {
-            Text("A one-off expected income or expense, such as a salary or a tax installment. It is added to the forecast on its date.")
+            Text("Money you expect once, such as a salary or a tax instalment.")
         }
         Section {
             Picker("Account", selection: $accountId) {
@@ -129,18 +129,16 @@ struct ForecastSettingsSheet: View {
     @ViewBuilder
     private var fields: some View {
         Section {
-            AmountField("Warn below", text: $threshold, currency: target.currency)
+            AmountField("Warn me below", text: $threshold, currency: target.currency)
             FieldError(store.formErrors["threshold"])
         } header: {
             Text(target.name)
         } footer: {
-            Text("Choose when to warn about a low balance. Empty means zero.")
+            Text("When to warn you. Empty means zero.")
         }
         Section {
-            Toggle("Default payment account for \(target.currency)", isOn: $defaultPayment)
+            Toggle("Pay \(target.currency) bills and planned payments without an account from here", isOn: $defaultPayment)
             FieldError(store.formErrors["defaultPayment"])
-        } footer: {
-            Text("Bills and planned items without an account are projected here.")
         }
     }
 

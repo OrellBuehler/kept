@@ -25,6 +25,30 @@ final class RouterTests: XCTestCase {
     }
 
     @MainActor
+    func testTheSidebarOpensTabsAndPages() {
+        let router = Router()
+        XCTAssertEqual(router.sidebarItem, .tab(.overview))
+        router.sidebarItem = .page(.taxes)
+        XCTAssertEqual(router.tab, .more)
+        router.push(.taxYear("2026"))
+        XCTAssertEqual(router.sidebarItem, .page(.taxes))
+        router.sidebarItem = .tab(.bills)
+        XCTAssertEqual(router.tab, .bills)
+        router.sidebarItem = .page(.taxes)
+        XCTAssertEqual(router.paths[.more], [.taxes])
+    }
+
+    @MainActor
+    func testAPaymentOpensWithTheListOfPayments() {
+        let router = Router()
+        router.paths[.payments] = [.recurring]
+        router.openPayment(OpenPayment(accountId: "a", id: "p"))
+        XCTAssertEqual(router.tab, .payments)
+        XCTAssertEqual(router.payment?.id, "p")
+        XCTAssertEqual(router.paths[.payments], [])
+    }
+
+    @MainActor
     private func opened(byReminder kind: String) -> Route? {
         let router = Router()
         if let path = ReminderScheduler.webPath(kind: kind) { router.openFromReminder(webPath: path) }

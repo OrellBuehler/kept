@@ -10,9 +10,9 @@ struct RootView: View {
             case nil:
                 Color.clear
             case .noServer:
-                ServerView()
+                ServerView().readableWidth()
             case let .signedOut(serverURL, expired):
-                LoginView(serverURL: serverURL, expired: expired)
+                LoginView(serverURL: serverURL, expired: expired).readableWidth()
             case .signedIn:
                 MainView()
             }
@@ -21,44 +21,79 @@ struct RootView: View {
     }
 }
 
-/// The signed-in app: five tabs, everything else is pushed onto the tab's stack.
+/// The signed-in app: five tabs, everything else is pushed onto the tab's stack. An iPad has room for
+/// a sidebar instead (`WideView`).
 struct MainView: View {
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @State private var addedPayment = false
+
+    private var wide: Bool { sizeClass == .regular }
 
     var body: some View {
         @Bindable var router = router
-        TabView(selection: $router.tab) {
+        Group {
+            if wide { WideView() } else { tabs }
+        }
+        .environment(\.wide, wide)
+        .sheet(isPresented: $router.addingPayment, onDismiss: reportAddedPayment) {
+            AddPaymentSheet(onAdded: { addedPayment = true })
+        }
+    }
+
+    private var tabs: some View {
+        @Bindable var router = router
+        return TabView(selection: $router.tab) {
             Tab("Overview", systemImage: "square.grid.2x2", value: AppTab.overview) {
-                stack(.overview) { DashboardView() }
+                PageStack(path: router.path(for: .overview)) { DashboardView() }
             }
             Tab("Payments", systemImage: "list.bullet.rectangle", value: AppTab.payments) {
-                stack(.payments) { PaymentsView() }
+                PageStack(path: router.path(for: .payments)) { PaymentsView(isTab: true) }
             }
             Tab("Bills", systemImage: "doc.text", value: AppTab.bills) {
-                stack(.bills) { BillsView() }
+                PageStack(path: router.path(for: .bills)) { BillsView() }
             }
             .badge(model.session?.overdueBills ?? 0)
             Tab("Accounts", systemImage: "building.columns", value: AppTab.accounts) {
-                stack(.accounts) { AccountsView() }
+                PageStack(path: router.path(for: .accounts)) { AccountsView() }
             }
             Tab("More", systemImage: "ellipsis", value: AppTab.more) {
-                stack(.more) { MoreView() }
+                PageStack(path: router.path(for: .more)) { MoreView() }
             }
         }
     }
 
-    private func stack<Content: View>(_ tab: AppTab, @ViewBuilder root: () -> Content) -> some View {
-        NavigationStack(path: router.path(for: tab)) {
+    /// Counted once the form is gone, so the list can show its message.
+    private func reportAddedPayment() {
+        if addedPayment { router.paymentsAdded += 1 }
+        addedPayment = false
+    }
+}
+
+/// A page with what is pushed onto it.
+struct PageStack<Root: View>: View {
+    @Binding var path: [Route]
+    /// Whether the root is only a hint to choose something: the page on it then has no back button.
+    var startsEmpty = false
+    @ViewBuilder let root: () -> Root
+
+    var body: some View {
+        NavigationStack(path: $path) {
             root()
                 .navigationDestination(for: Route.self) { route in
-                    destination(route)
+                    RoutePage(route: route)
+                        .navigationBarBackButtonHidden(startsEmpty && path.count <= 1)
+                        .id(route)
                 }
         }
     }
+}
 
-    @ViewBuilder
-    private func destination(_ route: Route) -> some View {
+struct RoutePage: View {
+    let route: Route
+
+    var body: some View {
         switch route {
         case let .account(id): AccountView(id: id)
         case let .accountImports(id): AccountImportsView(id: id)

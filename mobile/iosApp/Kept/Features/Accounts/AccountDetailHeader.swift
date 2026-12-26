@@ -1,9 +1,11 @@
 import SwiftUI
 import UIKit
 
-/// Name, type, institution, website, IBAN, top-up IBAN and balance of the account.
+/// Name, institution and type, the balance with what belongs to it, and the one main action.
 struct AccountDetailHeader: View {
     let page: AccountPage
+    let onImport: () -> Void
+    let onAdd: () -> Void
 
     @Environment(\.formats) private var formats
     @Environment(\.session) private var session
@@ -15,47 +17,42 @@ struct AccountDetailHeader: View {
     var body: some View {
         Section {
             identity
-            pensionRow
-            websiteRow
             balanceRows
+            pensionRow
+            mainButton
         }
     }
 
     private var identity: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(account.name).font(.title2.weight(.semibold))
-            pills
-            if let institution = account.institution {
-                Label(institution.name, systemImage: "building.columns")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+            if !subtitle.isEmpty {
+                Text(subtitle).font(.subheadline).foregroundStyle(.secondary)
+            }
+            if let months = account.noticeMonths {
+                Text(noticeText(months)).font(.caption).foregroundStyle(.secondary)
             }
             ibanLine
             topUpLine
-            if let contract = account.contractNumber, !contract.isEmpty {
+            if !page.showPortfolios, let contract = account.contractNumber, !contract.isEmpty {
                 Text("Contract \(contract)").font(.caption).foregroundStyle(.secondary)
             }
         }
         .padding(.vertical, 2)
     }
 
-    private var pills: some View {
-        HStack(spacing: 4) {
-            Pill(AccountsLogic.typeLabel(account.type))
-            if account.shareBps < AccountsLogic.fullShareBps {
-                Pill("Shared \(AccountsLogic.shareText(account.shareBps))")
-            }
-            if let months = account.noticeMonths {
-                Pill(noticeText(months))
-            }
-            if account.archived { Pill("Archived") }
-        }
+    private var subtitle: String {
+        var parts: [String] = []
+        if let institution = account.institution { parts.append(institution.name) }
+        if account.type != "other" { parts.append(AccountsLogic.typeLabel(account.type)) }
+        if account.archived { parts.append("Archived") }
+        return parts.joined(separator: " \u{00B7} ")
     }
 
     private func noticeText(_ months: Int) -> String {
-        var text = months == 1 ? "1 month's notice" : "\(months) months' notice"
+        var text: String = AccountsLogic.noticeText(months)
         if let free = account.freeWithdrawal, let period = account.freeWithdrawalPeriod {
-            let amount = formats.money(free, account.currency)
+            let amount: String = formats.money(free, account.currency)
             text += " \u{00B7} \(amount)/\(period) free"
         }
         return text
@@ -108,21 +105,11 @@ struct AccountDetailHeader: View {
     }
 
     @ViewBuilder
-    private var websiteRow: some View {
-        if let url = AccountsLogic.portalURL(own: account.websiteUrl, institution: account.institution?.websiteUrl) {
-            Link(destination: url) {
-                Label("Website", systemImage: "arrow.up.right.square")
-            }
-        }
-    }
-
-    @ViewBuilder
     private var balanceRows: some View {
         let currency = account.currency
-        VStack(alignment: .leading, spacing: 2) {
-            Text(page.value == nil ? "Current balance" : "Total").font(.caption).foregroundStyle(.secondary)
-            AmountText(page.balance, currency, tone: .negative).font(.largeTitle.weight(.semibold))
-        }
+        AmountText(page.balance, currency, tone: .negative)
+            .font(.largeTitle.weight(.semibold))
+            .accessibilityLabel(page.value == nil ? "Balance" : "Total")
         if let valuation = page.value {
             LabeledContent("Cash") { AmountText(valuation.cash, currency) }
             if page.hasHoldings {
@@ -136,9 +123,39 @@ struct AccountDetailHeader: View {
             }
         }
         if account.shareBps < AccountsLogic.fullShareBps {
-            LabeledContent("My share") {
-                AmountText(AccountsLogic.shareOf(page.balance, account.shareBps), currency)
+            shareRow
+        }
+    }
+
+    private var shareRow: some View {
+        let label: String = "My share (" + AccountsLogic.shareText(account.shareBps) + ")"
+        return VStack(alignment: .leading, spacing: 2) {
+            LabeledContent(label) {
+                AmountText(AccountsLogic.shareOf(page.balance, account.shareBps), account.currency)
             }
+            if let others = account.sharedWith, !others.isEmpty {
+                Text("Shared with \(others)").font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var mainButton: some View {
+        if let action = AccountsLogic.mainAction(page) {
+            Button {
+                if action == .importStatement {
+                    onImport()
+                } else {
+                    onAdd()
+                }
+            } label: {
+                Label(
+                    action == .importStatement ? "Import statement" : "Add payment",
+                    systemImage: action == .importStatement ? "square.and.arrow.down" : "plus"
+                )
+                .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
         }
     }
 }

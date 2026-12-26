@@ -39,4 +39,6 @@ data class AccountImportImpact(
     val pillar3a: Int = 0,
     val transferLinks: Int = 0,
     val mirrors: Int = 0,
+    /** Payments that go back to "added by hand"; not among [transactions]. */
+    val restored: Int = 0,
 )

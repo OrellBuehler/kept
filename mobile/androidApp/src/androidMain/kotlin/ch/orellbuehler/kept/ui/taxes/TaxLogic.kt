@@ -5,6 +5,7 @@ import ch.orellbuehler.kept.R
 import ch.orellbuehler.kept.model.TaxBalance
 import ch.orellbuehler.kept.model.TaxCredit
 import ch.orellbuehler.kept.model.TaxDeductionMapping
+import ch.orellbuehler.kept.model.TaxPayment
 import ch.orellbuehler.kept.model.TaxReconciliation
 import ch.orellbuehler.kept.model.TaxSuggestion
 import ch.orellbuehler.kept.model.TaxYearDetails
@@ -74,7 +75,7 @@ data class CreditFormValues(
     }
 }
 
-/** What the outcome of a year is called; without a statement it is only about your own payments. */
+/** What the outcome of a year is called in the list; without a statement it is only about your own payments. */
 fun outcomeText(balance: TaxBalance): Int =
     when (balance.outcome) {
         "due" -> if (balance.byPayments) R.string.taxes_outcome_left_by_payments else R.string.taxes_outcome_due
@@ -82,6 +83,27 @@ fun outcomeText(balance: TaxBalance): Int =
         "settled" -> if (balance.byPayments) R.string.taxes_outcome_covered else R.string.taxes_outcome_settled
         else -> R.string.taxes_outcome_unknown
     }
+
+/** The first sentence of a year. */
+enum class TaxHeadline { PAID, NO_PAYMENTS, LEFT, OVER, COVERED, DUE, REFUND, SETTLED }
+
+val TaxReconciliation.hasStatement: Boolean get() = rows.any { it.office != null }
+
+val TaxReconciliation.payments: List<TaxPayment> get() = rows.mapNotNull { it.mine }
+
+fun headlineOf(reconciliation: TaxReconciliation): TaxHeadline {
+    val stated = reconciliation.hasStatement
+    return when (reconciliation.balance.outcome) {
+        "due" -> if (stated) TaxHeadline.DUE else TaxHeadline.LEFT
+        "refund" -> if (stated) TaxHeadline.REFUND else TaxHeadline.OVER
+        "settled" -> if (stated) TaxHeadline.SETTLED else TaxHeadline.COVERED
+        else -> if (reconciliation.payments.isEmpty()) TaxHeadline.NO_PAYMENTS else TaxHeadline.PAID
+    }
+}
+
+/** What would be open going by your own payments, when the statement says otherwise; negative comes back. */
+fun openByOwnPayments(reconciliation: TaxReconciliation): Long? =
+    reconciliation.balance.remainingByMe?.takeIf { reconciliation.hasStatement && it != reconciliation.balance.remaining }
 
 /** Rows that need attention: amount differs, or a line is missing on either side. */
 fun differenceCount(counts: Map<String, Int>): Int =

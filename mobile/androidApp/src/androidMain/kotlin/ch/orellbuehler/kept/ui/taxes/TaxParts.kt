@@ -17,11 +17,12 @@ import ch.orellbuehler.kept.R
 import ch.orellbuehler.kept.model.TaxBalance
 import ch.orellbuehler.kept.ui.common.LocalFormats
 import ch.orellbuehler.kept.ui.components.AmountField
+import ch.orellbuehler.kept.ui.components.DateField
 import ch.orellbuehler.kept.ui.components.FormSheet
 import ch.orellbuehler.kept.ui.components.FormTextField
 import ch.orellbuehler.kept.ui.theme.kept
 
-/** The outcome of a year: what is due, what comes back, or that nothing is assessed yet. */
+/** The outcome of a year in one line: what is left to pay, what comes back, or that the final amount is not known. */
 @Composable
 fun OutcomeText(
     balance: TaxBalance,
@@ -29,28 +30,29 @@ fun OutcomeText(
     modifier: Modifier = Modifier,
 ) {
     val formats = LocalFormats.current
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val label = outcomeText(balance)
-    val lines = if (balance.byPayments) Int.MAX_VALUE else 1
-    when (balance.outcome) {
-        "due" ->
-            Text(
-                stringResource(label, formats.money(balance.amountDue, currency)),
-                modifier,
-                fontWeight = FontWeight.Medium,
-                maxLines = lines,
-            )
-        "refund" ->
-            Text(
-                stringResource(label, formats.money(balance.refundExpected, currency)),
-                modifier,
-                color = if (balance.byPayments) Color.Unspecified else MaterialTheme.kept.positive,
-                fontWeight = FontWeight.Medium,
-                maxLines = lines,
-            )
-        "settled" -> Text(stringResource(label), modifier, color = muted)
-        else -> Text(stringResource(label), modifier, color = muted)
-    }
+    val text =
+        when (balance.outcome) {
+            "due" -> stringResource(label, formats.money(balance.amountDue, currency))
+            "refund" -> stringResource(label, formats.money(balance.refundExpected, currency))
+            else -> stringResource(label)
+        }
+    val color =
+        when {
+            balance.outcome == "unknown" -> MaterialTheme.colorScheme.onSurfaceVariant
+            balance.outcome != "due" && !balance.byPayments -> MaterialTheme.kept.positive
+            else -> Color.Unspecified
+        }
+    Text(text, modifier, color = color, fontWeight = FontWeight.Medium)
+}
+
+@Composable
+internal fun TaxHint(
+    text: String,
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+) {
+    Text(text, modifier, style = MaterialTheme.typography.bodySmall, color = color)
 }
 
 @Composable
@@ -132,6 +134,41 @@ fun TaxYearFormSheet(
             { notes = it.take(2000) },
             error = errors["notes"],
             singleLine = false,
+        )
+    }
+}
+
+@Composable
+internal fun CreditSheet(
+    key: Int,
+    initial: CreditFormValues,
+    editing: Boolean,
+    busy: Boolean,
+    errors: Map<String, String>,
+    onDismiss: () -> Unit,
+    onSubmit: (CreditFormValues) -> Unit,
+) {
+    var date by rememberSaveable(key) { mutableStateOf(initial.bookingDate) }
+    var amount by rememberSaveable(key) { mutableStateOf(initial.amount) }
+    var reference by rememberSaveable(key) { mutableStateOf(initial.reference) }
+    var description by rememberSaveable(key) { mutableStateOf(initial.description) }
+    FormSheet(
+        title = stringResource(if (editing) R.string.taxes_edit_line_title else R.string.taxes_add_line),
+        onDismiss = onDismiss,
+        onSubmit = { onSubmit(CreditFormValues(date, amount, reference, description)) },
+        busy = busy,
+        error = errors["form"],
+        submitLabel = stringResource(if (editing) R.string.taxes_line_save else R.string.taxes_line_submit),
+    ) {
+        TaxHint(stringResource(R.string.taxes_add_line_hint))
+        DateField(stringResource(R.string.taxes_line_date), date, { date = it }, error = errors["bookingDate"])
+        AmountField(stringResource(R.string.taxes_line_amount), amount, { amount = it }, error = errors["amount"])
+        FormTextField(stringResource(R.string.taxes_line_reference), reference, { reference = it.take(35) }, error = errors["reference"])
+        FormTextField(
+            stringResource(R.string.taxes_line_description),
+            description,
+            { description = it.take(500) },
+            error = errors["description"],
         )
     }
 }

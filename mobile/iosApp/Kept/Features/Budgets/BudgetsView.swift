@@ -5,13 +5,16 @@ struct BudgetsEditor: Identifiable {
     let id = UUID()
     let row: BudgetsPage.Row?
     let currency: String
+    var categoryId: String?
 }
 
-/// Monthly budgets per category: spent against the limit, month by month.
+/// Monthly budgets per category: what is left first, then each budget, month by month.
 struct BudgetsView: View {
     @State private var store = PageStore<BudgetsPage>(path: "budgets")
     @State private var editor: BudgetsEditor?
     @State private var deleting: BudgetsPage.Row?
+    /// Spending without a budget, open or folded per currency once tapped.
+    @State private var unbudgetedOpen: [String: Bool] = [:]
     @Environment(Router.self) private var router
     @Environment(\.formats) private var formats
     @Environment(\.session) private var session
@@ -66,7 +69,7 @@ struct BudgetsView: View {
                 emptyBudgets(page)
             } else {
                 ForEach(page.report.currencies) { report in
-                    currencySection(report, month: page.month)
+                    currencySection(report, page: page)
                 }
             }
         }
@@ -111,17 +114,12 @@ struct BudgetsView: View {
                 Task { await store.load() }
             }
         )
-        let note = page.basis == "share"
-            ? "Spending on shared accounts is counted at your ownership share."
-            : "Spending on shared accounts is counted in full."
         return Section {
             Picker("Count shared accounts", selection: selection) {
                 Text("My share").tag("share")
                 Text("Total").tag("total")
             }
             .pickerStyle(.segmented)
-        } footer: {
-            Text(note)
         }
     }
 
@@ -141,9 +139,9 @@ struct BudgetsView: View {
     private func emptyBudgets(_ page: BudgetsPage) -> some View {
         Section {
             ContentUnavailableView {
-                Label("No budgets or spending in \(formats.month(page.month))", systemImage: "chart.pie")
+                Label("No budgets yet", systemImage: "chart.pie")
             } description: {
-                Text("Add a monthly budget for a category to see how much of it is spent.")
+                Text("A budget is a monthly spending limit for a category. You then see what is left of it.")
             } actions: {
                 Button("Add budget") { editor = BudgetsEditor(row: nil, currency: "") }
                     .buttonStyle(.borderedProminent)
@@ -152,44 +150,81 @@ struct BudgetsView: View {
     }
 
     @ViewBuilder
-    private func currencySection(_ report: BudgetsPage.CurrencyReport, month: String) -> some View {
+    private func currencySection(_ report: BudgetsPage.CurrencyReport, page: BudgetsPage) -> some View {
         Section {
-            ForEach(report.rows) { row in
-                budgetRow(row, currency: report.currency, month: month)
+            summary(report)
+            ForEach(BudgetsLogic.closestToLimit(report.rows)) { row in
+                budgetRow(row, currency: report.currency, month: page.month)
             }
-            if report.rows.isEmpty {
-                Text("No budgets in this currency.").foregroundStyle(.secondary)
+            if !report.unbudgeted.isEmpty {
+                unbudgetedGroup(report, month: page.month)
             }
         } header: {
-            Text(report.currency)
-        } footer: {
-            if !report.rows.isEmpty { Text(summary(report)) }
-        }
-        if !report.unbudgeted.isEmpty {
-            Section("Spent without a budget (\(report.currency))") {
-                ForEach(report.unbudgeted) { item in
-                    unbudgetedRow(item, currency: report.currency, month: month)
-                }
-            }
+            if page.report.currencies.count > 1 { Text(report.currency) }
         }
     }
 
-    private func summary(_ report: BudgetsPage.CurrencyReport) -> String {
-        let spent = formats.money(report.totalSpent, report.currency)
-        let budget = formats.money(report.totalBudget, report.currency)
-        return "\(spent) spent of \(budget) budgeted"
+    @ViewBuilder
+    private func summary(_ report: BudgetsPage.CurrencyReport) -> some View {
+        if report.rows.isEmpty {
+            Text("No \(report.currency) budget yet").font(.headline)
+            Button("Add budget") { editor = BudgetsEditor(row: nil, currency: report.currency) }
+        } else {
+            leftSummary(report)
+        }
+    }
+
+    private func leftSummary(_ report: BudgetsPage.CurrencyReport) -> some View {
+        let left: Int64 = report.totalBudget - report.totalSpent
+        let title: String = left < 0 ? "Spent more than your budgets" : "Left in your budgets"
+        let figure: String = left < 0
+            ? formats.money(-left, report.currency) + " over"
+            : formats.money(left, report.currency)
+        let spent: String = formats.money(report.totalSpent, report.currency)
+        let budget: String = formats.money(report.totalBudget, report.currency)
+        let over: [String] = report.rows.filter { $0.over }.map { BudgetsLogic.rowName(category: $0.categoryName, parent: $0.parentName) }
+        let color: Color = left < 0 ? KeptColor.negative : Color.accentColor
+        return VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.caption).foregroundStyle(.secondary)
+            Text(figure)
+                .font(.title.weight(.semibold))
+                .monospacedDigit()
+                .foregroundStyle(left < 0 ? KeptColor.negative : Color.primary)
+            ProgressBar(fraction: BudgetsLogic.fraction(spent: report.totalSpent, budget: report.totalBudget), color: color)
+            Text("\(spent) spent of \(budget) budgeted").font(.caption).foregroundStyle(.secondary)
+            if !over.isEmpty {
+                Text("Over budget: " + over.joined(separator: ", "))
+                    .font(.subheadline)
+                    .foregroundStyle(KeptColor.negative)
+            }
+        }
+        .padding(.vertical, 2)
+    }
+
+    private func unbudgetedGroup(_ report: BudgetsPage.CurrencyReport, month: String) -> some View {
+        var total: Int64 = 0
+        for item in report.unbudgeted { total += item.spent }
+        let amount: String = formats.money(total, report.currency)
+        let expanded = Binding<Bool>(
+            get: { unbudgetedOpen[report.currency] ?? report.rows.isEmpty },
+            set: { unbudgetedOpen[report.currency] = $0 }
+        )
+        return DisclosureGroup("Spent without a budget: \(amount)", isExpanded: expanded) {
+            ForEach(report.unbudgeted) { item in
+                unbudgetedRow(item, currency: report.currency, month: month)
+            }
+        }
     }
 
     private func budgetRow(_ row: BudgetsPage.Row, currency: String, month: String) -> some View {
         let color = Color(hex: row.color) ?? Color.accentColor
         let name = BudgetsLogic.rowName(category: row.categoryName, parent: row.parentName)
         let fraction = BudgetsLogic.fraction(spent: row.spent, budget: row.budget)
-        let spentText = formats.money(row.spent, currency) + " of " + formats.money(row.budget, currency)
-        let remainingText = row.over
-            ? "Over by " + formats.money(-row.remaining, currency)
+        let spentText: String = formats.money(row.spent, currency) + " of " + formats.money(row.budget, currency)
+        let remainingText: String = row.over
+            ? formats.money(-row.remaining, currency) + " over"
             : formats.money(row.remaining, currency) + " left"
         let barColor: Color = row.over ? KeptColor.negative : Color.accentColor
-        let textColor: Color = row.over ? KeptColor.negative : Color.secondary
         let query = BudgetsLogic.paymentsQuery(row, currency: currency, month: month)
         return NavigationLink(value: query.map { Route.paymentsFiltered($0) }) {
             VStack(alignment: .leading, spacing: 6) {
@@ -197,7 +232,7 @@ struct BudgetsView: View {
                     Circle().fill(color).frame(width: 10, height: 10)
                     Text(name).lineLimit(1)
                     Spacer(minLength: 8)
-                    Text(spentText)
+                    Text(remainingText)
                         .font(.subheadline)
                         .monospacedDigit()
                         .lineLimit(1)
@@ -205,9 +240,9 @@ struct BudgetsView: View {
                 }
                 ProgressBar(fraction: fraction, color: barColor)
                 HStack {
-                    Text(remainingText)
+                    Text(spentText)
                         .font(.caption)
-                        .foregroundStyle(textColor)
+                        .foregroundStyle(.secondary)
                     Spacer(minLength: 8)
                     Menu {
                         budgetActions(row, currency: currency)
@@ -260,18 +295,29 @@ struct BudgetsView: View {
                 Text(name).lineLimit(1)
                 Spacer(minLength: 8)
                 AmountText(item.spent, currency)
+                Button {
+                    editor = BudgetsEditor(row: nil, currency: currency, categoryId: item.categoryId)
+                } label: {
+                    Image(systemName: "plus.circle")
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Set a budget for \(name)")
             }
         }
     }
 
-    @ViewBuilder
     private func sheet(_ item: BudgetsEditor) -> some View {
         let defaultCurrency = session?.preferences.defaultCurrency ?? "CHF"
-        BudgetsFormSheet(
+        var preset: String? = item.categoryId
+        if preset == nil, let report = store.state.value?.report {
+            preset = BudgetsLogic.unusedCategory(report, categories: expenseCategories, currency: item.currency)
+        }
+        return BudgetsFormSheet(
             store: store,
             row: item.row,
             rowCurrency: item.currency,
             categories: expenseCategories,
+            presetCategoryId: preset,
             currencies: store.state.value?.currencies ?? [],
             defaultCurrency: defaultCurrency
         )

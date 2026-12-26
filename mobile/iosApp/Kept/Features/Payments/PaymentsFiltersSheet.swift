@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Account, direction, category, booking dates and amount range of the payments list.
+/// Every filter and the sort of the payments list, in one place.
 struct PaymentsFiltersSheet: View {
     let page: PaymentsPage
     let onApply: ([String: String]) -> Void
@@ -13,6 +13,9 @@ struct PaymentsFiltersSheet: View {
     @State private var to: String
     @State private var minAmount: String
     @State private var maxAmount: String
+    @State private var atLeast: String
+    @State private var atMost: String
+    @State private var order: String
 
     init(page: PaymentsPage, onApply: @escaping ([String: String]) -> Void) {
         self.page = page
@@ -25,16 +28,20 @@ struct PaymentsFiltersSheet: View {
         _to = State(initialValue: filters.to)
         _minAmount = State(initialValue: filters.min)
         _maxAmount = State(initialValue: filters.max)
+        _atLeast = State(initialValue: filters.atLeast ?? "")
+        _atMost = State(initialValue: filters.atMost ?? "")
+        _order = State(initialValue: page.sort.key + ":" + page.sort.order)
     }
 
     var body: some View {
         NavigationStack {
             Form {
-                accountSection
                 directionSection
+                accountSection
                 categorySection
                 dateSection
                 amountSection
+                sortSection
                 Section {
                     Button("Clear all filters", role: .destructive) {
                         onApply(PaymentsLogic.clearChanges)
@@ -121,6 +128,7 @@ struct PaymentsFiltersSheet: View {
 
     private var dateSection: some View {
         Section("Booking date") {
+            presetRow
             DateField("From", value: $from, optional: true)
             FieldError(errorText("from"))
             DateField("To", value: $to, optional: true)
@@ -128,16 +136,58 @@ struct PaymentsFiltersSheet: View {
         }
     }
 
+    private var presetRow: some View {
+        HStack(spacing: 6) {
+            ForEach(PaymentsDatePreset.allCases) { preset in
+                Button(preset.label) {
+                    if let range = preset.range(today: page.today) {
+                        from = range.from
+                        to = range.to
+                    }
+                }
+            }
+        }
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.capsule)
+        .controlSize(.small)
+    }
+
+    /// An older server does not know the plain amounts and keeps the signed ones.
+    private var plainAmounts: Bool {
+        return page.filters.atLeast != nil
+    }
+
+    @ViewBuilder
     private var amountSection: some View {
+        if plainAmounts {
+            Section("Amount") {
+                AmountField("At least", text: $atLeast)
+                FieldError(errorText("atLeast"))
+                AmountField("At most", text: $atMost)
+                FieldError(errorText("atMost"))
+            }
+        } else {
+            Section {
+                AmountField("Minimum, e.g. -100.00", text: $minAmount)
+                FieldError(errorText("min"))
+                AmountField("Maximum, e.g. 500.00", text: $maxAmount)
+                FieldError(errorText("max"))
+            } header: {
+                Text("Amount")
+            } footer: {
+                Text("Money out is negative.")
+            }
+        }
+    }
+
+    private var sortSection: some View {
         Section {
-            AmountField("Minimum, e.g. -100.00", text: $minAmount)
-            FieldError(errorText("min"))
-            AmountField("Maximum, e.g. 500.00", text: $maxAmount)
-            FieldError(errorText("max"))
-        } header: {
-            Text("Amount")
-        } footer: {
-            Text("Money out is negative. Each payment is compared in its own currency.")
+            Picker("Sort", selection: $order) {
+                ForEach(PaymentsLogic.orders) { option in
+                    Text(option.label).tag(option.value)
+                }
+            }
+            .pickerStyle(.menu)
         }
     }
 
@@ -147,9 +197,15 @@ struct PaymentsFiltersSheet: View {
             "direction": direction == "all" ? "" : direction,
             "from": from,
             "to": to,
-            "min": minAmount,
-            "max": maxAmount,
         ]
+        if plainAmounts {
+            result["atLeast"] = atLeast
+            result["atMost"] = atMost
+        } else {
+            result["min"] = minAmount
+            result["max"] = maxAmount
+        }
+        for (key, value) in PaymentsLogic.orderChanges(order) { result[key] = value }
         let previous = PaymentsLogic.categorySelection(page.filters)
         for (key, value) in PaymentsLogic.categoryQuery(category, previous: previous) { result[key] = value }
         return result

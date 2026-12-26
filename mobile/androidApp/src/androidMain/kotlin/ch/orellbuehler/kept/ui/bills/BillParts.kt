@@ -2,19 +2,13 @@ package ch.orellbuehler.kept.ui.bills
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -76,73 +70,80 @@ fun HintText(
 @Composable
 fun transactionTitle(tx: BillTransaction): String = tx.counterpartyName ?: tx.description ?: stringResource(R.string.bills_transaction)
 
-/** One proposed payment: what matched, the bill (optionally), the transaction, and confirm / dismiss. */
+/** The payment a suggestion is about. */
 @Composable
-fun SuggestionBlock(
+fun SuggestionPayment(tx: BillTransaction) {
+    val formats = LocalFormats.current
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text(transactionTitle(tx), style = MaterialTheme.typography.bodyLarge)
+            HintText("${formats.date(tx.bookingDate)} · ${tx.accountName}")
+        }
+        AmountText(tx.amount, tx.currency, tone = AmountTone.SIGNED, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+/**
+ * Why a payment is suggested and what to watch out for. [onBillPage] words it for the bill's own page, where
+ * [billRemaining] also tells a part payment apart.
+ */
+@Composable
+fun SuggestionReason(
     suggestion: BillSuggestion,
-    showBill: Boolean,
+    onBillPage: Boolean,
+    otherBills: Boolean,
+    billRemaining: Long? = null,
+) {
+    val formats = LocalFormats.current
+    val currency = suggestion.bill.currency
+    val refund = suggestion.amount < 0
+    val notes = suggestionNotes(suggestion)
+    val rule =
+        if (suggestion.rule == "reference") {
+            if (onBillPage) R.string.bills_same_reference_bill else R.string.bills_same_reference
+        } else {
+            if (onBillPage) R.string.bills_same_iban_bill else R.string.bills_same_iban
+        }
+    val sentences = mutableListOf(stringResource(rule))
+    if (suggestion.amount != Math.abs(suggestion.transaction.amount) || refund) {
+        val applies = if (onBillPage) R.string.bills_applies_bill else R.string.bills_applies
+        sentences += stringResource(applies, formats.money(suggestion.amount, currency))
+    }
+    if (refund) sentences += stringResource(R.string.bills_refund_note)
+    if (billRemaining != null && suggestion.amount > 0 && suggestion.amount < billRemaining) {
+        sentences += stringResource(R.string.bills_part_payment, formats.money(billRemaining - suggestion.amount, currency))
+    }
+    HintText(sentences.joinToString(" "))
+    notes.forEach { note ->
+        val text =
+            when (note) {
+                SuggestionNote.IBAN_MISMATCH -> R.string.bills_note_iban_mismatch
+                SuggestionNote.OTHER_PAYMENTS -> R.string.bills_note_other_payments
+                SuggestionNote.OTHER_BILLS -> R.string.bills_note_other_bills.takeIf { otherBills } ?: return@forEach
+                SuggestionNote.SEVERAL_MATCHES -> R.string.bills_several_matches
+            }
+        HintText(stringResource(text), color = MaterialTheme.kept.warning)
+    }
+}
+
+/** Yes or no to one suggestion. */
+@Composable
+fun SuggestionButtons(
+    several: Boolean,
+    primary: Boolean,
     busy: Boolean,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
-    val formats = LocalFormats.current
-    val tx = suggestion.transaction
-    val bill = suggestion.bill
-    val refund = suggestion.amount < 0
-    val notes = suggestionNotes(suggestion)
-    Column(modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Pill(stringResource(if (suggestion.rule == "reference") R.string.bills_rule_reference else R.string.bills_rule_iban_amount))
-            if (SuggestionNote.SEVERAL_MATCHES in notes) {
-                Pill(stringResource(R.string.bills_several_matches), color = MaterialTheme.kept.warning)
-            }
-            if (refund) Pill(stringResource(R.string.bills_refund), color = MaterialTheme.colorScheme.tertiary)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val yes = stringResource(if (several) R.string.bills_paid_this_one else R.string.bills_yes_link)
+        if (primary) {
+            Button(onClick = onConfirm, enabled = !busy) { Text(yes) }
+        } else {
+            OutlinedButton(onClick = onConfirm, enabled = !busy) { Text(yes) }
         }
-        if (showBill) {
-            Column {
-                Text(
-                    bill.creditorName ?: stringResource(R.string.bills_unnamed_creditor),
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-                val parts =
-                    buildList {
-                        bill.invoiceNumber?.let { add(stringResource(R.string.bills_number, it)) }
-                        bill.dueDate?.let { add(stringResource(R.string.bills_due, formats.date(it))) }
-                    }
-                if (parts.isNotEmpty()) HintText(parts.joinToString(" · "))
-                if (bill.amount != null) AmountText(bill.amount, bill.currency, style = MaterialTheme.typography.bodySmall)
-            }
-        }
-        Column {
-            Text(transactionTitle(tx), style = MaterialTheme.typography.bodyLarge)
-            HintText("${tx.accountName} · ${formats.date(tx.bookingDate)}")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AmountText(tx.amount, tx.currency, tone = AmountTone.SIGNED, style = MaterialTheme.typography.bodyMedium)
-                if (suggestion.amount != Math.abs(tx.amount) || refund) {
-                    HintText(stringResource(R.string.bills_applies, formats.money(suggestion.amount, bill.currency)))
-                }
-            }
-        }
-        notes.forEach { note ->
-            val text =
-                when (note) {
-                    SuggestionNote.IBAN_MISMATCH -> R.string.bills_note_iban_mismatch
-                    SuggestionNote.OTHER_PAYMENTS -> R.string.bills_note_other_payments
-                    SuggestionNote.OTHER_BILLS -> R.string.bills_note_other_bills
-                    SuggestionNote.SEVERAL_MATCHES -> return@forEach
-                }
-            HintText(stringResource(text), color = MaterialTheme.kept.warning)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = onConfirm, enabled = !busy) {
-                Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(18.dp))
-                Text(stringResource(R.string.bills_confirm), modifier = Modifier.padding(start = 6.dp))
-            }
-            OutlinedButton(onClick = onDismiss, enabled = !busy) {
-                Icon(Icons.Outlined.Close, contentDescription = null, modifier = Modifier.size(18.dp))
-                Text(stringResource(R.string.bills_dismiss), modifier = Modifier.padding(start = 6.dp))
-            }
+        TextButton(onClick = onDismiss, enabled = !busy) {
+            Text(stringResource(if (several) R.string.bills_not_this_one else R.string.bills_no))
         }
     }
 }

@@ -10,7 +10,7 @@ private struct AccountsInstitutionTarget: Identifiable {
     var id: String { institution?.id ?? "new" }
 }
 
-/// The accounts tab: totals per currency, accounts grouped by institution, archived accounts apart.
+/// The accounts tab: totals per currency, then the accounts by institution, archived ones folded.
 struct AccountsView: View {
     @State private var store = PageStore<AccountsPage>(path: "accounts")
     @State private var showArchived = false
@@ -25,24 +25,8 @@ struct AccountsView: View {
         PageView("Accounts", store: store) { page in
             content(page)
         }
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Menu {
-                    Button {
-                        newAccount = AccountsNewTarget(institutionId: "")
-                    } label: {
-                        Label("Add account", systemImage: "plus")
-                    }
-                    Button {
-                        institutionTarget = AccountsInstitutionTarget(institution: nil)
-                    } label: {
-                        Label("Add institution", systemImage: "building.columns")
-                    }
-                } label: {
-                    Image(systemName: "plus")
-                }
-            }
-        }
+        .reloadsBesideDetails(store)
+        .toolbar { toolbar }
         .sheet(item: $newAccount) { target in
             AccountFormSheet(
                 store: store,
@@ -57,7 +41,7 @@ struct AccountsView: View {
             AccountsInstitutionSheet(store: store, institution: target.institution)
         }
         .confirmationDialog(
-            "Delete \(deleting?.name ?? "institution")?",
+            "Delete \(deleting?.name ?? "bank or provider")?",
             isPresented: $confirmDelete,
             titleVisibility: .visible
         ) {
@@ -70,7 +54,31 @@ struct AccountsView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Only institutions without accounts can be deleted. Move or delete its accounts first.")
+            Text("Only a bank or provider without accounts can be deleted. Move or delete its accounts first.")
+        }
+    }
+
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .primaryAction) {
+            Button {
+                newAccount = AccountsNewTarget(institutionId: "")
+            } label: {
+                Image(systemName: "plus")
+            }
+            .accessibilityLabel("Add account")
+        }
+        ToolbarItem(placement: .primaryAction) {
+            Menu {
+                Button {
+                    institutionTarget = AccountsInstitutionTarget(institution: nil)
+                } label: {
+                    Label("Add bank or provider", systemImage: "building.columns")
+                }
+            } label: {
+                Image(systemName: "ellipsis.circle")
+            }
+            .accessibilityLabel("More")
         }
     }
 
@@ -92,25 +100,28 @@ struct AccountsView: View {
         ContentUnavailableView {
             Label("Welcome to Kept", systemImage: "building.columns")
         } description: {
-            Text("Add an institution and an account, then import your statements.")
+            Text("Add an account, then import a statement to see your payments and balance.")
         } actions: {
             Button("Add account") { newAccount = AccountsNewTarget(institutionId: "") }
                 .buttonStyle(.borderedProminent)
-            Button("Add institution") { institutionTarget = AccountsInstitutionTarget(institution: nil) }
+            Button("Add bank or provider") { institutionTarget = AccountsInstitutionTarget(institution: nil) }
         }
     }
 
     private func list(_ page: AccountsPage) -> some View {
-        let archived = AccountsLogic.archivedAccounts(page)
+        let archived = AccountsLogic.archivedAccounts(page).count
         return List {
-            AccountsTotalsSection(totals: AccountsLogic.totals(page), archivedCount: archived.count, showArchived: $showArchived)
-            ForEach(AccountsLogic.groups(page)) { group in
+            AccountsTotalsSection(totals: AccountsLogic.totals(page))
+            if !showArchived && archived > 0 && archived == page.accounts.count {
+                Text("All accounts are archived.").foregroundStyle(.secondary)
+            }
+            ForEach(AccountsLogic.groups(page, showArchived: showArchived)) { group in
                 groupSection(group)
             }
-            if showArchived && !archived.isEmpty {
-                Section("Archived") {
-                    ForEach(archived) { account in
-                        AccountsRow(account: account)
+            if archived > 0 {
+                Section {
+                    Button(showArchived ? "Hide archived (\(archived))" : "Show archived (\(archived))") {
+                        showArchived.toggle()
                     }
                 }
             }
@@ -120,7 +131,7 @@ struct AccountsView: View {
     private func groupSection(_ group: AccountsGroup) -> some View {
         Section {
             if group.accounts.isEmpty {
-                Text(emptyText(group)).foregroundStyle(.secondary)
+                Text("No accounts yet.").foregroundStyle(.secondary)
             }
             ForEach(group.accounts) { account in
                 AccountsRow(account: account)
@@ -130,29 +141,10 @@ struct AccountsView: View {
         }
     }
 
-    private func emptyText(_ group: AccountsGroup) -> String {
-        if let institution = group.institution, institution.accountCount > 0 {
-            return "All accounts of this institution are archived."
-        }
-        return "No accounts yet."
-    }
-
     @ViewBuilder
     private func groupHeader(_ group: AccountsGroup) -> some View {
         HStack {
             Text(group.institution?.name ?? "Other")
-            if let bic = group.institution?.bic, !bic.isEmpty {
-                Text(bic).font(.caption2).foregroundStyle(.secondary)
-            }
-            if let institution = group.institution, let url = AccountsLogic.webURL(institution.websiteUrl) {
-                Button {
-                    openURL(url)
-                } label: {
-                    Image(systemName: "arrow.up.right.square")
-                }
-                .buttonStyle(.borderless)
-                .accessibilityLabel("Open \(institution.name) website")
-            }
             Spacer()
             if let institution = group.institution {
                 institutionMenu(institution)
@@ -167,10 +159,17 @@ struct AccountsView: View {
             } label: {
                 Label("Add account", systemImage: "plus")
             }
+            if let url = AccountsLogic.webURL(institution.websiteUrl) {
+                Button {
+                    openURL(url)
+                } label: {
+                    Label("Open website", systemImage: "arrow.up.right.square")
+                }
+            }
             Button {
                 institutionTarget = AccountsInstitutionTarget(institution: institution)
             } label: {
-                Label("Edit", systemImage: "pencil")
+                Label("Edit bank or provider", systemImage: "pencil")
             }
             Button(role: .destructive) {
                 deleting = institution
@@ -186,45 +185,39 @@ struct AccountsView: View {
 
 private struct AccountsTotalsSection: View {
     let totals: [AccountsTotal]
-    let archivedCount: Int
-    @Binding var showArchived: Bool
 
     var body: some View {
-        if !totals.isEmpty || archivedCount > 0 {
+        if !totals.isEmpty {
             Section {
                 ForEach(totals) { total in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Total \(total.currency)").font(.caption).foregroundStyle(.secondary)
-                        AmountText(total.sum, total.currency, tone: .negative)
-                            .font(.title2.weight(.semibold))
-                        if total.shared {
-                            HStack(spacing: 4) {
-                                Text("My share")
-                                AmountText(total.share, total.currency)
-                            }
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        }
-                    }
+                    row(total)
                 }
-                if archivedCount > 0 {
-                    Toggle("Show archived (\(archivedCount))", isOn: $showArchived)
+            }
+        }
+    }
+
+    private func row(_ total: AccountsTotal) -> some View {
+        let label: String = totals.count > 1 ? "Total " + total.currency : "Total"
+        return VStack(alignment: .leading, spacing: 2) {
+            Text(label).font(.caption).foregroundStyle(.secondary)
+            AmountText(total.sum, total.currency, tone: .negative)
+                .font(.title.weight(.semibold))
+            if total.shared {
+                HStack(spacing: 4) {
+                    Text("My share")
+                    AmountText(total.share, total.currency)
                 }
-            } footer: {
-                if !totals.isEmpty {
-                    Text("Sum of active accounts per currency at full amounts. Currencies are not converted.")
-                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
         }
     }
 }
 
-/// One account in a list: name, type, balance, top-up IBAN, last booking and a hint when the last import or check is old.
+/// One account in a list: name, what is special about it, balance, and a hint when the last import or check is old.
 struct AccountsRow: View {
     let account: AccountsPage.Account
 
-    @Environment(\.formats) private var formats
-    @Environment(\.session) private var session
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -233,9 +226,10 @@ struct AccountsRow: View {
                 IconBadge(AccountsLogic.typeIcon(account.type), tint: Color(hex: account.institution?.color) ?? .accentColor)
                 details
                 Spacer(minLength: 8)
-                balance
+                balance.layoutPriority(1)
             }
         }
+        .marksOpen(.account(account.id))
         .swipeActions(edge: .leading, allowsFullSwipe: false) { websiteAction }
         .contextMenu { websiteAction }
     }
@@ -252,62 +246,32 @@ struct AccountsRow: View {
     }
 
     private var details: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(account.name).lineLimit(2)
-            pills
-            if let iban = account.iban, let text = AccountsLogic.displayIban(iban, mode: session?.preferences.ibanDisplay ?? "full") {
-                Text(text).font(.system(.caption2, design: .monospaced)).foregroundStyle(.secondary)
-            }
-            topUpLine
-            bookingLine
-            staleLine
-        }
-    }
-
-    @ViewBuilder
-    private var topUpLine: some View {
-        let mode = session?.preferences.ibanDisplay ?? "full"
-        if account.type != "pillar_3a", let iban = account.depositIban, let text = AccountsLogic.displayIban(iban, mode: mode) {
-            HStack(spacing: 4) {
-                Text("Top up via")
-                Text(text).font(.system(.caption2, design: .monospaced))
-            }
-            .font(.caption2)
-            .foregroundStyle(.secondary)
-        }
-    }
-
-    @ViewBuilder
-    private var bookingLine: some View {
-        if let note = AccountsLogic.bookingNote(
+        let text = AccountsLogic.rowDetails(
             type: account.type,
+            shareBps: account.shareBps,
+            noticeMonths: account.noticeMonths,
             lastBookingDate: account.lastBookingDate,
             balance: account.balance,
-            formats: formats
-        ) {
-            Text(note).font(.caption).foregroundStyle(.secondary)
+            archived: account.archived
+        )
+        return VStack(alignment: .leading, spacing: 3) {
+            Text(account.name).lineLimit(2)
+            if !text.isEmpty {
+                Text(text).font(.caption).foregroundStyle(.secondary)
+            }
+            staleLine
         }
     }
 
     @ViewBuilder
     private var staleLine: some View {
         let now = Int64(Date().timeIntervalSince1970 * 1000)
-        if AccountsLogic.isSpending(account.type),
+        if !account.archived && AccountsLogic.isSpending(account.type),
            let label = AccountsLogic.staleLabel(lastImportAt: account.lastImportAt, lastCheckedAt: account.lastCheckedAt, now: now)
         {
             Label(label, systemImage: "exclamationmark.triangle")
                 .font(.caption)
                 .foregroundStyle(KeptColor.warning)
-        }
-    }
-
-    private var pills: some View {
-        HStack(spacing: 4) {
-            Pill(AccountsLogic.typeLabel(account.type))
-            if account.shareBps < AccountsLogic.fullShareBps {
-                Pill("Shared \(AccountsLogic.shareText(account.shareBps))")
-            }
-            if account.archived { Pill("Archived") }
         }
     }
 
@@ -317,7 +281,7 @@ struct AccountsRow: View {
                 .font(.headline)
             if account.shareBps < AccountsLogic.fullShareBps {
                 HStack(spacing: 3) {
-                    Text("Share").font(.caption2)
+                    Text("My share").font(.caption2)
                     AmountText(account.shareBalance, account.currency).font(.caption2)
                 }
                 .foregroundStyle(.secondary)
