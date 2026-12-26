@@ -1,0 +1,8 @@
+/data/
+/secret.key
+parity/corpus.db*
+parity/recorded/
+/dist/
+/kept
+/internal/dist/dist/*
+!/internal/dist/dist/.gitkeep

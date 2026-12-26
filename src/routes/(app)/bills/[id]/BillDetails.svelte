@@ -6,6 +6,7 @@
   import CopyButton from "$lib/components/app/copy-button.svelte";
   import * as Card from "$lib/components/ui/card";
   import { minorToInput } from "$lib/amount-input";
+  import { formatAddress } from "$lib/bill-display";
   import { formatIban } from "$lib/iban";
   import { formatReference } from "$lib/references";
   import { usePreferences } from "$lib/preferences.svelte";
@@ -41,12 +42,15 @@
       ? bill.documentId
       : null,
   );
+  const address = $derived(formatAddress(bill));
+  const payByFile = $derived(toPay && bill.kind === "invoice");
   const hasDetails = $derived(
     !!(
       payable !== null ||
       warnings.length > 0 ||
       moreSlips ||
       (bill.creditorIban && prefs.ibanDisplay !== "hidden") ||
+      address ||
       bill.reference ||
       bill.message ||
       bill.issueDate ||
@@ -115,6 +119,10 @@
             </span>
             {@render copy(bill.creditorIban, "IBAN", "IBAN copied")}
           </dd>
+        {/if}
+        {#if address}
+          <dt class="text-muted-foreground">Address</dt>
+          <dd class="break-words">{address}</dd>
         {/if}
         {#if bill.reference}
           <dt class="text-muted-foreground">Reference</dt>
@@ -186,6 +194,14 @@
           </dd>
         {/if}
       </dl>
+      {#if payByFile}
+        <a
+          href="{resolve('/(app)/bills/pay')}?bill={bill.id}"
+          class="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 mt-2 flex min-h-10 w-fit items-center rounded-md text-sm underline underline-offset-2 outline-none focus-visible:ring-[3px]"
+        >
+          Pay with a file
+        </a>
+      {/if}
     </Card.Content>
   </Card.Root>
 {/if}

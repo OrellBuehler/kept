@@ -1,7 +1,18 @@
 import { formatIban } from "$lib/iban";
-import { EXAMPLE_IBAN } from "$lib/testing/fixtures/bill-identifiers";
+import {
+  EXAMPLE_IBAN,
+  EXAMPLE_IBAN_THIRD,
+} from "$lib/testing/fixtures/bill-identifiers";
 import { describe, expect, it } from "vitest";
-import { dueHint, emptyBillValues, mergeRereadDraft } from "./bill-display";
+import {
+  addressForIban,
+  addressState,
+  addressValues,
+  dueHint,
+  emptyBillValues,
+  formatAddress,
+  mergeRereadDraft,
+} from "./bill-display";
 
 describe("dueHint", () => {
   const base = { overdue: false, status: "open" as const };
@@ -21,6 +32,51 @@ describe("dueHint", () => {
   it("stays quiet for settled bills and missing dates", () => {
     expect(dueHint({ ...base, status: "paid", dueInDays: 4 })).toBeNull();
     expect(dueHint({ ...base, dueInDays: null })).toBeNull();
+  });
+});
+
+const ADDRESS = addressValues({
+  creditorStreet: "Sample Street",
+  creditorHouseNumber: "7a",
+  creditorPostalCode: "8000",
+  creditorTown: "Sampletown",
+  creditorCountry: "CH",
+});
+
+describe("creditor address", () => {
+  it("reads as one line", () => {
+    expect(formatAddress(ADDRESS)).toBe(
+      "Sample Street 7a, 8000 Sampletown, CH",
+    );
+    expect(formatAddress({ creditorTown: "Sampletown" })).toBe("Sampletown");
+    expect(formatAddress({})).toBe("");
+  });
+
+  it("leaves with its IBAN and comes back with it", () => {
+    const state = addressState(EXAMPLE_IBAN, ADDRESS);
+    expect(addressForIban(state, formatIban(EXAMPLE_IBAN)).address).toEqual(
+      ADDRESS,
+    );
+    expect(addressForIban(state, "").address).toEqual(ADDRESS);
+    const other = addressForIban(state, EXAMPLE_IBAN_THIRD);
+    expect(formatAddress(other.address)).toBe("");
+    expect(other.removed).not.toBeNull();
+    const back = addressForIban(other, EXAMPLE_IBAN);
+    expect(back.address).toEqual(ADDRESS);
+    expect(back.removed).toBeNull();
+  });
+
+  it("keeps an address typed before there was an IBAN", () => {
+    const state = addressState("", ADDRESS);
+    expect(addressForIban(state, EXAMPLE_IBAN).address).toEqual(ADDRESS);
+  });
+
+  it("is taken from a PDF as a whole", () => {
+    const base = { ...emptyBillValues(), ...ADDRESS };
+    const opts = { source: "qr" as const, hasAllocations: false };
+    expect(mergeRereadDraft(base, {}, opts)).toMatchObject(ADDRESS);
+    const out = mergeRereadDraft(base, { creditorTown: "Exampleville" }, opts);
+    expect(formatAddress(out)).toBe("Exampleville");
   });
 });
 

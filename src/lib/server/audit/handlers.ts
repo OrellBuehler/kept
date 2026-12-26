@@ -16,6 +16,8 @@ import {
   documents,
   first,
   matchDismissals,
+  paymentFileItems,
+  paymentFiles,
   transactions,
   transactionSplits,
   afterCommit,
@@ -38,6 +40,7 @@ import {
   getBillInTx,
   type BillView,
 } from "$lib/server/bills/bills";
+import { CREDITOR_ADDRESS_FIELDS } from "$lib/server/bills/schemas";
 import { removeAllocationInTx } from "$lib/server/bills/suggestions";
 import {
   categoryTreeLock,
@@ -74,6 +77,10 @@ import { goalHandlers } from "./handlers-goals";
 import { investmentHandlers } from "./handlers-investments";
 import { ledgerHandlers } from "./handlers-ledger";
 import { notificationHandlers } from "./handlers-notifications";
+import {
+  paymentFileHandlers,
+  type SavedFileItem,
+} from "./handlers-payment-files";
 import { pensionHandlers } from "./handlers-pension";
 import { pillar3aHandlers } from "./handlers-pillar3a";
 import { receiptHandler } from "./handlers-receipts";
@@ -138,7 +145,7 @@ async function billLinks(
 
 async function exists(
   tx: Tx,
-  table: typeof accounts | typeof documents,
+  table: typeof accounts | typeof documents | typeof paymentFiles,
   userId: string,
   id: string,
 ): Promise<boolean> {
@@ -226,9 +233,10 @@ async function revertBillUpdate({
   tx,
   userId,
   entry,
+  warnings,
 }: RevertContext): Promise<Inverse> {
-  const before = snapshotOf(entry.before, "state");
-  const after = snapshotOf(entry.after, "state");
+  const before = { ...snapshotOf(entry.before, "state") };
+  const after = { ...snapshotOf(entry.after, "state") };
   const keys = Object.keys(after);
   if (keys.some((k) => !BILL_FIELD_KEYS.has(k))) {
     throw new RevertError(
@@ -270,6 +278,22 @@ async function revertBillUpdate({
   ) {
     throw conflict("The document that was attached no longer exists.");
   }
+  // An address belongs to one IBAN. One this entry says nothing about may have
+  // been entered for the IBAN that goes away now.
+  const address =
+    typeof before.creditorIban === "string" &&
+    !CREDITOR_ADDRESS_FIELDS.some((k) => keys.includes(k))
+      ? CREDITOR_ADDRESS_FIELDS.filter((k) => current[k] !== null)
+      : [];
+  if (address.length > 0) {
+    for (const k of address) {
+      after[k] = current[k];
+      before[k] = null;
+    }
+    warnings.push(
+      "The creditor's address was removed: it may belong to the other IBAN.",
+    );
+  }
   await tx
     .update(bills)
     .set(billColumns(before))
@@ -297,6 +321,7 @@ interface DeletedBill extends Snapshot {
     origin: AllocationOrigin;
   }>;
   dismissals?: Array<{ id: string; transactionId: string }>;
+  fileItems?: Array<SavedFileItem & { paymentFileId: string }>;
 }
 
 async function revertBillDelete({
@@ -333,6 +358,7 @@ async function revertBillDelete({
     "createdAt",
     "allocations",
     "dismissals",
+    "fileItems",
   ) as Snapshot;
   if (
     typeof saved.expectedAccountId === "string" &&
@@ -390,6 +416,13 @@ async function revertBillDelete({
     await tx
       .insert(matchDismissals)
       .values({ id: d.id, userId, billId: id, transactionId: d.transactionId })
+      .onConflictDoNothing();
+  }
+  for (const item of saved.fileItems ?? []) {
+    if (!(await exists(tx, paymentFiles, userId, item.paymentFileId))) continue;
+    await tx
+      .insert(paymentFileItems)
+      .values({ ...item, userId, billId: id })
       .onConflictDoNothing();
   }
   afterCommit(() => emitBillChanged(userId, id));
@@ -1263,4 +1296,5 @@ export const HANDLERS: Readonly<Record<string, RevertHandler>> = {
   ...pensionHandlers,
   ...ledgerHandlers,
   ...goalHandlers,
+  ...paymentFileHandlers,
 };

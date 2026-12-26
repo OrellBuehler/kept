@@ -24,6 +24,8 @@ export default ts.config(
       "drizzle/",
       "eslint-rules/fixtures/",
       "mobile/",
+      ".spa/",
+      "server/internal/dist/dist/",
       "src/lib/components/ui/",
     ],
   },

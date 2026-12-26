@@ -12,3 +12,5 @@ data
 .private-terms
 docs
 mobile
+.spa
+server

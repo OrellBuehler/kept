@@ -37,6 +37,11 @@ describe("billFromExtraction", () => {
       referenceType: "QRR",
       invoiceNumber: "INV-0815",
       message: "Invoice 2024-0815",
+      creditorStreet: "Samplestrasse",
+      creditorHouseNumber: "1",
+      creditorPostalCode: "8000",
+      creditorTown: "Z\u00fcrich",
+      creditorCountry: "CH",
     });
     expect(warnings).toEqual([]);
 

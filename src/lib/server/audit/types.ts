@@ -107,6 +107,8 @@ export const CHANGE_ACTIONS = {
   "integration.create": "create",
   "integration.update": "update",
   "integration.delete": "delete",
+  "payment_file.create": "create",
+  "payment_file.delete": "delete",
 } as const satisfies Record<string, ChangeOp>;
 
 export type ChangeAction = keyof typeof CHANGE_ACTIONS;

@@ -18,7 +18,7 @@ struct TaxSummarySection: View {
         Section {
             answer
             figures
-            if balance.assessedTotal == null {
+            if balance.assessedTotal == nil {
                 missingTotal
             }
         }

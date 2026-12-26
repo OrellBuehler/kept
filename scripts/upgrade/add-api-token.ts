@@ -1,5 +1,5 @@
 /**
- * Runs inside the image under test, with the server stopped: `api_tokens` did not exist in the
+ * Runs after the upgrade, with the server stopped: `api_tokens` did not exist in the
  * release the database came from, so the token the HTTP checks use is inserted here.
  * Usage: bun add-api-token.ts <database file> <version>
  */
