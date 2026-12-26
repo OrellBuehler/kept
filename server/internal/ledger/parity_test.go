@@ -20,6 +20,8 @@ func TestParity(t *testing.T) {
 		"categories/categories.listCategoriesWithCounts": ListCategoriesWithCounts,
 		"categories/rules.applyRulesToUncategorized":     ApplyRulesToUncategorized,
 		"categories/rules.categorize":                    Categorize,
+		"categories/rules.createPayeeRule":               CreatePayeeRule,
+		"categories/rules.offerPayeeRule":                OfferPayeeRule,
 		"categories/rules.createRule":                    CreateRule,
 		"categories/rules.updateRule":                    UpdateRule,
 		"categories/rules.deleteRule":                    DeleteRule,
