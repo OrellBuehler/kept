@@ -37,6 +37,9 @@ the bridge, which runs the `load` and the form actions of the web pages and answ
   gets a test that decodes the matching fixture (Android: `androidUnitTest/.../model/*ContractTest.kt`
   with `Contract.page<T>("bills")`; iOS: `KeptTests/` with `ContractTests.decode(T.self, "bills")`).
   A field that is `null` in one fixture may hold a value in another capture of the same page.
+- **What the apps send is recorded too.** When an app starts to use an action, or sends a new field or
+  query parameter, add the request to `../src/lib/testing/fixtures/app-compat/requests.json` (README there).
+  The server replays the requests of every released version in its tests.
 - Models declare only the fields the screen uses. Unknown fields are ignored on both platforms.
   On iOS a field that can be `null` or missing must be an `Optional` (Swift's synthesized
   `Decodable` does not fall back to a default value); on Android give every field a default.

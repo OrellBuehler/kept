@@ -31,6 +31,7 @@ export const load: PageServerLoad = async ({ locals, url, cookies }) => {
     redirectTo,
     totp: status.totpEnabled,
     passkeys: status.passkeyCount > 0,
+    recoveryCodes: status.recoveryCodesRemaining > 0,
   };
 };
 

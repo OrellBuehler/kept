@@ -187,6 +187,7 @@
         currency: tx.currency,
         accountName: showAccount ? tx.accountName : null,
         search: filters.q,
+        receipts: tx.receipts,
         displayIban: (iban) => prefs.iban(iban),
         href: `${resolve("/(app)/accounts/[id]", { id: tx.accountId })}?tx=${tx.id}`,
       }),

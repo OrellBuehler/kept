@@ -26,6 +26,7 @@ import {
   stepUpSession,
   reauthenticatePasswordOnly,
   regenerateRecoveryCodes,
+  renewRecoveryCodes,
   startTotpEnrolment,
 } from "$lib/server/auth/two-factor";
 import { AuthError } from "$lib/server/auth/types";
@@ -123,6 +124,24 @@ export const actions: Actions = {
         parsed.data.code,
       );
       return { recoveryCodes };
+    } catch (err) {
+      return reauthFailure(err);
+    }
+  },
+
+  /** For accounts that only have passkeys: no code to type, the step-up of the last minutes counts. */
+  renewRecoveryCodes: async ({ locals }) => {
+    const user = requireUser(locals);
+    if (!(await hasRecentReauth(locals.session?.id))) {
+      return fail(403, {
+        errors: { form: ["Confirm it is you before making new codes."] },
+      });
+    }
+    if ((await getTwoFactorStatus(user.id)).totpEnabled) {
+      return fail(400, { errors: { form: ["Use your authenticator code."] } });
+    }
+    try {
+      return { recoveryCodes: await renewRecoveryCodes(user.id) };
     } catch (err) {
       return reauthFailure(err);
     }

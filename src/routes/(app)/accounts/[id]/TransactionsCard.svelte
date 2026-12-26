@@ -29,6 +29,7 @@
     currency,
     transactions,
     categories,
+    receipts,
     filters,
     filterErrors,
     today,
@@ -39,6 +40,7 @@
     currency: string;
     transactions: PageData["transactions"];
     categories: PageData["categories"];
+    receipts: PageData["receipts"];
     filters: PageData["filters"];
     filterErrors: PageData["filterErrors"];
     today: string;
@@ -66,6 +68,7 @@
       toPaymentRow(tx, {
         categories,
         currency,
+        receipts: receipts[tx.id]?.length,
         search: filters.q,
         displayIban: (iban) => prefs.iban(iban),
       }),

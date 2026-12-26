@@ -15,6 +15,8 @@ import {
   takeAppSignIn,
 } from "$lib/server/auth/challenges";
 import { validateSessionToken } from "$lib/server/auth/sessions";
+import { getDB, passkeys } from "$lib/server/db";
+import { issueMissingRecoveryCodes } from "$lib/server/auth/two-factor";
 import { listBudgets } from "$lib/server/categories/budgets";
 import { createCategory } from "$lib/server/categories/categories";
 import { createTestUser, enableTotp, loginTestUser } from "$lib/testing/auth";
@@ -183,6 +185,27 @@ describe("app API: sign-in", () => {
       json: { pendingToken, code: codes[1] },
     });
     expect(again.status).toBe(410);
+  });
+
+  it("an account that only has a passkey signs in with a recovery code", async () => {
+    const user = await createTestUser({ username: "alice" });
+    await getDB().insert(passkeys).values({
+      userId: user.id,
+      name: "k",
+      credentialId: "cred",
+      publicKey: "AQID",
+      deviceType: "singleDevice",
+      backedUp: false,
+    });
+    const [code] = (await issueMissingRecoveryCodes(user.id))!;
+    const first = await call(login as Handler, {
+      json: { username: "alice", password: user.password },
+    });
+    expect(first.body).toMatchObject({ status: "second_factor", totp: false });
+    const ok = await call(verify as Handler, {
+      json: { pendingToken: first.body.pendingToken, code },
+    });
+    expect(ok.body).toMatchObject({ status: "ok", user: { id: user.id } });
   });
 
   it("logout ends the session it was called with", async () => {

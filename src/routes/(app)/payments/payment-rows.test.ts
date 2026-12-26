@@ -44,3 +44,19 @@ describe("the matched line of a payment row", () => {
     expect(extra("no such text", formatIban)).toBeNull();
   });
 });
+
+describe("the receipt mark of a payment row", () => {
+  const row = (receipts?: number) =>
+    toPaymentRow(tx, {
+      categories: [],
+      currency: "CHF",
+      receipts,
+      displayIban: formatIban,
+    });
+
+  it("is set when files are attached", () => {
+    expect(row(2).receipt).toBe(true);
+    expect(row(0).receipt).toBe(false);
+    expect(row().receipt).toBe(false);
+  });
+});

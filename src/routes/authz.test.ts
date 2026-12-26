@@ -273,6 +273,7 @@ const matrix: Record<string, Entry> = {
       "actions.disableTotp": (m, e) => m.actions.disableTotp(e),
       "actions.regenerateRecoveryCodes": (m, e) =>
         m.actions.regenerateRecoveryCodes(e),
+      "actions.renewRecoveryCodes": (m, e) => m.actions.renewRecoveryCodes(e),
       "actions.stepUp": (m, e) => m.actions.stepUp(e),
       "actions.renamePasskey": (m, e) => m.actions.renamePasskey(e),
       "actions.deletePasskey": (m, e) => m.actions.deletePasskey(e),
@@ -409,6 +410,8 @@ const matrix: Record<string, Entry> = {
       "actions.addTransaction": (m, e) => m.actions.addTransaction(e),
       "actions.updateTransaction": (m, e) => m.actions.updateTransaction(e),
       "actions.deleteTransaction": (m, e) => m.actions.deleteTransaction(e),
+      "actions.addReceipt": (m, e) => m.actions.addReceipt(e),
+      "actions.removeReceipt": (m, e) => m.actions.removeReceipt(e),
       "actions.setTaxYear": (m, e) => m.actions.setTaxYear(e),
       "actions.setDeductionYear": (m, e) => m.actions.setDeductionYear(e),
       "actions.addSnapshot": (m, e) => m.actions.addSnapshot(e),
@@ -585,6 +588,12 @@ const matrix: Record<string, Entry> = {
     },
   },
   "/src/routes/(app)/bills/[id]/document/+server.ts": {
+    access: "user",
+    handlers: {
+      GET: (m, e) => (m as never as { GET: (e: never) => unknown }).GET(e),
+    },
+  },
+  "/src/routes/(app)/payments/[id]/receipts/[receiptId]/+server.ts": {
     access: "user",
     handlers: {
       GET: (m, e) => (m as never as { GET: (e: never) => unknown }).GET(e),

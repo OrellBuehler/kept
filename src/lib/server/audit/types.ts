@@ -23,6 +23,8 @@ export const CHANGE_ACTIONS = {
   "transaction.update": "update",
   "transaction.delete": "delete",
   "transaction.categorize": "other",
+  "receipt.create": "create",
+  "receipt.delete": "delete",
   "category.create": "create",
   "category.update": "update",
   "category.delete": "delete",

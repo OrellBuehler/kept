@@ -7,10 +7,17 @@ import { describeError } from "$lib/server/errors";
 import { LedgerError, notFound } from "$lib/server/ledger/errors";
 import { runExclusive } from "$lib/server/scheduling";
 import { getStore } from "$lib/server/storage";
+import {
+  extensionMatches,
+  FILE_EXTENSIONS,
+  hasPdfMagic,
+  sniffReceiptType,
+} from "./file-types";
 import { MAX_PDF_BYTES } from "./pdf-extract";
 
 export const MAX_DOCUMENT_BYTES = MAX_PDF_BYTES;
 export const PDF_MIME = "application/pdf";
+export { hasPdfMagic };
 
 export interface DocumentMeta {
   id: string;
@@ -163,28 +170,30 @@ function toMeta(row: {
   return { ...row, createdAt: row.createdAt.getTime() };
 }
 
-export function sanitizeFileName(input: string): string {
+export function sanitizeFileName(
+  input: string,
+  fallback = "document.pdf",
+): string {
   const base = input.split(/[\\/]/).pop() ?? "";
   // eslint-disable-next-line no-control-regex
   const cleaned = base.replace(/[\u0000-\u001f\u007f"]/g, "").trim();
   const name = cleaned.slice(0, 200);
-  return name === "" || name === "." || name === ".." ? "document.pdf" : name;
+  return name === "" || name === "." || name === ".." ? fallback : name;
 }
 
-export function hasPdfMagic(bytes: Uint8Array): boolean {
-  let i = 0;
-  while (
-    i < bytes.length &&
-    i < 64 &&
-    [0x20, 0x09, 0x0a, 0x0d].includes(bytes[i]!)
-  )
-    i++;
-  return new TextDecoder("latin1").decode(bytes.subarray(i, i + 5)) === "%PDF-";
+/** A receipt's name always ends the way its content does, whatever the upload said. */
+function receiptFileName(input: string, mimeType: string): string {
+  const extension = FILE_EXTENSIONS[mimeType]!;
+  const name = sanitizeFileName(input, `receipt${extension}`);
+  return extensionMatches(name, mimeType)
+    ? name
+    : `${name.slice(0, 200 - extension.length)}${extension}`;
 }
 
 /**
- * Stores a file for the user. Uploads must be PDFs (checked by content, the declared
- * type is ignored). Identical content (same sha256) is stored once per user.
+ * Stores a file for the user. Uploads must be PDFs, or with `accept: "receipt"`
+ * PDFs or photos (checked by content, the declared type is ignored). Identical
+ * content (same sha256) is stored once per user.
  */
 export async function storeDocument(
   userId: string,
@@ -192,6 +201,7 @@ export async function storeDocument(
   fileName: string,
   mimeType: string,
   source: DocumentSource = "upload",
+  accept: "pdf" | "receipt" = "pdf",
 ): Promise<DocumentMeta> {
   if (bytes.byteLength === 0) {
     throw new LedgerError("invalid", "The file is empty.", "file");
@@ -203,14 +213,19 @@ export async function storeDocument(
       "file",
     );
   }
-  if (source === "upload" && !hasPdfMagic(bytes)) {
-    throw new LedgerError("invalid", "The file is not a PDF.", "file");
+  let uploadType = PDF_MIME;
+  if (source === "upload") {
+    if (accept === "receipt") {
+      uploadType = sniffReceiptType(bytes);
+    } else if (!hasPdfMagic(bytes)) {
+      throw new LedgerError("invalid", "The file is not a PDF.", "file");
+    }
   }
 
   detach(maintainDocuments(Date.now()));
   const sha256 = createHash("sha256").update(bytes).digest("hex");
   const store = getStore();
-  const storedType = source === "upload" ? PDF_MIME : mimeType;
+  const storedType = source === "upload" ? uploadType : mimeType;
   const existing = await findBySha256(userId, sha256);
   if (existing) {
     const key = blobKey(existing.storageKey);
@@ -237,7 +252,10 @@ export async function storeDocument(
       .values({
         id,
         userId,
-        fileName: sanitizeFileName(fileName),
+        fileName:
+          accept === "receipt"
+            ? receiptFileName(fileName, storedType)
+            : sanitizeFileName(fileName),
         mimeType: storedType,
         size: bytes.byteLength,
         sha256,

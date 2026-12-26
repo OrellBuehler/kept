@@ -18,6 +18,7 @@ export interface PaymentRow {
   icon?: Component;
   color?: string | null;
   note?: boolean;
+  receipt?: boolean;
   warning?: string | null;
   muted?: boolean;
   href?: string;
@@ -61,6 +62,8 @@ export function toPaymentRow(
     currency: string;
     accountName?: string | null;
     search?: string;
+    /** How many files are attached. */
+    receipts?: number;
     displayIban: (iban: string) => string | null;
     href?: string;
   },
@@ -99,6 +102,7 @@ export function toPaymentRow(
         : CircleDashedIcon,
     color: tx.transfer ? null : (category?.color ?? parent?.color ?? null),
     note: !!tx.note,
+    receipt: !!opts.receipts,
     warning:
       tx.transfer?.status === "needs_amount"
         ? "Needs amount"

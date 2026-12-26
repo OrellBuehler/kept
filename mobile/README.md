@@ -120,6 +120,10 @@ ios) only retries a platform of a release that already exists.
   image are published. The workflow run number is the iOS build number and is folded into the
   Android `versionCode` (`(major*10000 + minor*100 + patch) * 1000 + run number`), so re-runs
   always increase.
+- **Older versions**: people update their apps late, so the server keeps working with every released
+  version. After raising the version in `../package.json`, run
+  `RECORD_APP_RELEASE=1 bun run test src/routes/api/app/v1/compat.test.ts` and commit the result; the
+  tests fail until then (`../src/lib/testing/fixtures/app-compat/README.md`).
 - **Android job**: builds a signed AAB and APK, uploads both as workflow artifacts, attaches them
   to the GitHub release as `kept-<version>.apk` and `.aab`, and uploads the AAB to the Google
   Play internal testing track when `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` is set.
