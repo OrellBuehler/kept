@@ -81,6 +81,19 @@ func getReminders(e *web.Event) (*web.Response, error) {
 	return web.JSON(200, out), nil
 }
 
+// getSearchIndex is the names a phone puts into its own search index.
+func getSearchIndex(e *web.Event) (*web.Response, error) {
+	user, err := e.RequireUser()
+	if err != nil {
+		return nil, err
+	}
+	index, err := search.DeviceIndex(e.Ctx, user.ID, clock.Today())
+	if err != nil {
+		return nil, err
+	}
+	return web.JSON(200, index), nil
+}
+
 func init() {
 	web.RegisterLayout(layout)
 	web.RegisterPage(web.Page{Route: "(app)", App: "dashboard", Load: loadDashboard,
@@ -95,4 +108,5 @@ func init() {
 		return web.Redirect(303, "/settings/account")
 	}})
 	web.RegisterEndpoint(web.Endpoint{Route: "api/app/v1/reminders", Methods: map[string]web.Handler{"GET": getReminders}})
+	web.RegisterEndpoint(web.Endpoint{Route: "api/search-index", App: "search-index", Methods: map[string]web.Handler{"GET": getSearchIndex}})
 }

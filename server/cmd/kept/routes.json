@@ -375,6 +375,7 @@
       "methods": ["GET"]
     },
     "api/public/paperless/[token]": { "app": "", "methods": ["POST"] },
+    "api/search-index": { "app": "search-index", "methods": ["GET"] },
     "calendar/[file]": { "app": "", "methods": ["GET", "HEAD"] },
     "oauth/register": { "app": "", "methods": ["OPTIONS", "POST"] },
     "oauth/revoke": { "app": "", "methods": ["OPTIONS", "POST"] },

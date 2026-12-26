@@ -40,7 +40,7 @@ actor WidgetFeed {
         }
     }
 
-    /// "Blur amounts" was switched.
+    /// "Blur amounts" was switched, or a Focus filter.
     func hideAmountsChanged() {
         change(of: SDKClient.shared.userId) { _ in }
     }
@@ -67,7 +67,7 @@ actor WidgetFeed {
             Self.log.error("A page has nothing the widgets can read.")
             return
         }
-        snapshot.hideAmounts = SDKClient.shared.hideAmounts
+        snapshot.hideAmounts = SDKClient.shared.hideAmounts || HideAmountsFocusFilter.stored
         guard snapshot != stored, WidgetStore.write(snapshot) else { return }
         WidgetCenter.shared.reloadAllTimelines()
     }

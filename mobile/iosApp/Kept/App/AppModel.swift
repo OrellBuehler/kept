@@ -13,6 +13,12 @@ final class AppModel {
     private(set) var sharedStatement: SharedStatement?
     /// Why something shared into the app was not taken.
     var shareProblem: String?
+    /// False while the app switcher or Control Centre is in front.
+    var sceneActive = true
+    /// What the Focus filter says, read from the device at once: amounts must not flash up.
+    private(set) var focusHidesAmounts = HideAmountsFocusFilter.stored
+    /// The eye button showed the amounts that only the Focus filter hides.
+    private(set) var showsDespiteFocus = false
 
     let router = Router()
 
@@ -24,13 +30,44 @@ final class AppModel {
     var formats: Formats {
         Formats(
             localeTag: session?.preferences.locale ?? "en-GB",
-            // Until the session answered, what the server said last: amounts must not flash up.
-            hideAmounts: session?.preferences.blurAmounts ?? client.hideAmounts
+            hideAmounts: hidesAmounts(sceneActive: sceneActive)
         )
+    }
+
+    /// What the eye button shows: like `formats`, but without hiding for the app switcher.
+    var amountsHidden: Bool { hidesAmounts(sceneActive: true) }
+
+    // Until the session answered, what the server said last: amounts must not flash up.
+    private var blurPreference: Bool { session?.preferences.blurAmounts ?? client.hideAmounts }
+
+    private func hidesAmounts(sceneActive: Bool) -> Bool {
+        AmountHiding.hidden(
+            preference: blurPreference,
+            focus: focusHidesAmounts,
+            overridden: showsDespiteFocus,
+            sceneActive: sceneActive
+        )
+    }
+
+    /// A change of the Focus filter ends what the eye button showed despite it.
+    func focusChanged(_ hides: Bool = HideAmountsFocusFilter.stored) {
+        guard hides != focusHidesAmounts else { return }
+        focusHidesAmounts = hides
+        showsDespiteFocus = false
+    }
+
+    /// Notices a Focus filter that changed while the app was not running.
+    func refreshFocusFilter() async {
+        let hides = await HideAmountsFocusFilter.active()
+        let changed = hides != HideAmountsFocusFilter.stored
+        HideAmountsFocusFilter.stored = hides
+        focusChanged(hides)
+        if changed { await WidgetFeed.shared.hideAmountsChanged() }
     }
 
     func start() {
         guard watcher == nil else { return }
+        Task { await refreshFocusFilter() }
         watcher = Task {
             await SDKClient.shared.watchStatus { [weak self] status in
                 self?.apply(status)
@@ -79,6 +116,7 @@ final class AppModel {
     private func apply(_ status: SessionStatus) {
         let wasSignedIn = isSignedIn
         self.status = status
+        updateSpotlight(status)
         if isSignedIn {
             if !wasSignedIn {
                 Task {
@@ -90,11 +128,32 @@ final class AppModel {
             }
         } else {
             session = nil
+            showsDespiteFocus = false
             router.paths = [:]
             router.payment = nil
             router.tab = .overview
         }
         Task { await WidgetFeed.shared.forgetOthers() }
+    }
+
+    // MARK: Spotlight
+
+    private func updateSpotlight(_ status: SessionStatus) {
+        switch status {
+        case let .signedIn(serverURL, user): SpotlightIndex.shared.signedIn(owner: "\(serverURL)|\(user.id)")
+        case .signedOut: SpotlightIndex.shared.sessionEnded()
+        case .noServer: SpotlightIndex.shared.reset()
+        }
+    }
+
+    /// A result of the phone's search was tapped. Before the session status arrived this works too:
+    /// only a signed-out status resets the router.
+    func openSpotlightResult(_ identifier: String) {
+        guard let target = SpotlightTarget(identifier: identifier) else { return }
+        switch target {
+        case let .bill(id): router.openBill(id)
+        case let .payee(name): router.openPayments(matching: name)
+        }
     }
 
     // MARK: Sharing into the app
@@ -214,9 +273,19 @@ final class AppModel {
     }
 
     /// Hides or shows amounts at once, like the web's header button; a failed save puts them back.
-    /// Returns what to tell the user when it could not be saved.
+    /// Returns what to tell the user when it could not be saved. Amounts that only the Focus filter
+    /// hides are shown on this device without changing the preference.
     func setBlurAmounts(_ blur: Bool) async -> String? {
         guard !savingBlur else { return nil }
+        let previousOverride = showsDespiteFocus
+        let tap = AmountHiding.tap(
+            hide: blur,
+            preference: blurPreference,
+            focus: focusHidesAmounts,
+            overridden: showsDespiteFocus
+        )
+        showsDespiteFocus = tap.overridden
+        guard tap.savesPreference else { return nil }
         savingBlur = true
         defer { savingBlur = false }
         session?.preferences.blurAmounts = blur
@@ -224,6 +293,7 @@ final class AppModel {
             try await client.setBlurAmounts(blur)
         } catch {
             session?.preferences.blurAmounts = !blur
+            showsDespiteFocus = previousOverride
             return (error as? KeptError)?.message
         }
         await refreshSession()
@@ -233,12 +303,14 @@ final class AppModel {
     }
 
     func logout() async {
+        SpotlightIndex.shared.reset()
         forgetFiles()
         ReminderScheduler.cancelAll()
         await client.logout()
     }
 
     func disconnect() {
+        SpotlightIndex.shared.reset()
         forgetFiles()
         ReminderScheduler.cancelAll()
         client.disconnect()

@@ -32,6 +32,14 @@ struct SettingsView: View {
 
             ShortcutsSettingsSection()
 
+            Section("Hide amounts by Focus") {
+                Text("In iPhone Settings, open Focus, choose a Focus, then Focus Filters > Add Filter > Kept. Notifications still follow Preferences.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+
+            SpotlightSection()
+
             Section("Kept") {
                 NavigationLink("Categories and rules", value: Route.settingsCategories)
                 NavigationLink("Preferences", value: Route.settingsPreferences)
