@@ -14,11 +14,14 @@ const RANDOM = [
   /^[A-Z2-7]{32,}$/,
 ];
 
+/** A position in the change log: microseconds. */
+const isSequence = (v: number) => v > 1.6e15 && v < 2.2e15;
 const isInstant = (v: unknown): v is string | number =>
   typeof v === "number"
-    ? v > 1.6e12 && v < 2.2e12
+    ? (v > 1.6e12 && v < 2.2e12) || isSequence(v)
     : typeof v === "string" && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(v);
-const ms = (v: string | number) => (typeof v === "number" ? v : Date.parse(v));
+const ms = (v: string | number) =>
+  typeof v === "string" ? Date.parse(v) : isSequence(v) ? v / 1000 : v;
 
 export interface Difference {
   request: string;
@@ -98,7 +101,11 @@ export class Mirror {
       }
     } else if (typeof a === "number" && typeof b === "number") {
       if (a === b) return;
-      if (isInstant(a) && isInstant(b) && Math.abs(a - b) < TOLERANCE_MS)
+      if (
+        isInstant(a) &&
+        isInstant(b) &&
+        Math.abs(ms(a) - ms(b)) < TOLERANCE_MS
+      )
         return;
       if (Math.abs(a - b) <= 1e-12 * Math.max(Math.abs(a), Math.abs(b))) return;
     } else if (a instanceof Date && b instanceof Date) {
