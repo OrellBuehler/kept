@@ -14,7 +14,7 @@ final class SharedStatementTests: XCTestCase {
     func testContentDecidesForBills() throws {
         XCTAssertEqual(SharedFileKind.of(data: Data("%PDF-1.4".utf8), name: "invoice.txt"), .bill)
         let png = try XCTUnwrap(Data(base64Encoded:
-            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWpN9QAAAABJRU5ErkJggg=="))
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP4z8DwHwAFAAH/VscvDQAAAABJRU5ErkJggg=="))
         XCTAssertEqual(SharedFileKind.of(data: png, name: "scan"), .bill)
     }
 
