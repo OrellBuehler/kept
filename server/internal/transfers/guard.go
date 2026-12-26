@@ -40,6 +40,8 @@ func camel(column string) string {
 func UpdateUnlessMirror(ctx context.Context, userID, transactionID string, values db.Values, action string) error {
 	done := false
 	err := db.Tx(ctx, func(ctx context.Context) error {
+		// The database may ask for another attempt.
+		done = false
 		const where = "user_id = ? AND id = ? AND source <> 'mirror'"
 		// The row's write lock first, so the values recorded as "before" are the committed ones.
 		if _, err := db.Exec(ctx, "UPDATE transactions SET updated_at = updated_at WHERE "+where, userID, transactionID); err != nil {

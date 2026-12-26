@@ -2,10 +2,14 @@ package web_test
 
 import (
 	"context"
+	"fmt"
+	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/OrellBuehler/kept/server/internal/auth"
 	"github.com/OrellBuehler/kept/server/internal/db"
@@ -162,17 +166,50 @@ func TestAddressBehindProxies(t *testing.T) {
 		{"X-Forwarded-For", "203.0.113.9, 198.51.100.2", 2, "203.0.113.9"},
 		{"X-Forwarded-For", "203.0.113.9", 2, ""},
 		{"X-Real-Ip", "203.0.113.9", 1, "203.0.113.9"},
+		// A line of the client's own before the proxy's: not an address, so not a key it can choose.
+		{"X-Real-Ip", "203.0.113.9\n198.51.100.2", 1, "203.0.113.9, 198.51.100.2"},
 	} {
 		s.Config.AddressHeader, s.Config.XFFDepth = c.header, c.depth
 		r := httptest.NewRequest("GET", site+"/api/auth/address", nil)
 		r.AddCookie(&http.Cookie{Name: auth.SessionCookie, Value: session})
 		if c.header != "" {
-			r.Header.Set(c.header, c.value)
+			r.Header[c.header] = strings.Split(c.value, "\n")
 		}
 		s.ServeHTTP(httptest.NewRecorder(), r)
 		if got != c.want {
 			t.Errorf("%+v: %q", c, got)
 		}
+	}
+}
+
+func TestStalledBody(t *testing.T) {
+	s, _ := setup(t)
+	s.Config.Idle = 200 * time.Millisecond
+	server := httptest.NewServer(s)
+	defer server.Close()
+	send := func(parts int) string {
+		c, err := net.Dial("tcp", server.Listener.Addr().String())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer c.Close()
+		_ = c.SetDeadline(time.Now().Add(10 * time.Second))
+		_, _ = fmt.Fprintf(c, "POST /things/1?/echo HTTP/1.1\r\nHost: kept.test\r\nOrigin: %s\r\nContent-Length: 40\r\nConnection: close\r\n\r\n", site)
+		for range parts {
+			time.Sleep(100 * time.Millisecond)
+			_, _ = c.Write([]byte("0123456789"))
+		}
+		answer, err := io.ReadAll(c)
+		if err != nil {
+			t.Fatal("the connection stays open: ", err)
+		}
+		return string(answer)
+	}
+	if got := send(1); !strings.HasPrefix(got, "HTTP/1.1 400") {
+		t.Errorf("a body that stops: %q", got)
+	}
+	if got := send(4); !strings.HasPrefix(got, "HTTP/1.1 303") {
+		t.Errorf("a slow body: %q", got)
 	}
 }
 
@@ -182,6 +219,7 @@ func TestConfig(t *testing.T) {
 		ok          bool
 	}{
 		{"ORIGIN", "https://kept.test/", true}, {"ORIGIN", "kept.test", false},
+		{"CONNECTION_IDLE_TIMEOUT", "60", true}, {"CONNECTION_IDLE_TIMEOUT", "300", false},
 		{"XFF_DEPTH", "2", true}, {"XFF_DEPTH", "0", false},
 		{"BODY_SIZE_LIMIT", "25M", true}, {"BODY_SIZE_LIMIT", "Infinity", true}, {"BODY_SIZE_LIMIT", "many", false},
 	} {

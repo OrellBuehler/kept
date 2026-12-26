@@ -6,7 +6,12 @@ on:
   pull_request:
     paths:
       - "server/**"
+      - "scripts/build-spa.ts"
+      - "scripts/spa/**"
+      - "scripts/adapter-bun.js"
       - "scripts/upgrade/**"
+      - ".bun-version"
+      - ".dockerignore"
       - ".github/workflows/go-server.yml"
   workflow_dispatch:
 
@@ -156,7 +161,7 @@ jobs:
             -e DATABASE_URL="postgres://kept:$password@kept-smoke-pg:5432/kept" kept:go
           for i in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:3001/api/health \
-              && curl -fsS http://127.0.0.1:3001/api/web/page/setup; then
+              && curl -fsS http://127.0.0.1:3001/api/web/page/setup | grep '"type":"success"'; then
               echo; echo "healthy on PostgreSQL after ${i}s"; exit 0
             fi
             sleep 1

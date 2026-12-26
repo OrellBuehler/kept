@@ -9,6 +9,7 @@ import (
 	"github.com/OrellBuehler/kept/server/internal/form"
 	"github.com/OrellBuehler/kept/server/internal/jsonx"
 	"github.com/OrellBuehler/kept/server/internal/web"
+	"github.com/OrellBuehler/kept/server/internal/weburl"
 )
 
 // The request handlers of the public endpoints (metadata, registration, token,
@@ -95,8 +96,8 @@ func readForm(e *web.Event) (*form.Form, error) {
 	if err != nil {
 		// A stray "%" is kept as it is, not refused.
 		sent = &form.Form{}
-		for _, p := range parseQuery(text) {
-			sent.Add(p.name, p.value)
+		for _, p := range weburl.ParseQuery(text) {
+			sent.Add(p[0], p[1])
 		}
 	}
 	out := &form.Form{}

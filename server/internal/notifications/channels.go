@@ -35,7 +35,11 @@ func NormalizeURL(input string) (string, bool) {
 	if err != nil || u.Username != "" || u.Password != "" {
 		return "", false
 	}
-	return u.Origin() + strings.TrimRight(u.Path, "/") + u.Query, true
+	normal := u.Origin() + strings.TrimRight(u.Path, "/")
+	if u.Query != "" {
+		normal += "?" + u.Query
+	}
+	return normal, true
 }
 
 // channelFailure turns a blocked or unresolvable destination into a channel

@@ -26,7 +26,6 @@ func TestParity(t *testing.T) {
 		"ledger/balances.balanceSeriesOf": SeriesOf,
 		"ledger/balances.cashBalanceAt":   CashAt,
 		"ledger/balances.cashMovesOf":     CashMovesOf,
-		"ledger/balances.ledgerMoves":     LedgerMoves,
 		"ledger/balances.currentBalance": func(ctx context.Context, u, a string, today *string) (int64, error) {
 			return Current(ctx, u, a, orToday(today))
 		},

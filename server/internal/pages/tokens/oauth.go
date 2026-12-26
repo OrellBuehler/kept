@@ -9,6 +9,7 @@ import (
 	"github.com/OrellBuehler/kept/server/internal/oauth"
 	"github.com/OrellBuehler/kept/server/internal/scopes"
 	"github.com/OrellBuehler/kept/server/internal/web"
+	"github.com/OrellBuehler/kept/server/internal/weburl"
 )
 
 // The authorization endpoint and its consent page (/oauth/authorize), for a
@@ -28,7 +29,7 @@ func loadConsent(e *web.Event) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	query := oauth.Query(e.URL.RawQuery)
+	query := weburl.Query(e.URL.RawQuery)
 	if query.Has("client_id") {
 		begun, err := oauth.BeginAuthorization(e.Ctx, user.ID, query, e.URL)
 		if err != nil {

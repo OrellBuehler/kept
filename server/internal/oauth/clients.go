@@ -13,6 +13,7 @@ import (
 	"github.com/OrellBuehler/kept/server/internal/js"
 	"github.com/OrellBuehler/kept/server/internal/model"
 	"github.com/OrellBuehler/kept/server/internal/scopes"
+	"github.com/OrellBuehler/kept/server/internal/weburl"
 )
 
 type Client struct {
@@ -134,8 +135,8 @@ func ParseRegistration(body any) (*ClientMetadata, error) {
 		}
 	}
 	if clientURI != nil && *clientURI != "" {
-		u, ok := parseURL(*clientURI)
-		if !ok || u.scheme != "https" && u.scheme != "http" {
+		u, ok := weburl.Parse(*clientURI)
+		if !ok || !u.IsHTTP() {
 			return nil, invalidMetadata("client_uri must be an http or https URL.")
 		}
 		href := u.String()

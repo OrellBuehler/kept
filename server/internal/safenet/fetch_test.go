@@ -89,25 +89,6 @@ func TestRefusals(t *testing.T) {
 	}
 }
 
-func TestParseURL(t *testing.T) {
-	for in, want := range map[string]string{
-		" HTTPS://Example.ORG:443/a/../b/?q=1#f ": "https://example.org/b/?q=1",
-		"http://bücher.example":                   "http://xn--bcher-kva.example/",
-		`http:\\example.org\x y`:                  "http://example.org/x%20y",
-		"http://[2001:DB8:0::7]:8080/x":           "http://[2001:db8::7]:8080/x",
-	} {
-		u, err := ParseURL(in)
-		if err != nil || u.String() != want {
-			t.Errorf("%q: %v %v", in, u, err)
-		}
-	}
-	for _, in := range []string{"example.org", "http://", "http://a b/", "http://x:99999/", "http://1.2.3.999/", "http://[::1"} {
-		if u, err := ParseURL(in); err == nil {
-			t.Errorf("%q: %v", in, u)
-		}
-	}
-}
-
 func TestRequestPinned(t *testing.T) {
 	var host, encoding, body string
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

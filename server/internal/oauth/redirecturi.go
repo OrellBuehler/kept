@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/OrellBuehler/kept/server/internal/js"
+	"github.com/OrellBuehler/kept/server/internal/weburl"
 )
 
 // Redirect URIs of OAuth clients (RFC 8252, OAuth 2.1).
@@ -16,7 +17,7 @@ import (
 // actually run against a self-hosted server (command-line tools, desktop
 // editors) use loopback. No credentials and no fragment in the URI.
 
-var loopbackHosts = []string{"127.0.0.1", "[::1]", "localhost"}
+var loopbackHosts = []string{"127.0.0.1", "::1", "localhost"}
 
 // RedirectCheck is whether an address may be registered, and if not, why.
 type RedirectCheck struct {
@@ -24,7 +25,7 @@ type RedirectCheck struct {
 	Reason string
 	// Href is the address as read, when it is allowed.
 	Href string
-	url  *webURL
+	url  *weburl.URL
 }
 
 func CheckRedirectURI(raw string) RedirectCheck {
@@ -35,20 +36,20 @@ func CheckRedirectURI(raw string) RedirectCheck {
 	if strings.ContainsFunc(raw, func(r rune) bool { return r <= 0x20 || r == 0x7f || r == '\\' }) {
 		return refuse("contains a space, backslash or control character")
 	}
-	u, ok := parseURL(raw)
+	u, ok := weburl.Parse(raw)
 	switch {
 	case !ok:
 		return refuse("is not an absolute URI")
-	case u.fragment != "" || strings.Contains(raw, "#"):
+	case u.Fragment != "" || strings.Contains(raw, "#"):
 		return refuse("must not contain a fragment")
-	case u.username != "" || u.password != "":
+	case u.Username != "" || u.Password != "":
 		return refuse("must not contain credentials")
-	case u.scheme == "https":
-		if u.host == "" {
+	case u.Scheme == "https":
+		if u.Hostname == "" {
 			return refuse("has no host")
 		}
-	case u.scheme == "http":
-		if !slices.Contains(loopbackHosts, u.host) {
+	case u.Scheme == "http":
+		if !slices.Contains(loopbackHosts, u.Hostname) {
 			return refuse("uses http for a host that is not this device (only https, or http to localhost, 127.0.0.1 or [::1])")
 		}
 	default:
@@ -57,7 +58,9 @@ func CheckRedirectURI(raw string) RedirectCheck {
 	return RedirectCheck{OK: true, Href: u.String(), url: u}
 }
 
-func isLoopback(u *webURL) bool { return u.scheme == "http" && slices.Contains(loopbackHosts, u.host) }
+func isLoopback(u *weburl.URL) bool {
+	return u.Scheme == "http" && slices.Contains(loopbackHosts, u.Hostname)
+}
 
 // MatchRedirectURI: whether requested is one of the registered URIs, byte for
 // byte, except that a loopback URI also matches on another port, because a
@@ -72,8 +75,8 @@ func MatchRedirectURI(registered []string, requested string) bool {
 	}
 	return slices.ContainsFunc(registered, func(r string) bool {
 		known := CheckRedirectURI(r)
-		return known.OK && isLoopback(known.url) && known.url.host == wanted.url.host &&
-			known.url.path == wanted.url.path && known.url.query == wanted.url.query
+		return known.OK && isLoopback(known.url) && known.url.Hostname == wanted.url.Hostname &&
+			known.url.Path == wanted.url.Path && known.url.Query == wanted.url.Query
 	})
 }
 

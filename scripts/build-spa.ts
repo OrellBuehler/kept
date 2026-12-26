@@ -126,7 +126,15 @@ function adapter(expected: string[]): Adapter {
       console.log(`${built.length} page routes:\n  ${built.join("\n  ")}`);
       await generateServiceWorker(builder, pwaOptions.workbox ?? {});
       builder.writeClient(out);
-      await builder.generateFallback(join(out, SHELL));
+      const shell = join(out, SHELL);
+      await builder.generateFallback(shell);
+      writeFileSync(
+        shell,
+        readFileSync(shell, "utf8").replace(
+          "</body>",
+          "<noscript>Kept needs JavaScript. Turn it on in the browser and reload the page.</noscript></body>",
+        ),
+      );
     },
   };
 }

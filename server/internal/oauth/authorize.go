@@ -13,6 +13,7 @@ import (
 	"github.com/OrellBuehler/kept/server/internal/jsonx"
 	"github.com/OrellBuehler/kept/server/internal/model"
 	"github.com/OrellBuehler/kept/server/internal/scopes"
+	"github.com/OrellBuehler/kept/server/internal/weburl"
 )
 
 // The authorization endpoint's logic. A request is validated once, when it
@@ -54,12 +55,12 @@ func (r BeginResult) JSONObject() jsonx.Object {
 
 // redirectWith is redirectURI with the parameters added to its query (an
 // existing query is kept).
-func redirectWith(redirectURI string, params []queryPair) (string, error) {
-	u, ok := parseURL(redirectURI)
+func redirectWith(redirectURI string, params []weburl.Param) (string, error) {
+	u, ok := weburl.Parse(redirectURI)
 	if !ok {
 		return "", errs.New(errs.Invalid, "The redirect address is not a URL.")
 	}
-	u.setQuery(params)
+	u.SetQuery(params)
 	return u.String(), nil
 }
 
@@ -72,11 +73,11 @@ func errorRedirect(redirectURI, issuer, code, description string, state []string
 	if !DescribeRedirectURI(redirectURI).Loopback {
 		return BeginResult{Kind: Invalid, Message: description}, nil
 	}
-	params := []queryPair{{"error", code}, {"error_description", description}}
+	params := []weburl.Param{{"error", code}, {"error_description", description}}
 	if len(state) > 0 {
-		params = append(params, queryPair{"state", state[0]})
+		params = append(params, weburl.Param{"state", state[0]})
 	}
-	location, err := redirectWith(redirectURI, append(params, queryPair{"iss", issuer}))
+	location, err := redirectWith(redirectURI, append(params, weburl.Param{"iss", issuer}))
 	return BeginResult{Kind: Redirect, Location: location}, err
 }
 
@@ -217,11 +218,11 @@ func expiredRequest() error {
 	return errs.New(errs.NotFoundCode, "This sign-in request has expired. Start again from the application.")
 }
 
-func answerParams(state *string, issuer string, first ...queryPair) []queryPair {
+func answerParams(state *string, issuer string, first ...weburl.Param) []weburl.Param {
 	if state != nil {
-		first = append(first, queryPair{"state", *state})
+		first = append(first, weburl.Param{"state", *state})
 	}
-	return append(first, queryPair{"iss", issuer})
+	return append(first, weburl.Param{"iss", issuer})
 }
 
 // ApproveAuthorization stores the owner's choice and a one-time code on the
@@ -263,7 +264,7 @@ func ApproveAuthorization(ctx context.Context, userID, id string, choice auth.To
 		if len(approved) == 0 {
 			return "", expiredRequest()
 		}
-		return redirectWith(row.RedirectUri, answerParams(row.State, IssuerOf(requestURL), queryPair{"code", code}))
+		return redirectWith(row.RedirectUri, answerParams(row.State, IssuerOf(requestURL), weburl.Param{"code", code}))
 	})
 }
 
@@ -281,7 +282,7 @@ func DenyAuthorization(ctx context.Context, userID, id string, requestURL *url.U
 		return "", expiredRequest()
 	}
 	return redirectWith(row.RedirectURI, answerParams(row.State, IssuerOf(requestURL),
-		queryPair{"error", "access_denied"}, queryPair{"error_description", "The owner did not allow access."}))
+		weburl.Param{"error", "access_denied"}, weburl.Param{"error_description", "The owner did not allow access."}))
 }
 
 // SweepAuthorizations removes requests and codes that were never used or are long past.

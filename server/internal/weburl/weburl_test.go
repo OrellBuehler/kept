@@ -1,8 +1,8 @@
-package oauth
+package weburl
 
 import "testing"
 
-func TestParseURL(t *testing.T) {
+func TestParse(t *testing.T) {
 	for raw, want := range map[string]string{
 		"https://EXAMPLE.org:443/a b":     "https://example.org/a%20b",
 		"HTTP://LocalHost:80":             "http://localhost/",
@@ -25,13 +25,26 @@ func TestParseURL(t *testing.T) {
 		"https://999.1.1.1/":              "",
 		"custom://a b/":                   "",
 		"no scheme":                       "",
+		"http://a b/":                     "",
+		"http://[::1":                     "",
 	} {
 		got := ""
-		if u, ok := parseURL(raw); ok {
+		if u, ok := Parse(raw); ok {
 			got = u.String()
 		}
 		if got != want {
 			t.Errorf("%q: got %q, want %q", raw, got, want)
 		}
+	}
+}
+
+func TestOrigin(t *testing.T) {
+	u, ok := Parse("https://user@Bücher.example:8443/a?b#c")
+	if !ok || u.Origin() != "https://xn--bcher-kva.example:8443" || u.Hostname != "xn--bcher-kva.example" || u.IsBase() {
+		t.Errorf("got %+v", u)
+	}
+	u, ok = Parse("http://[::1]:80/")
+	if !ok || u.Origin() != "http://[::1]" || u.Hostname != "::1" || !u.IsBase() {
+		t.Errorf("got %+v", u)
 	}
 }

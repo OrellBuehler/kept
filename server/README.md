@@ -25,10 +25,16 @@ Without Docker, with [Bun](https://bun.sh) and [Go](https://go.dev) to build it:
 ```bash
 bun install && bun run build:spa
 cd server && CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o kept ./cmd/kept
-KEPT_SECRET_KEY="$(openssl rand -base64 32)" ./kept
+openssl rand -base64 32 > secret.key
+KEPT_SECRET_KEY="$(cat secret.key)" ORIGIN=http://localhost:3000 ./kept
 ```
 
-Keep that key: it protects the secrets in the database. `GOOS=linux GOARCH=arm64 go build …` builds for a Raspberry Pi.
+Then open http://localhost:3000. The database and the files are in `data/`, and `secret.key` protects the secrets in
+the database: keep both. `ORIGIN` is the address people open; without it the server expects to be behind HTTPS. The
+other settings are those of the [main README](../README.md#run-it), with one difference: `BODY_SIZE_LIMIT` is
+`25M` when it is not set.
+
+`GOOS=linux GOARCH=arm64 go build …` builds for a Raspberry Pi.
 `kept version` prints the version and `kept health` asks the running server whether it is well.
 
 ## Memory and temporary files

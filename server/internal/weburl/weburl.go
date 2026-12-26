@@ -1,4 +1,8 @@
-package oauth
+// Package weburl reads addresses as browsers do, by the WHATWG URL standard, which
+// net/url does not follow: it keeps `http://127.1` and `HTTP://Host:80` as written
+// and accepts other hosts. What is checked, stored, compared and redirected to is
+// the standard's reading, so the host that is checked is the host that is meant.
+package weburl
 
 import (
 	"net/netip"
@@ -13,47 +17,60 @@ import (
 	"github.com/OrellBuehler/kept/server/internal/js"
 )
 
-// Browsers, and the clients that register addresses here, read URLs by the URL
-// standard, which net/url does not follow: it keeps `http://127.1` and
-// `HTTP://Host:80` as written and accepts other hosts. What is matched, stored
-// and redirected to is the standard's reading.
+type URL struct {
+	Scheme, Username, Password string
+	// Hostname has no brackets; numeric spellings of IPv4 are dotted.
+	Hostname string
+	// Port is "" for the scheme's own.
+	Port string
+	// Query and Fragment have no leading "?" and "#".
+	Path, Query, Fragment string
 
-type webURL struct {
-	scheme, username, password, host, port, path, query, fragment string
-	hasQuery, hasFragment, hierarchical                           bool
+	hasQuery, hasFragment, hierarchical bool
 }
 
 var defaultPorts = map[string]int{"http": 80, "https": 443, "ws": 80, "wss": 443, "ftp": 21}
 
-func (u *webURL) Host() string {
-	if u.port != "" {
-		return u.host + ":" + u.port
+// Host is the host with its port.
+func (u *URL) Host() string {
+	h := u.Hostname
+	if strings.Contains(h, ":") {
+		h = "[" + h + "]"
 	}
-	return u.host
+	if u.Port != "" {
+		h += ":" + u.Port
+	}
+	return h
 }
 
-func (u *webURL) Origin() string { return u.scheme + "://" + u.Host() }
+// IsHTTP: an http or https address.
+func (u *URL) IsHTTP() bool { return u.Scheme == "http" || u.Scheme == "https" }
 
-func (u *webURL) String() string {
+// IsBase: only an origin and a path.
+func (u *URL) IsBase() bool { return u.hierarchical && u.Query == "" && !u.hasFragment }
+
+func (u *URL) Origin() string { return u.Scheme + "://" + u.Host() }
+
+func (u *URL) String() string {
 	var b strings.Builder
-	b.WriteString(u.scheme + ":")
+	b.WriteString(u.Scheme + ":")
 	if u.hierarchical {
 		b.WriteString("//")
-		if u.username != "" || u.password != "" {
-			b.WriteString(u.username)
-			if u.password != "" {
-				b.WriteString(":" + u.password)
+		if u.Username != "" || u.Password != "" {
+			b.WriteString(u.Username)
+			if u.Password != "" {
+				b.WriteString(":" + u.Password)
 			}
 			b.WriteString("@")
 		}
 		b.WriteString(u.Host())
 	}
-	b.WriteString(u.path)
+	b.WriteString(u.Path)
 	if u.hasQuery {
-		b.WriteString("?" + u.query)
+		b.WriteString("?" + u.Query)
 	}
 	if u.hasFragment {
-		b.WriteString("#" + u.fragment)
+		b.WriteString("#" + u.Fragment)
 	}
 	return b.String()
 }
@@ -83,27 +100,27 @@ func isScheme(s string) bool {
 	return s != ""
 }
 
-// parseURL reads an absolute URL; false when it is not one.
-func parseURL(raw string) (*webURL, bool) {
+// Parse reads an absolute URL; false when it is not one.
+func Parse(raw string) (*URL, bool) {
 	raw = strings.TrimFunc(raw, func(r rune) bool { return r <= 0x20 })
 	raw = strings.NewReplacer("\t", "", "\n", "", "\r", "").Replace(raw)
 	scheme, rest, ok := strings.Cut(raw, ":")
 	if !ok || !isScheme(scheme) {
 		return nil, false
 	}
-	u := &webURL{scheme: strings.ToLower(scheme)}
-	_, special := defaultPorts[u.scheme]
+	u := &URL{Scheme: strings.ToLower(scheme)}
+	_, special := defaultPorts[u.Scheme]
 	rest, fragment, hasFragment := strings.Cut(rest, "#")
 	rest, query, hasQuery := strings.Cut(rest, "?")
 	if hasFragment {
-		u.fragment, u.hasFragment = encodeSet(fragment, " \"<>`"), true
+		u.Fragment, u.hasFragment = encodeSet(fragment, " \"<>`"), true
 	}
 	if hasQuery {
 		set := " \"#<>"
 		if special {
 			set += "'"
 		}
-		u.query, u.hasQuery = encodeSet(query, set), true
+		u.Query, u.hasQuery = encodeSet(query, set), true
 	}
 	switch {
 	case special:
@@ -111,7 +128,7 @@ func parseURL(raw string) (*webURL, bool) {
 	case strings.HasPrefix(rest, "//"):
 		rest = rest[2:]
 	default:
-		u.path = encodeSet(rest, "")
+		u.Path = encodeSet(rest, "")
 		return u, true
 	}
 	u.hierarchical = true
@@ -119,7 +136,7 @@ func parseURL(raw string) (*webURL, bool) {
 	if at := strings.LastIndexByte(authority, '@'); at >= 0 {
 		name, password, _ := strings.Cut(authority[:at], ":")
 		const userinfo = " \"#<>?`{}/:;=@[\\]^|"
-		u.username, u.password = encodeSet(name, userinfo), encodeSet(password, userinfo)
+		u.Username, u.Password = encodeSet(name, userinfo), encodeSet(password, userinfo)
 		authority = authority[at+1:]
 		if authority == "" {
 			return nil, false
@@ -134,24 +151,24 @@ func parseURL(raw string) (*webURL, bool) {
 				return nil, false
 			}
 			port = strconv.Itoa(n)
-			if def, ok := defaultPorts[u.scheme]; ok && def == n {
+			if def, ok := defaultPorts[u.Scheme]; ok && def == n {
 				port = ""
 			}
 		}
 	}
-	u.port = port
+	u.Port = port
 	if special {
-		if u.host, ok = parseHost(host); !ok {
+		if u.Hostname, ok = parseHost(host); !ok {
 			return nil, false
 		}
 	} else {
 		if strings.ContainsAny(host, " <>\\^|") {
 			return nil, false
 		}
-		u.host = encodeSet(host, "")
+		u.Hostname = encodeSet(host, "")
 	}
 	if hasPath || special {
-		u.path = normalPath(path)
+		u.Path = normalPath(path)
 	}
 	return u, true
 }
@@ -186,7 +203,7 @@ func parseHost(host string) (string, bool) {
 		if err != nil || !addr.Is6() || addr.Zone() != "" {
 			return "", false
 		}
-		return "[" + ipv6(addr) + "]", true
+		return ipv6(addr), true
 	}
 	if decoded := percentDecode(host); utf8.ValidString(decoded) {
 		host = decoded
@@ -372,12 +389,13 @@ func percentDecode(s string) string {
 	return b.String()
 }
 
-type queryPair struct{ name, value string }
+// Param is a name and its value.
+type Param [2]string
 
-// parseQuery reads a query or form body as URLSearchParams does: nothing is
+// ParseQuery reads a query or form body as URLSearchParams does: nothing is
 // refused, and the order is kept.
-func parseQuery(s string) []queryPair {
-	var out []queryPair
+func ParseQuery(s string) []Param {
+	var out []Param
 	for _, part := range strings.Split(strings.TrimPrefix(s, "?"), "&") {
 		if part == "" {
 			continue
@@ -386,16 +404,16 @@ func parseQuery(s string) []queryPair {
 		decode := func(v string) string {
 			return strings.ToValidUTF8(percentDecode(strings.ReplaceAll(v, "+", " ")), "\uFFFD")
 		}
-		out = append(out, queryPair{decode(name), decode(value)})
+		out = append(out, Param{decode(name), decode(value)})
 	}
 	return out
 }
 
-// Query is parseQuery as url.Values.
+// Query is ParseQuery as url.Values.
 func Query(s string) url.Values {
 	out := url.Values{}
-	for _, p := range parseQuery(s) {
-		out.Add(p.name, p.value)
+	for _, p := range ParseQuery(s) {
+		out.Add(p[0], p[1])
 	}
 	return out
 }
@@ -404,14 +422,14 @@ func formEncode(s string) string {
 	return strings.ReplaceAll(js.EncodeURIComponent(s), "%20", "+")
 }
 
-// setQuery sets parameters as `url.searchParams.set` does: the first of a name
+// SetQuery sets parameters as `url.searchParams.set` does: the first of a name
 // is replaced, others dropped, and the whole query is written anew.
-func (u *webURL) setQuery(params []queryPair) {
-	list := parseQuery(u.query)
+func (u *URL) SetQuery(params []Param) {
+	list := ParseQuery(u.Query)
 	for _, p := range params {
 		kept, found := list[:0:0], false
 		for _, have := range list {
-			if have.name != p.name {
+			if have[0] != p[0] {
 				kept = append(kept, have)
 			} else if !found {
 				kept, found = append(kept, p), true
@@ -428,7 +446,7 @@ func (u *webURL) setQuery(params []queryPair) {
 		escape := func(v string) string {
 			return strings.NewReplacer("!", "%21", "'", "%27", "(", "%28", ")", "%29", "~", "%7E").Replace(formEncode(v))
 		}
-		parts[i] = escape(p.name) + "=" + escape(p.value)
+		parts[i] = escape(p[0]) + "=" + escape(p[1])
 	}
-	u.query, u.hasQuery = strings.Join(parts, "&"), len(parts) > 0
+	u.Query, u.hasQuery = strings.Join(parts, "&"), len(parts) > 0
 }

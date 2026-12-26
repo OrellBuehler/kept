@@ -8,6 +8,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -17,6 +18,7 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -124,16 +126,23 @@ func serve() error {
 		return fmt.Errorf("migrating the database failed: %s", errs.Describe(err))
 	}
 
+	if dist.Assets() == nil {
+		log.Print("This program was built without the web app (bun run build:spa), only the API works.")
+	}
 	handler := &web.Server{Config: config, Assets: assets()}
 	listener, address, err := listen()
 	if err != nil {
 		return err
 	}
+	idle := config.Idle
+	if idle == 0 {
+		idle = 2 * time.Minute
+	}
 	server := &http.Server{
 		Handler: handler,
 		// No write timeout: a large download may take long. Slow headers and idle connections are cut.
 		ReadHeaderTimeout: 20 * time.Second,
-		IdleTimeout:       2 * time.Minute,
+		IdleTimeout:       idle,
 		ErrorLog:          log.New(quiet{}, "", 0),
 	}
 	stops, err := startJobs(ctx)
@@ -175,14 +184,23 @@ func serve() error {
 	return nil
 }
 
-// quiet drops net/http's own log: it reports every broken client connection.
+// quiet passes on what net/http reports about the listener and drops the rest:
+// it reports every broken client connection, with the client's address.
 type quiet struct{}
 
-func (quiet) Write(b []byte) (int, error) { return len(b), nil }
+func (quiet) Write(b []byte) (int, error) {
+	if bytes.HasPrefix(b, []byte("http: Accept error")) {
+		log.Print(strings.TrimSpace(string(b)))
+	}
+	return len(b), nil
+}
 
 func listen() (net.Listener, string, error) {
 	if path := os.Getenv("SOCKET_PATH"); path != "" {
-		_ = os.Remove(path)
+		// What an unclean stop left behind; never a file that happens to be there.
+		if info, err := os.Lstat(path); err == nil && info.Mode()&os.ModeSocket != 0 {
+			_ = os.Remove(path)
+		}
 		l, err := net.Listen("unix", path)
 		return l, path, err
 	}

@@ -8,6 +8,7 @@ import (
 
 	"github.com/OrellBuehler/kept/server/internal/jsonx"
 	"github.com/OrellBuehler/kept/server/internal/scopes"
+	"github.com/OrellBuehler/kept/server/internal/weburl"
 )
 
 const (
@@ -32,11 +33,11 @@ var SupportedScopes = scopes.Groups[0].Scopes
 // and in the `iss` parameter, so it must be the address clients use.
 func IssuerOf(requestURL *url.URL) string {
 	if configured := strings.TrimSpace(os.Getenv("ORIGIN")); configured != "" {
-		if u, ok := parseURL(configured); ok && (u.scheme == "http" || u.scheme == "https") {
+		if u, ok := weburl.Parse(configured); ok && u.IsHTTP() {
 			return u.Origin()
 		}
 	}
-	u, ok := parseURL(requestURL.Scheme + "://" + requestURL.Host)
+	u, ok := weburl.Parse(requestURL.Scheme + "://" + requestURL.Host)
 	if !ok {
 		return requestURL.Scheme + "://" + requestURL.Host
 	}
@@ -54,11 +55,11 @@ func ResourceMetadataURLOf(origin string) string {
 // IsMCPResource: whether value names the MCP resource of the request, ignoring
 // the case of scheme and host and a trailing slash.
 func IsMCPResource(value string, requestURL *url.URL) bool {
-	u, ok := parseURL(value)
-	if !ok || u.query != "" || u.fragment != "" || strings.Contains(value, "#") || !u.hierarchical {
+	u, ok := weburl.Parse(value)
+	if !ok || !u.IsBase() {
 		return false
 	}
-	return u.Origin()+strings.TrimRight(u.path, "/") == MCPResourceOf(requestURL)
+	return u.Origin()+strings.TrimRight(u.Path, "/") == MCPResourceOf(requestURL)
 }
 
 func ProtectedResourceMetadata(requestURL *url.URL) jsonx.Object {

@@ -22,6 +22,7 @@ import (
 	"github.com/OrellBuehler/kept/server/internal/db"
 	"github.com/OrellBuehler/kept/server/internal/errs"
 	"github.com/OrellBuehler/kept/server/internal/jsonx"
+	"github.com/OrellBuehler/kept/server/internal/weburl"
 )
 
 // Config is how requests are read: the environment variables of the earlier server.
@@ -34,6 +35,9 @@ type Config struct {
 	XFFDepth       int
 	// BodyLimit in bytes, negative for none.
 	BodyLimit int64
+	// Idle is how long a connection may stay silent: between requests, and while
+	// a body is on its way. Zero for the usual times, negative for no limit.
+	Idle time.Duration
 }
 
 func ReadConfig() (Config, error) {
@@ -49,11 +53,11 @@ func ReadConfig() (Config, error) {
 		return errors.New("Invalid value for environment variable " + name + ": " + strconv.Quote(value) + " (expected " + expected + ")")
 	}
 	if v, ok := os.LookupEnv("ORIGIN"); ok {
-		u, err := url.Parse(strings.TrimSpace(v))
-		if err != nil || u.Scheme != "http" && u.Scheme != "https" || u.Host == "" {
+		u, ok := weburl.Parse(v)
+		if !ok || !u.IsHTTP() {
 			return c, bad("ORIGIN", v, "an http:// or https:// URL, e.g. 'https://my.site'")
 		}
-		c.Origin = origin(u)
+		c.Origin = u.Origin()
 	}
 	if v, ok := os.LookupEnv("XFF_DEPTH"); ok {
 		n, err := strconv.Atoi(v)
@@ -68,6 +72,16 @@ func ReadConfig() (Config, error) {
 			return c, bad("BODY_SIZE_LIMIT", v, "a non-negative number with an optional K, M, or G suffix, or Infinity")
 		}
 		c.BodyLimit = n
+	}
+	if v, ok := os.LookupEnv("CONNECTION_IDLE_TIMEOUT"); ok {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 0 || n > 255 {
+			return c, bad("CONNECTION_IDLE_TIMEOUT", v, "a number of seconds between 0 and 255")
+		}
+		c.Idle = time.Duration(n) * time.Second
+		if n == 0 {
+			c.Idle = -1
+		}
 	}
 	return c, nil
 }
@@ -88,16 +102,6 @@ func parseBytes(v string) (int64, bool) {
 	}
 	n *= map[string]float64{"": 1, "K": 1 << 10, "M": 1 << 20, "G": 1 << 30}[strings.ToUpper(m[2])]
 	return int64(n), n == float64(int64(n))
-}
-
-func origin(u *url.URL) string {
-	host := strings.ToLower(u.Host)
-	if u.Scheme == "http" {
-		host = strings.TrimSuffix(host, ":80")
-	} else {
-		host = strings.TrimSuffix(host, ":443")
-	}
-	return u.Scheme + "://" + strings.TrimSuffix(host, ":")
 }
 
 // Gate authenticates a token surface and calls next with the event it made.
@@ -164,14 +168,14 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	var body []byte
 	if r.Body != nil {
-		reader := io.Reader(r.Body)
+		reader := io.Reader(&patientReader{r.Body, http.NewResponseController(w), s.Config.Idle})
 		if s.Config.BodyLimit >= 0 {
 			if r.ContentLength > s.Config.BodyLimit {
 				w.Header().Set("Connection", "close")
 				w.WriteHeader(http.StatusRequestEntityTooLarge)
 				return
 			}
-			reader = io.LimitReader(r.Body, s.Config.BodyLimit+1)
+			reader = io.LimitReader(reader, s.Config.BodyLimit+1)
 		}
 		body, err = io.ReadAll(reader)
 		if err != nil {
@@ -195,10 +199,37 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Params:         map[string]string{},
 		ResponseHeader: http.Header{},
 	}
-	res := s.HandleSecured(e)
+	res := s.call(e, func() *Response { return s.HandleSecured(e) })
 	if err := res.write(w, r.Method == http.MethodHead); err != nil && r.Context().Err() == nil {
 		log.Printf("sending the response failed: %s", errs.Describe(err))
 	}
+}
+
+// patientReader waits for the next part of a body, not for the whole of it: a
+// slow upload is fine, one that stopped gives its connection back.
+type patientReader struct {
+	body    io.Reader
+	control *http.ResponseController
+	idle    time.Duration
+}
+
+func (p *patientReader) Read(b []byte) (int, error) {
+	idle := p.idle
+	if idle == 0 {
+		idle = 30 * time.Second
+	}
+	if idle < 0 {
+		return p.body.Read(b)
+	}
+	// A connection without deadlines (in tests) is read without one.
+	if err := p.control.SetReadDeadline(time.Now().Add(idle)); err != nil {
+		return p.body.Read(b)
+	}
+	n, err := p.body.Read(b)
+	if err == nil || err == io.EOF {
+		_ = p.control.SetReadDeadline(time.Time{})
+	}
+	return n, err
 }
 
 func (s *Server) origin(r *http.Request) (string, error) {
@@ -232,11 +263,11 @@ func (s *Server) origin(r *http.Request) (string, error) {
 		}
 		host += ":" + port
 	}
-	u, err := url.Parse(protocol + "://" + host)
-	if err != nil || u.Host == "" {
+	u, ok := weburl.Parse(protocol + "://" + host)
+	if !ok {
 		return "", errors.New("no usable origin")
 	}
-	return origin(u), nil
+	return u.Origin(), nil
 }
 
 func (s *Server) address(r *http.Request) string {
@@ -258,7 +289,7 @@ func (s *Server) address(r *http.Request) string {
 		}
 		return strings.TrimSpace(all[len(all)-s.Config.XFFDepth])
 	}
-	return v[0]
+	return strings.Join(v, ", ")
 }
 
 var warnedProxy atomic.Bool

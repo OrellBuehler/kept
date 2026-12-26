@@ -22,6 +22,7 @@ import (
 	"github.com/OrellBuehler/kept/server/internal/errs"
 	"github.com/OrellBuehler/kept/server/internal/js"
 	"github.com/OrellBuehler/kept/server/internal/model"
+	"github.com/OrellBuehler/kept/server/internal/weburl"
 )
 
 const (
@@ -41,24 +42,19 @@ type WebauthnConfig struct {
 // RelyingParty is derived from ORIGIN (the public URL). Without it the request
 // URL is used, which is only right when Kept is not behind a proxy.
 func RelyingParty(request *url.URL) (WebauthnConfig, error) {
-	base := request
+	address := request.Scheme + "://" + request.Host
 	if v := js.Trim(os.Getenv("ORIGIN")); v != "" {
-		u, err := url.Parse(v)
-		if err != nil || u.Scheme == "" || u.Host == "" {
-			return WebauthnConfig{}, errors.New("ORIGIN is not a URL")
-		}
-		base = u
+		address = v
 	}
-	scheme, host := strings.ToLower(base.Scheme), strings.ToLower(base.Host)
-	port := map[string]string{"http": ":80", "https": ":443"}[scheme]
-	if port != "" {
-		host = strings.TrimSuffix(host, port)
+	u, ok := weburl.Parse(address)
+	if !ok {
+		return WebauthnConfig{}, errors.New("ORIGIN is not a URL")
 	}
-	id := host
-	if p := base.Port(); p != "" {
-		id = strings.TrimSuffix(host, ":"+p)
+	id := u.Host()
+	if u.Port != "" {
+		id = strings.TrimSuffix(id, ":"+u.Port)
 	}
-	return WebauthnConfig{RPID: id, Origin: scheme + "://" + host}, nil
+	return WebauthnConfig{RPID: id, Origin: u.Origin()}, nil
 }
 
 type PasskeyInfo struct {

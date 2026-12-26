@@ -235,6 +235,9 @@ func Run(t *testing.T, funcs Funcs, skip Skip) {
 		t.Run(module+"/"+fn, func(t *testing.T) {
 			list := cases(t, name)
 			if len(list) == 0 {
+				if os.Getenv("CI") != "" {
+					t.Errorf("no recorded calls of %s: the recording is incomplete", name)
+				}
 				t.Skipf("no recorded calls of %s", name)
 			}
 			replayAll(t, name, list, skip, func(c recorded, ctx context.Context) result { return call(c, ctx, f) })

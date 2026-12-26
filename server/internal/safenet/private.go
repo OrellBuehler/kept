@@ -4,6 +4,7 @@ package safenet
 
 import (
 	"context"
+	"errors"
 	"net"
 	"net/netip"
 	"os"
@@ -12,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/OrellBuehler/kept/server/internal/db"
+	"github.com/OrellBuehler/kept/server/internal/weburl"
 )
 
 var (
@@ -186,6 +188,23 @@ func (e *PrivateNetworkError) Error() string {
 }
 
 func (e *PrivateNetworkError) Unwrap() error { return e.cause }
+
+var errURL = errors.New("Invalid URL")
+
+// ErrScheme: the address is not an http or https one.
+var ErrScheme = errors.New("Only http and https URLs are supported.")
+
+// ParseURL reads an http or https address.
+func ParseURL(raw string) (*weburl.URL, error) {
+	u, ok := weburl.Parse(raw)
+	switch {
+	case !ok:
+		return nil, errURL
+	case !u.IsHTTP():
+		return nil, ErrScheme
+	}
+	return u, nil
+}
 
 // IsPrivateLiteralHost needs no DNS: true for private IP literals and localhost
 // names. A cheap early check at save time.

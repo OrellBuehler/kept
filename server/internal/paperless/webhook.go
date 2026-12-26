@@ -75,13 +75,11 @@ var numericID = regexp.MustCompile(`^\d{1,12}$`)
 // documentID reads the announced id. Paperless renders every placeholder as a
 // string, so numeric strings are accepted too.
 func documentID(body []byte) (int64, bool) {
-	var v struct {
-		DocumentID any `json:"document_id"`
-	}
-	if !json.Valid(body) || json.Unmarshal(body, &v) != nil {
+	var v map[string]any
+	if json.Unmarshal(body, &v) != nil {
 		return 0, false
 	}
-	switch x := v.DocumentID.(type) {
+	switch x := v["document_id"].(type) {
 	case float64:
 		return int64(x), x > 0 && x == math.Trunc(x) && x <= 1<<53-1
 	case string:

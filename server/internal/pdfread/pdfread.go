@@ -142,6 +142,8 @@ func runChild(ctx context.Context, data []byte, budget, more time.Duration) (*Bi
 	var out bytes.Buffer
 	cmd.Stdout = &out
 	cmd.WaitDelay = time.Second
+	// The reader of untrusted files gets none of the server's keys and passwords.
+	cmd.Env = []string{"TMPDIR=" + os.TempDir()}
 	// stderr stays unset: a crash trace of a PDF library may quote the document.
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("pdf reader: %w", err)

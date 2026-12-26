@@ -19,25 +19,24 @@ func CountDeductionYearMoves(ctx context.Context, userID string, year int64) (in
 // payments and forgets the records. A transaction whose deduction year was
 // changed since is left as the user set it. Returns how many were restored.
 func UndoDeductionYearMoves(ctx context.Context, userID string, year int64) (int64, error) {
-	restored := int64(0)
-	err := db.Tx(ctx, func(ctx context.Context) error {
+	return db.TxValue(ctx, "", func(ctx context.Context) (int64, error) {
+		restored := int64(0)
 		records, err := db.All[model.DeductionYearMigration](ctx,
 			"SELECT "+db.Cols[model.DeductionYearMigration]("")+" FROM deduction_year_migration WHERE "+movesWhere, userID, year)
 		if err != nil {
-			return err
+			return 0, err
 		}
 		for _, r := range records {
 			n, err := db.Update(ctx, "transactions", db.Values{"tax_year": r.OldTaxYear, "deduction_year": nil},
 				"user_id = ? AND id = ? AND deduction_year = ?", userID, r.TransactionID, r.OldTaxYear)
 			if err != nil {
-				return err
+				return 0, err
 			}
 			restored += n
 		}
 		_, err = db.Delete(ctx, "deduction_year_migration", movesWhere, userID, year)
-		return err
+		return restored, err
 	})
-	return restored, err
 }
 
 // DismissDeductionYearMoves keeps the move and forgets the records. Returns how
