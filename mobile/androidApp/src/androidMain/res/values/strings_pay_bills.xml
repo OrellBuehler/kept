@@ -1,4 +1,80 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="pay_bills_title">Pay bills</string>
+    <string name="pay_bills_empty_title">Nothing to pay</string>
+    <string name="pay_bills_empty_text">No bill is waiting for money.</string>
+    <string name="pay_bills_to_bills">Go to bills</string>
+    <string name="pay_bills_check_failed">Could not check which bills are paid already.</string>
+    <string name="pay_bills_none_ready">No bill is ready for a payment file yet.</string>
+    <string name="pay_bills_select_all">Select all</string>
+    <string name="pay_bills_selected">%1$d of %2$d selected</string>
+    <string name="pay_bills_unnamed">Unnamed bill</string>
+    <string name="pay_bills_overdue_since">Overdue since %1$s</string>
+    <string name="pay_bills_filed">Already in a payment file of %1$s</string>
+    <string name="pay_bills_may_be_paid">May be paid already.</string>
+    <string name="pay_bills_check_bill">Check the bill</string>
+    <string name="pay_bills_check_bill_of">Check the bill of %1$s</string>
+    <string name="pay_bills_needs">Needs something first</string>
+    <string name="pay_bills_need_address">Banks need the address of who you pay.</string>
+    <string name="pay_bills_read_addresses">Read addresses from the PDFs</string>
+    <plurals name="pay_bills_filled">
+        <item quantity="one">%1$d address added</item>
+        <item quantity="other">%1$d addresses added</item>
+    </plurals>
+    <plurals name="pay_bills_not_read">
+        <item quantity="one">%1$d address could not be read</item>
+        <item quantity="other">%1$d addresses could not be read</item>
+    </plurals>
+    <string name="pay_bills_add_address">Add address</string>
+    <string name="pay_bills_add_address_of">Add address of %1$s</string>
+    <string name="pay_bills_edit_bill">Edit bill</string>
+    <string name="pay_bills_edit_bill_of">Edit bill of %1$s</string>
+    <string name="pay_bills_address_title">Address of %1$s</string>
+    <string name="pay_bills_save_address">Save address</string>
+    <string name="pay_bills_street">Street</string>
+    <string name="pay_bills_number">No.</string>
+    <string name="pay_bills_postal">Postal code</string>
+    <string name="pay_bills_town">Town</string>
+    <string name="pay_bills_country">Country</string>
+    <string name="pay_bills_country_hint">Two letters, such as CH or DE.</string>
+    <string name="pay_bills_no_account_title">No account to pay from</string>
+    <string name="pay_bills_no_account_text">Add the IBAN to the account you pay from. It has to be a Swiss or Liechtenstein IBAN.</string>
+    <string name="pay_bills_to_accounts">Go to accounts</string>
+    <string name="pay_bills_options">Pay from and when</string>
+    <string name="pay_bills_from">Pay from</string>
+    <string name="pay_bills_when">When</string>
+    <string name="pay_bills_when_due">Each on its due date</string>
+    <string name="pay_bills_when_due_hint">Overdue bills are paid today.</string>
+    <string name="pay_bills_when_date">All on one date</string>
+    <string name="pay_bills_on">On %1$s</string>
+    <string name="pay_bills_date">Payment date</string>
+    <string name="pay_bills_weekend">That is a weekend. Paid on Monday, %1$s.</string>
+    <string name="pay_bills_name">Name of the account holder</string>
+    <string name="pay_bills_converted">Your bank converts %1$s payments.</string>
+    <string name="pay_bills_and">" and "</string>
+    <string name="pay_bills_none_selected">No bill selected</string>
+    <plurals name="pay_bills_count">
+        <item quantity="one">%1$d bill</item>
+        <item quantity="other">%1$d bills</item>
+    </plurals>
+    <string name="pay_bills_filed_count">%1$d already in a payment file.</string>
+    <string name="pay_bills_paid_count">%1$d may be paid already.</string>
+    <string name="pay_bills_create">Create payment file</string>
+    <string name="pay_bills_creating">Creating the payment file</string>
+    <string name="pay_bills_failed">Creating the file failed. Look under Recent files before you try again: the file may have been created.</string>
+    <string name="pay_bills_created">Payment file created. Open your e-banking, upload the file and approve the payments there. The bills are marked as paid once you import the payments.</string>
+    <string name="pay_bills_share">Payment file</string>
+    <string name="pay_bills_share_again">Share again</string>
+    <string name="pay_bills_no_share">No app can take this file.</string>
+    <string name="pay_bills_again_title">Pay again?</string>
+    <plurals name="pay_bills_again_text">
+        <item quantity="one">%1$d of these bills is already in a payment file. If you uploaded it, it would be paid twice.</item>
+        <item quantity="other">%1$d of these bills are already in a payment file. If you uploaded it, they would be paid twice.</item>
+    </plurals>
+    <string name="pay_bills_again_confirm">Create anyway</string>
+    <string name="pay_bills_recent">Recent files</string>
+    <string name="pay_bills_not_uploaded">I did not upload it</string>
+    <string name="pay_bills_discard_title">You did not upload this file?</string>
+    <string name="pay_bills_discard_text">Kept forgets that these bills were in a file. Delete the file so that nobody uploads it later.</string>
+    <string name="pay_bills_discard_confirm">Forget file</string>
 </resources>

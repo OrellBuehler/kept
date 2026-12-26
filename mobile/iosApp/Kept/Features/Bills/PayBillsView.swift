@@ -45,7 +45,7 @@ private struct PayBillsContent: View {
     @State private var discarding: PayBillsPage.RecentFile?
 
     private static let downloadFailed =
-        "The download failed. Look under Recent files before you try again: the file may have been created."
+        "Creating the file failed. Look under Recent files before you try again: the file may have been created."
 
     private var payable: [PayBillsPage.Bill] { PayBillsLogic.payable(page.bills) }
     private var blocked: [PayBillsPage.Bill] { PayBillsLogic.blocked(page.bills) }

@@ -1,4 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="goals_title">Savings goals</string>
+    <string name="goals_add">Add goal</string>
+    <string name="goals_edit_title">Edit goal</string>
+    <string name="goals_empty_title">No savings goals yet</string>
+    <string name="goals_empty_text">Set an amount to reach on one of your accounts and see how far you are.</string>
+    <string name="goals_empty_no_account">A goal needs an account that holds money, such as a savings account. Add one first.</string>
+    <string name="goals_no_account">No account can take a new goal.</string>
+    <string name="goals_to_accounts">Go to accounts</string>
+    <string name="goals_shared_account">Goals on the same account share its balance, the earliest date first.</string>
+    <string name="goals_archived">%1$s (archived)</string>
+    <string name="goals_progress">%1$s: saved so far</string>
+    <string name="goals_saved_of">%1$s of %2$s</string>
+    <string name="goals_percent">%1$d%%</string>
+    <string name="goals_reached">Reached</string>
+    <string name="goals_overdue">Was due on %1$s, %2$s missing</string>
+    <string name="goals_monthly">%1$s a month until %2$s</string>
+    <string name="goals_to_go">%1$s to go</string>
+    <string name="goals_to_go_by">%1$s to go by %2$s</string>
+    <string name="goals_form_hint">An amount to reach with the balance of an account.</string>
+    <string name="goals_name">Name</string>
+    <string name="goals_name_placeholder">Holiday</string>
+    <string name="goals_account">Account</string>
+    <string name="goals_free">%1$s not yet used by a goal</string>
+    <string name="goals_free_joint">The whole balance counts, not only your share.</string>
+    <string name="goals_target">Target amount</string>
+    <string name="goals_target_in">Target amount (%1$s)</string>
+    <string name="goals_date">Date (optional)</string>
+    <string name="goals_delete_title">Delete %1$s?</string>
+    <string name="goals_delete_text">Your account and payments are not affected.</string>
 </resources>

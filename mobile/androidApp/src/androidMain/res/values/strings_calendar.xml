@@ -1,4 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="calendar_title">Calendar</string>
+    <string name="calendar_intro">See when bills are due in the calendar of your phone or computer.</string>
+    <string name="calendar_links">Links</string>
+    <string name="calendar_shows_amounts">Shows amounts</string>
+    <string name="calendar_used">Used %1$s</string>
+    <string name="calendar_not_used">Not used yet</string>
+    <string name="calendar_new">New link</string>
+    <string name="calendar_name">Name</string>
+    <string name="calendar_suggested_name">Android phone</string>
+    <string name="calendar_show_amounts">Show amounts</string>
+    <string name="calendar_show_amounts_hint">Calendar services such as Google or iCloud can then read them.</string>
+    <string name="calendar_create">Create link</string>
+    <string name="calendar_full">You have %1$d links, which is the most possible. Remove one to create another.</string>
+    <string name="calendar_edit">Edit link</string>
+    <string name="calendar_edit_hint">The address stays the same.</string>
+    <string name="calendar_remove">Remove</string>
+    <string name="calendar_remove_title">Remove %1$s?</string>
+    <string name="calendar_remove_text">Calendars that use this link stop updating.</string>
+    <string name="calendar_address">Your calendar address</string>
+    <string name="calendar_once">You will not see this address again. Anyone who has it can read your due dates.</string>
+    <string name="calendar_local_only">Only devices in the same network can load this address.</string>
+    <string name="calendar_insecure">Some calendar apps only accept addresses that start with https.</string>
+    <string name="calendar_google_title">Google Calendar</string>
+    <string name="calendar_google_steps">On calendar.google.com, tap + next to \"Other calendars\", then From URL. Paste the address and tap Add calendar. It then also shows in the Android app. Kept must be reachable from the internet, and updates can take up to a day.</string>
+    <string name="calendar_copy">Copy address</string>
+    <string name="calendar_copied">Address copied</string>
+    <string name="calendar_share">Share</string>
+    <string name="calendar_open">Open in calendar app</string>
+    <string name="calendar_unreadable">The link was created, but its address could not be read. Remove it and create another.</string>
+    <string name="calendar_no_app">No app can open this.</string>
 </resources>
