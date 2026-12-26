@@ -68,6 +68,8 @@ type Bill struct {
 	Remaining *int64 `json:"remaining"`
 	Currency  string `json:"currency"`
 	DueDate   string `json:"dueDate"`
+	// CreditorIBAN is for the device's "Copy IBAN"; never part of a notification's text.
+	CreditorIBAN *string `json:"creditorIban"`
 }
 
 type Event struct {
@@ -120,7 +122,7 @@ func Get(ctx context.Context, userID string, q Query, now db.Instant) (*Reminder
 		out.Events = append(out.Events, Event{e.Key, e.Title, e.Body, kind})
 	}
 	for _, b := range bills.OpenDue(views) {
-		out.Bills = append(out.Bills, Bill{b.ID, b.CreditorName, b.InvoiceNumber, b.Remaining, b.Currency, *b.DueDate})
+		out.Bills = append(out.Bills, Bill{b.ID, b.CreditorName, b.InvoiceNumber, b.Remaining, b.Currency, *b.DueDate, b.CreditorIBAN})
 	}
 	return out, nil
 }
