@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { API_SCOPES } from "$lib/api-tokens";
 import { minor } from "$lib/money";
@@ -28,6 +28,7 @@ import { seedAccount, seedImportedTransaction } from "$lib/testing/ledger";
 afterEach(() => {
   apiTokenLimiter.reset();
   apiAuthFailureLimiter.reset();
+  vi.unstubAllEnvs();
 });
 
 const ALL = [...API_SCOPES];
@@ -136,6 +137,27 @@ describe("external links", () => {
         })
       ).status,
     ).toBe(404);
+  });
+
+  it("deletes a link with nothing but the token, in a production build too", async () => {
+    vi.stubEnv("DEV", false);
+    const w = await world();
+    const path = `/api/external/v1/bills/${w.bill.id}/links`;
+    const created = await post(w.tokenA, path, link());
+    const del = await callApi(
+      w.tokenA,
+      `/api/external/v1/links/${created.body.id}`,
+      { method: "DELETE" },
+    );
+    expect(del.status).toBe(204);
+    const form = await callApi(w.tokenA, path, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+    });
+    expect(form.status).toBe(415);
+    expect((await form.json()).message).toBe(
+      "Content-Type must be application/json.",
+    );
   });
 
   it("adds a link on a transaction", async () => {

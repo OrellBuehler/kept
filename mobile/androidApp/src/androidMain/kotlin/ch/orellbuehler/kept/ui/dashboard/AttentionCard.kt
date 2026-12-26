@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -189,7 +190,7 @@ private fun AttentionText(
     }
 }
 
-/** An account that has gone quiet: import a statement, or say there is nothing new. */
+/** An account that has gone quiet: import a statement (or enter the balance), or say there is nothing new. */
 @Composable
 private fun StaleRow(
     item: Attention.Stale,
@@ -205,8 +206,12 @@ private fun StaleRow(
         stringResource(R.string.dashboard_stale_row, account.name, staleText(item.note)),
         onClick = null,
     ) {
-        Row(Modifier.padding(top = 4.dp)) {
-            TextButton(onClick = { nav.open(Routes.IMPORT) }) { Text(stringResource(R.string.dashboard_action_import)) }
+        // The buttons' own padding is taken back, so their text starts below the sentence.
+        Row(Modifier.padding(top = 4.dp).offset(x = (-12).dp)) {
+            val byBalance = item.note.kind == StaleNote.Kind.BALANCE
+            TextButton(onClick = { nav.open(if (byBalance) Routes.account(account.id) else Routes.IMPORT) }) {
+                Text(stringResource(if (byBalance) R.string.dashboard_action_balance else R.string.dashboard_action_import))
+            }
             if (account.lastImportAt != null) {
                 TextButton(onClick = { onMarkChecked(account.id, upToDate) }, enabled = !busy) {
                     Text(stringResource(R.string.accounts_no_new_transactions))

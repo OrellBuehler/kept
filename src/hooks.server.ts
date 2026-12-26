@@ -120,7 +120,8 @@ async function handleRequest({
 }: Parameters<Handle>[0]): Promise<Response> {
   warnIfProxied(event.request.headers);
   // SvelteKit's own check is off (vite.config.ts) so that OAuth clients can post
-  // their token request without an Origin; this is the same check, minus those endpoints.
+  // their token request without an Origin; this is the same check, minus the
+  // endpoints that read no cookie.
   if (!import.meta.env.DEV) {
     const forbidden = csrfRefusal(event.request, event.url);
     if (forbidden) return forbidden;

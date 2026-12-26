@@ -70,7 +70,7 @@ struct DashboardAttentionSection: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(sentence(item.kind)).font(.subheadline)
                 HStack(spacing: 16) {
-                    Button("Import statement") { open(item.target) }
+                    Button(item.target == .importFiles ? "Import statement" : "Enter balance") { open(item.target) }
                     if let account = item.checkable {
                         Button("No new payments") {
                             Task { await markChecked(account, item: item) }

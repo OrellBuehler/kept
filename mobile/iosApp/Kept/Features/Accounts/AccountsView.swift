@@ -226,7 +226,7 @@ struct AccountsRow: View {
                 IconBadge(AccountsLogic.typeIcon(account.type), tint: Color(hex: account.institution?.color) ?? .accentColor)
                 details
                 Spacer(minLength: 8)
-                balance
+                balance.layoutPriority(1)
             }
         }
         .marksOpen(.account(account.id))

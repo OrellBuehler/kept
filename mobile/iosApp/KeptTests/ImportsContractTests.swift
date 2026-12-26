@@ -65,7 +65,7 @@ final class ImportsContractTests: XCTestCase {
 
     func testPreviewStepsAndUploadAccount() throws {
         let preview = try ContractTests.decode(ImportPendingPage.self, "import.pendingId")
-        XCTAssertNil(preview.manualMatches)
+        XCTAssertEqual(preview.manualMatches?.count, 0)
         XCTAssertEqual(preview.step, .importPayments(2))
         let mapping = try ContractTests.decode(ImportPendingPage.self, "import.pendingId.needs-mapping")
         XCTAssertEqual(mapping.step, .setUpColumns)

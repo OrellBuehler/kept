@@ -144,6 +144,11 @@ export const endpoints: readonly Route<EndpointModule>[] = [
     () => import("../../imports/[pendingId]/preview/+server"),
   ),
   endpoint(
+    "bills/read-code",
+    "/api/bills/read-code",
+    () => import("../../bills/read-code/+server"),
+  ),
+  endpoint(
     "pillar-3a/buy-in-check",
     "/api/pillar-3a/buy-in-check",
     () => import("../../pillar-3a/buy-in-check/+server"),

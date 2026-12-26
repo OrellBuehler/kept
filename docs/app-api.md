@@ -109,6 +109,9 @@ as XML with its name in `Content-Disposition`. It takes the fields of the web's 
 like an action: `accountId`, `billIds`, `repeatBillIds` (bills of `billIds` that are in an earlier file
 and should be paid again), `debtorName`, `when` (`due` or `date`) and `date`. A refusal is
 `{ "message": "…" }` with `400`, or `409` when a bill is already in a file.
+`POST /endpoints/bills/read-code` takes `{ "text": "<text of a Swiss QR-bill code>" }`, as a camera
+reads it, and answers `{ draft, extraction: { source: "qr", warnings } }` with the `draft` of
+`pages/bills/new`; `422` with a `message` when the text is not a valid QR-bill. Nothing is stored.
 
 ## Import
 

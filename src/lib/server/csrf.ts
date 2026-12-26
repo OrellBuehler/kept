@@ -10,9 +10,10 @@ import { isCrossOriginPath } from "$lib/server/auth/routing";
  * ever get a token. The built-in check is therefore switched off
  * (`csrf.trustedOrigins: ["*"]` in `vite.config.ts`) and this function is the
  * check, applied by the `handle` hook to every request: the same rule, minus
- * the OAuth client endpoints (registration, token, revocation), which read no
- * cookie and are protected by what the client must present instead (the
- * single-use code with its PKCE verifier, a refresh token).
+ * the paths of `isCrossOriginPath` (the OAuth client endpoints, the MCP server and
+ * the token API), which read no cookie and are protected by what the client must
+ * present instead (the single-use code with its PKCE verifier, a refresh token, a
+ * bearer token).
  *
  * Mirrors `is_csrf_forbidden` of `@sveltejs/kit` (runtime/server/csrf.js);
  * `csrf.test.ts` pins the behaviour.

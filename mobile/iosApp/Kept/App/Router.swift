@@ -14,6 +14,8 @@ enum Route: Hashable {
     case bill(String)
     case billNew
     case payBills
+    /// A new bill, starting with the QR code scanner.
+    case billScan
     case billFromDocument(String)
     /// A new bill for a file shared into the app (`AppModel.sharedBill`).
     case billShared(UUID)
@@ -141,6 +143,12 @@ final class Router {
     func openSharedStatement(_ id: UUID) {
         tab = .more
         paths[.more] = [.importShared(id)]
+    }
+
+    /// Starts a new bill with the scanner.
+    func openBillScanner() {
+        tab = .bills
+        paths[.bills] = [.billScan]
     }
 
     /// Opens a page a reminder is about. The pages it can name live under "More".

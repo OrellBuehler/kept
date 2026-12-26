@@ -2,11 +2,14 @@ import {
   copyFileSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
+  readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, join, relative } from "node:path";
+import { gzipSync } from "node:zlib";
 import type { z } from "zod";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { minor } from "$lib/money";
@@ -24,7 +27,7 @@ import {
   type DB,
 } from "$lib/server/db";
 import { drainDetached } from "$lib/server/detached";
-import { scanInbox, setLastScan } from "$lib/server/inbox";
+import { getLastScan, scanInbox, setLastScan } from "$lib/server/inbox";
 import {
   setMarketDataEnabled,
   setQuoteProvider,
@@ -493,6 +496,29 @@ async function seed(): Promise<void> {
   }
 }
 
+/** What the requests run on, for their replay against the Go server (server/parity). */
+function keepDataset(dir: string): void {
+  const base64 = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64");
+  const files = readdirSync(inbox, { recursive: true, withFileTypes: true })
+    .filter((e) => e.isFile())
+    .map((e) => join(e.parentPath, e.name));
+  const data = {
+    now: Date.now(),
+    names,
+    tokens,
+    lastScan: getLastScan(),
+    database: base64(readFileSync(seeded)),
+    blobs: Object.fromEntries(blobs.map(([k, v]) => [k, base64(v)])),
+    inbox: Object.fromEntries(
+      files.map((f) => [relative(inbox, f), base64(readFileSync(f))]),
+    ),
+  };
+  writeFileSync(
+    join(dir, "app-requests.jsonl.gz"),
+    gzipSync(JSON.stringify({ kind: "blob", id: "app-requests", data })),
+  );
+}
+
 describe("requests of the released apps", () => {
   beforeAll(async () => {
     vi.stubEnv("KEPT_INBOX_DIR", inbox);
@@ -504,6 +530,7 @@ describe("requests of the released apps", () => {
     });
     await seed();
     await close();
+    if (process.env.KEPT_PARITY_OUT) keepDataset(process.env.KEPT_PARITY_OUT);
   }, 120_000);
 
   afterAll(() => {

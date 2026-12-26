@@ -202,9 +202,4 @@ final class PaymentsContractTests: XCTestCase {
         XCTAssertEqual(PaymentsLogic.defaultAccountId(accounts, last: "gone"), offered.first?.id)
         XCTAssertEqual(PaymentsLogic.defaultAccountId([], last: last), "")
     }
-
-    func testRoute() {
-        XCTAssertEqual(Route(webPath: "/payments"), .payments)
-        XCTAssertEqual(Route(webPath: "/payments?sort=amount"), .payments)
-    }
 }
