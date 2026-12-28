@@ -143,7 +143,9 @@ func serve() error {
 		// No write timeout: a large download may take long. Slow headers and idle connections are cut.
 		ReadHeaderTimeout: 20 * time.Second,
 		IdleTimeout:       idle,
-		ErrorLog:          log.New(quiet{}, "", 0),
+		// Held in memory before anyone is signed in, so far less than the usual megabyte.
+		MaxHeaderBytes: 64 << 10,
+		ErrorLog:       log.New(quiet{}, "", 0),
 	}
 	stops, err := startJobs(ctx)
 	if err != nil {

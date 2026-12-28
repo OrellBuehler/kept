@@ -2,6 +2,7 @@ package web
 
 import (
 	"errors"
+	"net/url"
 	"strings"
 
 	"github.com/OrellBuehler/kept/server/internal/js"
@@ -18,8 +19,8 @@ const (
 
 func encodeComponent(s string) string { return js.EncodeURIComponent(s) }
 
-// actionResult is SvelteKit's ActionResult: always sent with status 200, the
-// real one inside.
+// actionResult is SvelteKit's ActionResult, for a page's data always with
+// status 200: the app reads the real one from it.
 func actionResult(r jsonx.Object) *Response {
 	return JSON(200, r).Set("Cache-Control", "private, no-store")
 }
@@ -28,9 +29,10 @@ func redirectResult(status int, to string) jsonx.Object {
 	return jsonx.Object{{Key: "type", Value: "redirect"}, {Key: "status", Value: status}, {Key: "location", Value: to}}
 }
 
+// errorResult carries the status twice: the app's error page reads the inner one.
 func errorResult(status int, message string) jsonx.Object {
 	return jsonx.Object{{Key: "type", Value: "error"}, {Key: "status", Value: status},
-		{Key: "error", Value: jsonx.Object{{Key: "message", Value: message}}}}
+		{Key: "error", Value: jsonx.Object{{Key: "status", Value: status}, {Key: "message", Value: message}}}}
 }
 
 func dataResult(kind string, status int, data any) jsonx.Object {
@@ -60,8 +62,8 @@ func (s *Server) outcome(e *Event, data any, err error) jsonx.Object {
 	case errors.As(err, &h) && h.Status < 500:
 		return errorResult(h.Status, h.Message)
 	}
-	s.unexpected(e, err)
-	return errorResult(500, "An unexpected error occurred.")
+	return jsonx.Object{{Key: "type", Value: "error"}, {Key: "status", Value: 500},
+		{Key: "error", Value: jsonx.Object{{Key: "status", Value: 500}, {Key: "message", Value: unexpectedMessage}, {Key: "errorId", Value: logUnexpected(e, err)}}}}
 }
 
 func (s *Server) pageData(e *Event, path string) *Response {
@@ -101,12 +103,32 @@ func guarded(e *Event, fn func(e *Event) (any, error)) (data any, err error) {
 	return fn(e)
 }
 
+// actionLocation is the page a form action belongs to: its address without the action's name.
+func actionLocation(u *url.URL) string {
+	kept, named := []string{}, false
+	for _, part := range strings.Split(u.RawQuery, "&") {
+		if !named && isActionName(part) {
+			named = true
+		} else if part != "" {
+			kept = append(kept, part)
+		}
+	}
+	if len(kept) == 0 {
+		return u.EscapedPath()
+	}
+	return u.EscapedPath() + "?" + strings.Join(kept, "&")
+}
+
+func isActionName(part string) bool {
+	return strings.HasPrefix(part, "/") || strings.HasPrefix(part, "%2F")
+}
+
 // submit runs a form action: `POST <page>?/name`, from the app's scripts
 // (which expect an ActionResult) or from a plain form (which only redirects).
 func (s *Server) submit(e *Event, page *Page) *Response {
 	name := "default"
 	for _, part := range strings.Split(e.URL.RawQuery, "&") {
-		if k, _, _ := strings.Cut(part, "="); strings.HasPrefix(k, "/") || strings.HasPrefix(k, "%2F") {
+		if k, _, _ := strings.Cut(part, "="); isActionName(k) {
 			name = strings.TrimPrefix(strings.TrimPrefix(k, "/"), "%2F")
 			break
 		}
@@ -121,10 +143,22 @@ func (s *Server) submit(e *Event, page *Page) *Response {
 			err = NewError(405, "POST method not allowed. No form actions exist for this page")
 		}
 	} else {
+		if refused := readBody(e); refused != nil {
+			return refused
+		}
 		data, err = guarded(e, run)
 	}
 	if scripted {
-		return actionResult(s.outcome(e, data, err))
+		result := s.outcome(e, data, err)
+		kind, status := result.Get("type"), result.Get("status").(int)
+		if kind != "redirect" {
+			result = append(result, jsonx.Member{Key: "location", Value: actionLocation(e.URL)})
+		}
+		res := actionResult(result)
+		if kind == "failure" || kind == "error" {
+			res.Status = status
+		}
+		return res
 	}
 	var r *RedirectTo
 	if errors.As(err, &r) {

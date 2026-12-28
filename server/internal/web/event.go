@@ -30,8 +30,10 @@ type Event struct {
 	Params map[string]string
 	Method string
 	Header http.Header
-	// Body is the raw request body, read up to the size limit.
-	Body    []byte
+	// Body is the raw request body, there when an action or endpoint runs.
+	Body []byte
+	// unread is where the server reads it from.
+	unread  *io.LimitedReader
 	Cookies *Cookies
 	// User and Session of a signed-in person; nil for token requests.
 	User    *auth.SessionUser
