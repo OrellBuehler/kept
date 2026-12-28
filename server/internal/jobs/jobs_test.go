@@ -16,16 +16,13 @@ import (
 
 var ctx = context.Background()
 
-// The replay also opens the database the other tests use.
+// With recorded calls the replay also opens the database the other tests use; on SQLite they need none.
 func TestParity(t *testing.T) {
 	parity.Run(t, parity.Funcs{"scheduling.closeJobLocks": jobs.CloseLocks}, nil)
 }
 
 func run(t *testing.T, name string, fn func(context.Context) error) (bool, error) {
 	t.Helper()
-	if db.Current() == nil {
-		t.Skip("needs the database TestParity opens")
-	}
 	return jobs.RunExclusive(ctx, name, fn)
 }
 
@@ -90,9 +87,6 @@ func wait(t *testing.T, ok func() bool) {
 }
 
 func TestTicker(t *testing.T) {
-	if db.Current() == nil {
-		t.Skip("needs the database TestParity opens")
-	}
 	var runs atomic.Int32
 	stop := jobs.Ticker{Name: "t", Every: 10 * time.Millisecond, FirstAfter: time.Millisecond, Run: func(ctx context.Context) error {
 		if a := audit.Current(ctx); a == nil || a.Kind != audit.System || *a.Label != "t" {
@@ -117,9 +111,6 @@ func TestTicker(t *testing.T) {
 }
 
 func TestShutdownWaitsForTheRunningTick(t *testing.T) {
-	if db.Current() == nil {
-		t.Skip("needs the database TestParity opens")
-	}
 	var runs atomic.Int32
 	release := make(chan struct{})
 	stop := jobs.Ticker{Name: "slow", Every: 5 * time.Millisecond, FirstAfter: time.Millisecond, Run: func(context.Context) error {

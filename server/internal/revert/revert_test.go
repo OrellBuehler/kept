@@ -34,13 +34,12 @@ func check(t *testing.T, err error) {
 
 // The changes the recorded calls never undo.
 func TestRevertUnrecorded(t *testing.T) {
-	previous := db.Current()
 	d, err := db.Open(db.Config{Path: ":memory:", TransactionTimeoutMs: 60_000})
 	check(t, err)
-	defer func() { db.Use(previous); _ = d.Close() }()
 	ctx := context.Background()
 	check(t, d.Migrate(ctx))
-	db.Use(d)
+	previous := db.Use(d)
+	defer func() { db.Use(previous); _ = d.Close() }()
 
 	user := must[string](t)(db.Insert(ctx, "users", db.Values{"username": "someone", "password_hash": "x", "role": "member"}))
 

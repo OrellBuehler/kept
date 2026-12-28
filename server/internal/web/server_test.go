@@ -2,11 +2,14 @@ package web_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -46,9 +49,15 @@ func init() {
 		Actions: map[string]web.Action{
 			"save":   func(*web.Event) (any, error) { return web.Redirect(303, "/things/saved") },
 			"refuse": func(*web.Event) (any, error) { return web.Fail(422, jsonx.Object{}) },
+			"broken": func(*web.Event) (any, error) { return nil, errors.New("a bug") },
 			"echo":   func(e *web.Event) (any, error) { return jsonx.Object{{Key: "size", Value: len(e.Body)}}, nil },
 		},
 	})
+}
+
+func init() {
+	echo := func(e *web.Event) (any, error) { return jsonx.Object{{Key: "size", Value: len(e.Body)}}, nil }
+	web.RegisterPage(web.Page{Route: "login", Actions: map[string]web.Action{"default": echo}})
 }
 
 const site = "http://kept.test"
@@ -130,6 +139,76 @@ func TestRequests(t *testing.T) {
 	}
 }
 
+// What SvelteKit's enhanced forms read: the status of a refusal or an error is
+// on the response, and the error page takes its own from inside the error.
+func TestActionResults(t *testing.T) {
+	s, session := setup(t)
+	id := regexp.MustCompile(`"errorId":"[^"]+"`)
+	for _, c := range []struct {
+		query  string
+		status int
+		want   string
+	}{
+		{"?/save", 200, `{"type":"redirect","status":303,"location":"/things/saved"}`},
+		{"?/echo", 200, `{"type":"success","status":200,"data":"[{\"size\":1},0]","location":"/things/1"}`},
+		{"?/refuse", 422, `{"type":"failure","status":422,"data":"[{}]","location":"/things/1"}`},
+		{"?tab=a&/refuse&b=1", 422, `{"type":"failure","status":422,"data":"[{}]","location":"/things/1?tab=a&b=1"}`},
+		{"?/nothing", 404, `{"type":"error","status":404,"error":{"status":404,"message":"No action with name 'nothing' found"},"location":"/things/1"}`},
+		{"?/broken", 500, `{"type":"error","status":500,"error":{"status":500,"message":"An unexpected error occurred.","errorId":"…"},"location":"/things/1"}`},
+	} {
+		r := httptest.NewRequest("POST", site+"/things/1"+c.query, nil)
+		r.Header.Set("Origin", site)
+		r.Header.Set("X-Sveltekit-Action", "true")
+		r.AddCookie(&http.Cookie{Name: auth.SessionCookie, Value: session})
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, r)
+		if got := id.ReplaceAllString(w.Body.String(), `"errorId":"…"`); w.Code != c.status || got != c.want {
+			t.Errorf("%s: %d %s, want %d %s", c.query, w.Code, got, c.status, c.want)
+		}
+	}
+}
+
+// Anyone can send a large body, so it must not be held before the sender is known.
+func TestBodiesOfStrangers(t *testing.T) {
+	s, session := setup(t)
+	s.Config.BodyLimit = 25 << 20
+	const size = 20 << 20
+	for _, c := range []struct {
+		name, path, origin, session string
+		status                      int
+		held                        bool
+	}{
+		{"signed out", "/things/1?/echo", site, "", 303, false},
+		{"another site", "/things/1?/echo", "http://other.test", session, 403, false},
+		{"no such page", "/nothing", site, session, 404, false},
+		{"a public page", "/login", site, "", 413, false},
+		{"signed in", "/things/1?/echo", site, session, 200, true},
+	} {
+		body := &io.LimitedReader{R: zeros{}, N: size}
+		r := httptest.NewRequest("POST", site+c.path, body)
+		r.Header.Set("Origin", c.origin)
+		if c.session != "" {
+			r.AddCookie(&http.Cookie{Name: auth.SessionCookie, Value: c.session})
+		}
+		w := httptest.NewRecorder()
+		var before, after runtime.MemStats
+		runtime.ReadMemStats(&before)
+		s.ServeHTTP(w, r)
+		runtime.ReadMemStats(&after)
+		used := after.TotalAlloc - before.TotalAlloc
+		if w.Code != c.status || (used > size) != c.held || !c.held && used > 1<<20 {
+			t.Errorf("%s: %d, %d bytes of memory", c.name, w.Code, used)
+		}
+		if body.N != 0 {
+			t.Errorf("%s: %d bytes left to send, the client may miss the answer", c.name, body.N)
+		}
+	}
+}
+
+type zeros struct{}
+
+func (zeros) Read(b []byte) (int, error) { return len(b), nil }
+
 func TestSecurityHeaders(t *testing.T) {
 	s, session := setup(t)
 	for path, csp := range map[string]string{"/things/1": "script-src 'self'", "/api/nothing": web.FallbackCSP} {
@@ -184,7 +263,7 @@ func TestAddressBehindProxies(t *testing.T) {
 }
 
 func TestStalledBody(t *testing.T) {
-	s, _ := setup(t)
+	s, session := setup(t)
 	s.Config.Idle = 200 * time.Millisecond
 	server := httptest.NewServer(s)
 	defer server.Close()
@@ -195,7 +274,7 @@ func TestStalledBody(t *testing.T) {
 		}
 		defer c.Close()
 		_ = c.SetDeadline(time.Now().Add(10 * time.Second))
-		_, _ = fmt.Fprintf(c, "POST /things/1?/echo HTTP/1.1\r\nHost: kept.test\r\nOrigin: %s\r\nContent-Length: 40\r\nConnection: close\r\n\r\n", site)
+		_, _ = fmt.Fprintf(c, "POST /things/1?/echo HTTP/1.1\r\nHost: kept.test\r\nOrigin: %s\r\nCookie: %s=%s\r\nContent-Length: 40\r\nConnection: close\r\n\r\n", site, auth.SessionCookie, session)
 		for range parts {
 			time.Sleep(100 * time.Millisecond)
 			_, _ = c.Write([]byte("0123456789"))
@@ -209,7 +288,7 @@ func TestStalledBody(t *testing.T) {
 	if got := send(1); !strings.HasPrefix(got, "HTTP/1.1 400") {
 		t.Errorf("a body that stops: %q", got)
 	}
-	if got := send(4); !strings.HasPrefix(got, "HTTP/1.1 303") {
+	if got := send(4); !strings.HasPrefix(got, "HTTP/1.1 200") {
 		t.Errorf("a slow body: %q", got)
 	}
 }

@@ -45,21 +45,16 @@ type world struct {
 
 func seed(t *testing.T) *world {
 	t.Helper()
-	// Current panics when no database is open, as when these tests run alone.
-	previous := func() (d *db.DB) {
-		defer func() { _ = recover() }()
-		return db.Current()
-	}()
 	d, err := db.Open(db.Config{Path: ":memory:", TransactionTimeoutMs: 60_000})
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { db.Use(previous); _ = d.Close() })
 	ctx := context.Background()
 	if err := d.Migrate(ctx); err != nil {
 		t.Fatal(err)
 	}
-	db.Use(d)
+	previous := db.Use(d)
+	t.Cleanup(func() { db.Use(previous); _ = d.Close() })
 
 	w := &world{}
 	user := func(name string) string {

@@ -38,3 +38,7 @@ export const GET: RequestHandler = async ({ locals, url }) => {
     },
   });
 };
+
+// Without this a HEAD request would run GET: use up the one-time link and make a backup nobody receives.
+export const HEAD: RequestHandler = () =>
+  new Response(null, { status: 405, headers: { Allow: "GET" } });

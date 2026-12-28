@@ -163,8 +163,9 @@ func TestSignInParity(t *testing.T) {
 		"auth/users.findUserByUsername": auth.FindUserByUsername,
 		"auth/users.listUsers":          auth.ListUsers,
 	}, parity.Skip{
-		"auth/admin-confirm.consumeDownloadToken @ download tokens > work once, for their user, within the ttl #1":    "needs what an earlier call in the recorded process issued; it has a test of its own",
-		"auth/users.changePassword @ users > changePassword > rate limits wrong current-password guesses per user #2": "the limiter was filled by earlier calls in the recorded process; TestPasswordChangeLimit covers it",
+		"auth/admin-confirm.consumeDownloadToken @ download tokens > work once, for their user, within the ttl #1":       "needs what an earlier call in the recorded process issued; it has a test of its own",
+		"auth/admin-confirm.consumeDownloadToken @ backup download > keeps the link when only the headers are asked for": "needs what an earlier call in the recorded process issued; download_test.go of the backup page covers it",
+		"auth/users.changePassword @ users > changePassword > rate limits wrong current-password guesses per user #2":    "the limiter was filled by earlier calls in the recorded process; TestPasswordChangeLimit covers it",
 	})
 }
 

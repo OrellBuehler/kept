@@ -54,17 +54,16 @@ func TestChannelAnswers(t *testing.T) {
 }
 
 func TestRunNotifications(t *testing.T) {
-	previous := db.Current()
 	d, err := db.Open(db.Config{Path: ":memory:", TransactionTimeoutMs: 60_000})
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { db.Use(previous); _ = d.Close() }()
 	ctx := context.Background()
 	if err := d.Migrate(ctx); err != nil {
 		t.Fatal(err)
 	}
-	db.Use(d)
+	previous := db.Use(d)
+	defer func() { db.Use(previous); _ = d.Close() }()
 	t.Setenv("KEPT_ALLOW_INSECURE_KEY", "true")
 
 	status, received := 500, 0

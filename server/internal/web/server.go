@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"log"
+	"math"
 	"net"
 	"net/http"
 	"net/url"
@@ -166,43 +167,60 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Bad Request", http.StatusBadRequest)
 		return
 	}
-	var body []byte
-	if r.Body != nil {
-		reader := io.Reader(&patientReader{r.Body, http.NewResponseController(w), s.Config.Idle})
-		if s.Config.BodyLimit >= 0 {
-			if r.ContentLength > s.Config.BodyLimit {
-				w.Header().Set("Connection", "close")
-				w.WriteHeader(http.StatusRequestEntityTooLarge)
-				return
-			}
-			reader = io.LimitReader(reader, s.Config.BodyLimit+1)
-		}
-		body, err = io.ReadAll(reader)
-		if err != nil {
-			w.WriteHeader(http.StatusBadRequest)
-			return
-		}
-		if s.Config.BodyLimit >= 0 && int64(len(body)) > s.Config.BodyLimit {
-			w.WriteHeader(http.StatusRequestEntityTooLarge)
-			return
-		}
+	limit := s.Config.BodyLimit
+	if limit < 0 {
+		limit = math.MaxInt64 - 1
 	}
+	if r.ContentLength > limit {
+		w.Header().Set("Connection", "close")
+		w.WriteHeader(http.StatusRequestEntityTooLarge)
+		return
+	}
+	body := &io.LimitedReader{R: &patientReader{r.Body, http.NewResponseController(w), s.Config.Idle}, N: limit + 1}
 	u := *r.URL
 	b, _ := url.Parse(base)
 	u.Scheme, u.Host = b.Scheme, b.Host
 	warnIfProxied(r.Header)
 	e := &Event{
 		// A client that goes away does not stop a change half way.
-		Ctx: context.WithoutCancel(r.Context()), URL: &u, Origin: base, Method: r.Method, Header: r.Header, Body: body,
+		Ctx: context.WithoutCancel(r.Context()), URL: &u, Origin: base, Method: r.Method, Header: r.Header, unread: body,
 		Cookies:        readCookies(r, u.Hostname() == "localhost" && u.Scheme == "http"),
 		Address:        s.address(r),
 		Params:         map[string]string{},
 		ResponseHeader: http.Header{},
 	}
 	res := s.call(e, func() *Response { return s.HandleSecured(e) })
+	// Many clients read an answer only once they have sent everything. An error
+	// here changes nothing: the answer is already decided.
+	_, _ = io.Copy(io.Discard, body)
 	if err := res.write(w, r.Method == http.MethodHead); err != nil && r.Context().Err() == nil {
 		log.Printf("sending the response failed: %s", errs.Describe(err))
 	}
+}
+
+// publicBodyLimit is for requests without a session or a token. Anyone can
+// send them, and a sign-in or an OAuth request is far smaller.
+const publicBodyLimit = 64 << 10
+
+// readBody fills the event's body right before its action or endpoint runs, so
+// a request that is refused before that takes up no memory.
+func readBody(e *Event) *Response {
+	if e.unread == nil {
+		return nil
+	}
+	limit := e.unread.N - 1
+	if e.User == nil && e.Grant == nil {
+		limit = min(limit, publicBodyLimit)
+	}
+	body, err := io.ReadAll(io.LimitReader(e.unread, limit+1))
+	if err != nil {
+		return NewResponse(http.StatusBadRequest, "", nil)
+	}
+	if int64(len(body)) > limit {
+		return NewResponse(http.StatusRequestEntityTooLarge, "", nil)
+	}
+	e.Body = body
+	return nil
 }
 
 // patientReader waits for the next part of a body, not for the whole of it: a
@@ -423,16 +441,24 @@ func (s *Server) gated(g Gate, e *Event) *Response {
 }
 
 func (s *Server) unexpected(e *Event, err error) *Response {
+	id := logUnexpected(e, err)
+	if wantsJSON(e) {
+		return JSON(500, jsonx.Object{{Key: "message", Value: unexpectedMessage}, {Key: "errorId", Value: id}})
+	}
+	return Text(500, unexpectedMessage)
+}
+
+const unexpectedMessage = "An unexpected error occurred."
+
+// logUnexpected returns the id people see on the error page and find in the log.
+func logUnexpected(e *Event, err error) string {
 	id := db.ID()
 	route := e.Route
 	if route == "" {
 		route = "none"
 	}
 	log.Printf("unhandled error %s status=500 route=%s %s", id, route, errs.Describe(err))
-	if wantsJSON(e) {
-		return JSON(500, jsonx.Object{{Key: "message", Value: "An unexpected error occurred."}, {Key: "errorId", Value: id}})
-	}
-	return Text(500, "An unexpected error occurred.")
+	return id
 }
 
 func wantsJSON(e *Event) bool {
@@ -554,6 +580,9 @@ func (s *Server) endpoint(e *Event, methods map[string]Handler) *Response {
 			allow = append(allow, "HEAD")
 		}
 		return Text(405, e.Method+" method not allowed").Set("Allow", strings.Join(allow, ", "))
+	}
+	if refused := readBody(e); refused != nil {
+		return refused
 	}
 	res, err := h(e)
 	if err != nil {
