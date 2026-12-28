@@ -38,14 +38,15 @@ var (
 	current   *DB
 )
 
-// Use makes d the process-wide database.
-func Use(d *DB) {
+// Use makes d the process-wide database and returns the one it replaces, nil if there was none.
+func Use(d *DB) (previous *DB) {
 	currentMu.Lock()
-	current = d
+	previous, current = current, d
 	currentMu.Unlock()
 	if d != nil {
 		clock.Postgres.Store(d.Config.Postgres)
 	}
+	return previous
 }
 
 func Current() *DB {

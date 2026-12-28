@@ -65,8 +65,7 @@ func testDatabase(t *testing.T) (userID, accountID string) {
 	if err := d.Migrate(ctx); err != nil {
 		t.Fatal(err)
 	}
-	previous := db.Current()
-	db.Use(d)
+	previous := db.Use(d)
 	t.Cleanup(func() {
 		db.Use(previous)
 		_ = d.Close()
