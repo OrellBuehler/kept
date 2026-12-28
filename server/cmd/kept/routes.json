@@ -295,7 +295,7 @@
     "setup": { "app": "", "load": true, "actions": ["default"] }
   },
   "endpoints": {
-    "(app)/admin/backup/download": { "app": "", "methods": ["GET"] },
+    "(app)/admin/backup/download": { "app": "", "methods": ["GET", "HEAD"] },
     "(app)/bills/[id]/document": {
       "app": "bills/[id]/document",
       "methods": ["GET"]

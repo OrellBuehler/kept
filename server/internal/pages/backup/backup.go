@@ -143,7 +143,13 @@ func get(e *web.Event) (*web.Response, error) {
 	return res, nil
 }
 
+// head keeps a HEAD request from running get: it would use up the one-time
+// link and make a backup nobody receives.
+func head(*web.Event) (*web.Response, error) {
+	return web.NewResponse(405, "", nil).Set("Allow", "GET"), nil
+}
+
 func init() {
 	web.RegisterPage(web.Page{Route: "(app)/admin/backup", Load: load, Actions: map[string]web.Action{"download": download}})
-	web.RegisterEndpoint(web.Endpoint{Route: "(app)/admin/backup/download", Methods: map[string]web.Handler{"GET": get}})
+	web.RegisterEndpoint(web.Endpoint{Route: "(app)/admin/backup/download", Methods: map[string]web.Handler{"GET": get, "HEAD": head}})
 }

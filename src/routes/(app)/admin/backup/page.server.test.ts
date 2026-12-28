@@ -11,7 +11,7 @@ import { addPasskey, createTestUser, enableTotp } from "$lib/testing/auth";
 import { useTestDB } from "$lib/testing/db";
 import { createTestEvent, outcome } from "$lib/testing/event";
 import { actions, load } from "./+page.server";
-import { GET } from "./download/+server";
+import { GET, HEAD } from "./download/+server";
 
 useTestDB();
 
@@ -163,6 +163,19 @@ describe("backup download", () => {
       expect(await getDB().select().from(adminAuditLog)).toHaveLength(0);
     },
   );
+
+  it("keeps the link when only the headers are asked for", async () => {
+    const admin = await createTestUser({ role: "admin" });
+    const token = issueDownloadToken(admin.id);
+    const url = `http://localhost/admin/backup/download?token=${token}`;
+    const res = (await HEAD(
+      ev({ user: admin, url, method: "HEAD" }),
+    )) as Response;
+    expect(res.status).toBe(405);
+    expect(res.headers.get("allow")).toBe("GET");
+    expect(await getDB().select().from(adminAuditLog)).toHaveLength(0);
+    expect(consumeDownloadToken(token, admin.id)).toBe(true);
+  });
 
   it.skipIf(dialect === "pg")(
     "serves the database once after confirmation and records it",
