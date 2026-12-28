@@ -63,6 +63,10 @@ func TestDownloadFlow(t *testing.T) {
 	}
 	link := "http://kept.test" + data["downloadUrl"].(string)
 
+	if res, err := head(event(link)); err != nil || res.Status != 405 || res.Header.Get("Allow") != "GET" {
+		t.Fatal(res, err)
+	}
+	// The link still works.
 	res, err := get(event(link))
 	if err != nil {
 		t.Fatal(err)
