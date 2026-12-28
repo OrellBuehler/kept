@@ -15,6 +15,9 @@ on:
       - "server/**"
       - "drizzle/**"
       - "src/**/*.ts"
+      # A SvelteKit update can change what the web app expects of a server.
+      - "package.json"
+      - "bun.lock"
       - ".bun-version"
       - ".github/workflows/go-server.yml"
   workflow_dispatch:
