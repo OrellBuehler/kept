@@ -8,6 +8,10 @@
   IP address and the browser or program. Sign-ins, failed sign-ins, API tokens, connected apps, passkeys, passwords,
   calendar links, users and backups are in it too. Search it for a name, amount, token or address and filter it by
   who, token, kind, action and dates.
+- **Health costs** (Year-end): which bills of doctors and pharmacies your health insurer has refunded, what is still
+  to come, and how much of the franchise and the co-payment is used in the year of the treatment. Add everyone in the
+  household with their own franchise, start from a bill (its menu, Health cost), mark it as sent and enter the
+  insurer's statement; the payment of the refund fills in the amounts.
 
 ## 0.10.0
 
