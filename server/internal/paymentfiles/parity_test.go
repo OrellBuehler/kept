@@ -6,13 +6,9 @@ import (
 
 	"github.com/OrellBuehler/kept/server/internal/db"
 	"github.com/OrellBuehler/kept/server/internal/parity"
-	"github.com/OrellBuehler/kept/server/internal/version"
 )
 
 func TestParity(t *testing.T) {
-	previous := version.Version
-	version.Version = "0.9.0"
-	defer func() { version.Version = previous }()
 	parity.Run(t, parity.Funcs{
 		"payment-files/addresses.fillAddressesFromDocuments": FillAddresses,
 		"payment-files/pain001.buildPain001":                 BuildPain001,

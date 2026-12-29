@@ -4,7 +4,6 @@
  * The schemas are the ones the server itself answers tools/list with.
  */
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
-import { version } from "../../package.json";
 import { API_SCOPES } from "../../src/lib/api-tokens";
 import type { Grant } from "../../src/lib/server/auth/grant";
 import {
@@ -53,7 +52,6 @@ const tools = TOOLS.map((t) => {
 
 await Bun.write(
   new URL("../internal/mcp/tools.json", import.meta.url),
-  JSON.stringify({ version, instructions: MCP_INSTRUCTIONS, tools }, null, 1) +
-    "\n",
+  JSON.stringify({ instructions: MCP_INSTRUCTIONS, tools }, null, 1) + "\n",
 );
 process.exit(0);
