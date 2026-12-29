@@ -94,7 +94,7 @@ Released apps read the data of the pages with an `App` name and send the fields 
 | `js`                                              | string length, slicing, trimming, case, `localeCompare`, rounding as JavaScript does them                                                                                                                                 |
 | `money`, `quantity`, `iban`, `reference`, `dates` | amounts (minor units), 1e-8 decimals, IBANs, QRR/SCOR, calendar arithmetic                                                                                                                                                |
 | `clock`                                           | the only source of the time (`clock.Now()`, `clock.Today()`)                                                                                                                                                              |
-| `audit`                                           | the change log: `audit.Record`, `audit.RecordUpdate`, `audit.Pick`, `audit.Object`, summaries                                                                                                                             |
+| `audit`                                           | the audit log: `audit.Record`, `audit.RecordUpdate`, `audit.Pick`, `audit.Object`, summaries                                                                                                                              |
 | `locks`                                           | names of the per-user locks, row locks of transactions                                                                                                                                                                    |
 | `visibility`                                      | what an API token may see                                                                                                                                                                                                 |
 | `storage`                                         | user files (`storage.Get(ctx)`), on disk or in S3                                                                                                                                                                         |
@@ -115,7 +115,7 @@ Released apps read the data of the pages with an `App` name and send the fields 
 - `json` names are the wire format, `db` names the columns. `*T` is "can be null". A field that can be missing
   is `omitempty` on a pointer, slice or map: it is omitted only when nil. A nil slice is written as `[]`.
   `db.Instant` is an ISO string in JSON; use `int64` for epoch milliseconds.
-- Snapshots of the change log hold plain values: `int64` epoch milliseconds, never an `Instant`.
+- Snapshots of the audit log hold plain values: `int64` epoch milliseconds, never an `Instant`.
 - Every create, update and delete of user data records its change inside the transaction that writes it.
 - Log with `log.Printf`, never a description, counterparty, IBAN, amount, token, secret or the text of a
   database error (`errs.Describe(err)` instead).

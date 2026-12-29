@@ -48,10 +48,10 @@
   import FormAlert from "$lib/components/app/form-alert.svelte";
   import LocalTime from "$lib/components/app/local-time.svelte";
   import PageHeader from "$lib/components/app/page-header.svelte";
-  import type { ActionData } from "./$types";
-  import type { AuditEntry, AuditKey, AuditPageData } from "./types";
+  import type { PageProps } from "./$types";
+  import type { AuditEntry, AuditKey } from "./types";
 
-  let { data, form }: { data: AuditPageData; form: ActionData } = $props();
+  let { data, form }: PageProps = $props();
 
   const prefs = usePreferences();
   const uid = $props.id();
