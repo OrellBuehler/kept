@@ -18,13 +18,30 @@ struct BudgetsPage: Decodable, Sendable {
         let currencies: [CurrencyReport]
     }
 
+    /// The monthly budgets of a currency, with the yearly ones apart.
     struct CurrencyReport: Decodable, Sendable, Identifiable {
         let currency: String
         let rows: [Row]
         let unbudgeted: [Unbudgeted]
         let totalBudget: Int64
         let totalSpent: Int64
+        /// Spent is from January to the end of the month; nil from older servers, which only know monthly budgets.
+        let yearly: Budgets?
         var id: String { currency }
+
+        var monthly: Budgets { Budgets(rows: rows, totalBudget: totalBudget, totalSpent: totalSpent) }
+    }
+
+    /// The budgets of one period.
+    struct Budgets: Decodable, Sendable {
+        let rows: [Row]
+        let totalBudget: Int64
+        let totalSpent: Int64
+    }
+
+    /// What the amount of a budget is for; the raw value is what the form sends.
+    enum Period: String, Sendable, CaseIterable {
+        case month, year
     }
 
     struct Row: Decodable, Sendable, Identifiable {
@@ -93,6 +110,7 @@ enum BudgetsLogic {
         var used: Set<String> = []
         for group in report.currencies where currency.isEmpty || group.currency == currency {
             used.formUnion(group.rows.map { $0.categoryId })
+            used.formUnion((group.yearly?.rows ?? []).map { $0.categoryId })
         }
         return categories.first(where: { !used.contains($0.id) })?.id
     }
@@ -103,10 +121,28 @@ enum BudgetsLogic {
         return category
     }
 
-    /// The payments behind a budget row; nil for a month that is not one.
-    nonisolated static func paymentsQuery(_ row: BudgetsPage.Row, currency: String, month: String) -> [String: String]? {
+    /// Whether the server knows yearly budgets. Without any budget there is no telling, so they are offered.
+    nonisolated static func hasPeriods(_ report: BudgetsPage.Report) -> Bool {
+        report.currencies.isEmpty || report.currencies.contains { $0.yearly != nil }
+    }
+
+    /// The subcategories a monthly budget leaves out because they have one of the `yearly` budgets.
+    nonisolated static func leftOut(_ row: BudgetsPage.Row, yearly: [BudgetsPage.Row]) -> String {
+        guard row.parentName == nil else { return "" }
+        let names = yearly.filter { $0.parentName == row.categoryName }.map { $0.categoryName }
+        return names.joined(separator: ", ")
+    }
+
+    /// The payments behind a budget row, of the month or from January to its end; nil for a month that is not one.
+    nonisolated static func paymentsQuery(
+        _ row: BudgetsPage.Row,
+        currency: String,
+        month: String,
+        period: BudgetsPage.Period = .month
+    ) -> [String: String]? {
         guard let range = PaymentsLogic.monthRange(month) else { return nil }
-        return PaymentsLogic.linkQuery(categoryId: row.categoryId, currency: currency, from: range.from, to: range.to)
+        let from: String = period == .year ? String(month.prefix(4)) + "-01-01" : range.from
+        return PaymentsLogic.linkQuery(categoryId: row.categoryId, currency: currency, from: from, to: range.to)
     }
 
     /// The payments behind spending without a budget, where a parent counts its own payments only.

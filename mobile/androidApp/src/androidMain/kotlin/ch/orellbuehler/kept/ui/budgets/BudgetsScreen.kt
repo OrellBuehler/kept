@@ -49,8 +49,9 @@ import ch.orellbuehler.kept.FormBody
 import ch.orellbuehler.kept.KeptSdk
 import ch.orellbuehler.kept.R
 import ch.orellbuehler.kept.model.BudgetCategory
-import ch.orellbuehler.kept.model.BudgetCurrencyReport
 import ch.orellbuehler.kept.model.BudgetRow
+import ch.orellbuehler.kept.model.BudgetSection
+import ch.orellbuehler.kept.model.BudgetUnbudgetedRow
 import ch.orellbuehler.kept.model.BudgetsPage
 import ch.orellbuehler.kept.model.load
 import ch.orellbuehler.kept.ui.common.Load
@@ -75,7 +76,6 @@ import ch.orellbuehler.kept.ui.components.SectionCard
 import ch.orellbuehler.kept.ui.components.parseColor
 import ch.orellbuehler.kept.ui.nav.Navigator
 import ch.orellbuehler.kept.ui.nav.Routes
-import ch.orellbuehler.kept.ui.payments.monthCategoryRoute
 import ch.orellbuehler.kept.ui.theme.kept
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -103,7 +103,8 @@ class BudgetsViewModel(
         categoryId: String,
         currency: String,
         amount: String,
-    ) = submit(PATH, if (id == null) "createBudget" else "updateBudget", budgetFields(id, categoryId, currency, amount).toFormBody())
+        period: String?,
+    ) = submit(PATH, if (id == null) "createBudget" else "updateBudget", budgetFields(id, categoryId, currency, amount, period).toFormBody())
 
     fun delete(id: String) = submit(PATH, "deleteBudget", FormBody().set("id", id), showRefusal = true)
 }
@@ -115,10 +116,11 @@ private sealed interface BudgetSheet {
         val row: BudgetRow?,
         val currency: String,
         val categoryId: String? = null,
+        val period: String = MONTH,
     ) : BudgetSheet
 }
 
-/** Monthly budgets per category: spent against the limit, by currency. */
+/** Monthly and yearly budgets per category: spent against the limit, by currency. */
 @Composable
 fun BudgetsScreen(nav: Navigator) {
     val vm = keptViewModel { BudgetsViewModel(it) }
@@ -133,9 +135,10 @@ fun BudgetsScreen(nav: Navigator) {
         row: BudgetRow?,
         currency: String,
         categoryId: String? = null,
+        period: String = MONTH,
     ) {
         vm.clearFormErrors()
-        sheet = BudgetSheet.Editing(row, currency, categoryId)
+        sheet = BudgetSheet.Editing(row, currency, categoryId, period)
     }
 
     PageScaffold(
@@ -182,14 +185,35 @@ fun BudgetsScreen(nav: Navigator) {
                     )
                 else ->
                     page.report.currencies.forEach { report ->
-                        CurrencyCard(
-                            report,
-                            page.month,
-                            nav::open,
-                            onAdd = { openForm(null, report.currency, it) },
-                            onEdit = { openForm(it, report.currency) },
-                            onDelete = { deleting = it },
-                        )
+                        val yearly = report.yearly?.rows.orEmpty()
+                        if (yearly.isEmpty() || report.rows.isNotEmpty() || report.unbudgeted.isNotEmpty()) {
+                            SectionOfBudgets(
+                                report.monthly,
+                                MONTH,
+                                report.currency,
+                                page.month,
+                                report.unbudgeted,
+                                yearly,
+                                nav::open,
+                                onAdd = { openForm(null, report.currency, it) },
+                                onEdit = { openForm(it, report.currency) },
+                                onDelete = { deleting = it },
+                            )
+                        }
+                        if (yearly.isNotEmpty()) {
+                            SectionOfBudgets(
+                                report.yearly ?: BudgetSection(),
+                                YEAR,
+                                report.currency,
+                                page.month,
+                                emptyList(),
+                                emptyList(),
+                                nav::open,
+                                onAdd = {},
+                                onEdit = { openForm(it, report.currency, period = YEAR) },
+                                onDelete = { deleting = it },
+                            )
+                        }
                     }
             }
         }
@@ -199,10 +223,13 @@ fun BudgetsScreen(nav: Navigator) {
                 categories = expense,
                 preset = editing.categoryId ?: unusedCategory(page.report, expense, editing.currency),
                 currencies = page.currencies,
+                periods = hasPeriods(page.report),
                 busy = busy,
                 errors = errors,
                 onDismiss = { sheet = BudgetSheet.Closed },
-                onSubmit = { categoryId, currency, amount -> vm.save(editing.row?.budgetId, categoryId, currency, amount) },
+                onSubmit = { categoryId, currency, amount, period ->
+                    vm.save(editing.row?.budgetId, categoryId, currency, amount, period)
+                },
             )
         }
     }
@@ -261,50 +288,67 @@ private fun BasisBar(
     }
 }
 
-/** What is left of the budgets first, then each of them; spending without one is folded away. */
+/**
+ * What is left of the budgets of one period first, then each of them; spending without one is folded away.
+ * [apart] are the yearly budgets a monthly one on their parent leaves out.
+ */
 @Composable
-private fun CurrencyCard(
-    report: BudgetCurrencyReport,
+private fun SectionOfBudgets(
+    section: BudgetSection,
+    period: String,
+    currency: String,
     month: String,
+    unbudgeted: List<BudgetUnbudgetedRow>,
+    apart: List<BudgetRow>,
     onOpen: (String) -> Unit,
     onAdd: (categoryId: String?) -> Unit,
     onEdit: (BudgetRow) -> Unit,
     onDelete: (BudgetRow) -> Unit,
 ) {
     val formats = LocalFormats.current
-    val left = report.totalBudget - report.totalSpent
-    val over = report.rows.filter { it.over }
-    var unbudgetedOpen by rememberSaveable(report.currency) { mutableStateOf(report.rows.isEmpty()) }
+    val yearly = period == YEAR
+    val left = section.totalBudget - section.totalSpent
+    val over = section.rows.filter { it.over }
+    var unbudgetedOpen by rememberSaveable(currency) { mutableStateOf(section.rows.isEmpty()) }
     SectionCard(contentPadding = false) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (report.rows.isEmpty()) {
-                Text(stringResource(R.string.budgets_no_budgets, report.currency), style = MaterialTheme.typography.titleMedium)
+            if (section.rows.isEmpty()) {
+                Text(
+                    stringResource(if (apart.isEmpty()) R.string.budgets_no_budgets else R.string.budgets_no_monthly, currency),
+                    style = MaterialTheme.typography.titleMedium,
+                )
                 TextButton(onClick = { onAdd(null) }) { Text(stringResource(R.string.budgets_add)) }
             } else {
                 Text(
-                    stringResource(if (left < 0) R.string.budgets_spent_more else R.string.budgets_left_label),
+                    stringResource(
+                        when {
+                            left < 0 -> if (yearly) R.string.budgets_spent_more_year else R.string.budgets_spent_more
+                            else -> if (yearly) R.string.budgets_left_label_year else R.string.budgets_left_label
+                        },
+                    ),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
                     if (left < 0) {
-                        stringResource(R.string.budgets_over, formats.money(-left, report.currency))
+                        stringResource(R.string.budgets_over, formats.money(-left, currency))
                     } else {
-                        formats.money(left, report.currency)
+                        formats.money(left, currency)
                     },
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = if (left < 0) MaterialTheme.kept.negative else MaterialTheme.colorScheme.onSurface,
                 )
                 ProgressBar(
-                    budgetPercent(report.totalSpent, report.totalBudget) / 100f,
+                    budgetPercent(section.totalSpent, section.totalBudget) / 100f,
                     color = if (left < 0) MaterialTheme.kept.negative else MaterialTheme.colorScheme.primary,
                 )
                 Text(
                     stringResource(
-                        R.string.budgets_spent_of,
-                        formats.money(report.totalSpent, report.currency),
-                        formats.money(report.totalBudget, report.currency),
+                        if (yearly) R.string.budgets_spent_of_year else R.string.budgets_spent_of,
+                        formats.money(section.totalSpent, currency),
+                        formats.money(section.totalBudget, currency),
+                        formats.month(month),
                     ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -321,29 +365,28 @@ private fun CurrencyCard(
                 }
             }
         }
-        closestToLimit(report.rows).forEach { row ->
+        closestToLimit(section.rows).forEach { row ->
             RowDivider()
-            // A row leads to the payments its figure counted.
-            val route = monthCategoryRoute(row.categoryId, report.currency, month)
-            BudgetRowItem(row, report.currency, route?.let { { onOpen(it) } }, onEdit, onDelete)
+            val route = budgetRoute(row, currency, month, period)
+            BudgetRowItem(row, currency, leftOut(row, apart), route?.let { { onOpen(it) } }, onEdit, onDelete)
         }
-        if (report.unbudgeted.isNotEmpty()) {
+        if (unbudgeted.isNotEmpty()) {
             RowDivider()
             ListRow(
-                title = stringResource(R.string.budgets_unbudgeted, formats.money(report.unbudgeted.sumOf { it.spent }, report.currency)),
+                title = stringResource(R.string.budgets_unbudgeted, formats.money(unbudgeted.sumOf { it.spent }, currency)),
                 leading = {
                     Icon(if (unbudgetedOpen) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = null)
                 },
                 onClick = { unbudgetedOpen = !unbudgetedOpen },
             )
             if (unbudgetedOpen) {
-                report.unbudgeted.forEach { row ->
+                unbudgeted.forEach { row ->
                     ListRow(
                         title = budgetRowName(row.categoryName, row.parentName),
                         leading = { ColorDot(row.color) },
-                        onClick = unbudgetedRoute(row, report.currency, month)?.let { { onOpen(it) } },
+                        onClick = unbudgetedRoute(row, currency, month)?.let { { onOpen(it) } },
                     ) {
-                        AmountText(row.spent, report.currency)
+                        AmountText(row.spent, currency)
                         TextButton(onClick = { onAdd(row.categoryId) }) { Text(stringResource(R.string.budgets_set)) }
                     }
                 }
@@ -361,6 +404,7 @@ private fun ColorDot(color: String?) {
 private fun BudgetRowItem(
     row: BudgetRow,
     currency: String,
+    without: String,
     onOpen: (() -> Unit)?,
     onEdit: (BudgetRow) -> Unit,
     onDelete: (BudgetRow) -> Unit,
@@ -397,7 +441,12 @@ private fun BudgetRowItem(
             }
             ProgressBar(budgetPercent(row.spent, row.budget) / 100f, Modifier.padding(top = 6.dp), color = tone)
             Text(
-                stringResource(R.string.budgets_of, formats.money(row.spent, currency), formats.money(row.budget, currency)),
+                stringResource(
+                    if (without.isEmpty()) R.string.budgets_of else R.string.budgets_of_without,
+                    formats.money(row.spent, currency),
+                    formats.money(row.budget, currency),
+                    without,
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp),
@@ -436,25 +485,28 @@ private fun BudgetFormSheet(
     /** The category a new budget starts with. */
     preset: String?,
     currencies: List<String>,
+    /** Whether the server knows yearly budgets. */
+    periods: Boolean,
     busy: Boolean,
     errors: Map<String, String>,
     onDismiss: () -> Unit,
-    onSubmit: (categoryId: String, currency: String, amount: String) -> Unit,
+    onSubmit: (categoryId: String, currency: String, amount: String, period: String?) -> Unit,
 ) {
     val row = editing.row
     var categoryId by rememberSaveable { mutableStateOf(row?.categoryId ?: preset ?: categories.firstOrNull()?.id.orEmpty()) }
     var currency by rememberSaveable { mutableStateOf(editing.currency.ifBlank { currencies.firstOrNull().orEmpty() }) }
+    var period by rememberSaveable { mutableStateOf(editing.period) }
     var amount by rememberSaveable { mutableStateOf(row?.let { Amounts.toInput(it.budget, editing.currency) }.orEmpty()) }
     FormSheet(
         title = stringResource(if (row == null) R.string.budgets_add else R.string.budgets_edit_title),
         onDismiss = onDismiss,
-        onSubmit = { onSubmit(categoryId, currency, amount) },
+        onSubmit = { onSubmit(categoryId, currency, amount, period.takeIf { periods }) },
         busy = busy,
         error = errors["form"],
         submitLabel = stringResource(if (row == null) R.string.budgets_add else R.string.save),
     ) {
         Text(
-            stringResource(R.string.budgets_form_hint),
+            stringResource(if (period == YEAR) R.string.budgets_form_hint_year else R.string.budgets_form_hint),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -465,6 +517,19 @@ private fun BudgetFormSheet(
             onSelect = { categoryId = it },
             error = errors["categoryId"],
         )
+        if (periods) {
+            ChoiceField(
+                label = stringResource(R.string.budgets_period),
+                options =
+                    listOf(
+                        Choice(MONTH, stringResource(R.string.budgets_period_month)),
+                        Choice(YEAR, stringResource(R.string.budgets_period_year)),
+                    ),
+                selected = period,
+                onSelect = { period = it },
+                error = errors["period"],
+            )
+        }
         FormTextField(
             label = stringResource(R.string.budgets_currency),
             value = currency,
@@ -473,7 +538,7 @@ private fun BudgetFormSheet(
             hint = currencies.takeIf { it.isNotEmpty() }?.joinToString(", "),
         )
         AmountField(
-            label = stringResource(R.string.budgets_amount),
+            label = stringResource(if (period == YEAR) R.string.budgets_amount_year else R.string.budgets_amount),
             value = amount,
             onValueChange = { amount = it },
             error = errors["amount"],

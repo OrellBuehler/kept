@@ -26,7 +26,11 @@ import {
   PILLAR_3A_DEDUCTIONS,
   PORTFOLIO_CLOSE_REASONS,
 } from "$lib/pillar-3a-types";
-import { AMOUNT_SIGNS, CATEGORY_KINDS } from "$lib/category-types";
+import {
+  AMOUNT_SIGNS,
+  BUDGET_PERIODS,
+  CATEGORY_KINDS,
+} from "$lib/category-types";
 import { DEDUCTION_TYPES } from "$lib/tax-deductions";
 import { PENSION_AHV_SOURCES } from "$lib/pension-types";
 import { CHANNEL_KINDS } from "$lib/notification-types";
@@ -524,7 +528,7 @@ export const categoryRules = table(
   ],
 );
 
-/** Monthly budget for a category in one currency; no conversion between currencies. */
+/** Monthly or yearly budget for a category in one currency; no conversion between currencies. */
 export const budgets = table(
   "budgets",
   {
@@ -536,6 +540,8 @@ export const budgets = table(
     currency: text("currency").notNull(),
     /** Minor units, > 0. */
     amount: minor("amount").notNull(),
+    /** What the amount is for: a calendar month or a calendar year. */
+    period: text("period", { enum: BUDGET_PERIODS }).notNull().default("month"),
     ...timestamps(),
   },
   (t) => [

@@ -27,4 +27,15 @@ class BudgetsContractTest {
         assertTrue(page.categories.any { it.parentId != null })
         assertEquals(listOf("CHF", "EUR"), page.currencies)
     }
+
+    @Test
+    fun decodesYearlyBudgets() {
+        val chf = Contract.page<BudgetsPage>("budgets.yearly").report.currencies.first()
+        val yearly = assertNotNull(chf.yearly)
+        assertEquals(listOf("Food"), yearly.rows.map { it.categoryName })
+        assertEquals(500_000, yearly.totalBudget)
+        assertTrue(yearly.totalSpent > 0)
+        assertEquals(chf.rows, chf.monthly.rows)
+        assertTrue(chf.rows.none { it.categoryName == "Food" })
+    }
 }

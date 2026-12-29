@@ -1,6 +1,7 @@
 package revert
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"strconv"
@@ -827,9 +828,11 @@ type savedRule struct {
 }
 
 type savedBudget struct {
-	ID        string `json:"id"`
-	Currency  string `json:"currency"`
-	Amount    int64  `json:"amount"`
+	ID       string `json:"id"`
+	Currency string `json:"currency"`
+	Amount   int64  `json:"amount"`
+	// Period is "" in entries from before budgets had one: they were monthly.
+	Period    string `json:"period"`
 	CreatedAt *int64 `json:"createdAt"`
 }
 
@@ -975,7 +978,7 @@ func revertCategoryDelete(c *revertCtx) (inverse, error) {
 		return out, err
 	}
 	for _, b := range budgets {
-		v := db.Values{"id": b.ID, "user_id": userID, "category_id": id, "currency": b.Currency, "amount": b.Amount}
+		v := db.Values{"id": b.ID, "user_id": userID, "category_id": id, "currency": b.Currency, "amount": b.Amount, "period": cmp.Or(b.Period, "month")}
 		if _, err := db.Insert(c, "budgets", createdAt(v, b.CreatedAt)); err != nil {
 			return out, err
 		}

@@ -28,6 +28,20 @@ var changedFields = []struct{ In, Field string }{
 	{"page:(app)/settings/changes", "entityTypes"},
 	{"audit/refs.listChangeActors", "[].prefix"},
 	{"audit/refs.listChangeActors", "[].active"},
+	// Budgets are monthly or yearly: internal/budgets/budgets_test.go.
+	{"categories/budgets.", "period"},
+	{"categories/budgets.listBudgets", "[].period"},
+	{"categories/budgets.budgetReport", "currencies[].yearly"},
+	{"categories/budgets.", "change_log.after.period"},
+	{"categories/budgets.", "change_log.before.period"},
+	{"categories/categories.deleteCategory", "change_log.before.budgets[].period"},
+	{"page:(app)/budgets", "report.currencies[].yearly"},
+	{"page:(app)/budgets", "values.period"},
+	{"page:(app)/budgets", "change_log.after.period"},
+	{"page:(app)/budgets", "change_log.before.period"},
+	{"endpoint:api/app/v1/pages/", "data.report.currencies[].yearly"},
+	{"endpoint:api/app/v1/pages/", "data.values.period"},
+	{"endpoint:api/app/v1/pages/", "change_log.after.period"},
 }
 
 // newRows are rows the recorded server never wrote, told apart by the value of a column

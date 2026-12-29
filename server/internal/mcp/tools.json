@@ -1770,7 +1770,7 @@
    "tool": {
     "name": "get_budgets",
     "title": "Get budgets and spending for a month",
-    "description": "Budget against spending per category for one month, per currency (currencies are never mixed). Each row has the category, the budget, what was spent (including its subcategories) and what remains (negative when over budget), all decimal strings. The category name is given only when the connection may also read categories (the id always is). unbudgeted lists categories with spending but no budget. Only for connections without a restriction to accounts or categories, because spending is summed over everything.",
+    "description": "Budget against spending per category for one month, per currency (currencies are never mixed). A budget is monthly or yearly: budgets has the monthly ones with the spending of the month, yearly (only when there are any) the yearly ones with the spending from January to the end of that month. Each row has the category, the budget, what was spent (including its subcategories; a monthly budget leaves out those with a yearly budget of their own) and what remains (negative when over budget), all decimal strings. The category name is given only when the connection may also read categories (the id always is). unbudgeted lists categories with spending in the month but no budget of either kind. Only for connections without a restriction to accounts or categories, because spending is summed over everything.",
     "inputSchema": {
      "$schema": "http://json-schema.org/draft-07/schema#",
      "type": "object",

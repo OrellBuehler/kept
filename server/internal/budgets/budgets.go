@@ -1,5 +1,5 @@
-// Package budgets keeps the monthly budgets of expense categories and reports
-// what was spent against them.
+// Package budgets keeps the monthly and yearly budgets of expense categories
+// and reports what was spent against them.
 package budgets
 
 import (
@@ -19,21 +19,32 @@ import (
 	"github.com/OrellBuehler/kept/server/internal/transfers"
 )
 
+// What the amount of a budget is for: a calendar month or a calendar year.
+const (
+	Month = "month"
+	Year  = "year"
+)
+
 type BudgetView struct {
 	ID         string `db:"id" json:"id"`
 	CategoryID string `db:"category_id" json:"categoryId"`
 	Currency   string `db:"currency" json:"currency"`
 	Amount     int64  `db:"amount" json:"amount"`
+	Period     string `db:"period" json:"period"`
 }
 
 type BudgetInput struct {
 	CategoryID string `json:"categoryId"`
 	Currency   string `json:"currency"`
 	Amount     int64  `json:"amount"`
+	// Period is "" when the form did not send it, as older apps do: a new budget
+	// is then monthly, an existing one keeps its period.
+	Period string `json:"period"`
 }
 
 func ParseBudget(p *form.Parser) BudgetInput {
-	in := BudgetInput{CategoryID: form.ID(p, "categoryId"), Currency: p.Str("currency").Currency().Get()}
+	in := BudgetInput{CategoryID: form.ID(p, "categoryId"), Currency: p.Str("currency").Currency().Get(),
+		Period: p.Opt("period").OneOf([]string{Month, Year}, "Choose monthly or yearly.").Get()}
 	amount := p.Str("amount").Get()
 	if !p.OK() {
 		return in
@@ -50,11 +61,11 @@ func ParseBudget(p *form.Parser) BudgetInput {
 }
 
 func (in BudgetInput) values() db.Values {
-	return db.Values{"category_id": in.CategoryID, "currency": in.Currency, "amount": in.Amount}
+	return db.Values{"category_id": in.CategoryID, "currency": in.Currency, "amount": in.Amount, "period": in.Period}
 }
 
-func fields(categoryID, currency string, amount int64) audit.Snapshot {
-	return audit.Snapshot{"categoryId": categoryID, "currency": currency, "amount": amount}
+func fields(categoryID, currency string, amount int64, period string) audit.Snapshot {
+	return audit.Snapshot{"categoryId": categoryID, "currency": currency, "amount": amount, "period": period}
 }
 
 var columns = db.Cols[BudgetView]("b")
@@ -84,15 +95,20 @@ func assertBudgetable(ctx context.Context, userID, categoryID string) error {
 	return nil
 }
 
-func budgetTaken() error {
-	return errs.ForField(errs.Conflict, "This category already has a budget in this currency.", "categoryId")
+func budgetTaken(period string) error {
+	message := "This category already has a budget in this currency."
+	if period == Year {
+		// Released apps do not list the yearly ones.
+		message = "This category already has a yearly budget in this currency."
+	}
+	return errs.ForField(errs.Conflict, message, "categoryId")
 }
 
 func assertUnique(ctx context.Context, userID string, in BudgetInput, exceptID string) error {
-	clash, err := db.First[string](ctx, "SELECT id FROM budgets WHERE user_id = ? AND category_id = ? AND currency = ? AND id <> ? LIMIT 1",
+	clash, err := db.First[string](ctx, "SELECT period FROM budgets WHERE user_id = ? AND category_id = ? AND currency = ? AND id <> ? LIMIT 1",
 		userID, in.CategoryID, in.Currency, exceptID)
 	if err == nil && clash != nil {
-		err = budgetTaken()
+		err = budgetTaken(*clash)
 	}
 	return err
 }
@@ -102,12 +118,13 @@ func assertUnique(ctx context.Context, userID string, in BudgetInput, exceptID s
 // maps to the same error.
 func mapBudgetViolation(err error) error {
 	if errs.IsUniqueViolation(err) {
-		return budgetTaken()
+		return budgetTaken("")
 	}
 	return err
 }
 
 func CreateBudget(ctx context.Context, userID string, in BudgetInput) (*BudgetView, error) {
+	in.Period = cmp.Or(in.Period, Month)
 	created, err := db.TxValue(ctx, locks.Categories(userID), func(ctx context.Context) (*BudgetView, error) {
 		if err := assertBudgetable(ctx, userID, in.CategoryID); err != nil {
 			return nil, err
@@ -121,7 +138,7 @@ func CreateBudget(ctx context.Context, userID string, in BudgetInput) (*BudgetVi
 		if err != nil {
 			return nil, err
 		}
-		_, err = audit.Record(ctx, audit.Entry{UserID: userID, Action: "budget.create", EntityID: row.ID, After: fields(row.CategoryID, row.Currency, row.Amount)})
+		_, err = audit.Record(ctx, audit.Entry{UserID: userID, Action: "budget.create", EntityID: row.ID, After: fields(row.CategoryID, row.Currency, row.Amount, row.Period)})
 		return row, err
 	})
 	if err != nil {
@@ -136,6 +153,7 @@ func UpdateBudget(ctx context.Context, userID, id string, in BudgetInput) (*Budg
 		if err != nil {
 			return err
 		}
+		in.Period = cmp.Or(in.Period, found.Period)
 		if err := assertBudgetable(ctx, userID, in.CategoryID); err != nil {
 			return err
 		}
@@ -146,7 +164,7 @@ func UpdateBudget(ctx context.Context, userID, id string, in BudgetInput) (*Budg
 			return err
 		}
 		return audit.RecordUpdate(ctx, audit.Entry{UserID: userID, Action: "budget.update", EntityID: id},
-			fields(found.CategoryID, found.Currency, found.Amount), fields(in.CategoryID, in.Currency, in.Amount), "currency")
+			fields(found.CategoryID, found.Currency, found.Amount, found.Period), fields(in.CategoryID, in.Currency, in.Amount, in.Period), "currency")
 	})
 	if err != nil {
 		return nil, mapBudgetViolation(err)
@@ -163,7 +181,7 @@ func DeleteBudget(ctx context.Context, userID, id string) error {
 		if _, err := db.Delete(ctx, "budgets", "user_id = ? AND id = ?", userID, id); err != nil {
 			return err
 		}
-		_, err = audit.Record(ctx, audit.Entry{UserID: userID, Action: "budget.delete", EntityID: id, Before: fields(found.CategoryID, found.Currency, found.Amount)})
+		_, err = audit.Record(ctx, audit.Entry{UserID: userID, Action: "budget.delete", EntityID: id, Before: fields(found.CategoryID, found.Currency, found.Amount, found.Period)})
 		return err
 	})
 }
@@ -184,10 +202,9 @@ type payment struct {
 	shareBps int64
 }
 
-// monthPayments are the month's payments with what counts their parts,
+// paymentsIn are the payments from first to last with what counts their parts,
 // transfers left out.
-func monthPayments(ctx context.Context, userID, month string, exclusion *transfers.TransferExclusion) ([]payment, error) {
-	first, last := dates.MonthBounds(month)
+func paymentsIn(ctx context.Context, userID, first, last string, exclusion *transfers.TransferExclusion) ([]payment, error) {
 	splits, err := ledger.LoadSplits(ctx, userID, "t.booking_date >= ? AND t.booking_date <= ?", first, last)
 	if err != nil {
 		return nil, err
@@ -213,13 +230,13 @@ func monthPayments(ctx context.Context, userID, month string, exclusion *transfe
 	return out, nil
 }
 
-// ownSpend is the spending booked directly on each expense category in a
-// "YYYY-MM" month. Transfers between the user's own accounts do not count,
+// ownSpend is the spending booked directly on each expense category from first
+// to last. Transfers between the user's own accounts do not count,
 // linked or not: the same definition as the month totals.
 // With basis "share" every transaction is scaled by the ownership share of its
 // account (rounded per transaction, see ledger.ShareParts); stored amounts stay
 // at 100%.
-func ownSpend(ctx context.Context, userID, month, basis string, exclusion *transfers.TransferExclusion) ([]ownSpent, error) {
+func ownSpend(ctx context.Context, userID, first, last, basis string, exclusion *transfers.TransferExclusion) ([]ownSpent, error) {
 	type parent struct {
 		ID       string  `db:"id"`
 		ParentID *string `db:"parent_id"`
@@ -232,7 +249,7 @@ func ownSpend(ctx context.Context, userID, month, basis string, exclusion *trans
 	for _, c := range categories {
 		expense[c.ID] = c.ParentID
 	}
-	payments, err := monthPayments(ctx, userID, month, exclusion)
+	payments, err := paymentsIn(ctx, userID, first, last, exclusion)
 	if err != nil {
 		return nil, err
 	}
@@ -265,12 +282,14 @@ func ownSpend(ctx context.Context, userID, month, basis string, exclusion *trans
 	return out, nil
 }
 
-// rolledUp is own spending plus that of the category's subcategories.
-func rolledUp(own []ownSpent) map[key]int64 {
+// rolledUp is own spending plus that of the category's subcategories, except
+// the ones in apart.
+func rolledUp(own []ownSpent, apart map[key]bool) map[key]int64 {
 	out := map[key]int64{}
 	for _, r := range own {
-		out[key{r.categoryID, r.currency}] += r.spent
-		if r.parentID != nil {
+		k := key{r.categoryID, r.currency}
+		out[k] += r.spent
+		if r.parentID != nil && !apart[k] {
 			out[key{*r.parentID, r.currency}] += r.spent
 		}
 	}
@@ -302,7 +321,8 @@ type BudgetRow struct {
 	Color        *string `json:"color"`
 	Icon         *string `json:"icon"`
 	Budget       int64   `json:"budget"`
-	// Spent includes subcategories.
+	// Spent includes subcategories, but not those with a yearly budget when this
+	// one is monthly: one annual bill would use up the month.
 	Spent int64 `json:"spent"`
 	// Remaining is budget minus spent; negative when over budget.
 	Remaining int64 `json:"remaining"`
@@ -318,13 +338,23 @@ type UnbudgetedRow struct {
 	Spent        int64   `json:"spent"`
 }
 
-type CurrencyBudgetReport struct {
-	Currency   string          `json:"currency"`
-	Rows       []BudgetRow     `json:"rows"`
-	Unbudgeted []UnbudgetedRow `json:"unbudgeted"`
-	// The totals are sums over budgets that are not already covered by a budget on their parent.
+// Section holds the budgets of one period in one currency.
+type Section struct {
+	Rows []BudgetRow `json:"rows"`
+	// The totals are sums over budgets that are not already covered by a budget
+	// for the same period on their parent.
 	TotalBudget int64 `json:"totalBudget"`
 	TotalSpent  int64 `json:"totalSpent"`
+}
+
+type CurrencyBudgetReport struct {
+	Currency string `json:"currency"`
+	// The monthly budgets. Released apps show what is here as the month's.
+	Section
+	// Unbudgeted is the month's spending in categories without a monthly or yearly budget.
+	Unbudgeted []UnbudgetedRow `json:"unbudgeted"`
+	// Yearly are the yearly budgets, with what was spent from January to the end of the month.
+	Yearly Section `json:"yearly"`
 }
 
 type Report struct {
@@ -332,9 +362,10 @@ type Report struct {
 	Currencies []CurrencyBudgetReport `json:"currencies"`
 }
 
-// BudgetReport is spent against budget per category for a "YYYY-MM" month, per
-// currency. Amounts in different currencies are never combined. basis is
-// "total" (also "") or "share".
+// BudgetReport is spent against budget per category and currency: of the
+// monthly budgets in a "YYYY-MM" month, of the yearly ones from January to the
+// end of that month. Amounts in different currencies are never combined. basis
+// is "total" (also "") or "share".
 func BudgetReport(ctx context.Context, userID, month, basis string) (*Report, error) {
 	cats, err := categoriesByID(ctx, userID)
 	if err != nil {
@@ -344,20 +375,20 @@ func BudgetReport(ctx context.Context, userID, month, basis string) (*Report, er
 	if err != nil {
 		return nil, err
 	}
-	own, err := ownSpend(ctx, userID, month, basis, exclusion)
+	first, last := dates.MonthBounds(month)
+	own, err := ownSpend(ctx, userID, first, last, basis, exclusion)
 	if err != nil {
 		return nil, err
 	}
-	rolled := rolledUp(own)
 	all, err := ListBudgets(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
 	all = slices.DeleteFunc(all, func(b BudgetView) bool { _, ok := cats[b.CategoryID]; return !ok })
-	budgeted := map[key]bool{}
+	budgeted := map[string]map[key]bool{Month: {}, Year: {}}
 	currencies := jsonx.Set{}
 	for _, b := range all {
-		budgeted[key{b.CategoryID, b.Currency}] = true
+		budgeted[b.Period][key{b.CategoryID, b.Currency}] = true
 		currencies.Add(b.Currency)
 	}
 	for _, r := range own {
@@ -365,8 +396,16 @@ func BudgetReport(ctx context.Context, userID, month, basis string) (*Report, er
 			currencies.Add(r.currency)
 		}
 	}
-	covered := func(parentID *string, currency string) bool {
-		return parentID != nil && budgeted[key{*parentID, currency}]
+	spent := map[string]map[key]int64{Month: rolledUp(own, budgeted[Year])}
+	if len(budgeted[Year]) > 0 {
+		ownYear, err := ownSpend(ctx, userID, month[:4]+"-01-01", last, basis, exclusion)
+		if err != nil {
+			return nil, err
+		}
+		spent[Year] = rolledUp(ownYear, nil)
+	}
+	covered := func(period string, parentID *string, currency string) bool {
+		return parentID != nil && budgeted[period][key{*parentID, currency}]
 	}
 	parentName := func(id string) *string {
 		if parentID := cats[id].ParentID; parentID != nil {
@@ -376,19 +415,21 @@ func BudgetReport(ctx context.Context, userID, month, basis string) (*Report, er
 		}
 		return nil
 	}
-
-	out := &Report{Month: month, Currencies: []CurrencyBudgetReport{}}
-	for _, currency := range currencies.Sorted() {
-		report := CurrencyBudgetReport{Currency: currency, Rows: []BudgetRow{}, Unbudgeted: []UnbudgetedRow{}}
+	section := func(period, currency string) Section {
+		out := Section{Rows: []BudgetRow{}}
 		for _, b := range all {
-			if b.Currency != currency {
+			if b.Currency != currency || b.Period != period {
 				continue
 			}
 			c := cats[b.CategoryID]
-			spent := rolled[key{b.CategoryID, currency}]
-			report.Rows = append(report.Rows, BudgetRow{BudgetID: b.ID, CategoryID: b.CategoryID, CategoryName: c.Name,
+			spent := spent[period][key{b.CategoryID, currency}]
+			out.Rows = append(out.Rows, BudgetRow{BudgetID: b.ID, CategoryID: b.CategoryID, CategoryName: c.Name,
 				ParentName: parentName(b.CategoryID), Color: c.Color, Icon: c.Icon, Budget: b.Amount, Spent: spent,
 				Remaining: b.Amount - spent, Over: spent > b.Amount})
+			if !covered(period, c.ParentID, currency) {
+				out.TotalBudget += b.Amount
+				out.TotalSpent += spent
+			}
 		}
 		group := func(r BudgetRow) string {
 			if r.ParentName != nil {
@@ -402,12 +443,19 @@ func BudgetReport(ctx context.Context, userID, month, basis string) (*Report, er
 			}
 			return 0
 		}
-		slices.SortStableFunc(report.Rows, func(a, b BudgetRow) int {
+		slices.SortStableFunc(out.Rows, func(a, b BudgetRow) int {
 			return cmp.Or(js.Compare(group(a), group(b)), cmp.Compare(child(a), child(b)), js.Compare(a.CategoryName, b.CategoryName))
 		})
+		return out
+	}
 
+	out := &Report{Month: month, Currencies: []CurrencyBudgetReport{}}
+	for _, currency := range currencies.Sorted() {
+		report := CurrencyBudgetReport{Currency: currency, Section: section(Month, currency), Unbudgeted: []UnbudgetedRow{}, Yearly: section(Year, currency)}
 		for _, r := range own {
-			if r.currency != currency || r.spent <= 0 || budgeted[key{r.categoryID, currency}] || covered(r.parentID, currency) {
+			k := key{r.categoryID, currency}
+			if r.currency != currency || r.spent <= 0 || budgeted[Month][k] || budgeted[Year][k] ||
+				covered(Month, r.parentID, currency) || covered(Year, r.parentID, currency) {
 				continue
 			}
 			c := cats[r.categoryID]
@@ -417,13 +465,6 @@ func BudgetReport(ctx context.Context, userID, month, basis string) (*Report, er
 		slices.SortStableFunc(report.Unbudgeted, func(a, b UnbudgetedRow) int {
 			return cmp.Or(cmp.Compare(b.Spent, a.Spent), js.Compare(a.CategoryName, b.CategoryName), js.Compare(a.CategoryID, b.CategoryID))
 		})
-
-		for _, r := range report.Rows {
-			if !covered(cats[r.CategoryID].ParentID, currency) {
-				report.TotalBudget += r.Budget
-				report.TotalSpent += r.Spent
-			}
-		}
 		out.Currencies = append(out.Currencies, report)
 	}
 	return out, nil
@@ -462,7 +503,8 @@ func SpendingByCategory(ctx context.Context, userID, month, basis string) (*Spen
 	if err != nil {
 		return nil, err
 	}
-	own, err := ownSpend(ctx, userID, month, basis, exclusion)
+	first, last := dates.MonthBounds(month)
+	own, err := ownSpend(ctx, userID, first, last, basis, exclusion)
 	if err != nil {
 		return nil, err
 	}
@@ -502,7 +544,7 @@ func SpendingByCategory(ctx context.Context, userID, month, basis string) (*Spen
 		}
 	}
 
-	payments, err := monthPayments(ctx, userID, month, exclusion)
+	payments, err := paymentsIn(ctx, userID, first, last, exclusion)
 	if err != nil {
 		return nil, err
 	}

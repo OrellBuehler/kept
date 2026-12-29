@@ -8,6 +8,11 @@
   IP address and the browser or program. Sign-ins, failed sign-ins, API tokens, connected apps, passkeys, passwords,
   calendar links, users and backups are in it too. Search it for a name, amount, token or address and filter it by
   who, token, kind, action and dates.
+- **Yearly budgets**: a budget can be for the year instead of the month, for insurance, travel or other bills that do
+  not come every month. It shows what was spent since January. When a subcategory has a yearly budget, the monthly
+  budget of its parent leaves it out, so one annual bill no longer uses up the month. On the web and in the apps, in
+  the reminders about budgets and in the MCP tool `get_budgets`. An app that is not updated yet keeps working and shows
+  the monthly budgets.
 
 ## 0.10.0
 

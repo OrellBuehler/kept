@@ -179,7 +179,7 @@
               name="budgetEnabled"
               checked={data.settings.budgetEnabled}
             />
-            <Label for="budgetEnabled">A monthly budget reaches</Label>
+            <Label for="budgetEnabled">A budget reaches</Label>
           </div>
           <div class="flex items-center gap-2 ps-11 sm:ps-0">
             <Input

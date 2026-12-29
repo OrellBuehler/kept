@@ -19,7 +19,7 @@ import (
 
 var (
 	monthPattern = regexp.MustCompile(`^\d{4}-(0[1-9]|1[0-2])$`)
-	budgetFields = []string{"categoryId", "currency", "amount"}
+	budgetFields = []string{"categoryId", "currency", "amount", "period"}
 )
 
 type update struct {

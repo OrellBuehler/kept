@@ -22,11 +22,24 @@ data class BudgetReport(
     val currencies: List<BudgetCurrencyReport> = emptyList(),
 )
 
+/** The monthly budgets of a currency, with the yearly ones apart. */
 @Serializable
 data class BudgetCurrencyReport(
     val currency: String,
     val rows: List<BudgetRow> = emptyList(),
     val unbudgeted: List<BudgetUnbudgetedRow> = emptyList(),
+    val totalBudget: Long = 0,
+    val totalSpent: Long = 0,
+    /** Spent is from January to the end of the month. Null from older servers, which only know monthly budgets. */
+    val yearly: BudgetSection? = null,
+) {
+    val monthly: BudgetSection get() = BudgetSection(rows, totalBudget, totalSpent)
+}
+
+/** The budgets of one period. */
+@Serializable
+data class BudgetSection(
+    val rows: List<BudgetRow> = emptyList(),
     val totalBudget: Long = 0,
     val totalSpent: Long = 0,
 )

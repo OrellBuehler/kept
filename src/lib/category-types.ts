@@ -4,6 +4,9 @@ export type CategoryKind = (typeof CATEGORY_KINDS)[number];
 export const AMOUNT_SIGNS = ["income", "expense"] as const;
 export type AmountSign = (typeof AMOUNT_SIGNS)[number];
 
+export const BUDGET_PERIODS = ["month", "year"] as const;
+export type BudgetPeriod = (typeof BUDGET_PERIODS)[number];
+
 export const CATEGORY_ICONS = [
   "shopping-cart",
   "house",

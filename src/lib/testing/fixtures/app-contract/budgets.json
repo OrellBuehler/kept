@@ -80,7 +80,12 @@
             }
           ],
           "totalBudget": 265000,
-          "totalSpent": 230655
+          "totalSpent": 230655,
+          "yearly": {
+            "rows": [],
+            "totalBudget": 0,
+            "totalSpent": 0
+          }
         }
       ]
     },

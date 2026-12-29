@@ -1,0 +1,1 @@
+ALTER TABLE "budgets" ADD COLUMN "period" text DEFAULT 'month' NOT NULL;

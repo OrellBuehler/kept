@@ -1,0 +1,200 @@
+{
+  "data": {
+    "basis": "share",
+    "categories": [
+      {
+        "id": "2de04125-0b2a-434c-9510-58bf27434318",
+        "name": "Donations",
+        "parentId": null,
+        "kind": "expense",
+        "color": null,
+        "icon": "gift"
+      },
+      {
+        "id": "1882e2e1-ce2a-42f4-9911-2eb4a19fe2af",
+        "name": "Food",
+        "parentId": null,
+        "kind": "expense",
+        "color": "#e65100",
+        "icon": "utensils"
+      },
+      {
+        "id": "763b3a9b-5474-4523-918f-2b251220bf15",
+        "name": "Groceries",
+        "parentId": "1882e2e1-ce2a-42f4-9911-2eb4a19fe2af",
+        "kind": "expense",
+        "color": "#ef6c00",
+        "icon": "shopping-cart"
+      },
+      {
+        "id": "b4a5f445-c681-4ceb-8b6c-330592768314",
+        "name": "Restaurants",
+        "parentId": "1882e2e1-ce2a-42f4-9911-2eb4a19fe2af",
+        "kind": "expense",
+        "color": null,
+        "icon": null
+      },
+      {
+        "id": "f9e956b9-05cc-4370-93f2-e69ff1328c3b",
+        "name": "Gifts received",
+        "parentId": null,
+        "kind": "income",
+        "color": null,
+        "icon": "gift"
+      },
+      {
+        "id": "9732be49-fb03-49c5-bed9-cb10f72374f2",
+        "name": "Health",
+        "parentId": null,
+        "kind": "expense",
+        "color": "#c62828",
+        "icon": "heart-pulse"
+      },
+      {
+        "id": "f7a09383-f571-403b-81cd-1de6f7613359",
+        "name": "Pharmacy",
+        "parentId": "9732be49-fb03-49c5-bed9-cb10f72374f2",
+        "kind": "expense",
+        "color": "#ad1457",
+        "icon": "heart-pulse"
+      },
+      {
+        "id": "18d4633a-8bf5-4fa9-b5be-03f50d53d428",
+        "name": "Housing",
+        "parentId": null,
+        "kind": "expense",
+        "color": "#6a1b9a",
+        "icon": "house"
+      },
+      {
+        "id": "c4b2b29c-74f2-48c2-8031-a4c2bde80767",
+        "name": "Insurance",
+        "parentId": null,
+        "kind": "expense",
+        "color": null,
+        "icon": "shield"
+      },
+      {
+        "id": "b7c0662e-e19d-44c7-aca4-fdaa30d0e645",
+        "name": "Salary",
+        "parentId": null,
+        "kind": "income",
+        "color": "#2e7d32",
+        "icon": "wallet"
+      },
+      {
+        "id": "79f95eda-1e2f-4cf0-b51f-0d436afb05ff",
+        "name": "Subscriptions",
+        "parentId": null,
+        "kind": "expense",
+        "color": null,
+        "icon": null
+      },
+      {
+        "id": "ed8efb8b-3104-4aee-930b-4652c3937c1a",
+        "name": "Transport",
+        "parentId": null,
+        "kind": "expense",
+        "color": null,
+        "icon": "car"
+      }
+    ],
+    "currencies": [
+      "CHF",
+      "EUR"
+    ],
+    "currentMonth": "2026-12",
+    "hasShared": true,
+    "month": "2026-10",
+    "nextMonth": "2026-11",
+    "previousMonth": "2026-09",
+    "report": {
+      "month": "2026-10",
+      "currencies": [
+        {
+          "currency": "CHF",
+          "rows": [
+            {
+              "budgetId": "af6f0e5b-3f2e-49f9-be6e-19befa71acdc",
+              "categoryId": "763b3a9b-5474-4523-918f-2b251220bf15",
+              "categoryName": "Groceries",
+              "parentName": "Food",
+              "color": "#ef6c00",
+              "icon": "shopping-cart",
+              "budget": 40000,
+              "spent": 15570,
+              "remaining": 24430,
+              "over": false
+            },
+            {
+              "budgetId": "1de67c99-cf4a-4d32-a638-23eb1da75999",
+              "categoryId": "b4a5f445-c681-4ceb-8b6c-330592768314",
+              "categoryName": "Restaurants",
+              "parentName": "Food",
+              "color": null,
+              "icon": null,
+              "budget": 10000,
+              "spent": 3900,
+              "remaining": 6100,
+              "over": false
+            },
+            {
+              "budgetId": "705a89c5-4eef-4374-8a21-61fe8f4d0840",
+              "categoryId": "18d4633a-8bf5-4fa9-b5be-03f50d53d428",
+              "categoryName": "Housing",
+              "parentName": null,
+              "color": "#6a1b9a",
+              "icon": "house",
+              "budget": 200000,
+              "spent": 180000,
+              "remaining": 20000,
+              "over": false
+            },
+            {
+              "budgetId": "396ba248-db5d-42a1-bfc2-df6239c6ef69",
+              "categoryId": "ed8efb8b-3104-4aee-930b-4652c3937c1a",
+              "categoryName": "Transport",
+              "parentName": null,
+              "color": null,
+              "icon": "car",
+              "budget": 15000,
+              "spent": 0,
+              "remaining": 15000,
+              "over": false
+            }
+          ],
+          "totalBudget": 265000,
+          "totalSpent": 199470,
+          "unbudgeted": [
+            {
+              "categoryId": "79f95eda-1e2f-4cf0-b51f-0d436afb05ff",
+              "categoryName": "Subscriptions",
+              "parentName": null,
+              "color": null,
+              "icon": null,
+              "spent": 1190
+            }
+          ],
+          "yearly": {
+            "rows": [
+              {
+                "budgetId": "e8b09dcc-a5dd-46d7-961e-4e590fc8a2f9",
+                "categoryId": "1882e2e1-ce2a-42f4-9911-2eb4a19fe2af",
+                "categoryName": "Food",
+                "parentName": null,
+                "color": "#e65100",
+                "icon": "utensils",
+                "budget": 500000,
+                "spent": 35175,
+                "remaining": 464825,
+                "over": false
+              }
+            ],
+            "totalBudget": 500000,
+            "totalSpent": 35175
+          }
+        }
+      ]
+    }
+  }
+}
