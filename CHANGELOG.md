@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.10.0
 
 ### Added
 
@@ -108,6 +108,7 @@
   its category, note and bill, gets the bank's date and text, and undoing the import brings back what
   you typed.
 - **Apps**: a reminder about a budget opens Budgets, one about an old statement opens Import.
+- **Backup**: a download manager that first asks about a backup link no longer uses the link up.
 - **Two-factor sign-in**: entering an authenticator or recovery code on the web ended in an error
   page, so did "Back to log in". Since 0.3.0 only a passkey, or the apps' own form, got past the
   second step.

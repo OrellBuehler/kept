@@ -1,4 +1,4 @@
-Kept 0.9.0
+Kept 0.10.0
 pages/dashboard: object
 pages/dashboard dashboard: object
 pages/dashboard dashboard.accounts: array
@@ -360,6 +360,8 @@ pages/accounts/[id] filterErrors: object
 pages/accounts/[id] filterErrors.*: array
 pages/accounts/[id] filterErrors.*[]: string
 pages/accounts/[id] filters: object
+pages/accounts/[id] filters.atLeast: string
+pages/accounts/[id] filters.atMost: string
 pages/accounts/[id] filters.from: string
 pages/accounts/[id] filters.max: string
 pages/accounts/[id] filters.min: string
@@ -391,6 +393,13 @@ pages/accounts/[id] focused.reference: null | string
 pages/accounts/[id] focused.referenceType: null | string
 pages/accounts/[id] focused.reversal: boolean
 pages/accounts/[id] focused.source: string
+pages/accounts/[id] focused.splits: array
+pages/accounts/[id] focused.splits[]: object
+pages/accounts/[id] focused.splits[].amount: number
+pages/accounts/[id] focused.splits[].categoryId: null | string
+pages/accounts/[id] focused.splits[].categoryName: null | string
+pages/accounts/[id] focused.splits[].id: string
+pages/accounts/[id] focused.splits[].note: null | string
 pages/accounts/[id] focused.taxYear: null | number
 pages/accounts/[id] focused.transfer: null | object
 pages/accounts/[id] focused.transfer.direction: string
@@ -401,11 +410,14 @@ pages/accounts/[id] focused.transfer.peerAccountName: string
 pages/accounts/[id] focused.transfer.peerTransactionId: null | string
 pages/accounts/[id] focused.transfer.status: string
 pages/accounts/[id] focused.valueDate: null | string
+pages/accounts/[id] hasGoals: boolean
 pages/accounts/[id] hasHoldings: boolean
 pages/accounts/[id] institutions: array
 pages/accounts/[id] institutions[]: object
 pages/accounts/[id] institutions[].id: string
 pages/accounts/[id] institutions[].name: string
+pages/accounts/[id] ownTransferIds: array
+pages/accounts/[id] ownTransferIds[]: string
 pages/accounts/[id] portfolioValues: object
 pages/accounts/[id] portfolioValues.*: array
 pages/accounts/[id] portfolioValues.*[]: object
@@ -432,6 +444,14 @@ pages/accounts/[id] portfolios[].number: null | string
 pages/accounts/[id] portfolios[].openedOn: null | string
 pages/accounts/[id] portfolios[].sortOrder: number
 pages/accounts/[id] portfolios[].strategy: null | string
+pages/accounts/[id] receipts: object
+pages/accounts/[id] receipts.*: array
+pages/accounts/[id] receipts.*[]: object
+pages/accounts/[id] receipts.*[].createdAt: number
+pages/accounts/[id] receipts.*[].fileName: string
+pages/accounts/[id] receipts.*[].id: string
+pages/accounts/[id] receipts.*[].mimeType: string
+pages/accounts/[id] receipts.*[].size: number
 pages/accounts/[id] securities: array
 pages/accounts/[id] securities[]: object
 pages/accounts/[id] securities[].currency: string
@@ -450,6 +470,7 @@ pages/accounts/[id] snapshots[].id: string
 pages/accounts/[id] snapshots[].importId: null | string
 pages/accounts/[id] snapshots[].note: null | string
 pages/accounts/[id] snapshots[].source: string
+pages/accounts/[id] today: string
 pages/accounts/[id] trades: array
 pages/accounts/[id] trades[]: object
 pages/accounts/[id] trades[].accountId: string
@@ -501,6 +522,13 @@ pages/accounts/[id] transactions.items[].reference: null | string
 pages/accounts/[id] transactions.items[].referenceType: null | string
 pages/accounts/[id] transactions.items[].reversal: boolean
 pages/accounts/[id] transactions.items[].source: string
+pages/accounts/[id] transactions.items[].splits: array
+pages/accounts/[id] transactions.items[].splits[]: object
+pages/accounts/[id] transactions.items[].splits[].amount: number
+pages/accounts/[id] transactions.items[].splits[].categoryId: null | string
+pages/accounts/[id] transactions.items[].splits[].categoryName: null | string
+pages/accounts/[id] transactions.items[].splits[].id: string
+pages/accounts/[id] transactions.items[].splits[].note: null | string
 pages/accounts/[id] transactions.items[].taxYear: null | number
 pages/accounts/[id] transactions.items[].transfer: null | object
 pages/accounts/[id] transactions.items[].transfer.direction: string
@@ -592,6 +620,111 @@ pages/accounts/[id]?updateTransaction success: boolean
 pages/accounts/[id]?updateTransaction/refused errors: object
 pages/accounts/[id]?updateTransaction/refused errors.*: array
 pages/accounts/[id]?updateTransaction/refused errors.*[]: string
+pages/accounts/[id]?setSplits: object
+pages/accounts/[id]?setSplits action: string
+pages/accounts/[id]?setSplits id: string
+pages/accounts/[id]?setSplits success: boolean
+pages/accounts/[id]?setSplits/refused errors: object
+pages/accounts/[id]?setSplits/refused errors.*: array
+pages/accounts/[id]?setSplits/refused errors.*[]: string
+pages/accounts/[id]?setSplits/refused errors.__@iterator@201: absent | object
+pages/accounts/[id]?setSplits/refused errors.__@unscopables@203: absent | object
+pages/accounts/[id]?setSplits/refused errors.__@unscopables@203.__@iterator@201: absent | boolean
+pages/accounts/[id]?setSplits/refused errors.__@unscopables@203.__@unscopables@203: absent | boolean
+pages/accounts/[id]?setSplits/refused errors.__@unscopables@203.at: absent | boolean
+pages/accounts/[id]?setSplits/refused errors.__@unscopables@203.concat: absent | boolean
+pages/accounts/[id]?setSplits/refused errors.__@unscopables@203.copyWithin: absent | boolean
+pages/accounts/[id]?setSplits/refused errors.__@unscopables@203.entries: absent | boolean
+pages/accounts/[id]?setSplits/refused errors.__@unscopables@203.every: absent | boolean
+pages/accounts/[id]?setSplits/refused errors.__@unscopables@203.fill: absent | boolean
+pages/accounts/[id]?setSplits/refused errors.__@unscopables@203.filter: absent | boolean
+pages/accounts/[id]?setSplits/refused errors.__@unscopables@203.find: absent | boolean
+pages/accounts/[id]?setSplits/refused errors.__@unscopables@203.findIndex: absent | boolean
+pages/accounts/[id]?setSplits/refused errors.__@unscopables@203.findLast: absent | boolean
+pages/accounts/[id]?setSplits/refused errors.__@unscopables@203.findLastIndex: absent | boolean
+pages/accounts/[id]?setSplits/refused errors.__@unscopables@203.flat: absent | boolean
+pages/accounts/[id]?setSplits/refused errors.__@unscopables@203.flatMap: absent | boolean
+pages/accounts/[id]?setSplits/refused errors.__@unscopables@203.forEach: absent | boolean
+pages/accounts/[id]?setSplits/refused errors.__@unscopables@203.includes: absent | boolean
+pages/accounts/[id]?setSplits/refused errors.__@unscopables@203.indexOf: absent | boolean
+pages/accounts/[id]?setSplits/refused errors.__@unscopables@203.join: absent | boolean
+pages/accounts/[id]?setSplits/refused errors.__@unscopables@203.keys: absent | boolean
+pages/accounts/[id]?setSplits/refused errors.__@unscopables@203.lastIndexOf: absent | boolean
+pages/accounts/[id]?setSplits/refused errors.__@unscopables@203.length: absent | boolean
+pages/accounts/[id]?setSplits/refused errors.__@unscopables@203.map: absent | boolean
+pages/accounts/[id]?setSplits/refused errors.__@unscopables@203.pop: absent | boolean
+pages/accounts/[id]?setSplits/refused errors.__@unscopables@203.push: absent | boolean
+pages/accounts/[id]?setSplits/refused errors.__@unscopables@203.reduce: absent | boolean
+pages/accounts/[id]?setSplits/refused errors.__@unscopables@203.reduceRight: absent | boolean
+pages/accounts/[id]?setSplits/refused errors.__@unscopables@203.reverse: absent | boolean
+pages/accounts/[id]?setSplits/refused errors.__@unscopables@203.shift: absent | boolean
+pages/accounts/[id]?setSplits/refused errors.__@unscopables@203.slice: absent | boolean
+pages/accounts/[id]?setSplits/refused errors.__@unscopables@203.some: absent | boolean
+pages/accounts/[id]?setSplits/refused errors.__@unscopables@203.sort: absent | boolean
+pages/accounts/[id]?setSplits/refused errors.__@unscopables@203.splice: absent | boolean
+pages/accounts/[id]?setSplits/refused errors.__@unscopables@203.toLocaleString: absent | boolean
+pages/accounts/[id]?setSplits/refused errors.__@unscopables@203.toReversed: absent | boolean
+pages/accounts/[id]?setSplits/refused errors.__@unscopables@203.toSorted: absent | boolean
+pages/accounts/[id]?setSplits/refused errors.__@unscopables@203.toSpliced: absent | boolean
+pages/accounts/[id]?setSplits/refused errors.__@unscopables@203.toString: absent | boolean
+pages/accounts/[id]?setSplits/refused errors.__@unscopables@203.unshift: absent | boolean
+pages/accounts/[id]?setSplits/refused errors.__@unscopables@203.values: absent | boolean
+pages/accounts/[id]?setSplits/refused errors.__@unscopables@203.with: absent | boolean
+pages/accounts/[id]?setSplits/refused errors.at: absent | object
+pages/accounts/[id]?setSplits/refused errors.concat: absent | object
+pages/accounts/[id]?setSplits/refused errors.copyWithin: absent | object
+pages/accounts/[id]?setSplits/refused errors.entries: absent | object
+pages/accounts/[id]?setSplits/refused errors.every: absent | object
+pages/accounts/[id]?setSplits/refused errors.fill: absent | object
+pages/accounts/[id]?setSplits/refused errors.filter: absent | object
+pages/accounts/[id]?setSplits/refused errors.find: absent | object
+pages/accounts/[id]?setSplits/refused errors.findIndex: absent | object
+pages/accounts/[id]?setSplits/refused errors.findLast: absent | object
+pages/accounts/[id]?setSplits/refused errors.findLastIndex: absent | object
+pages/accounts/[id]?setSplits/refused errors.flat: absent | object
+pages/accounts/[id]?setSplits/refused errors.flatMap: absent | object
+pages/accounts/[id]?setSplits/refused errors.forEach: absent | object
+pages/accounts/[id]?setSplits/refused errors.includes: absent | object
+pages/accounts/[id]?setSplits/refused errors.indexOf: absent | object
+pages/accounts/[id]?setSplits/refused errors.join: absent | object
+pages/accounts/[id]?setSplits/refused errors.keys: absent | object
+pages/accounts/[id]?setSplits/refused errors.lastIndexOf: absent | object
+pages/accounts/[id]?setSplits/refused errors.length: absent | number
+pages/accounts/[id]?setSplits/refused errors.map: absent | object
+pages/accounts/[id]?setSplits/refused errors.pop: absent | object
+pages/accounts/[id]?setSplits/refused errors.push: absent | object
+pages/accounts/[id]?setSplits/refused errors.reduce: absent | object
+pages/accounts/[id]?setSplits/refused errors.reduceRight: absent | object
+pages/accounts/[id]?setSplits/refused errors.reverse: absent | object
+pages/accounts/[id]?setSplits/refused errors.shift: absent | object
+pages/accounts/[id]?setSplits/refused errors.slice: absent | object
+pages/accounts/[id]?setSplits/refused errors.some: absent | object
+pages/accounts/[id]?setSplits/refused errors.sort: absent | object
+pages/accounts/[id]?setSplits/refused errors.splice: absent | object
+pages/accounts/[id]?setSplits/refused errors.toLocaleString: absent | object
+pages/accounts/[id]?setSplits/refused errors.toReversed: absent | object
+pages/accounts/[id]?setSplits/refused errors.toSorted: absent | object
+pages/accounts/[id]?setSplits/refused errors.toSpliced: absent | object
+pages/accounts/[id]?setSplits/refused errors.toString: absent | object
+pages/accounts/[id]?setSplits/refused errors.unshift: absent | object
+pages/accounts/[id]?setSplits/refused errors.values: absent | object
+pages/accounts/[id]?setSplits/refused errors.with: absent | object
+pages/accounts/[id]?addReceipt: object
+pages/accounts/[id]?addReceipt action: string
+pages/accounts/[id]?addReceipt id: string
+pages/accounts/[id]?addReceipt receiptIds: array
+pages/accounts/[id]?addReceipt receiptIds[]: string
+pages/accounts/[id]?addReceipt success: boolean
+pages/accounts/[id]?addReceipt/refused errors: object
+pages/accounts/[id]?addReceipt/refused errors.*: array
+pages/accounts/[id]?addReceipt/refused errors.*[]: string
+pages/accounts/[id]?removeReceipt: object
+pages/accounts/[id]?removeReceipt action: string
+pages/accounts/[id]?removeReceipt id: string
+pages/accounts/[id]?removeReceipt success: boolean
+pages/accounts/[id]?removeReceipt/refused errors: object
+pages/accounts/[id]?removeReceipt/refused errors.*: array
+pages/accounts/[id]?removeReceipt/refused errors.*[]: string
 pages/accounts/[id]?setTaxYear: object
 pages/accounts/[id]?setTaxYear action: string
 pages/accounts/[id]?setTaxYear success: boolean
@@ -812,9 +945,11 @@ pages/accounts/[id]/imports impacts.*.deductionYears: number
 pages/accounts/[id]/imports impacts.*.mirrors: number
 pages/accounts/[id]/imports impacts.*.notes: number
 pages/accounts/[id]/imports impacts.*.pillar3a: number
+pages/accounts/[id]/imports impacts.*.restored: number
 pages/accounts/[id]/imports impacts.*.taxYears: number
 pages/accounts/[id]/imports impacts.*.transactions: number
 pages/accounts/[id]/imports impacts.*.transferLinks: number
+pages/accounts/[id]/imports impacts.*.withReceipts: number
 pages/accounts/[id]/imports imports: array
 pages/accounts/[id]/imports imports[]: object
 pages/accounts/[id]/imports imports[].accountId: string
@@ -838,6 +973,7 @@ pages/accounts/[id]/imports?undo: object
 pages/accounts/[id]/imports?undo action: string
 pages/accounts/[id]/imports?undo id: string
 pages/accounts/[id]/imports?undo removedTransactions: number
+pages/accounts/[id]/imports?undo restoredManual: number
 pages/accounts/[id]/imports?undo success: boolean
 pages/accounts/[id]/imports?undo/refused errors: object
 pages/accounts/[id]/imports?undo/refused errors.*: array
@@ -860,8 +996,13 @@ pages/bills groups.awaitingRefund[].allocationCount: number
 pages/bills groups.awaitingRefund[].amount: null | number
 pages/bills groups.awaitingRefund[].cancelled: boolean
 pages/bills groups.awaitingRefund[].createdAt: number
+pages/bills groups.awaitingRefund[].creditorCountry: null | string
+pages/bills groups.awaitingRefund[].creditorHouseNumber: null | string
 pages/bills groups.awaitingRefund[].creditorIban: null | string
 pages/bills groups.awaitingRefund[].creditorName: null | string
+pages/bills groups.awaitingRefund[].creditorPostalCode: null | string
+pages/bills groups.awaitingRefund[].creditorStreet: null | string
+pages/bills groups.awaitingRefund[].creditorTown: null | string
 pages/bills groups.awaitingRefund[].currency: string
 pages/bills groups.awaitingRefund[].documentId: null | string
 pages/bills groups.awaitingRefund[].dueDate: null | string
@@ -895,8 +1036,13 @@ pages/bills groups.dueSoon[].allocationCount: number
 pages/bills groups.dueSoon[].amount: null | number
 pages/bills groups.dueSoon[].cancelled: boolean
 pages/bills groups.dueSoon[].createdAt: number
+pages/bills groups.dueSoon[].creditorCountry: null | string
+pages/bills groups.dueSoon[].creditorHouseNumber: null | string
 pages/bills groups.dueSoon[].creditorIban: null | string
 pages/bills groups.dueSoon[].creditorName: null | string
+pages/bills groups.dueSoon[].creditorPostalCode: null | string
+pages/bills groups.dueSoon[].creditorStreet: null | string
+pages/bills groups.dueSoon[].creditorTown: null | string
 pages/bills groups.dueSoon[].currency: string
 pages/bills groups.dueSoon[].documentId: null | string
 pages/bills groups.dueSoon[].dueDate: null | string
@@ -930,8 +1076,13 @@ pages/bills groups.overdue[].allocationCount: number
 pages/bills groups.overdue[].amount: null | number
 pages/bills groups.overdue[].cancelled: boolean
 pages/bills groups.overdue[].createdAt: number
+pages/bills groups.overdue[].creditorCountry: null | string
+pages/bills groups.overdue[].creditorHouseNumber: null | string
 pages/bills groups.overdue[].creditorIban: null | string
 pages/bills groups.overdue[].creditorName: null | string
+pages/bills groups.overdue[].creditorPostalCode: null | string
+pages/bills groups.overdue[].creditorStreet: null | string
+pages/bills groups.overdue[].creditorTown: null | string
 pages/bills groups.overdue[].currency: string
 pages/bills groups.overdue[].documentId: null | string
 pages/bills groups.overdue[].dueDate: null | string
@@ -966,8 +1117,13 @@ pages/bills list.items[].allocationCount: number
 pages/bills list.items[].amount: null | number
 pages/bills list.items[].cancelled: boolean
 pages/bills list.items[].createdAt: number
+pages/bills list.items[].creditorCountry: null | string
+pages/bills list.items[].creditorHouseNumber: null | string
 pages/bills list.items[].creditorIban: null | string
 pages/bills list.items[].creditorName: null | string
+pages/bills list.items[].creditorPostalCode: null | string
+pages/bills list.items[].creditorStreet: null | string
+pages/bills list.items[].creditorTown: null | string
 pages/bills list.items[].currency: string
 pages/bills list.items[].documentId: null | string
 pages/bills list.items[].dueDate: null | string
@@ -1006,8 +1162,13 @@ pages/bills openLater[].allocationCount: number
 pages/bills openLater[].amount: null | number
 pages/bills openLater[].cancelled: boolean
 pages/bills openLater[].createdAt: number
+pages/bills openLater[].creditorCountry: null | string
+pages/bills openLater[].creditorHouseNumber: null | string
 pages/bills openLater[].creditorIban: null | string
 pages/bills openLater[].creditorName: null | string
+pages/bills openLater[].creditorPostalCode: null | string
+pages/bills openLater[].creditorStreet: null | string
+pages/bills openLater[].creditorTown: null | string
 pages/bills openLater[].currency: string
 pages/bills openLater[].documentId: null | string
 pages/bills openLater[].dueDate: null | string
@@ -1099,8 +1260,13 @@ pages/bills/new accounts[].name: string
 pages/bills/new documentId: null | string
 pages/bills/new draft: null | object
 pages/bills/new draft.amount: string
+pages/bills/new draft.creditorCountry: string
+pages/bills/new draft.creditorHouseNumber: string
 pages/bills/new draft.creditorIban: string
 pages/bills/new draft.creditorName: string
+pages/bills/new draft.creditorPostalCode: string
+pages/bills/new draft.creditorStreet: string
+pages/bills/new draft.creditorTown: string
 pages/bills/new draft.currency: string
 pages/bills/new draft.dueDate: string
 pages/bills/new draft.invoiceNumber: string
@@ -1134,6 +1300,73 @@ pages/bills/new?create:
 pages/bills/new?create/refused errors: object
 pages/bills/new?create/refused errors.*: array
 pages/bills/new?create/refused errors.*[]: string
+pages/bills/pay: object
+pages/bills/pay accounts: array
+pages/bills/pay accounts[]: object
+pages/bills/pay accounts[].currency: string
+pages/bills/pay accounts[].iban: string
+pages/bills/pay accounts[].id: string
+pages/bills/pay accounts[].name: string
+pages/bills/pay bills: array
+pages/bills/pay bills[]: object
+pages/bills/pay bills[].amount: null | number
+pages/bills/pay bills[].creditorCountry: null | string
+pages/bills/pay bills[].creditorHouseNumber: null | string
+pages/bills/pay bills[].creditorIban: null | string
+pages/bills/pay bills[].creditorName: null | string
+pages/bills/pay bills[].creditorPostalCode: null | string
+pages/bills/pay bills[].creditorStreet: null | string
+pages/bills/pay bills[].creditorTown: null | string
+pages/bills/pay bills[].currency: string
+pages/bills/pay bills[].documentId: null | string
+pages/bills/pay bills[].dueDate: null | string
+pages/bills/pay bills[].expectedAccountId: null | string
+pages/bills/pay bills[].id: string
+pages/bills/pay bills[].invoiceNumber: null | string
+pages/bills/pay bills[].lastFile: null | object
+pages/bills/pay bills[].lastFile.createdAt: number
+pages/bills/pay bills[].lastFile.executionDate: string
+pages/bills/pay bills[].maybePaid: boolean
+pages/bills/pay bills[].overdue: boolean
+pages/bills/pay bills[].problems: array
+pages/bills/pay bills[].problems[]: object
+pages/bills/pay bills[].problems[].code: string
+pages/bills/pay bills[].problems[].field: absent | string
+pages/bills/pay bills[].problems[].message: string
+pages/bills/pay bills[].remaining: null | number
+pages/bills/pay debtorName: string
+pages/bills/pay defaultAccountId: null | string
+pages/bills/pay paidCheckFailed: boolean
+pages/bills/pay preselected: array
+pages/bills/pay preselected[]: string
+pages/bills/pay recentFiles: array
+pages/bills/pay recentFiles[]: object
+pages/bills/pay recentFiles[].accountName: string
+pages/bills/pay recentFiles[].count: number
+pages/bills/pay recentFiles[].createdAt: number
+pages/bills/pay recentFiles[].executionDate: null | string
+pages/bills/pay recentFiles[].id: string
+pages/bills/pay today: string
+pages/bills/pay?fillAddresses: object
+pages/bills/pay?fillAddresses action: string
+pages/bills/pay?fillAddresses filled: number
+pages/bills/pay?fillAddresses notFound: number
+pages/bills/pay?fillAddresses success: boolean
+pages/bills/pay?fillAddresses/refused errors: object
+pages/bills/pay?fillAddresses/refused errors.form: array
+pages/bills/pay?fillAddresses/refused errors.form[]: string
+pages/bills/pay?saveAddress: object
+pages/bills/pay?saveAddress action: string
+pages/bills/pay?saveAddress success: boolean
+pages/bills/pay?saveAddress/refused errors: object
+pages/bills/pay?saveAddress/refused errors.*: array
+pages/bills/pay?saveAddress/refused errors.*[]: string
+pages/bills/pay?discardFile: object
+pages/bills/pay?discardFile action: string
+pages/bills/pay?discardFile success: boolean
+pages/bills/pay?discardFile/refused errors: object
+pages/bills/pay?discardFile/refused errors.*: array
+pages/bills/pay?discardFile/refused errors.*[]: string
 pages/bills/[id]: object
 pages/bills/[id] accounts: array
 pages/bills/[id] accounts[]: object
@@ -1162,8 +1395,13 @@ pages/bills/[id] bill.allocationCount: number
 pages/bills/[id] bill.amount: null | number
 pages/bills/[id] bill.cancelled: boolean
 pages/bills/[id] bill.createdAt: number
+pages/bills/[id] bill.creditorCountry: null | string
+pages/bills/[id] bill.creditorHouseNumber: null | string
 pages/bills/[id] bill.creditorIban: null | string
 pages/bills/[id] bill.creditorName: null | string
+pages/bills/[id] bill.creditorPostalCode: null | string
+pages/bills/[id] bill.creditorStreet: null | string
+pages/bills/[id] bill.creditorTown: null | string
 pages/bills/[id] bill.currency: string
 pages/bills/[id] bill.documentId: null | string
 pages/bills/[id] bill.dueDate: null | string
@@ -1204,6 +1442,8 @@ pages/bills/[id] candidates.items[].currency: string
 pages/bills/[id] candidates.items[].description: null | string
 pages/bills/[id] candidates.items[].id: string
 pages/bills/[id] candidates.items[].reference: null | string
+pages/bills/[id] candidates.items[].sameAmount: boolean
+pages/bills/[id] candidates.items[].sameCreditor: boolean
 pages/bills/[id] candidates.items[].suggestedAmount: number
 pages/bills/[id] candidates.items[].unallocated: number
 pages/bills/[id] candidates.page: number
@@ -1317,8 +1557,13 @@ pages/bills/[id]?reextract: object
 pages/bills/[id]?reextract action: string
 pages/bills/[id]?reextract draft: object
 pages/bills/[id]?reextract draft.amount: string
+pages/bills/[id]?reextract draft.creditorCountry: string
+pages/bills/[id]?reextract draft.creditorHouseNumber: string
 pages/bills/[id]?reextract draft.creditorIban: string
 pages/bills/[id]?reextract draft.creditorName: string
+pages/bills/[id]?reextract draft.creditorPostalCode: string
+pages/bills/[id]?reextract draft.creditorStreet: string
+pages/bills/[id]?reextract draft.creditorTown: string
 pages/bills/[id]?reextract draft.currency: string
 pages/bills/[id]?reextract draft.dueDate: string
 pages/bills/[id]?reextract draft.invoiceNumber: string
@@ -1486,6 +1731,50 @@ pages/forecast?saveSettings success: boolean
 pages/forecast?saveSettings/refused errors: object
 pages/forecast?saveSettings/refused errors.*: array
 pages/forecast?saveSettings/refused errors.*[]: string
+pages/goals: object
+pages/goals accounts: array
+pages/goals accounts[]: object
+pages/goals accounts[].currency: string
+pages/goals accounts[].free: number
+pages/goals accounts[].id: string
+pages/goals accounts[].joint: boolean
+pages/goals accounts[].name: string
+pages/goals accounts[].value: number
+pages/goals goals: array
+pages/goals goals[]: object
+pages/goals goals[].accountArchived: boolean
+pages/goals goals[].accountId: string
+pages/goals goals[].accountName: string
+pages/goals goals[].currency: string
+pages/goals goals[].id: string
+pages/goals goals[].monthly: null | number
+pages/goals goals[].monthsLeft: null | number
+pages/goals goals[].name: string
+pages/goals goals[].percent: number
+pages/goals goals[].remaining: number
+pages/goals goals[].saved: number
+pages/goals goals[].status: string
+pages/goals goals[].target: number
+pages/goals goals[].targetDate: null | string
+pages/goals today: string
+pages/goals?create: object
+pages/goals?create action: string
+pages/goals?create success: boolean
+pages/goals?create/refused errors: object
+pages/goals?create/refused errors.*: array
+pages/goals?create/refused errors.*[]: string
+pages/goals?update: object
+pages/goals?update action: string
+pages/goals?update success: boolean
+pages/goals?update/refused errors: object
+pages/goals?update/refused errors.*: array
+pages/goals?update/refused errors.*[]: string
+pages/goals?delete: object
+pages/goals?delete action: string
+pages/goals?delete success: boolean
+pages/goals?delete/refused errors: object
+pages/goals?delete/refused errors.*: array
+pages/goals?delete/refused errors.*[]: string
 pages/import: object
 pages/import accounts: array
 pages/import accounts[]: object
@@ -1549,6 +1838,8 @@ pages/import?upload:
 pages/import?upload/refused errors: object
 pages/import?upload/refused errors.*: array
 pages/import?upload/refused errors.*[]: string
+pages/import?upload/refused errors.accountId: absent | array
+pages/import?upload/refused errors.accountId[]: string
 pages/import?upload/refused errors.form: absent | array
 pages/import?upload/refused errors.form[]: string
 pages/import/[pendingId]: object
@@ -1569,6 +1860,7 @@ pages/import/[pendingId] canConfirm: boolean
 pages/import/[pendingId] counts: object
 pages/import/[pendingId] counts.duplicate: number
 pages/import/[pendingId] counts.new: number
+pages/import/[pendingId] counts.replacesManual: number
 pages/import/[pendingId] counts.replacesMirror: number
 pages/import/[pendingId] counts.total: number
 pages/import/[pendingId] errors: array
@@ -1577,6 +1869,35 @@ pages/import/[pendingId] fileName: string
 pages/import/[pendingId] filter: string
 pages/import/[pendingId] filteredTotal: number
 pages/import/[pendingId] format: string
+pages/import/[pendingId] manualMatches: array
+pages/import/[pendingId] manualMatches[]: object
+pages/import/[pendingId] manualMatches[].index: number
+pages/import/[pendingId] manualMatches[].manual: object
+pages/import/[pendingId] manualMatches[].manual.amount: number
+pages/import/[pendingId] manualMatches[].manual.bookingDate: string
+pages/import/[pendingId] manualMatches[].manual.counterpartyName: null | string
+pages/import/[pendingId] manualMatches[].manual.currency: string
+pages/import/[pendingId] manualMatches[].manual.description: null | string
+pages/import/[pendingId] manualMatches[].manual.id: string
+pages/import/[pendingId] manualMatches[].tx: object
+pages/import/[pendingId] manualMatches[].tx.amount: number
+pages/import/[pendingId] manualMatches[].tx.bookingDate: string
+pages/import/[pendingId] manualMatches[].tx.counterpartyIban: null | string
+pages/import/[pendingId] manualMatches[].tx.counterpartyName: null | string
+pages/import/[pendingId] manualMatches[].tx.currency: string
+pages/import/[pendingId] manualMatches[].tx.description: null | string
+pages/import/[pendingId] manualMatches[].tx.externalId: string
+pages/import/[pendingId] manualMatches[].tx.legacyExternalIds: absent | array
+pages/import/[pendingId] manualMatches[].tx.legacyExternalIds[]: string
+pages/import/[pendingId] manualMatches[].tx.originalAmount: null | number
+pages/import/[pendingId] manualMatches[].tx.originalCurrency: null | string
+pages/import/[pendingId] manualMatches[].tx.reference: null | string
+pages/import/[pendingId] manualMatches[].tx.referenceType: null | string
+pages/import/[pendingId] manualMatches[].tx.reversal: boolean
+pages/import/[pendingId] manualMatches[].tx.valueDate: null | string
+pages/import/[pendingId] matchingAccount: null | object
+pages/import/[pendingId] matchingAccount.id: string
+pages/import/[pendingId] matchingAccount.name: string
 pages/import/[pendingId] needsMapping: boolean
 pages/import/[pendingId] page: number
 pages/import/[pendingId] pageCount: number
@@ -1585,6 +1906,7 @@ pages/import/[pendingId] pendingId: string
 pages/import/[pendingId] rows: array
 pages/import/[pendingId] rows[]: object
 pages/import/[pendingId] rows[].index: number
+pages/import/[pendingId] rows[].manualId: null | string
 pages/import/[pendingId] rows[].matchedBy: null | string
 pages/import/[pendingId] rows[].mirrorId: null | string
 pages/import/[pendingId] rows[].status: string
@@ -1623,6 +1945,14 @@ pages/import/[pendingId]?confirm:
 pages/import/[pendingId]?confirm/refused errors: object
 pages/import/[pendingId]?confirm/refused errors.*: array
 pages/import/[pendingId]?confirm/refused errors.*[]: string
+pages/import/[pendingId]?confirm/refused errors.form: absent | array
+pages/import/[pendingId]?confirm/refused errors.form[]: string
+pages/import/[pendingId]?changeAccount: 
+pages/import/[pendingId]?changeAccount/refused errors: object
+pages/import/[pendingId]?changeAccount/refused errors.*: array
+pages/import/[pendingId]?changeAccount/refused errors.*[]: string
+pages/import/[pendingId]?changeAccount/refused errors.accountId: absent | array
+pages/import/[pendingId]?changeAccount/refused errors.accountId[]: string
 pages/import/[pendingId]?cancel: 
 pages/import/[pendingId]?cancel/refused errors: object
 pages/import/[pendingId]?cancel/refused errors.*: array
@@ -1929,6 +2259,8 @@ pages/payments filterErrors.*[]: string
 pages/payments filters: object
 pages/payments filters.account: array
 pages/payments filters.account[]: string
+pages/payments filters.atLeast: string
+pages/payments filters.atMost: string
 pages/payments filters.category: string
 pages/payments filters.currency: string
 pages/payments filters.direct: boolean
@@ -1960,6 +2292,10 @@ pages/payments totals[].count: number
 pages/payments totals[].currency: string
 pages/payments totals[].inflow: number
 pages/payments totals[].outflow: number
+pages/payments totals[].transfers: object
+pages/payments totals[].transfers.count: number
+pages/payments totals[].transfers.inflow: number
+pages/payments totals[].transfers.outflow: number
 pages/payments transactions: object
 pages/payments transactions.items: array
 pages/payments transactions.items[]: object
@@ -1987,10 +2323,18 @@ pages/payments transactions.items[].mirrorOf.transactionId: string
 pages/payments transactions.items[].note: null | string
 pages/payments transactions.items[].originalAmount: null | number
 pages/payments transactions.items[].originalCurrency: null | string
+pages/payments transactions.items[].receipts: number
 pages/payments transactions.items[].reference: null | string
 pages/payments transactions.items[].referenceType: null | string
 pages/payments transactions.items[].reversal: boolean
 pages/payments transactions.items[].source: string
+pages/payments transactions.items[].splits: array
+pages/payments transactions.items[].splits[]: object
+pages/payments transactions.items[].splits[].amount: number
+pages/payments transactions.items[].splits[].categoryId: null | string
+pages/payments transactions.items[].splits[].categoryName: null | string
+pages/payments transactions.items[].splits[].id: string
+pages/payments transactions.items[].splits[].note: null | string
 pages/payments transactions.items[].taxYear: null | number
 pages/payments transactions.items[].transfer: null | object
 pages/payments transactions.items[].transfer.direction: string
@@ -2025,6 +2369,8 @@ pages/payments?categorize/refused errors.*: array
 pages/payments?categorize/refused errors.*[]: string
 pages/payments?categorize/refused errors.categoryId: absent | array
 pages/payments?categorize/refused errors.categoryId[]: string
+pages/payments?categorize/refused errors.onlyUncategorized: absent | array
+pages/payments?categorize/refused errors.onlyUncategorized[]: string
 pages/payments?categorize/refused errors.transactionId: absent | array
 pages/payments?categorize/refused errors.transactionId[]: string
 pages/pension: object
@@ -2630,6 +2976,36 @@ pages/settings/account?changePassword/refused errors.currentPassword: absent | a
 pages/settings/account?changePassword/refused errors.currentPassword[]: string
 pages/settings/account?changePassword/refused errors.form: absent | array
 pages/settings/account?changePassword/refused errors.form[]: string
+pages/settings/calendar: object
+pages/settings/calendar links: array
+pages/settings/calendar links[]: object
+pages/settings/calendar links[].createdAt: number
+pages/settings/calendar links[].id: string
+pages/settings/calendar links[].lastUsedAt: null | number
+pages/settings/calendar links[].name: string
+pages/settings/calendar links[].showAmounts: boolean
+pages/settings/calendar max: number
+pages/settings/calendar?create: object
+pages/settings/calendar?create action: string
+pages/settings/calendar?create id: string
+pages/settings/calendar?create localOnly: boolean
+pages/settings/calendar?create success: boolean
+pages/settings/calendar?create url: string
+pages/settings/calendar?create/refused errors: object
+pages/settings/calendar?create/refused errors.*: array
+pages/settings/calendar?create/refused errors.*[]: string
+pages/settings/calendar?update: object
+pages/settings/calendar?update action: string
+pages/settings/calendar?update success: boolean
+pages/settings/calendar?update/refused errors: object
+pages/settings/calendar?update/refused errors.*: array
+pages/settings/calendar?update/refused errors.*[]: string
+pages/settings/calendar?remove: object
+pages/settings/calendar?remove action: string
+pages/settings/calendar?remove success: boolean
+pages/settings/calendar?remove/refused errors: object
+pages/settings/calendar?remove/refused errors.*: array
+pages/settings/calendar?remove/refused errors.*[]: string
 pages/settings/categories: object
 pages/settings/categories categories: array
 pages/settings/categories categories[]: object
@@ -2813,6 +3189,8 @@ pages/settings/preferences?setBlur success: boolean
 pages/settings/preferences?setBlur/refused errors: object
 pages/settings/preferences?setBlur/refused errors.*: array
 pages/settings/preferences?setBlur/refused errors.*[]: string
+endpoints/bills/pay/file: object
+endpoints/bills/pay/file message: string
 endpoints/imports/[pendingId]/preview: object
 endpoints/imports/[pendingId]/preview account: object
 endpoints/imports/[pendingId]/preview account.currency: string
@@ -2924,6 +3302,28 @@ endpoints/imports/[pendingId]/preview sampleRows[]: array
 endpoints/imports/[pendingId]/preview sampleRows[][]: string
 endpoints/imports/[pendingId]/preview saved: boolean
 endpoints/imports/[pendingId]/preview savedName: null | string
+endpoints/bills/read-code: object
+endpoints/bills/read-code draft: object
+endpoints/bills/read-code draft.amount: string
+endpoints/bills/read-code draft.creditorCountry: string
+endpoints/bills/read-code draft.creditorHouseNumber: string
+endpoints/bills/read-code draft.creditorIban: string
+endpoints/bills/read-code draft.creditorName: string
+endpoints/bills/read-code draft.creditorPostalCode: string
+endpoints/bills/read-code draft.creditorStreet: string
+endpoints/bills/read-code draft.creditorTown: string
+endpoints/bills/read-code draft.currency: string
+endpoints/bills/read-code draft.dueDate: string
+endpoints/bills/read-code draft.invoiceNumber: string
+endpoints/bills/read-code draft.issueDate: string
+endpoints/bills/read-code draft.kind: string
+endpoints/bills/read-code draft.message: string
+endpoints/bills/read-code draft.reference: string
+endpoints/bills/read-code draft.referenceType: string
+endpoints/bills/read-code extraction: object
+endpoints/bills/read-code extraction.source: string
+endpoints/bills/read-code extraction.warnings: array
+endpoints/bills/read-code extraction.warnings[]: string
 endpoints/pillar-3a/buy-in-check: object
 endpoints/pillar-3a/buy-in-check codes: absent | array
 endpoints/pillar-3a/buy-in-check codes[]: string
@@ -2931,6 +3331,19 @@ endpoints/pillar-3a/buy-in-check errors: array
 endpoints/pillar-3a/buy-in-check errors[]: string
 endpoints/pillar-3a/buy-in-check warnings: array
 endpoints/pillar-3a/buy-in-check warnings[]: string
+endpoints/search-index: object
+endpoints/search-index bills: array
+endpoints/search-index bills[]: object
+endpoints/search-index bills[].creditorName: null | string
+endpoints/search-index bills[].dueDate: null | string
+endpoints/search-index bills[].id: string
+endpoints/search-index bills[].invoiceNumber: null | string
+endpoints/search-index bills[].settled: boolean
+endpoints/search-index payees: array
+endpoints/search-index payees[]: object
+endpoints/search-index payees[].count: number
+endpoints/search-index payees[].lastDate: string
+endpoints/search-index payees[].name: string
 auth/browser: object
 auth/browser expiresAt: string
 auth/browser path: string
@@ -2970,6 +3383,7 @@ auth/verify user.username: string
 reminders: object
 reminders bills: array
 reminders bills[]: object
+reminders bills[].creditorIban: null | string
 reminders bills[].creditorName: null | string
 reminders bills[].currency: string
 reminders bills[].dueDate: string
@@ -3019,6 +3433,7 @@ request {"app":"0.6.0","request":"GET pages/dashboard?range=3m","answers":{"dash
 request {"app":"0.6.0","request":"GET pages/accounts/<checking>?from=<monthStart>&to=<today>&q=Example&min=-2000&max=-10","answers":{"filters":{"from":"<monthStart>","to":"<today>","q":"Example","min":"-2000","max":"-10"},"filterErrors":{}}}
 request {"app":"0.6.0","request":"GET pages/accounts/<checking>?page=2","answers":{"transactions":{"page":2}}}
 request {"app":"0.9.0","request":"GET pages/accounts/<checking>?tx=<importedTx>","answers":{"focused":{"id":"<importedTx>"}}}
+request {"app":"0.10.0","request":"GET pages/accounts/<checking>?atLeast=10&atMost=2000","answers":{"filters":{"atLeast":"10","atMost":"2000"}}}
 request {"app":"0.6.0","request":"GET pages/bills?q=Example&status=paid","answers":{"query":{"q":"Example","status":"paid"}}}
 request {"app":"0.6.0","request":"GET pages/bills?page=2"}
 request {"app":"0.6.0","request":"GET pages/bills/new?document=<document>","answers":{"documentId":"<document>"}}
@@ -3033,8 +3448,15 @@ request {"app":"0.8.0","request":"GET pages/payments?account=<checking>,<euro>&f
 request {"app":"0.8.0","request":"GET pages/payments?category=<food>&direct=true","answers":{"filters":{"category":"<food>","direct":true}}}
 request {"app":"0.8.0","request":"GET pages/payments?uncategorized=true","answers":{"filters":{"uncategorized":true}}}
 request {"app":"0.8.0","request":"GET pages/payments?page=2","answers":{"transactions":{"page":2}}}
+request {"app":"0.10.0","request":"GET pages/payments?atLeast=10&atMost=2000","answers":{"filters":{"atLeast":"10","atMost":"2000"}}}
+request {"app":"0.10.0","request":"GET pages/payments?pageSize=1"}
 request {"app":"0.9.0","request":"GET pages/pension?age=63&lump=25&buyIn=5000.00","answers":{"scenario":{"age":63,"lumpBps":2500,"buyIn":500000}}}
 request {"app":"0.6.0","request":"GET endpoints/bills/<openBill>/document","type":"application/pdf"}
+request {"app":"0.10.0","request":"GET endpoints/payments/<importedTx>/receipts/<receipt>","type":"application/pdf"}
+request {"app":"0.10.0","request":"POST endpoints/bills/pay/file","body":{"accountId":"<checking>","billIds":["<openBill>"],"repeatBillIds":["<openBill>"],"debtorName":"Alice Example","when":"date","date":"<soon>"},"type":"application/xml"}
+request {"app":"0.10.0","request":"POST endpoints/bills/pay/file","body":{"accountId":"<checking>","billIds":["<openBill>"],"repeatBillIds":["<openBill>"],"debtorName":"Alice Example","when":"due"},"type":"application/xml"}
+request {"app":"0.10.0","request":"POST endpoints/bills/read-code","body":{"text":"SPC\n0200\n1\nCH4431999123000889012\nS\nExample Energy Ltd\nSamplestrasse\n1\n8000\nZürich\nCH\n\n\n\n\n\n\n\n1949.75\nCHF\nS\nErika Muster\nBeispielweg\n7\n3000\nBern\nCH\nQRR\n210000000003139471430009017\nInvoice 2024-0815\nEPD\n//S1/10/INV-0815/11/240315/40/2:10;0:30"},"answers":{"draft":{"creditorName":"Example Energy Ltd","creditorIban":"CH4431999123000889012","amount":"1949.75","currency":"CHF","reference":"210000000003139471430009017","invoiceNumber":"INV-0815"},"extraction":{"source":"qr"}}}
+request {"app":"0.10.0","request":"GET endpoints/search-index"}
 request {"app":"0.6.0","request":"GET endpoints/institutions/<bank>/logo","type":"image/svg+xml"}
 request {"app":"0.6.0","request":"GET endpoints/reports/statement?account=<checking>&from=<monthStart>&to=<today>","type":"application/pdf"}
 request {"app":"0.6.0","request":"GET endpoints/reports/bills","type":"application/pdf"}
@@ -3065,12 +3487,16 @@ request {"app":"0.7.1","request":"POST pages/accounts/<checking>?_action=markChe
 request {"app":"0.6.0","request":"POST pages/accounts/<emptyAccount>?_action=deleteAccount","redirect":"/accounts"}
 request {"app":"0.6.0","request":"POST pages/accounts/<checking>?_action=addTransaction","body":{"bookingDate":"<today>","valueDate":"","amount":"-12.50","counterpartyName":"Example Kiosk","counterpartyIban":"","description":"Newspaper","reference":"","note":""}}
 request {"app":"0.9.0","request":"POST pages/accounts/<checking>?_action=addTransaction","body":{"bookingDate":"<today>","valueDate":"","amount":"12.50","counterpartyName":"","counterpartyIban":"","description":"","reference":"","note":"","categoryId":"<food>"}}
+request {"app":"0.10.0","request":"POST pages/accounts/<checking>?_action=addTransaction","body":{"requestId":"2f1c1f0e-5b7a-4c0e-9d57-6f3a0b8f4e11","bookingDate":"<today>","amount":"-12.50","counterpartyName":"Example Kiosk","description":"","note":""}}
 request {"app":"0.6.0","request":"POST pages/accounts/<checking>?_action=updateTransaction","body":{"transactionId":"<manualTx>","bookingDate":"<manualTxDate>","valueDate":"","amount":"55.00","counterpartyName":"Alice Example","counterpartyIban":"","description":"Birthday gift","reference":"","note":"Cash from relatives"},"edits":"transactions.items.<manualTx>"}
 request {"app":"0.6.0","request":"POST pages/accounts/<checking>?_action=updateTransaction","body":{"transactionId":"<importedTx>","note":"Shared with Alice"},"edits":"transactions.items.<importedTx>"}
 request {"app":"0.6.0","request":"POST pages/accounts/<checking>?_action=setTaxYear","body":{"transactionId":"<importedTx>","taxYear":"<taxYear>"},"edits":"transactions.items.<importedTx>"}
 request {"app":"0.6.0","request":"POST pages/accounts/<checking>?_action=setDeductionYear","body":{"transactionId":"<importedTx>","deductionYear":"<taxYear>"},"edits":"transactions.items.<importedTx>"}
 request {"app":"0.6.0","request":"POST pages/accounts/<checking>?_action=deleteTransaction","body":{"transactionId":"<manualTx>"}}
 request {"app":"0.6.0","request":"POST pages/accounts/<checking>?_action=setCategory","body":{"transactionId":"<importedTx>","categoryId":""},"edits":"transactions.items.<importedTx>"}
+request {"app":"0.10.0","request":"POST pages/accounts/<checking>?_action=setSplits","body":{"transactionId":"<importedTx>","partCategoryId":["<health>","<insurance>"],"partAmount":["4.20","7.50"],"partNote":["Vitamins",""]},"edits":"transactions.items.<importedTx>"}
+request {"app":"0.10.0","request":"POST pages/accounts/<checking>?_action=addReceipt","body":{"transactionId":"<importedTx>","file":"file:bills/scanned-qr-bill.pdf"}}
+request {"app":"0.10.0","request":"POST pages/accounts/<checking>?_action=removeReceipt","body":{"transactionId":"<importedTx>","receiptId":"<receipt>"}}
 request {"app":"0.9.0","request":"POST pages/accounts/<checking>?_action=alwaysCategorize","body":{"transactionId":"<uncategorizedTx>","categoryId":"<food>"}}
 request {"app":"0.6.0","request":"POST pages/accounts/<checking>?_action=unlinkTransfer","body":{"transactionId":"<linkedTx>"}}
 request {"app":"0.6.0","request":"POST pages/accounts/<wallet>?_action=transferCandidates","body":{"transactionId":"<unlinkedTx>"}}
@@ -3098,6 +3524,7 @@ request {"app":"0.6.0","request":"POST pages/bills?_action=confirmSuggestion","b
 request {"app":"0.6.0","request":"POST pages/bills?_action=dismissSuggestion","body":{"billId":"<openBill>","transactionId":"<payment>"}}
 request {"app":"0.6.0","request":"POST pages/bills/new?_action=upload","body":{"file":"file:bills/scanned-qr-bill.pdf"},"redirect":"/bills/new?document="}
 request {"app":"0.6.0","request":"POST pages/bills/new?_action=create","body":{"kind":"invoice","creditorName":"Example Supplier AG","creditorIban":"CH4431999123000889012","amount":"1949.75","currency":"CHF","issueDate":"","dueDate":"<today>","reference":"21 00000 00003 13947 14300 09017","referenceType":"QRR","message":"","invoiceNumber":"","expectedAccountId":"<checking>","notes":"","taxYear":"","documentId":"<document>"},"redirect":"/bills/"}
+request {"app":"0.10.0","request":"POST pages/bills/new?_action=create","body":{"kind":"invoice","creditorName":"Example Supplier AG","creditorIban":"CH4431999123000889012","amount":"49.75","currency":"CHF","issueDate":"","dueDate":"<today>","reference":"21 00000 00003 13947 14300 09017","referenceType":"QRR","message":"","invoiceNumber":"","expectedAccountId":"","notes":"","taxYear":"","creditorStreet":"Samplestrasse","creditorHouseNumber":"1","creditorPostalCode":"8000","creditorTown":"Zürich","creditorCountry":"CH"},"redirect":"/bills/"}
 request {"app":"0.6.0","request":"POST pages/bills/<partialBill>?_action=update","body":{"kind":"invoice","creditorName":"Example Dental Clinic","creditorIban":"","amount":"650.00","currency":"CHF","issueDate":"<partialBillIssued>","dueDate":"<partialBillDue>","reference":"","referenceType":"","message":"","invoiceNumber":"","expectedAccountId":"<checking>","notes":"","taxYear":""},"edits":"bill"}
 request {"app":"0.6.0","request":"POST pages/bills/<openBill>?_action=cancel"}
 request {"app":"0.6.0","request":"POST pages/bills/<cancelledBill>?_action=uncancel"}
@@ -3108,6 +3535,10 @@ request {"app":"0.6.0","request":"POST pages/bills/<openBill>?_action=dismissSug
 request {"app":"0.6.0","request":"POST pages/bills/<openBill>?_action=undismiss","body":{"transactionId":"<dismissedPayment>"}}
 request {"app":"0.6.0","request":"POST pages/bills/<partialBill>?_action=attachDocument","body":{"file":"file:bills/scanned-qr-bill.pdf"}}
 request {"app":"0.6.0","request":"POST pages/bills/<openBill>?_action=reextract"}
+request {"app":"0.10.0","request":"GET pages/bills/pay?bill=<openBill>","answers":{"preselected":["<openBill>"]}}
+request {"app":"0.10.0","request":"POST pages/bills/pay?_action=fillAddresses","body":{"billIds":["<openBill>"]}}
+request {"app":"0.10.0","request":"POST pages/bills/pay?_action=saveAddress","body":{"billId":"<openBill>","creditorIban":"<openBillIban>","creditorStreet":"Example Street","creditorHouseNumber":"7","creditorPostalCode":"8000","creditorTown":"Example City","creditorCountry":"CH"},"edits":"bills.<openBill>"}
+request {"app":"0.10.0","request":"POST pages/bills/pay?_action=discardFile","body":{"id":"<paymentFile>"}}
 request {"app":"0.6.0","request":"POST pages/budgets?_action=createBudget","body":{"categoryId":"<health>","currency":"CHF","amount":"200"}}
 request {"app":"0.6.0","request":"POST pages/budgets?_action=updateBudget","body":{"id":"<budget>","categoryId":"<groceries>","currency":"CHF","amount":"450.00"},"edits":"report.currencies.CHF.rows.<budget>"}
 request {"app":"0.6.0","request":"POST pages/budgets?_action=deleteBudget","body":{"id":"<budget>"}}
@@ -3116,9 +3547,16 @@ request {"app":"0.6.0","request":"POST pages/forecast?_action=createPlanned","bo
 request {"app":"0.6.0","request":"POST pages/forecast?_action=updatePlanned","body":{"id":"<planned>","label":"Car service","date":"<plannedDate>","direction":"expense","amount":"480.00","accountId":"<wallet>"},"edits":"planned.<planned>"}
 request {"app":"0.6.0","request":"POST pages/forecast?_action=deletePlanned","body":{"id":"<planned>"}}
 request {"app":"0.6.0","request":"POST pages/forecast?_action=saveSettings","body":{"accountId":"<checking>","threshold":"500","defaultPayment":"on"},"edits":"settings.<checking>"}
+request {"app":"0.10.0","request":"GET pages/goals"}
+request {"app":"0.10.0","request":"POST pages/goals?_action=create","body":{"name":"Example Bicycle","accountId":"<checking>","target":"900","targetDate":""}}
+request {"app":"0.10.0","request":"POST pages/goals?_action=update","body":{"id":"<goal>","name":"Example Holiday renamed","accountId":"<savings>","target":"20000.00","targetDate":"<goalDate>"},"edits":"goals.<goal>"}
+request {"app":"0.10.0","request":"POST pages/goals?_action=delete","body":{"id":"<goal>"}}
 request {"app":"0.6.0","request":"POST pages/import?_action=upload","body":{"accountId":"<checking>","file":"file:camt053/overlap-b.xml"},"redirect":"/import/"}
+request {"app":"0.10.0","request":"POST pages/import?_action=upload","body":{"file":"file:camt053/overlap-b.xml"},"redirect":"/import/"}
 request {"app":"0.6.0","request":"POST pages/import?_action=reviewInbox","body":{"entryId":"<inboxEntry>"},"redirect":"/import/"}
 request {"app":"0.6.0","request":"POST pages/import/<statement>?_action=confirm","redirect":"/accounts/<checking>?imported="}
+request {"app":"0.10.0","request":"POST pages/import/<statement>?_action=confirm","body":{"separate":"<manualTx>"},"redirect":"/accounts/<checking>?imported="}
+request {"app":"0.10.0","request":"POST pages/import/<statement>?_action=changeAccount","body":{"accountId":"<savings>"},"redirect":"/import/"}
 request {"app":"0.6.0","request":"POST pages/import/<statement>?_action=cancel","redirect":"/import"}
 request {"app":"0.6.0","request":"POST pages/import/<csv>/mapping?_action=save","body":{"name":"Example export","profile":"{\"delimiter\":\"auto\",\"encoding\":\"auto\",\"headerRow\":1,\"skipFooterRows\":0,\"dateFormat\":\"YYYY-MM-DD\",\"decimalSeparator\":\".\",\"thousandsSeparator\":\"\",\"amountMode\":\"single\",\"invertSign\":false,\"columns\":{\"bookingDate\":\"Date\",\"amount\":\"Amount\",\"counterpartyName\":\"Counterparty\",\"description\":[\"Description\"]},\"defaultCurrency\":\"CHF\"}"},"redirect":"/import/<csv>"}
 request {"app":"0.6.0","request":"POST pages/investments?_action=createSecurity","body":{"name":"Example Gold","kind":"other","isin":"","symbol":"","currency":"CHF"}}
@@ -3160,6 +3598,10 @@ request {"app":"0.6.0","request":"POST pages/taxes/<taxYear>?_action=includeDedu
 request {"app":"0.6.0","request":"POST pages/taxes/<taxYear>?_action=undoDeductionMoves"}
 request {"app":"0.6.0","request":"POST pages/taxes/<taxYear>?_action=dismissDeductionMoves"}
 request {"app":"0.6.0","request":"POST pages/settings/account?_action=changePassword","body":{"currentPassword":"<password>","newPassword":"another-horse-battery"}}
+request {"app":"0.10.0","request":"GET pages/settings/calendar"}
+request {"app":"0.10.0","request":"POST pages/settings/calendar?_action=create","body":{"name":"Example tablet","showAmounts":"on"},"answers":{"success":true}}
+request {"app":"0.10.0","request":"POST pages/settings/calendar?_action=update","body":{"id":"<calendarLink>","name":"Example phone"},"edits":"links.<calendarLink>"}
+request {"app":"0.10.0","request":"POST pages/settings/calendar?_action=remove","body":{"id":"<calendarLink>"}}
 request {"app":"0.6.0","request":"POST pages/settings/categories?_action=createCategory","body":{"name":"Pets","kind":"expense","parentId":"","color":"","icon":""}}
 request {"app":"0.6.0","request":"POST pages/settings/categories?_action=updateCategory","body":{"id":"<groceries>","name":"Food at home","kind":"expense","parentId":"<food>","color":"#ef6c00","icon":"shopping-cart"},"edits":"categories.<groceries>"}
 request {"app":"0.6.0","request":"POST pages/settings/categories?_action=deleteCategory","body":{"id":"<health>"}}
