@@ -82,6 +82,10 @@
     <string name="settings_admin_backup">Backup</string>
     <string name="settings_sign_out">Sign out</string>
     <string name="settings_sign_out_text">You stay connected to this server and can sign in again.</string>
+    <plurals name="settings_payments_lost">
+        <item quantity="one">%1$d payment is not in Kept yet. Signing out deletes it from this phone.</item>
+        <item quantity="other">%1$d payments are not in Kept yet. Signing out deletes them from this phone.</item>
+    </plurals>
     <string name="settings_forget_server">Disconnect from this server</string>
     <string name="settings_forget_server_text">Signs you out and removes the server address and all settings from this device. Nothing is deleted on the server.</string>
     <string name="settings_forget_server_confirm">Disconnect</string>

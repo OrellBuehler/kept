@@ -240,18 +240,27 @@ open class PageViewModel<T>(
         reload: Boolean = true,
         onRefused: (String) -> Unit = {},
         onSuccess: (ActionResponse) -> Unit = {},
+    ) = submit(showRefusal, reload, onRefused, onSuccess) { sdk.action(path, action, form, query) }
+
+    /** The same for what [send] sends. What only waits on the device changes no page yet, so nothing is reloaded. */
+    protected fun submit(
+        showRefusal: Boolean = false,
+        reload: Boolean = true,
+        onRefused: (String) -> Unit = {},
+        onSuccess: (ActionResponse) -> Unit = {},
+        send: suspend () -> ActionResponse,
     ) {
         if (mutableBusy.value) return
         mutableBusy.value = true
         mutableFormErrors.value = emptyMap()
         viewModelScope.launch {
             try {
-                val result = sdk.action(path, action, form, query)
+                val result = send()
                 if (result.ok) {
                     eventChannel.trySend(UiEvent.Saved)
                     result.redirect?.let { eventChannel.trySend(UiEvent.Navigate(it)) }
                     onSuccess(result)
-                    if (reload) refresh()
+                    if (reload && !result.waiting) refresh()
                 } else {
                     mutableFormErrors.value = result.fieldErrors
                     onRefused(result.message.orEmpty())

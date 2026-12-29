@@ -1,43 +1,74 @@
 import SwiftUI
 
-/// "Add payment" from anywhere in the app. The accounts and categories come from the page `payments`.
+/// "Add payment" from anywhere in the app, or a change of one that `waits` for the server. The accounts and categories
+/// come from the page `payments`.
 struct AddPaymentSheet: View {
-    let onAdded: () -> Void
+    let waits: WaitingPayment?
+    /// Gets whether the payment waits on this device, because the server could not be reached.
+    let onAdded: (Bool) -> Void
 
     @State private var store = PageStore<PaymentsPage>(path: "payments", query: ["pageSize": "1"])
-    @State private var draft = PaymentDraft(bookingDate: Formats.isoDate(Date()))
+    @State private var draft: PaymentDraft
     /// The account the user chose here; "" until then.
     @State private var picked = ""
     @AppStorage("payments.lastAccount") private var lastAccount = ""
+    @Environment(\.formats) private var formats
 
-    init(onAdded: @escaping () -> Void) {
+    init(waits: WaitingPayment? = nil, onAdded: @escaping (Bool) -> Void) {
+        self.waits = waits
         self.onAdded = onAdded
+        let draft = waits.map { PaymentDraft(fields: $0.fields) } ?? PaymentDraft(bookingDate: Formats.isoDate(Date()))
+        _draft = State(initialValue: draft)
     }
 
     var body: some View {
         FormSheet(
-            "Add payment",
+            waits == nil ? "Add payment" : "Edit payment",
             busy: store.busy,
             error: store.formErrors["form"],
-            submitLabel: "Add",
+            submitLabel: waits == nil ? "Add" : "Save",
             submitDisabled: account == nil
         ) {
             await save()
         } content: {
+            waitingInfo
             content
+            if let waits { RemoveWaitingPayment(payment: waits) }
         }
         .task { await store.loadIfNeeded() }
         .messageAlert($store.message)
     }
 
+    private var offered: [PaymentsPage.Account] {
+        PaymentsLogic.paymentAccounts(store.state.value?.accounts ?? [], keep: waits?.accountId)
+    }
+
     private var accountId: String {
         if !picked.isEmpty { return picked }
-        return PaymentsLogic.defaultAccountId(store.state.value?.accounts ?? [], last: lastAccount)
+        if let waits { return waits.accountId }
+        return PaymentsLogic.defaultAccountId(offered, last: lastAccount)
     }
 
     private var account: PaymentsPage.Account? {
         let id = accountId
-        return store.state.value?.accounts.first { $0.id == id }
+        return offered.first { $0.id == id }
+    }
+
+    @ViewBuilder
+    private var waitingInfo: some View {
+        if let waits, waits.problem != nil || waits.paid != nil {
+            Section {
+                if let paid = waits.paid { LabeledContent("Paid", value: formats.hideAmounts ? "•••" : paid) }
+                if let problem = waits.problem { WaitingPaymentProblem(problem) }
+            }
+        }
+        if store.asOf != nil, !store.loading {
+            Section {
+                Text("Your server cannot be reached. The payment is saved on this iPhone and sent later.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
     }
 
     @ViewBuilder
@@ -51,10 +82,10 @@ struct AddPaymentSheet: View {
                 Button("Try again") { Task { await store.load() } }
             }
         case let .ready(page):
-            if let account {
-                fields(page, currency: account.currency)
-            } else {
+            if offered.isEmpty {
                 Text("Add an account first.")
+            } else {
+                fields(page, currency: account?.currency ?? waits?.currency ?? "")
             }
         }
     }
@@ -64,17 +95,17 @@ struct AddPaymentSheet: View {
             PaymentCategoryChoice(id: category.id, label: PaymentsLogic.categoryLabel(category, page.categories))
         }
         return AddPaymentFields(draft: $draft, currency: currency, categories: choices, errors: store.formErrors) {
-            accountPicker(PaymentsLogic.paymentAccounts(page.accounts))
+            accountPicker
         }
     }
 
-    private func accountPicker(_ accounts: [PaymentsPage.Account]) -> some View {
+    private var accountPicker: some View {
         let selection = Binding<String>(
             get: { accountId },
             set: { picked = $0 }
         )
         return Picker("Account", selection: selection) {
-            ForEach(accounts) { item in
+            ForEach(offered) { item in
                 Text(item.name).tag(item.id)
             }
         }
@@ -82,12 +113,44 @@ struct AddPaymentSheet: View {
 
     private func save() async -> Bool {
         guard let account else { return false }
-        let id = account.id
-        let result = await store.submit("addTransaction", form: draft.form, path: "accounts/" + id, reload: false)
-        if result == nil { return false }
-        lastAccount = id
-        onAdded()
+        let form = draft.form
+        let replaces = waits?.id
+        let result = await store.submit(reload: false) {
+            try await SDKClient.shared.addPayment(
+                form,
+                accountId: account.id,
+                accountName: account.name,
+                currency: account.currency,
+                replaces: replaces
+            )
+        }
+        guard let result else { return false }
+        lastAccount = account.id
+        onAdded(result.waiting)
         return true
+    }
+}
+
+private struct RemoveWaitingPayment: View {
+    let payment: WaitingPayment
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var confirming = false
+
+    var body: some View {
+        Section {
+            Button("Remove payment", role: .destructive) { confirming = true }
+                .confirmationDialog("Remove this payment?", isPresented: $confirming, titleVisibility: .visible) {
+                    Button("Remove", role: .destructive) {
+                        Task {
+                            await SDKClient.shared.removePayment(payment.id)
+                            dismiss()
+                        }
+                    }
+                } message: {
+                    Text("It is not in Kept yet and is deleted from this iPhone.")
+                }
+        }
     }
 }
 

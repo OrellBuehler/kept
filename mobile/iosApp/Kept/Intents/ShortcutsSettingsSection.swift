@@ -2,7 +2,9 @@ import AppIntents
 import SwiftUI
 
 struct ShortcutsSettingsSection: View {
-    @State private var waiting = 0
+    private var waiting: Int {
+        WaitingPayments.shared.payments.filter { $0.paid != nil }.count
+    }
 
     var body: some View {
         Section {
@@ -17,6 +19,5 @@ struct ShortcutsSettingsSection: View {
         } footer: {
             Text("To use one with the Action button, choose it in the iPhone's Settings > Action Button > Shortcut.")
         }
-        .task { waiting = await SDKClient.shared.waitingCardPayments().count }
     }
 }

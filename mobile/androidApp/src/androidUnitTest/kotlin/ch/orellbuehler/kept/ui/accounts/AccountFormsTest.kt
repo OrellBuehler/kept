@@ -1,5 +1,6 @@
 package ch.orellbuehler.kept.ui.accounts
 
+import ch.orellbuehler.kept.QueuedPayment
 import ch.orellbuehler.kept.model.AccountDetailCategory
 import ch.orellbuehler.kept.model.AccountDetailPortfolio
 import ch.orellbuehler.kept.model.AccountDetailPortfolioValue
@@ -242,6 +243,27 @@ class AccountFormsTest {
         assertFalse(income.outgoing)
         assertEquals("5.00", income.amount)
         assertEquals("2026-05-05", TxDraft.from(null, "CHF", "2026-05-05").bookingDate)
+    }
+
+    @Test
+    fun aWaitingPaymentFillsTheFormItCameFrom() {
+        val draft =
+            TxDraft(
+                bookingDate = "2026-03-01",
+                valueDate = "2026-03-02",
+                amount = "12.50",
+                counterpartyName = "Example Shop",
+                counterpartyIban = "an IBAN",
+                description = "Lunch",
+                reference = "R1",
+                note = "n",
+                categoryId = "c1",
+            )
+
+        fun waiting(draft: TxDraft) = QueuedPayment("r1", "a1", "Checking", "CHF", draft.toFields(null, noteOnly = false))
+        for (entered in listOf(draft, draft.copy(outgoing = false, categoryId = ""), TxDraft())) {
+            assertEquals(entered, TxDraft.from(waiting(entered)))
+        }
     }
 
     @Test

@@ -171,7 +171,7 @@ private struct Sidebar: View {
         List(selection: $router.sidebarItem) {
             Section {
                 row("Overview", "square.grid.2x2", .tab(.overview))
-                row("Payments", "list.bullet.rectangle", .tab(.payments))
+                row("Payments", "list.bullet.rectangle", .tab(.payments), count: WaitingPayments.shared.problems)
                 row("Bills", "doc.text", .tab(.bills), count: model.session?.overdueBills ?? 0)
                 row("Accounts", "building.columns", .tab(.accounts))
             }

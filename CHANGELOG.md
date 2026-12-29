@@ -8,6 +8,8 @@
   IP address and the browser or program. Sign-ins, failed sign-ins, API tokens, connected apps, passkeys, passwords,
   calendar links, users and backups are in it too. Search it for a name, amount, token or address and filter it by
   who, token, kind, action and dates.
+- **Apps**: add a payment without a connection to your server. It waits on the phone, encrypted, under "Not in Kept
+  yet" and is sent as soon as the server can be reached. Until then you can change or remove it.
 
 ## 0.10.0
 

@@ -7,6 +7,7 @@ struct SettingsView: View {
     @Environment(Router.self) private var router
     @Environment(\.session) private var session
     @State private var confirmDisconnect = false
+    @State private var confirmSignOut = false
 
     private var host: String {
         let url = SDKClient.shared.serverURL ?? ""
@@ -15,6 +16,21 @@ struct SettingsView: View {
 
     private var appVersion: String {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+    }
+
+    /// What signing out deletes; nil without anything.
+    private var lost: String? {
+        let count = WaitingPayments.shared.payments.count
+        if count == 0 { return nil }
+        if count == 1 { return "1 payment is not in Kept yet. Signing out deletes it from this iPhone." }
+        return "\(count) payments are not in Kept yet. Signing out deletes them from this iPhone."
+    }
+
+    private var disconnectMessage: String {
+        let text = "Signs you out and removes the server address and all settings from this device. "
+            + "Nothing is deleted on the server."
+        guard let lost else { return text }
+        return text + " " + lost
     }
 
     var body: some View {
@@ -61,7 +77,12 @@ struct SettingsView: View {
 
             Section {
                 Button("Sign out") {
-                    Task { await model.logout() }
+                    if lost == nil { signOut() } else { confirmSignOut = true }
+                }
+                .confirmationDialog("Sign out", isPresented: $confirmSignOut, titleVisibility: .visible) {
+                    Button("Sign out", role: .destructive) { signOut() }
+                } message: {
+                    Text(lost ?? "")
                 }
                 Button("Disconnect from this server", role: .destructive) {
                     confirmDisconnect = true
@@ -79,8 +100,12 @@ struct SettingsView: View {
         ) {
             Button("Disconnect", role: .destructive) { model.disconnect() }
         } message: {
-            Text("Signs you out and removes the server address and all settings from this device. Nothing is deleted on the server.")
+            Text(disconnectMessage)
         }
+    }
+
+    private func signOut() {
+        Task { await model.logout() }
     }
 
     private func browserLink(_ title: String, _ path: String) -> some View {

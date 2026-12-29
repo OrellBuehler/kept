@@ -1,6 +1,7 @@
 package ch.orellbuehler.kept.ui.accounts
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,6 +37,7 @@ import ch.orellbuehler.kept.ui.components.AmountTone
 import ch.orellbuehler.kept.ui.components.SectionCard
 import ch.orellbuehler.kept.ui.nav.Navigator
 import ch.orellbuehler.kept.ui.nav.Routes
+import ch.orellbuehler.kept.ui.payments.WaitingPayments
 
 /** The account page, top to bottom; the payments come last because their list has no end. */
 internal fun LazyListScope.accountSections(
@@ -60,7 +62,12 @@ internal fun LazyListScope.accountSections(
     if (suggestion != null && !account.fillFromTransfers && !account.archived) {
         item(key = "fill") { FillSuggestionBanner(suggestion.count, vm) }
     }
-    item(key = "fill-result") { FillResultCard(vm) }
+    item(key = "news") {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            FillResultCard(vm)
+            WaitingPayments(account.id, onMessage = vm::show)
+        }
+    }
     if (page.transfers.needsAmount.isNotEmpty()) {
         item(key = "needs-amount") { NeedsAmountCard(page.transfers.needsAmount, vm, nav) }
     }

@@ -284,5 +284,7 @@ class PaymentsLogicTest {
         assertEquals("a", defaultAccountId(accounts, null))
         assertEquals("old", defaultAccountId(accounts.take(1), null))
         assertEquals("", defaultAccountId(emptyList(), "a"))
+        assertEquals(listOf("a", "b"), paymentAccounts(accounts).map { it.id })
+        assertEquals(listOf("old", "a", "b"), paymentAccounts(accounts, keep = "old").map { it.id })
     }
 }

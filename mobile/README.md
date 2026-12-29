@@ -34,7 +34,11 @@ the next day; on the iPhone the app icon shows how many bills are overdue.
 **Without a connection.** The apps keep a copy of the pages you opened last and show it, with the
 time it was loaded, when the server is slow or cannot be reached. The copies are encrypted with a
 key in the Android Keystore / iOS Keychain, left out of backups and deleted when you sign out.
-Saving something needs the server.
+Adding a payment works too: it waits on the phone, encrypted, under "Not in Kept yet" in Payments and on
+the account, where it can be changed or removed. It is sent when the app opens, when a list loads and in
+the background. A payment the server refuses stays there with the reason. Signing out deletes what waits,
+after asking. Other changes need the server. The server should be Kept 0.10 or newer: an older one could
+save a payment twice when its answer got lost.
 
 **On an iPad** every page is in a sidebar. Payments, bills and accounts show the list and the
 details side by side.

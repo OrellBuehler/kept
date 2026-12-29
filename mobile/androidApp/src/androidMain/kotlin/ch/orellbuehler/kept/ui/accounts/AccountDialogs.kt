@@ -63,8 +63,10 @@ internal fun AccountDialogs(
                 onConfirm = vm::deleteAccount,
                 onDismiss = onClose,
             )
-        AccountDialog.AddTransaction ->
-            TransactionFormSheet(null, account.currency, busy, errors, onClose, page.categories) { vm.addTransaction(it) }
+        AccountDialog.AddTransaction -> {
+            val waiting = stringResource(R.string.payments_kept)
+            TransactionFormSheet(null, account.currency, busy, errors, onClose, page.categories) { vm.addTransaction(account, it, waiting) }
+        }
         is AccountDialog.EditTransaction ->
             TransactionFormSheet(dialog.tx, account.currency, busy, errors, onClose) { vm.updateTransaction(dialog.tx, it) }
         is AccountDialog.DeleteTransaction -> {

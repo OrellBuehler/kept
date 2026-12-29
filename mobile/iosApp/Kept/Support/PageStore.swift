@@ -199,17 +199,31 @@ final class PageStore<T: Decodable & Sendable> {
         showRefusal: Bool = false,
         reload: Bool = true
     ) async -> ActionResult? {
+        let page = path ?? self.path
+        return await submit(showRefusal: showRefusal, reload: reload) {
+            try await client.action(page, action, form: form, query: query)
+        }
+    }
+
+    /// The same for what `send` sends. What only waits on this device changes no page yet, so nothing is loaded again.
+    @discardableResult
+    func submit(
+        showRefusal: Bool = false,
+        reload: Bool = true,
+        send: @MainActor () async throws -> ActionResult
+    ) async -> ActionResult? {
         guard !busy else { return nil }
         busy = true
         formErrors = [:]
         defer { busy = false }
         do {
-            let result = try await client.action(path ?? self.path, action, form: form, query: query)
+            let result = try await send()
             guard result.ok else {
                 formErrors = result.fieldErrors
                 if showRefusal || result.fieldErrors.isEmpty { message = result.message }
                 return nil
             }
+            if result.waiting { return result }
             DataChanges.shared.record(by: self)
             if let target = result.redirect { redirect = target }
             if reload { await load() }
