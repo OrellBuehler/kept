@@ -142,6 +142,16 @@ func TestDetectionLeavesTheCancelDateAlone(t *testing.T) {
 	if s := series(); s.Status != Suggested || s.CancelBy == nil {
 		t.Fatalf("%+v", s)
 	}
+	// Until the date has passed.
+	if _, err := db.Update(ctx, "recurring_series", db.Values{"cancel_by": "2026-06-09"}, "user_id = ?", userID); err != nil {
+		t.Fatal(err)
+	}
+	if err := SyncRecurring(ctx, userID); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := db.Value[int64](ctx, "SELECT COUNT(*) FROM recurring_series WHERE user_id = ?", userID); err != nil || n != 0 {
+		t.Fatal(err, n)
+	}
 }
 
 func TestCancelDeadlines(t *testing.T) {

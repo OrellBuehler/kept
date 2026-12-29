@@ -238,13 +238,15 @@ func applyDetected(ctx context.Context, userID string, detected []DetectedSeries
 		}
 	}
 	var stale []string
+	today := clock.Today()
 	for _, r := range rows {
-		if _, left := existing[r.Key]; left && r.Status == Suggested && !r.Edited && r.CancelBy == nil {
+		if _, left := existing[r.Key]; left && r.Status == Suggested && !r.Edited && (r.CancelBy == nil || *r.CancelBy < today) {
 			stale = append(stale, r.ID)
 		}
 	}
 	if len(stale) > 0 {
-		_, err = db.Delete(ctx, "recurring_series", "user_id = ? AND id IN (?)", userID, stale)
+		// The date is asked for again: it may have been entered since the rows were read.
+		_, err = db.Delete(ctx, "recurring_series", "user_id = ? AND id IN (?) AND (cancel_by IS NULL OR cancel_by < ?)", userID, stale, today)
 	}
 	return err
 }

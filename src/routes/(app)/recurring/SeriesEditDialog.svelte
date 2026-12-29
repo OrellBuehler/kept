@@ -28,7 +28,7 @@
   }: {
     open?: boolean;
     series: Editable | null;
-    cancelByDays: number;
+    cancelByDays?: number;
   } = $props();
 
   const uid = $props.id();
@@ -121,7 +121,7 @@
             />
           </FormField>
         </div>
-        {#if series.amount < 0 || series.cancelBy}
+        {#if cancelByDays !== undefined && (series.amount < 0 || series.cancelBy)}
           <FormField
             label="Cancel by"
             for="{uid}-cancel"

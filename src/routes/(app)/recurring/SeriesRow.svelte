@@ -27,7 +27,7 @@
     onEdit,
   }: {
     series: Series;
-    cancelByDays: number;
+    cancelByDays?: number;
     onEdit: (series: Series) => void;
   } = $props();
 
@@ -94,7 +94,7 @@
         <p
           class={cn(
             "flex items-start gap-1 text-xs",
-            s.cancelInDays >= 0 && s.cancelInDays <= cancelByDays
+            s.cancelInDays >= 0 && s.cancelInDays <= (cancelByDays ?? 0)
               ? "text-amber-700 dark:text-amber-400"
               : "text-muted-foreground",
           )}

@@ -8,6 +8,7 @@ export interface DashboardData {
   forecastAlerts: Awaited<ReturnType<typeof negativeBalanceAlerts>>;
   /** FX transfers waiting for the received amount. */
   needsAmount: Awaited<ReturnType<typeof listNeedsAmount>>;
-  cancelDeadlines: CancelDeadline[];
+  /** Missing on the old server. */
+  cancelDeadlines?: CancelDeadline[];
   dashboard: Dashboard;
 }

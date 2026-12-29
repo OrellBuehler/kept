@@ -33,14 +33,14 @@
     dashboard: d,
     forecastAlerts,
     needsAmount,
-    cancelDeadlines,
+    cancelDeadlines = [],
     includeEmptyAccounts = true,
     class: className,
   }: {
     dashboard: Dashboard;
     forecastAlerts: Awaited<ReturnType<typeof negativeBalanceAlerts>>;
     needsAmount: Awaited<ReturnType<typeof listNeedsAmount>>;
-    cancelDeadlines: CancelDeadline[];
+    cancelDeadlines?: CancelDeadline[];
     includeEmptyAccounts?: boolean;
     class?: string;
   } = $props();

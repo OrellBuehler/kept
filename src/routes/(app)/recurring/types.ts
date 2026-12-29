@@ -10,6 +10,6 @@ export interface Series extends RecurringView {
 export interface RecurringData {
   series: Series[];
   totals: RecurringTotals[];
-  /** How many days before `cancelBy` the reminder comes. */
-  cancelByDays: number;
+  /** How many days before `cancelBy` the reminder comes. Missing on the old server, which knows no such dates. */
+  cancelByDays?: number;
 }
