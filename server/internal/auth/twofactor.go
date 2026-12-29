@@ -240,7 +240,7 @@ func ConfirmTotpEnrolment(ctx context.Context, userID, code string, now db.Insta
 	if err != nil {
 		return nil, err
 	}
-	return codes, LogEvent(ctx, "totp_enabled", userID, "")
+	return codes, LogEvent(ctx, "totp_enabled", userID, "", Subject{})
 }
 
 // ConsumeRecoveryCode is use-once: the row is only claimed if it was unused.
@@ -254,7 +254,7 @@ func ConsumeRecoveryCode(ctx context.Context, userID, input string) (bool, error
 	if err != nil || n != 1 {
 		return false, err
 	}
-	return true, LogEvent(ctx, "recovery_code_used", userID, "")
+	return true, LogEvent(ctx, "recovery_code_used", userID, "", Subject{})
 }
 
 // VerifySecondFactorCode is the second-step check: a 6 digit authenticator
@@ -423,7 +423,7 @@ func DisableTotp(ctx context.Context, userID, password, code string, limiter *Li
 	if err != nil {
 		return err
 	}
-	return LogEvent(ctx, "totp_disabled", userID, "")
+	return LogEvent(ctx, "totp_disabled", userID, "", Subject{})
 }
 
 func RegenerateRecoveryCodes(ctx context.Context, userID, password, code string, limiter *Limiter) ([]string, error) {
@@ -452,7 +452,7 @@ func RenewRecoveryCodes(ctx context.Context, userID string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	return codes, LogEvent(ctx, "recovery_codes_regenerated", userID, "")
+	return codes, LogEvent(ctx, "recovery_codes_regenerated", userID, "", Subject{})
 }
 
 // ResetTwoFactor is the administrator's recovery path for a lost device: it
@@ -475,7 +475,7 @@ func ResetTwoFactor(ctx context.Context, actorID, targetID, keepSessionID string
 		if err := InvalidateUserSessions(ctx, targetID, keepSessionID); err != nil {
 			return err
 		}
-		if err := LogEvent(ctx, "two_factor_reset", targetID, actorID); err != nil {
+		if err := LogEvent(ctx, "two_factor_reset", targetID, actorID, Subject{}); err != nil {
 			return err
 		}
 		if record == nil {

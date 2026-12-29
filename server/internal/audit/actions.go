@@ -1,5 +1,10 @@
 package audit
 
+import (
+	"slices"
+	"strings"
+)
+
 // What an action does to its entity; a revert undoes it by the inverse.
 const (
 	Create = "create"
@@ -8,11 +13,13 @@ const (
 	Other  = "other"
 )
 
+var Ops = []string{Create, Update, Delete, Other}
+
 // Action is a recorded change and what it does. The entity type is the part of
 // the name before the dot. An Other action is history only, never revertible.
 type Action struct{ Name, Op string }
 
-// Actions lists every action the change log records.
+// Actions lists every action the log records.
 var Actions = []Action{
 	{"bill.create", Create},
 	{"bill.update", Update},
@@ -114,7 +121,52 @@ var Actions = []Action{
 	{"integration.delete", Delete},
 	{"payment_file.create", Create},
 	{"payment_file.delete", Delete},
+	{"session.create", Create},
+	{"session.refuse", Other},
+	{"session.delete", Delete},
+	{"password.update", Update},
+	{"password.reset", Update},
+	{"two_factor.enable", Update},
+	{"two_factor.disable", Update},
+	{"two_factor.renew_codes", Update},
+	{"two_factor.use_code", Other},
+	{"two_factor.reset", Update},
+	{"passkey.create", Create},
+	{"passkey.update", Update},
+	{"passkey.delete", Delete},
+	{"api_token.create", Create},
+	{"api_token.update", Update},
+	{"api_token.revoke", Delete},
+	{"mcp_connection.allow", Other},
+	{"mcp_connection.create", Create},
+	{"mcp_connection.update", Update},
+	{"mcp_connection.revoke", Delete},
+	{"calendar_link.create", Create},
+	{"calendar_link.update", Update},
+	{"calendar_link.delete", Delete},
+	{"user.create", Create},
+	{"user.delete", Delete},
+	{"user.reset_two_factor", Update},
+	{"user.reset_password", Update},
+	{"backup.create_link", Create},
+	{"backup.download", Other},
+	{"admin_check.fail", Other},
+	{"admin_check.limit", Other},
 }
+
+// SecurityTypes are the entity types that are about signing in, keys and other
+// people's accounts rather than about financial data.
+var SecurityTypes = []string{"session", "password", "two_factor", "passkey", "api_token", "mcp_connection", "calendar_link", "user", "backup", "admin_check"}
+
+// EntityTypes lists every entity type once.
+var EntityTypes = func() (out []string) {
+	for _, a := range Actions {
+		if kind, _, _ := strings.Cut(a.Name, "."); !slices.Contains(out, kind) {
+			out = append(out, kind)
+		}
+	}
+	return out
+}()
 
 var ops = func() map[string]string {
 	out := make(map[string]string, len(Actions))

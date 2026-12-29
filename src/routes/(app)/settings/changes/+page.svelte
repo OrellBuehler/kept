@@ -6,6 +6,8 @@
   import BotIcon from "@lucide/svelte/icons/bot";
   import CogIcon from "@lucide/svelte/icons/cog";
   import KeyRoundIcon from "@lucide/svelte/icons/key-round";
+  import SearchIcon from "@lucide/svelte/icons/search";
+  import ShieldIcon from "@lucide/svelte/icons/shield";
   import SmartphoneIcon from "@lucide/svelte/icons/smartphone";
   import UndoIcon from "@lucide/svelte/icons/undo-2";
   import UserIcon from "@lucide/svelte/icons/user";
@@ -14,18 +16,22 @@
   import ListFilterIcon from "@lucide/svelte/icons/list-filter";
   import {
     ACTOR_FILTER_LABELS,
+    ACTOR_KIND_LABELS,
     actionLabel,
-    actorText,
     diffRows,
     ENTITY_LABELS,
     entityLabel,
     formatSummary,
     MONEY_FIELDS,
+    OP_LABELS,
     revertEffect,
+    SECURITY_TYPES,
+    whoText,
     type FormatContext,
   } from "$lib/changes";
   import { usePreferences } from "$lib/preferences.svelte";
   import { formatFixed } from "$lib/quantity";
+  import { clientName } from "$lib/user-agent";
   import { cn } from "$lib/utils";
   import * as Alert from "$lib/components/ui/alert/index.js";
   import * as Card from "$lib/components/ui/card/index.js";
@@ -33,21 +39,22 @@
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Checkbox } from "$lib/components/ui/checkbox/index.js";
+  import { Input } from "$lib/components/ui/input/index.js";
   import { Label } from "$lib/components/ui/label/index.js";
   import { NativeSelect } from "$lib/components/ui/native-select";
+  import NativeSelectOptGroup from "$lib/components/ui/native-select/native-select-opt-group.svelte";
   import NativeSelectOption from "$lib/components/ui/native-select/native-select-option.svelte";
   import ConfirmActionDialog from "$lib/components/ConfirmActionDialog.svelte";
   import FormAlert from "$lib/components/app/form-alert.svelte";
   import LocalTime from "$lib/components/app/local-time.svelte";
   import PageHeader from "$lib/components/app/page-header.svelte";
   import type { PageProps } from "./$types";
+  import type { AuditEntry, AuditKey } from "./types";
 
   let { data, form }: PageProps = $props();
 
   const prefs = usePreferences();
   const uid = $props.id();
-
-  type Row = (typeof data.items)[number];
 
   const ctx: FormatContext = $derived({
     refs: data.refs,
@@ -82,12 +89,7 @@
     return resolve("/(app)/settings/changes") + query(params, hash);
   }
 
-  const filterParams = $derived({
-    actor: data.filters.actor,
-    token: data.filters.token,
-    type: data.filters.type,
-    entity: data.filters.entity,
-  });
+  const filterParams = $derived({ ...data.filters });
 
   const filtered = $derived(Object.values(data.filters).some((v) => v));
   const tokenLabel = $derived(
@@ -100,15 +102,15 @@
     data.actors.find((a) => a.tokenId === data.filters.token)?.kind ?? null,
   );
 
+  /** The filters of the panel; the rest is set by the search field and by links. */
+  const filterCount = $derived(
+    (["actor", "token", "type", "op", "from", "to"] as const).filter(
+      (key) => data.filters[key],
+    ).length,
+  );
   // Folded until asked for, unless a filter is already applied.
   // svelte-ignore state_referenced_locally
-  let filterOpen = $state(
-    !!(data.filters.actor || data.filters.token || data.filters.type),
-  );
-  const filterCount = $derived(
-    [data.filters.actor, data.filters.token, data.filters.type].filter(Boolean)
-      .length,
-  );
+  let filterOpen = $state(filterCount > 0);
   let selecting = $state(false);
   let selected = $state<string[]>([]);
   const revertibleIds = $derived(
@@ -116,12 +118,27 @@
   );
   const chosen = $derived(selected.filter((id) => revertibleIds.has(id)));
 
-  let revertTarget = $state<Row | null>(null);
+  let revertTarget = $state<AuditEntry | null>(null);
   let revertOpen = $state(false);
   let selectedOpen = $state(false);
   let allOpen = $state(false);
 
-  const summaryOf = (entry: Row) =>
+  const TYPE_GROUPS = [
+    {
+      label: "Your data",
+      all: "data",
+      allLabel: "All your data",
+      security: false,
+    },
+    {
+      label: "Security",
+      all: "security_events",
+      allLabel: "All security events",
+      security: true,
+    },
+  ];
+
+  const summaryOf = (entry: AuditEntry) =>
     entry.summary ? formatSummary(entry.summary, ctx) : "";
 
   function toggle(id: string, on: boolean) {
@@ -129,7 +146,43 @@
   }
 
   function apply(event: Event) {
-    (event.currentTarget as HTMLSelectElement).form?.requestSubmit();
+    (
+      event.currentTarget as HTMLSelectElement | HTMLInputElement
+    ).form?.requestSubmit();
+  }
+
+  function onSearchInput(e: Event & { currentTarget: HTMLInputElement }) {
+    // The clear button of a search field empties it without submitting.
+    if (e.currentTarget.value === "" && data.filters.q) apply(e);
+  }
+
+  function keyName({ label, prefix, active }: AuditKey) {
+    return `${label ?? "Unnamed"}${prefix ? ` (${prefix}…)` : ""}${active ? "" : ", no longer active"}`;
+  }
+
+  function originLinks({ actor }: AuditEntry) {
+    return [
+      { label: "All of this sign-in", params: { session: actor.session } },
+      {
+        label:
+          actor.kind === "mcp" ? "All of this app" : "All of this API token",
+        params: { token: actor.tokenId },
+      },
+      { label: "All from this address", params: { q: actor.address } },
+    ].filter(({ params }) => Object.values(params)[0]);
+  }
+
+  /** What made an entry and from where, one row each. */
+  function originRows({ actor }: AuditEntry) {
+    const key = data.actors.find((a) => a.tokenId === actor.tokenId);
+    return [
+      {
+        label: actor.kind === "mcp" ? "Connected app" : "API token",
+        value: actor.tokenId && (key ? keyName(key) : actor.label),
+      },
+      { label: "Sent from", value: actor.client && clientName(actor.client) },
+      { label: "IP address", value: actor.address },
+    ].filter((row) => row.value);
   }
 
   const result = $derived(
@@ -153,10 +206,11 @@
     mcp: BotIcon,
     api: KeyRoundIcon,
     app: SmartphoneIcon,
+    admin: ShieldIcon,
     system: CogIcon,
   } as const;
 
-  function entityRef(entry: Row) {
+  function entityRef(entry: AuditEntry) {
     if (entry.entityType === "bill" && data.refs.bills[entry.entityId]) {
       return resolve("/(app)/bills/[id]", { id: entry.entityId });
     }
@@ -169,123 +223,190 @@
 </script>
 
 <svelte:head>
-  <title>Change log · Settings · Kept</title>
+  <title>Audit log · Settings · Kept</title>
 </svelte:head>
 
 <PageHeader
-  title="Change log"
-  description="Everything that changed, newest first. Most changes can be undone."
+  title="Audit log"
+  description="Every change and sign-in, with who made it and from where. Most changes can be undone."
   class="mb-6"
 />
 
 <div class="grid grid-cols-[minmax(0,1fr)] gap-4">
   {#if data.items.length > 0 || filtered}
-    <div class="flex flex-wrap gap-2">
-      <Button
-        type="button"
-        variant="outline"
-        aria-expanded={filterOpen}
-        aria-controls="{uid}-filters"
-        onclick={() => (filterOpen = !filterOpen)}
-      >
-        <ListFilterIcon />
-        Filter
-        {#if filterCount > 0}
-          <Badge variant="secondary">{filterCount}</Badge>
-        {/if}
-      </Button>
-      {#if revertibleIds.size > 0}
+    <form
+      method="GET"
+      action={href({})}
+      class="grid gap-4"
+      aria-label="Search and filter the audit log"
+      data-sveltekit-reset="false"
+    >
+      <div class="flex flex-wrap gap-2">
+        <div class="relative w-full sm:w-auto sm:flex-1">
+          <SearchIcon
+            class="text-muted-foreground pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2"
+            aria-hidden="true"
+          />
+          <Input
+            name="q"
+            type="search"
+            aria-label="Search the audit log"
+            placeholder="Name, amount, API token or IP address"
+            maxlength={100}
+            value={data.filters.q ?? ""}
+            class="ps-9"
+            oninput={onSearchInput}
+          />
+        </div>
         <Button
           type="button"
           variant="outline"
-          aria-pressed={selecting}
-          onclick={() => {
-            selecting = !selecting;
-            selected = [];
-          }}
+          aria-expanded={filterOpen}
+          aria-controls="{uid}-filters"
+          onclick={() => (filterOpen = !filterOpen)}
         >
-          <ListChecksIcon />
-          {selecting ? "Done selecting" : "Select"}
+          <ListFilterIcon />
+          Filter
+          {#if filterCount > 0}
+            <Badge variant="secondary">{filterCount}</Badge>
+          {/if}
         </Button>
-      {/if}
-    </div>
-  {/if}
-
-  <form
-    id="{uid}-filters"
-    method="GET"
-    action={href({})}
-    class={cn(
-      "gap-3 sm:grid-cols-3 [&_[data-slot=native-select-wrapper]]:w-full",
-      filterOpen ? "grid" : "hidden",
-    )}
-    aria-label="Filter the change log"
-    data-sveltekit-reset="false"
-  >
-    <div class="grid gap-1.5">
-      <Label for="{uid}-actor">Who</Label>
-      <NativeSelect
-        id="{uid}-actor"
-        name="actor"
-        class="w-full"
-        value={data.filters.actor ?? ""}
-        onchange={apply}
-      >
-        <NativeSelectOption value="">Everyone</NativeSelectOption>
-        {#each Object.entries(ACTOR_FILTER_LABELS) as [kind, label] (kind)}
-          <NativeSelectOption value={kind}>{label}</NativeSelectOption>
-        {/each}
-      </NativeSelect>
-    </div>
-    <div class="grid gap-1.5">
-      <Label for="{uid}-token">Token or app</Label>
-      <NativeSelect
-        id="{uid}-token"
-        name="token"
-        class="w-full"
-        value={data.filters.token ?? ""}
-        onchange={apply}
-      >
-        <NativeSelectOption value="">Any</NativeSelectOption>
-        {#each data.actors as actor (actor.tokenId)}
-          <NativeSelectOption value={actor.tokenId}>
-            {actorText({ kind: actor.kind, label: actor.label })}
-          </NativeSelectOption>
-        {/each}
-        {#if data.filters.token && !data.actors.some((a) => a.tokenId === data.filters.token)}
-          <NativeSelectOption value={data.filters.token}>
-            Unknown connection
-          </NativeSelectOption>
+        {#if revertibleIds.size > 0}
+          <Button
+            type="button"
+            variant="outline"
+            aria-pressed={selecting}
+            onclick={() => {
+              selecting = !selecting;
+              selected = [];
+            }}
+          >
+            <ListChecksIcon />
+            {selecting ? "Done selecting" : "Select"}
+          </Button>
         {/if}
-      </NativeSelect>
-    </div>
-    <div class="grid gap-1.5">
-      <Label for="{uid}-type">What</Label>
-      <NativeSelect
-        id="{uid}-type"
-        name="type"
-        class="w-full"
-        value={data.filters.type ?? ""}
-        onchange={apply}
-      >
-        <NativeSelectOption value="">Everything</NativeSelectOption>
-        {#each data.entityTypes as type (type)}
-          <NativeSelectOption value={type}>
-            {ENTITY_LABELS[type]?.many ?? type}
-          </NativeSelectOption>
-        {/each}
-      </NativeSelect>
-    </div>
-    {#if data.filters.entity}
-      <input type="hidden" name="entity" value={data.filters.entity} />
-    {/if}
-    <noscript><Button type="submit">Apply</Button></noscript>
-    {#if filtered}
-      <div class="sm:col-span-3">
-        <Button variant="ghost" size="sm" href={href({})}>Clear filters</Button>
       </div>
+
+      <div
+        id="{uid}-filters"
+        class={cn(
+          "grid-cols-2 gap-3 sm:grid-cols-3 [&_[data-slot=native-select-wrapper]]:w-full",
+          filterOpen ? "grid" : "hidden",
+        )}
+      >
+        <div class="grid gap-1.5">
+          <Label for="{uid}-actor">Who</Label>
+          <NativeSelect
+            id="{uid}-actor"
+            name="actor"
+            class="w-full"
+            value={data.filters.actor ?? ""}
+            onchange={apply}
+          >
+            <NativeSelectOption value="">Everyone</NativeSelectOption>
+            {#each Object.entries(ACTOR_FILTER_LABELS) as [kind, label] (kind)}
+              <NativeSelectOption value={kind}>{label}</NativeSelectOption>
+            {/each}
+          </NativeSelect>
+        </div>
+        <div class="grid gap-1.5">
+          <Label for="{uid}-token">Token or app</Label>
+          <NativeSelect
+            id="{uid}-token"
+            name="token"
+            class="w-full"
+            value={data.filters.token ?? ""}
+            onchange={apply}
+          >
+            <NativeSelectOption value="">Any</NativeSelectOption>
+            {#each data.actors as key (key.tokenId)}
+              <NativeSelectOption value={key.tokenId}>
+                {ACTOR_KIND_LABELS[key.kind]}: {keyName(key)}
+              </NativeSelectOption>
+            {/each}
+            {#if data.filters.token && !data.actors.some((a) => a.tokenId === data.filters.token)}
+              <NativeSelectOption value={data.filters.token}>
+                Unknown connection
+              </NativeSelectOption>
+            {/if}
+          </NativeSelect>
+        </div>
+        <div class="grid gap-1.5">
+          <Label for="{uid}-type">What</Label>
+          <NativeSelect
+            id="{uid}-type"
+            name="type"
+            class="w-full"
+            value={data.filters.type ?? ""}
+            onchange={apply}
+          >
+            <NativeSelectOption value="">Everything</NativeSelectOption>
+            {#each TYPE_GROUPS as group (group.all)}
+              <NativeSelectOptGroup label={group.label}>
+                <NativeSelectOption value={group.all}>
+                  {group.allLabel}
+                </NativeSelectOption>
+                {#each data.entityTypes.filter((t) => SECURITY_TYPES.has(t) === group.security) as type (type)}
+                  <NativeSelectOption value={type}>
+                    {ENTITY_LABELS[type]?.many ?? type}
+                  </NativeSelectOption>
+                {/each}
+              </NativeSelectOptGroup>
+            {/each}
+          </NativeSelect>
+        </div>
+        <div class="grid gap-1.5">
+          <Label for="{uid}-op">Action</Label>
+          <NativeSelect
+            id="{uid}-op"
+            name="op"
+            class="w-full"
+            value={data.filters.op ?? ""}
+            onchange={apply}
+          >
+            <NativeSelectOption value="">Any</NativeSelectOption>
+            {#each Object.entries(OP_LABELS) as [op, label] (op)}
+              <NativeSelectOption value={op}>{label}</NativeSelectOption>
+            {/each}
+          </NativeSelect>
+        </div>
+        <div class="grid gap-1.5">
+          <Label for="{uid}-from">From</Label>
+          <Input
+            id="{uid}-from"
+            name="from"
+            type="date"
+            value={data.filters.from ?? ""}
+            onchange={apply}
+          />
+        </div>
+        <div class="grid gap-1.5">
+          <Label for="{uid}-to">To</Label>
+          <Input
+            id="{uid}-to"
+            name="to"
+            type="date"
+            value={data.filters.to ?? ""}
+            onchange={apply}
+          />
+        </div>
+      </div>
+      {#each ["entity", "session"] as const as key (key)}
+        {#if data.filters[key]}
+          <input type="hidden" name={key} value={data.filters[key]} />
+        {/if}
+      {/each}
+      <noscript><Button type="submit">Apply</Button></noscript>
+    </form>
+    {#if filtered}
+      <a
+        class="text-primary w-fit text-sm underline underline-offset-4"
+        href={resolve("/(app)/settings/changes")}
+      >
+        Clear filters
+      </a>
     {/if}
-  </form>
+  {/if}
 
   {#if data.filters.entity}
     <p class="flex flex-wrap items-center gap-2 text-sm">
@@ -299,6 +420,22 @@
         href="{resolve('/(app)/settings/changes')}{query({
           ...filterParams,
           entity: null,
+        })}"
+      >
+        Show all
+      </a>
+    </p>
+  {/if}
+
+  {#if data.filters.session}
+    <p class="flex flex-wrap items-center gap-2 text-sm">
+      <HistoryIcon class="text-muted-foreground size-4" />
+      Showing what was done in one sign-in.
+      <a
+        class="text-primary underline underline-offset-4"
+        href="{resolve('/(app)/settings/changes')}{query({
+          ...filterParams,
+          session: null,
         })}"
       >
         Show all
@@ -391,12 +528,12 @@
       <Empty.Header>
         <Empty.Media variant="icon"><HistoryIcon /></Empty.Media>
         <Empty.Title>
-          {filtered ? "No changes match" : "No changes recorded yet"}
+          {filtered ? "Nothing matches" : "Nothing recorded yet"}
         </Empty.Title>
         <Empty.Description>
           {filtered
-            ? "Try a different filter."
-            : "Changes you, an assistant, another app or the mobile app make will show up here."}
+            ? "Try another word or filter."
+            : "Changes and sign-ins by you, an assistant, another app or the mobile app will show up here."}
         </Empty.Description>
       </Empty.Header>
       {#if filtered}
@@ -407,11 +544,12 @@
     </Empty.Root>
   {:else}
     <Card.Root class="py-0">
-      <ol class="divide-y" aria-label="Changes, newest first">
+      <ol class="divide-y" aria-label="Entries, newest first">
         {#each data.items as entry (entry.id)}
           {@const Icon = actorIcons[entry.actor.kind]}
           {@const rows = diffRows(entry, ctx)}
           {@const link = entityRef(entry)}
+          {@const origin = originRows(entry)}
           <li
             id="entry-{entry.id}"
             class="target:bg-accent/60 flex scroll-mt-16 items-start gap-3 px-4 text-sm"
@@ -456,7 +594,11 @@
                     {/if}
                   </span>
                   <span class="text-muted-foreground block text-xs">
-                    {actorText(entry.actor)} · <LocalTime ms={entry.at} />
+                    {whoText(entry)}
+                    {#if entry.actor.client && !entry.actor.tokenId}
+                      · {clientName(entry.actor.client)}
+                    {/if}
+                    · <LocalTime ms={entry.at} />
                     {#if entry.revertOfEntryId}· made by undo{/if}
                   </span>
                 </span>
@@ -510,6 +652,31 @@
                         {/if}
                       </div>
                     {/each}
+                  </dl>
+                {/if}
+
+                {#if origin.length > 0}
+                  <dl class="bg-muted/50 grid gap-1 rounded-md p-3">
+                    {#each origin as row (row.label)}
+                      <div
+                        class="grid gap-x-3 sm:grid-cols-[8rem_minmax(0,1fr)]"
+                      >
+                        <dt class="text-muted-foreground">{row.label}</dt>
+                        <dd class="min-w-0 break-words">{row.value}</dd>
+                      </div>
+                    {/each}
+                    <p class="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs">
+                      {#each originLinks(entry) as { label, params } (label)}
+                        <a
+                          class="underline underline-offset-4"
+                          href="{resolve('/(app)/settings/changes')}{query(
+                            params,
+                          )}"
+                        >
+                          {label}
+                        </a>
+                      {/each}
+                    </p>
                   </dl>
                 {/if}
 
@@ -575,7 +742,7 @@
                       <UndoIcon /> Undo this change
                     </Button>
                   </div>
-                {:else if entry.revertedAt === null}
+                {:else if entry.revertedAt === null && !SECURITY_TYPES.has(entry.entityType)}
                   <p class="text-muted-foreground text-xs">{entry.blocked}</p>
                 {/if}
               </div>
@@ -601,7 +768,7 @@
           variant="outline"
           href={href({ ...filterParams, before: data.nextCursor })}
         >
-          Older changes
+          Older entries
         </Button>
       {/if}
     </nav>

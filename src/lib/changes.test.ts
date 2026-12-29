@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHANGE_ACTIONS } from "$lib/server/audit/types";
+import { readFileSync } from "node:fs";
 import { minor } from "$lib/money";
 import {
   ACTION_LABELS,
@@ -13,8 +13,16 @@ import {
   formatSummary,
   humanize,
   revertEffect,
+  whoText,
   type FormatContext,
 } from "./changes";
+
+/** The actions the server records, from its own list. */
+const ACTIONS = [
+  ...readFileSync("server/internal/audit/actions.go", "utf8").matchAll(
+    /^\t\{"([a-z0-9_]+\.[a-z_]+)", /gm,
+  ),
+].map((m) => m[1]!);
 
 const ctx: FormatContext = {
   refs: {
@@ -40,19 +48,15 @@ const ctx: FormatContext = {
 };
 
 describe("labels", () => {
-  it("has a label for every action of the change log and none for unknown ones", () => {
-    expect(Object.keys(ACTION_LABELS).sort()).toEqual(
-      Object.keys(CHANGE_ACTIONS).sort(),
-    );
+  it("has a label for every action of the audit log and none for unknown ones", () => {
+    expect(Object.keys(ACTION_LABELS).sort()).toEqual(ACTIONS.toSorted());
     for (const label of Object.values(ACTION_LABELS)) {
       expect(label.length).toBeGreaterThan(3);
     }
   });
 
   it("has a label for every entity type", () => {
-    const types = new Set(
-      Object.keys(CHANGE_ACTIONS).map((a) => a.split(".")[0]),
-    );
+    const types = new Set(ACTIONS.map((a) => a.split(".")[0]));
     expect([...types].filter((t) => !ENTITY_LABELS[t!])).toEqual([]);
   });
 
@@ -68,6 +72,9 @@ describe("labels", () => {
       "Assistant (MCP): Desk",
     );
     expect(actorText({ kind: "system", label: null })).toBe("System");
+    const actor = { kind: "web", label: null };
+    expect(whoText({ action: "session.create", actor })).toBe("You (web)");
+    expect(whoText({ action: "session.refuse", actor })).toBe("Someone (web)");
   });
 
   it("describes what a revert does for each kind of change", () => {

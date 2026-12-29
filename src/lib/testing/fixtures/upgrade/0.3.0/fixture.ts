@@ -303,6 +303,8 @@ export const activityTables = [
   "recurring_series",
   "sessions",
   "auth_events",
+  // Sign-ins and refused ones are entries of the audit log.
+  "change_log",
   "auth_challenges",
   "api_tokens",
   "user_preferences",

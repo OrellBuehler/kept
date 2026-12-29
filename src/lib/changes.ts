@@ -1,9 +1,10 @@
 /**
- * How the change log is shown: one sentence per action, a label per field, and
+ * How the audit log is shown: one sentence per action, a label per field, and
  * the formatting of before / after values. Client-safe (no server imports);
  * `changes.test.ts` fails when an action has no label.
  */
 import { ACCOUNT_TYPE_LABELS } from "$lib/account-types";
+import { API_SCOPE_LABELS, HIDDEN_FIELD_LABELS } from "$lib/api-tokens";
 import {
   SECURITY_KIND_LABELS,
   TRADE_SIDE_LABELS,
@@ -118,6 +119,37 @@ export const ACTION_LABELS: Record<string, string> = {
   "integration.delete": "Disconnected an integration",
   "payment_file.create": "Created a payment file",
   "payment_file.delete": "Discarded a payment file",
+  "session.create": "Signed in",
+  "session.refuse": "Failed sign-in",
+  "session.delete": "Signed out",
+  "password.update": "Changed the password",
+  "password.reset": "Reset the password",
+  "two_factor.enable": "Turned on the authenticator app",
+  "two_factor.disable": "Turned off the authenticator app",
+  "two_factor.renew_codes": "Made new recovery codes",
+  "two_factor.use_code": "Used a recovery code",
+  "two_factor.reset": "Removed all second factors",
+  "passkey.create": "Added a passkey",
+  "passkey.update": "Renamed a passkey",
+  "passkey.delete": "Removed a passkey",
+  "api_token.create": "Created an API token",
+  "api_token.update": "Changed an API token",
+  "api_token.revoke": "Revoked an API token",
+  "mcp_connection.allow": "Allowed an app to connect",
+  "mcp_connection.create": "Connected an app",
+  "mcp_connection.update": "Changed a connected app",
+  "mcp_connection.revoke": "Disconnected an app",
+  "calendar_link.create": "Created a calendar link",
+  "calendar_link.update": "Changed a calendar link",
+  "calendar_link.delete": "Removed a calendar link",
+  "user.create": "Created a user",
+  "user.delete": "Deleted a user",
+  "user.reset_two_factor": "Removed a user's second factors",
+  "user.reset_password": "Reset a user's password",
+  "backup.create_link": "Asked for a backup download",
+  "backup.download": "Downloaded a backup",
+  "admin_check.fail": "Failed to confirm an administrator action",
+  "admin_check.limit": "Failed too often to confirm an administrator action",
 };
 
 /** Falls back to the raw action so a new one is readable (and the test fails) rather than blank. */
@@ -182,7 +214,42 @@ export const ENTITY_LABELS: Record<string, { one: string; many: string }> = {
   csv_profile: { one: "CSV column mapping", many: "CSV column mappings" },
   integration: { one: "Integration", many: "Integrations" },
   payment_file: { one: "Payment file", many: "Payment files" },
+  session: { one: "Sign-in", many: "Sign-ins" },
+  password: { one: "Password", many: "Password" },
+  two_factor: { one: "Two-step verification", many: "Two-step verification" },
+  passkey: { one: "Passkey", many: "Passkeys" },
+  api_token: { one: "API token", many: "API tokens" },
+  mcp_connection: { one: "Connected app", many: "Connected apps" },
+  calendar_link: { one: "Calendar link", many: "Calendar links" },
+  user: { one: "User", many: "Users" },
+  backup: { one: "Backup", many: "Backups" },
+  admin_check: {
+    one: "Administrator confirmation",
+    many: "Administrator confirmations",
+  },
 };
+
+/** The entity types about signing in, keys and users; the rest is financial data. */
+export const SECURITY_TYPES: ReadonlySet<string> = new Set([
+  "session",
+  "password",
+  "two_factor",
+  "passkey",
+  "api_token",
+  "mcp_connection",
+  "calendar_link",
+  "user",
+  "backup",
+  "admin_check",
+]);
+
+/** What was done, for the filter. */
+export const OP_LABELS = {
+  create: "Added",
+  update: "Edited",
+  delete: "Removed",
+  other: "Other",
+} as const;
 
 export function entityLabel(type: string): string {
   return ENTITY_LABELS[type]?.one ?? humanize(type);
@@ -193,6 +260,7 @@ export const ACTOR_KIND_LABELS = {
   app: "App",
   api: "API token",
   mcp: "Assistant (MCP)",
+  admin: "Administrator",
   system: "System",
 } as const;
 
@@ -202,6 +270,7 @@ export const ACTOR_FILTER_LABELS = {
   mcp: "Assistant (MCP)",
   api: "API tokens",
   app: "Mobile app",
+  admin: "Administrator",
   system: "System",
 } as const;
 
@@ -215,6 +284,12 @@ export function actorText(actor: ActorLike): string {
   const base =
     (ACTOR_KIND_LABELS as Record<string, string>)[actor.kind] ?? actor.kind;
   return actor.label ? `${base}: ${actor.label}` : base;
+}
+
+/** Who made an entry. A failed sign-in was not necessarily the owner. */
+export function whoText(entry: { action: string; actor: ActorLike }): string {
+  if (entry.action !== "session.refuse") return actorText(entry.actor);
+  return entry.actor.kind === "app" ? "Someone (app)" : "Someone (web)";
 }
 
 /** `camelCase` or `snake_case` as a sentence start: "creditorName" -> "Creditor name". */
@@ -390,6 +465,18 @@ export const FIELD_LABELS: Record<string, string> = {
   tokenChanged: "Access token changed",
   webhookSecretRotated: "New webhook secret",
   documentsReset: "Document links reset",
+  signInMethod: "With",
+  refused: "What was wrong",
+  prefix: "Starts with",
+  scopes: "Permissions",
+  categoryIds: "Only these categories",
+  accountIds: "Only these accounts",
+  hiddenFields: "Hidden from it",
+  expiresAt: "Expires",
+  reason: "Reason",
+  role: "Role",
+  outcome: "Outcome",
+  showAmounts: "Shows amounts",
 };
 
 export function fieldLabel(key: string): string {
@@ -483,6 +570,30 @@ const VALUE_LABELS: Record<string, Record<string, string>> = {
   deductionType: DEDUCTION_LABELS,
   source: { manual: "By hand", mirror: "Copied from a transfer" },
   linkedType: { transaction: "Payment" },
+  signInMethod: {
+    password: "Password",
+    code: "Password and code",
+    passkey: "Passkey",
+    browser: "Approved in the browser",
+    setup: "First start",
+  },
+  refused: {
+    password: "Password",
+    code: "Code, after the right password",
+    passkey: "Passkey, after the right password",
+  },
+  scopes: API_SCOPE_LABELS,
+  hiddenFields: Object.fromEntries(
+    Object.entries(HIDDEN_FIELD_LABELS).map(([k, v]) => [k, v.title]),
+  ),
+  reason: {
+    client: "The app signed out",
+    reused: "A key it had used up came back, which can mean it was copied",
+    password: "Wrong password",
+    code: "Wrong code",
+  },
+  role: { admin: "Administrator", member: "Member" },
+  outcome: { started: "Started", failed: "Failed" },
   ibanDisplay: {
     full: "In full",
     masked: "Start and last 4 characters",

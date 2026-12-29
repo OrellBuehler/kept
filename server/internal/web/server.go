@@ -368,6 +368,11 @@ func (s *Server) Handle(e *Event) *Response {
 		return r
 	}
 	path := e.URL.EscapedPath()
+	from := audit.Origin{Kind: audit.Web, Address: auth.ClientAddress(e.Address), Client: e.Header.Get("User-Agent")}
+	if auth.IsAppAPIPath(path) {
+		from.Kind = audit.App
+	}
+	e.Ctx = audit.From(e.Ctx, from)
 	switch {
 	case auth.IsExternalAPIPath(path):
 		return s.gated(ExternalAPIGate, e)
@@ -401,7 +406,7 @@ func (s *Server) Handle(e *Event) *Response {
 		}
 	}
 	if e.User != nil {
-		e.Ctx = audit.As(e.Ctx, audit.Actor{Kind: audit.Web, UserID: e.User.ID})
+		e.Ctx = audit.SignedIn(e.Ctx, e.User.ID, e.Session.ID)
 		return s.dispatch(e)
 	}
 	// The data of a page is as public as the page.

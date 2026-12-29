@@ -277,7 +277,7 @@ func setup(e *web.Event) (any, error) {
 		return nil, err
 	}
 	attempt.Release()
-	token, session, err := auth.CreateSession(e.Ctx, user.ID)
+	token, session, err := auth.StartSession(e.Ctx, user.ID, "setup")
 	if err != nil {
 		return nil, err
 	}
@@ -306,8 +306,8 @@ func init() {
 		Route: "logout",
 		Load:  func(*web.Event) (any, error) { return web.Redirect(303, "/") },
 		Actions: map[string]web.Action{"default": func(e *web.Event) (any, error) {
-			if e.Session != nil {
-				if err := auth.InvalidateSession(e.Ctx, e.Session.ID); err != nil {
+			if e.User != nil {
+				if err := auth.EndSession(e.Ctx, e.User.ID, e.Session.ID); err != nil {
 					return nil, err
 				}
 			}

@@ -47,7 +47,10 @@ const columns = {
   revertOfEntryId: changeLog.revertOfEntryId,
 };
 
-type Row = Omit<typeof changeLog.$inferSelect, "userId" | "updatedAt">;
+type Row = Omit<
+  typeof changeLog.$inferSelect,
+  "userId" | "updatedAt" | "actorSession" | "actorAddress" | "actorClient"
+>;
 
 export function toEntry(row: Row): ChangeEntry {
   return {

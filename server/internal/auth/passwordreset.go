@@ -22,7 +22,7 @@ func replacePassword(ctx context.Context, userID, hash, actorID string) error {
 	if err := InvalidateUserSessions(ctx, userID, ""); err != nil {
 		return err
 	}
-	return LogEvent(ctx, "password_reset", userID, actorID)
+	return LogEvent(ctx, "password_reset", userID, actorID, Subject{})
 }
 
 // AssertCanResetPassword returns the error ResetPassword would; a cheap check

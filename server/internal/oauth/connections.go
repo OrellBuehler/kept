@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/OrellBuehler/kept/server/internal/audit"
 	"github.com/OrellBuehler/kept/server/internal/auth"
 	"github.com/OrellBuehler/kept/server/internal/clock"
 	"github.com/OrellBuehler/kept/server/internal/db"
@@ -93,16 +94,29 @@ func ListConnections(ctx context.Context, userID string) ([]ConnectionInfo, erro
 // revoked, and every token checks its connection, so nothing it issued works
 // again (the token rows stay until the connection is swept, so a stale client
 // is told "revoked" rather than "unknown"). Idempotent; reports whether this
-// call revoked it. actorID is who did it for the security log ("" for the
-// owner), or the connection itself when its own client revoked it or reused a
-// token.
-func revokeConnection(ctx context.Context, connectionID, actorID string) (bool, error) {
-	owners, err := db.All[string](ctx, "UPDATE mcp_connections SET revoked_at = ?, updated_at = ? WHERE id = ? AND revoked_at IS NULL RETURNING user_id",
+// call revoked it. reason is "" when the owner did, "client" when its own
+// client signed out and "reused" when a used code or token came back.
+func revokeConnection(ctx context.Context, connectionID, reason string) (bool, error) {
+	revoked, err := db.All[struct {
+		UserID string `db:"user_id"`
+		Name   string `db:"name"`
+	}](ctx, "UPDATE mcp_connections SET revoked_at = ?, updated_at = ? WHERE id = ? AND revoked_at IS NULL RETURNING user_id, name",
 		clock.Now(), clock.Now(), connectionID)
-	if err != nil || len(owners) == 0 {
+	if err != nil || len(revoked) == 0 {
 		return false, err
 	}
-	return true, auth.LogEvent(ctx, "mcp_connection_revoked", owners[0], actorID)
+	c := revoked[0]
+	about, actorID := auth.Subject{ID: connectionID, Name: c.Name}, ""
+	if reason != "" {
+		ctx, actorID, about.After = asConnection(ctx, c.UserID, connectionID, c.Name), connectionID, audit.Snapshot{"reason": reason}
+	}
+	return true, auth.LogEvent(ctx, "mcp_connection_revoked", c.UserID, actorID, about)
+}
+
+// asConnection makes a connection the actor of what its client asks for while
+// it holds no access token yet, or none that is good.
+func asConnection(ctx context.Context, userID, id, name string) context.Context {
+	return audit.As(ctx, audit.Actor{Kind: audit.MCP, UserID: userID, TokenID: &id, Label: &name})
 }
 
 func findConnection(ctx context.Context, userID, id string) (*model.McpConnection, error) {
@@ -119,7 +133,7 @@ func RevokeConnection(ctx context.Context, userID, id string) error {
 		if _, err := findConnection(ctx, userID, id); err != nil {
 			return err
 		}
-		_, err := revokeConnection(ctx, id, userID)
+		_, err := revokeConnection(ctx, id, "")
 		return err
 	})
 }
@@ -131,11 +145,18 @@ func RenameConnection(ctx context.Context, userID, id, name string) error {
 	if clean == "" || js.Len(clean) > ConnectionNameMax {
 		return errs.ForField(errs.Invalid, "Enter a name of 1 to "+strconv.Itoa(ConnectionNameMax)+" characters.", "name")
 	}
-	n, err := db.Update(ctx, "mcp_connections", db.Values{"name": clean}, "user_id = ? AND id = ?", userID, id)
-	if err == nil && n == 0 {
-		err = errs.NotFound("Connection")
-	}
-	return err
+	return db.Tx(ctx, func(ctx context.Context) error {
+		row, err := findConnection(ctx, userID, id)
+		if err != nil || row.Name == clean {
+			return err
+		}
+		if _, err := db.Update(ctx, "mcp_connections", db.Values{"name": clean}, "user_id = ? AND id = ?", userID, id); err != nil {
+			return err
+		}
+		_, err = audit.Record(ctx, audit.Entry{UserID: userID, Action: "mcp_connection.update", EntityID: id, Summary: &clean,
+			Before: audit.Snapshot{"name": row.Name}, After: audit.Snapshot{"name": clean}})
+		return err
+	})
 }
 
 // UpdateConnectionHiddenFields changes what a connected app must not see. It is
@@ -161,7 +182,8 @@ func UpdateConnectionHiddenFields(ctx context.Context, userID, id string, hidden
 		if _, err := db.Update(ctx, "mcp_connections", db.Values{"hidden_fields": scopes.List(chosen).DB()}, "user_id = ? AND id = ?", userID, id); err != nil {
 			return err
 		}
-		return auth.LogEvent(ctx, "mcp_connection_updated", userID, "")
+		return auth.LogEvent(ctx, "mcp_connection_updated", userID, "", auth.Subject{ID: id, Name: row.Name,
+			Before: audit.Snapshot{"hiddenFields": c.HiddenFields}, After: audit.Snapshot{"hiddenFields": chosen}})
 	})
 }
 

@@ -7,10 +7,13 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/OrellBuehler/kept/server/internal/audit"
+	"github.com/OrellBuehler/kept/server/internal/dates"
 	"github.com/OrellBuehler/kept/server/internal/db"
 	"github.com/OrellBuehler/kept/server/internal/errs"
+	"github.com/OrellBuehler/kept/server/internal/form"
 	"github.com/OrellBuehler/kept/server/internal/js"
 	"github.com/OrellBuehler/kept/server/internal/jsonx"
 )
@@ -25,9 +28,20 @@ const (
 type ChangeFilters struct {
 	ActorKind *string `json:"actorKind"`
 	// TokenID is the api token or mcp connection that acted.
-	TokenID    *string `json:"tokenId"`
+	TokenID *string `json:"tokenId"`
+	// Session is the sign-in the change was made in, see audit.SessionRef.
+	Session    *string `json:"session"`
 	EntityType *string `json:"entityType"`
 	EntityID   *string `json:"entityId"`
+	// Security limits to security events, or to changes of data when false.
+	Security *bool `json:"security"`
+	// Op is what was done, one of audit.Ops.
+	Op *string `json:"op"`
+	// From and To are the first and last day, in the server's time zone.
+	From *string `json:"from"`
+	To   *string `json:"to"`
+	// Query searches everything an entry shows, see finder.
+	Query *string `json:"query"`
 	// Before limits to entries older than this cursor (a NextCursor of an earlier page).
 	Before *string `json:"before"`
 	Limit  *int    `json:"limit"`
@@ -37,6 +51,11 @@ type ChangeActor struct {
 	Kind    string  `json:"kind"`
 	TokenID *string `json:"tokenId"`
 	Label   *string `json:"label"`
+	// Session, Address and Client say which sign-in, IP address and browser, app
+	// or script it was; nil for entries of earlier versions.
+	Session *string `json:"session"`
+	Address *string `json:"address"`
+	Client  *string `json:"client"`
 }
 
 // Entry is one row of the change log.
@@ -75,6 +94,9 @@ type row struct {
 	ActorKind         string      `db:"actor_kind"`
 	ActorTokenID      *string     `db:"actor_token_id"`
 	ActorLabel        *string     `db:"actor_label"`
+	ActorSession      *string     `db:"actor_session"`
+	ActorAddress      *string     `db:"actor_address"`
+	ActorClient       *string     `db:"actor_client"`
 	Action            string      `db:"action"`
 	EntityType        string      `db:"entity_type"`
 	EntityID          string      `db:"entity_id"`
@@ -87,7 +109,7 @@ type row struct {
 }
 
 // The snapshots are read as text: a decoded document would lose the order of its keys.
-const selectChanges = `SELECT id, seq, created_at, actor_kind, actor_token_id, actor_label, action, entity_type, entity_id, summary,
+const selectChanges = `SELECT id, seq, created_at, actor_kind, actor_token_id, actor_label, actor_session, actor_address, actor_client, action, entity_type, entity_id, summary,
 	CAST("before" AS TEXT) AS "before", CAST("after" AS TEXT) AS "after", reverted_at, reverted_by_entry_id, revert_of_entry_id
 	FROM change_log WHERE user_id = ?`
 
@@ -107,7 +129,7 @@ func snapshotFrom(j db.JSON) (*Snapshot, error) {
 
 func (r row) entry() (Entry, error) {
 	e := Entry{
-		ID: r.ID, Seq: r.Seq, At: r.CreatedAt.Ms(), Actor: ChangeActor{r.ActorKind, r.ActorTokenID, r.ActorLabel},
+		ID: r.ID, Seq: r.Seq, At: r.CreatedAt.Ms(), Actor: ChangeActor{r.ActorKind, r.ActorTokenID, r.ActorLabel, r.ActorSession, r.ActorAddress, r.ActorClient},
 		Action: r.Action, EntityType: r.EntityType, EntityID: r.EntityID, Summary: r.Summary,
 		RevertedByEntryID: r.RevertedByEntryID, RevertOfEntryID: r.RevertOfEntryID,
 	}
@@ -157,16 +179,70 @@ func validFilters(f ChangeFilters) bool {
 	if f.ActorKind != nil && !slices.Contains(audit.ActorKinds, *f.ActorKind) {
 		return false
 	}
-	for _, id := range []*string{f.TokenID, f.EntityType, f.EntityID} {
-		if id != nil && (*id == "" || js.Len(*id) > 100) {
+	for _, text := range []*string{f.TokenID, f.Session, f.EntityType, f.EntityID, f.Query} {
+		if text != nil && (*text == "" || js.Len(*text) > 100) {
 			return false
 		}
+	}
+	for _, day := range []*string{f.From, f.To} {
+		if day != nil && !form.IsDate(*day) {
+			return false
+		}
+	}
+	if f.Op != nil && !slices.Contains(audit.Ops, *f.Op) {
+		return false
 	}
 	if f.Before != nil && !cursorPattern.MatchString(*f.Before) {
 		return false
 	}
 	return f.Limit == nil || *f.Limit >= 1 && *f.Limit <= MaxChangeLimit
 }
+
+// startOf is the first moment of a day in the server's time zone.
+func startOf(date string) db.Instant {
+	y, m, d := dates.Parse(date).Date()
+	return db.Instant(time.Date(y, m, d, 0, 0, 0, 0, time.Local).UnixMilli())
+}
+
+func conditions(f ChangeFilters) (sql string, args []any) {
+	add := func(condition string, values ...any) {
+		sql, args = sql+" AND "+condition, append(args, values...)
+	}
+	for _, c := range []struct {
+		column string
+		value  *string
+	}{{"actor_kind", f.ActorKind}, {"actor_token_id", f.TokenID}, {"actor_session", f.Session}, {"entity_type", f.EntityType}, {"entity_id", f.EntityID}} {
+		if c.value != nil {
+			add(c.column+" = ?", *c.value)
+		}
+	}
+	if f.Security != nil {
+		in := "IN"
+		if !*f.Security {
+			in = "NOT IN"
+		}
+		add("entity_type "+in+" (?)", audit.SecurityTypes)
+	}
+	if f.Op != nil {
+		var names []string
+		for _, a := range audit.Actions {
+			if a.Op == *f.Op {
+				names = append(names, a.Name)
+			}
+		}
+		add("action IN (?)", names)
+	}
+	if f.From != nil {
+		add("created_at >= ?", startOf(*f.From))
+	}
+	if f.To != nil {
+		add("created_at < ?", startOf(dates.AddDays(*f.To, 1)))
+	}
+	return sql, args
+}
+
+// searchBatch is how many entries a search reads at a time.
+const searchBatch = 500
 
 // ListChanges is the user's changes, newest first, Limit at a time. Long lists
 // inside before and after are replaced by their count; GetChange has them whole.
@@ -179,40 +255,56 @@ func ListChanges(ctx context.Context, userID string, f ChangeFilters) (ChangePag
 	if f.Limit != nil {
 		limit = *f.Limit
 	}
-	q, args := selectChanges, []any{userID}
-	for _, c := range []struct {
-		column string
-		value  *string
-	}{{"actor_kind", f.ActorKind}, {"actor_token_id", f.TokenID}, {"entity_type", f.EntityType}, {"entity_id", f.EntityID}} {
-		if c.value != nil {
-			q, args = q+" AND "+c.column+" = ?", append(args, *c.value)
+	batch := limit + 1
+	var find *finder
+	if f.Query != nil {
+		var err error
+		if find, err = newFinder(ctx, userID, *f.Query); err != nil {
+			return page, err
 		}
+		batch = searchBatch
 	}
+	where, args := conditions(f)
+	args = append([]any{userID}, args...)
+	older, at := "", []any(nil)
+	after := func(seq int64, id string) { older, at = " AND (seq < ? OR (seq = ? AND id < ?))", []any{seq, seq, id} }
 	if f.Before != nil {
 		seqText, id, _ := strings.Cut(*f.Before, ":")
 		seq, err := strconv.ParseInt(seqText, 10, 64)
 		if err != nil {
 			return page, err
 		}
-		q, args = q+" AND (seq < ? OR (seq = ? AND id < ?))", append(args, seq, seq, id)
+		after(seq, id)
 	}
-	rows, err := db.All[row](ctx, q+" ORDER BY seq DESC, id DESC LIMIT ?", append(args, limit+1)...)
-	if err != nil {
-		return page, err
-	}
-	for _, r := range rows[:min(len(rows), limit)] {
-		e, err := r.entry()
+	for {
+		rows, err := db.All[row](ctx, selectChanges+where+older+" ORDER BY seq DESC, id DESC LIMIT ?", append(slices.Concat(args, at), batch)...)
 		if err != nil {
 			return page, err
 		}
-		e.Before, e.After = boundedSnapshot(e.Before), boundedSnapshot(e.After)
-		page.Items = append(page.Items, e)
+		for _, r := range rows {
+			if find != nil && !find.mayMatch(r) {
+				continue
+			}
+			e, err := r.entry()
+			if err != nil {
+				return page, err
+			}
+			if find != nil && !find.matches(e) {
+				continue
+			}
+			if len(page.Items) == limit {
+				last := page.Items[limit-1]
+				page.NextCursor = new(strconv.FormatInt(last.Seq, 10) + ":" + last.ID)
+				return page, nil
+			}
+			e.Before, e.After = boundedSnapshot(e.Before), boundedSnapshot(e.After)
+			page.Items = append(page.Items, e)
+		}
+		if len(rows) < batch {
+			return page, nil
+		}
+		after(rows[batch-1].Seq, rows[batch-1].ID)
 	}
-	if len(rows) > limit {
-		last := page.Items[len(page.Items)-1]
-		page.NextCursor = new(strconv.FormatInt(last.Seq, 10) + ":" + last.ID)
-	}
-	return page, nil
 }
 
 // GetChange is one entry with its lists whole, inside the caller's transaction if it has one.
