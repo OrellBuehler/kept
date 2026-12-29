@@ -319,6 +319,11 @@ func TestReleasedRequests(t *testing.T) {
 	if err := db.Current().Migrate(context.Background()); err != nil {
 		t.Fatal(err)
 	}
+	// A form of a released app must not lose what a newer one entered.
+	cancelRentSoon(context.Background(), t, userID(t, "alice"))
+	if _, err := db.Update(context.Background(), "notification_settings", db.Values{"cancel_by_days": 30}, "user_id = ?", userID(t, "alice")); err != nil {
+		t.Fatal(err)
+	}
 	closeSeeded()
 	seeded := must(os.ReadFile(s.seeded))(t)
 

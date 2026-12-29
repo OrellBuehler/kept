@@ -422,6 +422,8 @@ type NotificationSetting struct {
 	StaleImportDays    int64      `db:"stale_import_days" json:"staleImportDays"`
 	LowBalanceEnabled  bool       `db:"low_balance_enabled" json:"lowBalanceEnabled"`
 	Pillar3aEnabled    bool       `db:"pillar3a_enabled" json:"pillar3aEnabled"`
+	CancelByEnabled    bool       `db:"cancel_by_enabled" json:"cancelByEnabled"`
+	CancelByDays       int64      `db:"cancel_by_days" json:"cancelByDays"`
 	CreatedAt          db.Instant `db:"created_at" json:"createdAt"`
 	UpdatedAt          db.Instant `db:"updated_at" json:"updatedAt"`
 }
@@ -774,6 +776,7 @@ type RecurringSeries struct {
 	LastAmount       int64      `db:"last_amount" json:"lastAmount"`
 	PreviousAmount   *int64     `db:"previous_amount" json:"previousAmount"`
 	Occurrences      int64      `db:"occurrences" json:"occurrences"`
+	CancelBy         *string    `db:"cancel_by" json:"cancelBy"`
 	CreatedAt        db.Instant `db:"created_at" json:"createdAt"`
 	UpdatedAt        db.Instant `db:"updated_at" json:"updatedAt"`
 }
@@ -1344,6 +1347,8 @@ func init() {
 		{Name: "stale_import_days", Kind: db.Int},
 		{Name: "low_balance_enabled", Kind: db.Bool},
 		{Name: "pillar3a_enabled", Kind: db.Bool},
+		{Name: "cancel_by_enabled", Kind: db.Bool},
+		{Name: "cancel_by_days", Kind: db.Int},
 		{Name: "created_at", Kind: db.Time},
 		{Name: "updated_at", Kind: db.Time},
 	})
@@ -1646,6 +1651,7 @@ func init() {
 		{Name: "last_amount", Kind: db.Int},
 		{Name: "previous_amount", Kind: db.Int},
 		{Name: "occurrences", Kind: db.Int},
+		{Name: "cancel_by", Kind: db.Text},
 		{Name: "created_at", Kind: db.Time},
 		{Name: "updated_at", Kind: db.Time},
 	})

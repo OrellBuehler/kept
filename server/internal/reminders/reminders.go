@@ -31,6 +31,8 @@ type Query struct {
 	LowBalance *string `json:"lowBalance"`
 	// Pillar3a: remind in December when the pillar 3a limit is not used up.
 	Pillar3a *string `json:"pillar3a"`
+	// CancelByDays: remind this many days before a recurring payment can no longer be cancelled.
+	CancelByDays *int64 `json:"cancelByDays"`
 }
 
 var wholeNumber = regexp.MustCompile(`^\d{1,3}$`)
@@ -57,6 +59,7 @@ func ParseQuery(p *form.Parser) Query {
 		StaleImportDays: number(p, "staleImportDays", 1, 365),
 		LowBalance:      flag("lowBalance"),
 		Pillar3a:        flag("pillar3a"),
+		CancelByDays:    number(p, "cancelByDays", 1, 90),
 	}
 }
 
@@ -104,6 +107,7 @@ func Get(ctx context.Context, userID string, q Query, now db.Instant) (*Reminder
 		BudgetEnabled:      q.BudgetPercent != nil, BudgetPercent: or(q.BudgetPercent, 100),
 		StaleImportEnabled: q.StaleImportDays != nil, StaleImportDays: or(q.StaleImportDays, 14),
 		LowBalanceEnabled: is(q.LowBalance), Pillar3aEnabled: is(q.Pillar3a),
+		CancelByEnabled: q.CancelByDays != nil, CancelByDays: or(q.CancelByDays, 14),
 	}
 	// Bills are always read: the device schedules its own "due" notifications from them.
 	gather := settings

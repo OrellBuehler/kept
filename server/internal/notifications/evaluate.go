@@ -56,6 +56,14 @@ type Pillar3aFact struct {
 	Left int64 `json:"left"`
 }
 
+// CancelFact is a recurring payment that can be cancelled until a date the user entered.
+type CancelFact struct {
+	SeriesID string `json:"seriesId"`
+	Name     string `json:"name"`
+	CancelBy string `json:"cancelBy"`
+	InDays   int    `json:"inDays"`
+}
+
 type Facts struct {
 	// Today is the local date, YYYY-MM-DD.
 	Today string `json:"today"`
@@ -67,6 +75,8 @@ type Facts struct {
 	LowBalances []LowBalanceFact `json:"lowBalances"`
 	// Pillar3a is nil when there is nothing to say, and outside December.
 	Pillar3a *Pillar3aFact `json:"pillar3a"`
+	// Cancellations are due within the days of the settings.
+	Cancellations []CancelFact `json:"cancellations"`
 }
 
 const pillar3aCurrency = "CHF"
@@ -160,6 +170,21 @@ func EvaluateTriggers(settings TriggerSettings, facts Facts) []Event {
 		p := facts.Pillar3a
 		add(fmt.Sprintf("pillar3a:%d", p.Year), "Pillar 3a",
 			fmt.Sprintf("%s can still be paid into pillar 3a for %d. It must arrive by 31 December.", money.Format(p.Left, pillar3aCurrency), p.Year))
+	}
+
+	if settings.CancelByEnabled {
+		for _, c := range facts.Cancellations {
+			key := "cancel-by:" + c.SeriesID + ":" + c.CancelBy
+			title, when := "Cancellation deadline", "in "+days(c.InDays)
+			// Missing the date can cost another year, so the end is told on its own.
+			if c.InDays <= 1 {
+				key, title, when = key+":last", "Last chance to cancel", "tomorrow"
+			}
+			if c.InDays == 0 {
+				when = "today"
+			}
+			add(key, title, fmt.Sprintf("Cancel %s by %s (%s).", c.Name, c.CancelBy, when))
+		}
 	}
 	return events
 }

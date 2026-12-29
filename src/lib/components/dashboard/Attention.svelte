@@ -12,6 +12,7 @@
   import { isSpendingAccount } from "$lib/ledger-types";
   import { minor, type Minor } from "$lib/money";
   import { usePreferences } from "$lib/preferences.svelte";
+  import { daysAhead, type CancelDeadline } from "$lib/recurring-types";
   import type {
     AccountBalanceView,
     BillBucket,
@@ -20,6 +21,7 @@
   import type { negativeBalanceAlerts } from "$lib/server/forecast";
   import type { listNeedsAmount } from "$lib/server/transfers/manual";
   import ArrowLeftRightIcon from "@lucide/svelte/icons/arrow-left-right";
+  import CalendarClockIcon from "@lucide/svelte/icons/calendar-clock";
   import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
   import ClockIcon from "@lucide/svelte/icons/clock";
   import LinkIcon from "@lucide/svelte/icons/link-2";
@@ -31,12 +33,14 @@
     dashboard: d,
     forecastAlerts,
     needsAmount,
+    cancelDeadlines,
     includeEmptyAccounts = true,
     class: className,
   }: {
     dashboard: Dashboard;
     forecastAlerts: Awaited<ReturnType<typeof negativeBalanceAlerts>>;
     needsAmount: Awaited<ReturnType<typeof listNeedsAmount>>;
+    cancelDeadlines: CancelDeadline[];
     includeEmptyAccounts?: boolean;
     class?: string;
   } = $props();
@@ -145,6 +149,17 @@
         text: `${plural(overdue.count, "bill")} overdue${open > 0 ? ` (${open} without amount)` : ""}`,
         href: `${resolve("/(app)/bills")}?status=overdue`,
         amounts: bucketAmounts(overdue),
+      });
+    }
+
+    for (const c of cancelDeadlines) {
+      list.push({
+        kind: "link",
+        key: `cancel-${c.seriesId}`,
+        icon: CalendarClockIcon,
+        tone: WARNING,
+        text: `Cancel ${c.name} by ${prefs.date(c.cancelBy)}, ${daysAhead(c.inDays)}`,
+        href: `${resolve("/(app)/recurring")}#series-${c.seriesId}`,
       });
     }
 

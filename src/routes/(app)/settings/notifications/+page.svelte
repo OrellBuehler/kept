@@ -59,7 +59,8 @@
       data.settings.budgetEnabled ||
       data.settings.staleImportEnabled ||
       data.settings.lowBalanceEnabled ||
-      data.settings.pillar3aEnabled) &&
+      data.settings.pillar3aEnabled ||
+      data.settings.cancelByEnabled) &&
       !data.channels.some((c) => c.enabled && !c.needsReentry),
   );
 
@@ -251,6 +252,34 @@
             Pillar 3a still has room in December
           </Label>
         </div>
+        <div class="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-2">
+          <div class="flex items-center gap-3">
+            <input type="hidden" name="cancelByEnabled" value="off" />
+            <Switch
+              id="cancelByEnabled"
+              name="cancelByEnabled"
+              checked={data.settings.cancelByEnabled}
+            />
+            <Label for="cancelByEnabled">A cancellation deadline is in</Label>
+          </div>
+          <div class="flex items-center gap-2 ps-11 sm:ps-0">
+            <Input
+              name="cancelByDays"
+              type="number"
+              min="1"
+              max="90"
+              class="w-20"
+              aria-label="Days before the last day to cancel"
+              value={data.settings.cancelByDays}
+            />
+            <span class="text-sm">days</span>
+          </div>
+        </div>
+        {#if triggerErrors.cancelByDays}
+          <p class="text-destructive text-sm" role="alert">
+            {triggerErrors.cancelByDays[0]}
+          </p>
+        {/if}
         <FormAlert message={formError(triggerErrors)} />
         <Button
           type="submit"

@@ -28,6 +28,28 @@ var changedFields = []struct{ In, Field string }{
 	{"page:(app)/settings/changes", "entityTypes"},
 	{"audit/refs.listChangeActors", "[].prefix"},
 	{"audit/refs.listChangeActors", "[].active"},
+	// The date a recurring payment can be cancelled until: internal/recurring/cancel_test.go, internal/reminders/cancel_test.go,
+	// TestCancelByIsOnFromTheStart in internal/notifications and the 0.11.0 requests of internal/compat.
+	{"recurring/series.listRecurring", "[].cancelBy"},
+	{"recurring/series.listRecurring", "[].cancelInDays"},
+	{"page:(app)/recurring", "series[].cancelBy"},
+	{"page:(app)/recurring", "series[].cancelInDays"},
+	{"page:(app)/recurring#load", "cancelByDays"},
+	{"page:(app)/recurring?/edit", "values.cancelBy"},
+	{"page:(app)#load", "cancelDeadlines"},
+	{"notifications/run.gatherFacts", "cancellations"},
+	{"notifications/store.getSettings", "cancelByEnabled"},
+	{"notifications/store.getSettings", "cancelByDays"},
+	{"notifications/store.usersWithTriggers", "[].settings.cancelByEnabled"},
+	{"notifications/store.usersWithTriggers", "[].settings.cancelByDays"},
+	{"page:(app)/settings/notifications", "settings.cancelByEnabled"},
+	{"page:(app)/settings/notifications", "settings.cancelByDays"},
+	{"endpoint:api/app/v1/pages/[...path]#GET", "data.series[].cancelBy"},
+	{"endpoint:api/app/v1/pages/[...path]#GET", "data.series[].cancelInDays"},
+	{"endpoint:api/app/v1/pages/[...path]#GET", "data.cancelByDays"},
+	{"endpoint:api/app/v1/pages/[...path]#GET", "data.cancelDeadlines"},
+	{"endpoint:api/app/v1/pages/[...path]#GET", "data.settings.cancelByEnabled"},
+	{"endpoint:api/app/v1/pages/[...path]#GET", "data.settings.cancelByDays"},
 }
 
 // newRows are rows the recorded server never wrote, told apart by the value of a column

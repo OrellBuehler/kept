@@ -41,6 +41,10 @@ type View struct {
 	// is not overdue, not in the totals and not projected.
 	AccountClosed bool         `json:"accountClosed"`
 	PriceChange   *PriceChange `json:"priceChange"`
+	// CancelBy is the last day to cancel, as the user entered it; CancelInDays is
+	// negative once it has passed.
+	CancelBy     *string `json:"cancelBy"`
+	CancelInDays *int    `json:"cancelInDays"`
 }
 
 type Totals struct {
@@ -84,12 +88,16 @@ const overdueGraceDays = 7
 
 func toView(r model.RecurringSeries, today string, closed bool) View {
 	next := OccurrenceAfter(r.LastDate, r.Cadence, 1)
+	var cancelIn *int
+	if r.CancelBy != nil {
+		cancelIn = new(dates.Between(today, *r.CancelBy))
+	}
 	return View{
 		ID: r.ID, Status: r.Status, Name: r.Name, CounterpartyIBAN: r.CounterpartyIBAN, Cadence: r.Cadence, Currency: r.Currency,
 		Amount: r.Amount, AnnualCost: AnnualCost(r.Amount, r.Cadence), MonthlyCost: MonthlyCost(r.Amount, r.Cadence),
 		FirstDate: r.FirstDate, LastDate: r.LastDate, LastAmount: r.LastAmount, Occurrences: r.Occurrences, NextExpected: next,
 		Overdue: !closed && dates.AddDays(next, overdueGraceDays) < today, AccountClosed: closed,
-		PriceChange: PriceChangeOf(r.LastAmount, r.PreviousAmount),
+		PriceChange: PriceChangeOf(r.LastAmount, r.PreviousAmount), CancelBy: r.CancelBy, CancelInDays: cancelIn,
 	}
 }
 
@@ -231,7 +239,7 @@ func applyDetected(ctx context.Context, userID string, detected []DetectedSeries
 	}
 	var stale []string
 	for _, r := range rows {
-		if _, left := existing[r.Key]; left && r.Status == Suggested && !r.Edited {
+		if _, left := existing[r.Key]; left && r.Status == Suggested && !r.Edited && r.CancelBy == nil {
 			stale = append(stale, r.ID)
 		}
 	}
@@ -400,13 +408,25 @@ func EditSeries(ctx context.Context, userID, id string, in SeriesEditInput) erro
 		if row.Amount < 0 {
 			amount = -amount
 		}
-		if _, err := db.Update(ctx, "recurring_series", db.Values{"name": in.Name, "cadence": in.Cadence, "amount": amount, "edited": true},
-			"user_id = ? AND id = ?", userID, id); err != nil {
+		cancelBy := row.CancelBy
+		if in.CancelBy.Set {
+			cancelBy = in.CancelBy.Value
+		}
+		// A date that has passed since stays, so the other fields can still be edited.
+		kept := row.CancelBy != nil && cancelBy != nil && *row.CancelBy == *cancelBy
+		if cancelBy != nil && !kept && *cancelBy < clock.Today() {
+			return errs.ForField(errs.Invalid, "Choose a date that has not passed.", "cancelBy")
+		}
+		// A date alone does not stop detection from following a new price.
+		onlyDate := in.CancelBy.Set && in.Name == row.Name && in.Cadence == row.Cadence && amount == row.Amount
+		if _, err := db.Update(ctx, "recurring_series", db.Values{
+			"name": in.Name, "cadence": in.Cadence, "amount": amount, "cancel_by": cancelBy, "edited": row.Edited || !onlyDate,
+		}, "user_id = ? AND id = ?", userID, id); err != nil {
 			return err
 		}
 		return audit.RecordUpdate(ctx, audit.Entry{UserID: userID, Action: "recurring_series.update", EntityID: id, Summary: &in.Name},
-			audit.Snapshot{"name": row.Name, "cadence": row.Cadence, "amount": row.Amount, "currency": row.Currency},
-			audit.Snapshot{"name": in.Name, "cadence": in.Cadence, "amount": amount, "currency": row.Currency},
+			audit.Snapshot{"name": row.Name, "cadence": row.Cadence, "amount": row.Amount, "currency": row.Currency, "cancelBy": row.CancelBy},
+			audit.Snapshot{"name": in.Name, "cadence": in.Cadence, "amount": amount, "currency": row.Currency, "cancelBy": cancelBy},
 			"currency")
 	})
 }

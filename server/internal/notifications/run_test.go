@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/OrellBuehler/kept/server/internal/db"
+	"github.com/OrellBuehler/kept/server/internal/form"
 )
 
 func TestChannelAnswers(t *testing.T) {
@@ -110,5 +111,82 @@ func TestRunNotifications(t *testing.T) {
 	result, err := SendTest(ctx, user, "webhook", nil)
 	if err != nil || result.OK || !strings.HasPrefix(result.Reason, "The saved settings cannot be read") {
 		t.Fatal(err, result)
+	}
+}
+
+func TestCancelByIsOnFromTheStart(t *testing.T) {
+	d, err := db.Open(db.Config{Path: ":memory:", TransactionTimeoutMs: 60_000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if err := d.Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	previous := db.Use(d)
+	defer func() { db.Use(previous); _ = d.Close() }()
+	t.Setenv("KEPT_ALLOW_INSECURE_KEY", "true")
+	user, err := db.Insert(ctx, "users", db.Values{"username": "someone", "password_hash": "x", "role": "member"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	triggers := func() []TriggerSettings {
+		t.Helper()
+		users, err := UsersWithTriggers(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := []TriggerSettings{}
+		for _, u := range users {
+			out = append(out, u.Settings)
+		}
+		return out
+	}
+	if got := triggers(); len(got) != 0 {
+		t.Fatalf("without a channel: %+v", got)
+	}
+	// The triggers were never saved.
+	if _, err := SaveChannel(ctx, user, "webhook", ChannelConfig{URL: "https://hooks.example.org/kept"}, SaveChannelOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if got := triggers(); len(got) != 1 || got[0] != DefaultSettings || !got[0].CancelByEnabled {
+		t.Fatalf("%+v", got)
+	}
+	save := func(fields map[string]any) TriggerSettings {
+		t.Helper()
+		sent := map[string]any{"billDueDays": "3", "budgetPercent": "100", "staleImportDays": "14"}
+		for k, v := range fields {
+			sent[k] = v
+		}
+		p := form.ParseJSON(sent)
+		in := ParseSettings(p)
+		if !p.OK() {
+			t.Fatal(p.Issues())
+		}
+		if err := SaveSettings(ctx, user, in); err != nil {
+			t.Fatal(err)
+		}
+		got, err := GetSettings(ctx, user)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	if got := save(map[string]any{"cancelByEnabled": "on", "cancelByDays": "30"}); !got.CancelByEnabled || got.CancelByDays != 30 {
+		t.Fatalf("%+v", got)
+	}
+	// An app of 0.10.0 does not send them.
+	if got := save(nil); !got.CancelByEnabled || got.CancelByDays != 30 {
+		t.Fatalf("%+v", got)
+	}
+	if got := save(map[string]any{"cancelByEnabled": "off", "cancelByDays": "30"}); got.CancelByEnabled {
+		t.Fatalf("%+v", got)
+	}
+	if got := triggers(); len(got) != 0 {
+		t.Fatalf("all off: %+v", got)
+	}
+	p := form.ParseJSON(map[string]any{"billDueDays": "3", "budgetPercent": "100", "staleImportDays": "14", "cancelByDays": "91"})
+	if ParseSettings(p); !p.Failed("cancelByDays") {
+		t.Fatal(p.Issues())
 	}
 }

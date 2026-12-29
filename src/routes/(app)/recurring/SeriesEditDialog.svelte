@@ -18,12 +18,18 @@
     cadence: Cadence;
     amount: Minor;
     currency: string;
+    cancelBy: string | null;
   }
 
   let {
     open = $bindable(false),
     series,
-  }: { open?: boolean; series: Editable | null } = $props();
+    cancelByDays,
+  }: {
+    open?: boolean;
+    series: Editable | null;
+    cancelByDays: number;
+  } = $props();
 
   const uid = $props.id();
   let pending = $state(false);
@@ -64,7 +70,7 @@
         use:enhance={submitHandler({
           setPending: (v) => (pending = v),
           setErrors: (e) => (errors = e),
-          knownFields: ["name", "cadence", "amount"],
+          knownFields: ["name", "cadence", "amount", "cancelBy"],
           successMessage: "Recurring payment updated",
           onSuccess: () => (open = false),
         })}
@@ -115,6 +121,23 @@
             />
           </FormField>
         </div>
+        {#if series.amount < 0 || series.cancelBy}
+          <FormField
+            label="Cancel by"
+            for="{uid}-cancel"
+            errors={errors.cancelBy}
+            hint="Optional. The last day to cancel. Kept reminds you {cancelByDays} days before. Clear it once you have cancelled."
+          >
+            <Input
+              id="{uid}-cancel"
+              name="cancelBy"
+              type="date"
+              class="sm:w-56"
+              value={series.cancelBy ?? ""}
+              aria-invalid={!!errors.cancelBy}
+            />
+          </FormField>
+        {/if}
         {#if errors.form?.length}
           <p class="text-destructive text-sm" role="alert">
             {errors.form.join(" ")}

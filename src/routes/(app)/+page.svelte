@@ -44,6 +44,7 @@
     dashboard={d}
     forecastAlerts={data.forecastAlerts}
     needsAmount={data.needsAmount}
+    cancelDeadlines={data.cancelDeadlines}
     includeEmptyAccounts={started}
     class={started ? "xl:col-span-3" : undefined}
   />

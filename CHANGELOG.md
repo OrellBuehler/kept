@@ -8,6 +8,9 @@
   IP address and the browser or program. Sign-ins, failed sign-ins, API tokens, connected apps, passkeys, passwords,
   calendar links, users and backups are in it too. Search it for a name, amount, token or address and filter it by
   who, token, kind, action and dates.
+- **Cancellation deadlines**: enter the last day to cancel for a subscription under Recurring, Edit. Kept reminds you
+  14 days before and once more on the day before, on the dashboard, in the apps and through your notification
+  channels. Change the number of days under Settings, Notifications.
 
 ## 0.10.0
 
