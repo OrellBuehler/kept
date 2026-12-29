@@ -203,9 +203,10 @@ container to less than 512 MB. It runs with a read-only file system when it has 
 Up to 0.9.0 the image ran a server written in TypeScript on Bun. The tags `latest`, `x.y` and `x.y.z` now hold its port to
 Go, which works on the same data with the same settings: change the tag as for any update, and make a backup first.
 
-The previous server is still published for every release with `-bun` behind the tag, for example `latest-bun`. It works as in
-0.10.0 and gets no new features. If something does not work for you, stop the container, start the `-bun` image **of the same version** on the same volume or
-database, and [report it](https://github.com/OrellBuehler/kept/issues). Never run both on the same data at the same time.
+The last version of the previous server is 0.10.0, and its image `0.10.0-bun` (also `latest-bun`) stays available. If something
+does not work for you, stop the container, start that image on the same volume or database, and
+[report it](https://github.com/OrellBuehler/kept/issues). It also works on the data of a later version, without what is new
+since. Never run both on the same data at the same time.
 
 ### Choosing a backend
 
@@ -315,7 +316,7 @@ endpoint from the region when no endpoint is set.
 **Permissions.** The credentials need only these actions, and only for the bucket and the prefix:
 `s3:GetObject`, `s3:PutObject` and `s3:DeleteObject` on `arn:aws:s3:::BUCKET/PREFIX/*`, plus
 `s3:AbortMultipartUpload` and `s3:ListMultipartUploadParts` on the same resource. The
-last two are only needed by the [`-bun` images](#the-previous-server), which upload files of more than 5 MiB in
+last two are only needed by the [`-bun` image](#the-previous-server), which uploads files of more than 5 MiB in
 parts. Also grant `s3:ListBucket` on `arn:aws:s3:::BUCKET`, which Kept uses to list unconfirmed uploads (the `pending-imports/` keys).
 
 Recommended: give `s3:ListBucket` on the bucket **without a condition**. AWS decides between a 404 and a 403
@@ -435,7 +436,7 @@ docker exec -it kept /kept reset-password <username>
 It asks for the new password twice (never pass it as an argument), signs that user out on every
 device and records the reset. It works on the same database as Kept (`DATABASE_PATH` or
 `DATABASE_URL`). API tokens, connected applications and two-factor authentication stay as they are.
-In a [`-bun` image](#the-previous-server) the command is `bun build/reset-password.js <username>`.
+In the [`-bun` image](#the-previous-server) the command is `bun build/reset-password.js <username>`.
 
 ### Two-factor authentication
 

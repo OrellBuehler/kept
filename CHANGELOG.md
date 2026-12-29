@@ -9,6 +9,11 @@
   calendar links, users and backups are in it too. Search it for a name, amount, token or address and filter it by
   who, token, kind, action and dates.
 
+### Changed
+
+- **Docker**: the previous server gets no new image. `0.10.0-bun` and `latest-bun` stay available and work on the data of
+  this version, so you can still go back.
+
 ## 0.10.0
 
 ### Added

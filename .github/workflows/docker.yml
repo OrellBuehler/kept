@@ -25,7 +25,7 @@ jobs:
     secrets:
       KEPT_PRIVATE_TERMS: ${{ secrets.KEPT_PRIVATE_TERMS }}
 
-  # The default image runs the Go server: nothing is published before its tests pass.
+  # The image runs the Go server: nothing is published before its tests pass.
   go:
     name: Go server gate
     if: github.event_name != 'pull_request'
@@ -34,25 +34,12 @@ jobs:
     uses: ./.github/workflows/go-server.yml
 
   image:
-    name: ${{ matrix.name }}
+    name: Build image
     needs: [quality, go]
     # Both gates are skipped for a pull request; otherwise a gate that was cancelled is not a gate that passed.
     if: >-
       ${{ !cancelled() && (github.event_name == 'pull_request'
       || (needs.quality.result == 'success' && needs.go.result == 'success')) }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: Build image
-            file: Dockerfile
-            suffix: ""
-            upgrade: --page-data
-          # The old server in src/, for going back to it.
-          - name: Build image (Bun)
-            file: Dockerfile.bun
-            suffix: -bun
-            upgrade: ""
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -79,20 +66,17 @@ jobs:
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=sha,prefix=sha-
-          flavor: |
-            suffix=${{ matrix.suffix }},onlatest=true
 
       - name: Build image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: .
-          file: ${{ matrix.file }}
           push: false
           load: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=${{ matrix.file }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.file }}
+          cache-from: type=gha,scope=Dockerfile
+          cache-to: type=gha,mode=max,scope=Dockerfile
           build-args: |
             APP_VERSION=${{ steps.meta.outputs.version }}
             GIT_HASH=${{ github.sha }}
@@ -160,21 +144,13 @@ jobs:
       - name: Upgrade test
         run: |
           image=$(echo "${{ steps.meta.outputs.tags }}" | head -n1)
-          bun scripts/upgrade/run.ts --image "$image" ${{ matrix.upgrade }}
+          bun scripts/upgrade/run.ts --image "$image" --page-data
 
   # Only this job can write packages, and it never runs for pull requests.
   publish:
-    name: Publish image${{ matrix.suffix }}
+    name: Publish image
     needs: [image]
     if: github.event_name == 'release'
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - file: Dockerfile
-            suffix: ""
-          - file: Dockerfile.bun
-            suffix: -bun
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -209,8 +185,6 @@ jobs:
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=sha,prefix=sha-
-          flavor: |
-            suffix=${{ matrix.suffix }},onlatest=true
 
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
@@ -223,12 +197,11 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: .
-          file: ${{ matrix.file }}
           push: true
           provenance: false
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=${{ matrix.file }}
+          cache-from: type=gha,scope=Dockerfile
           build-args: |
             APP_VERSION=${{ steps.meta.outputs.version }}
             GIT_HASH=${{ github.sha }}
