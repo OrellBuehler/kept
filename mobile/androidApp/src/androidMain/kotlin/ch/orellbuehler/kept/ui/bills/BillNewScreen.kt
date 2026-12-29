@@ -14,6 +14,7 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Button
@@ -40,10 +41,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import ch.orellbuehler.kept.FormBody
+import ch.orellbuehler.kept.KeptErrorKind
+import ch.orellbuehler.kept.KeptException
 import ch.orellbuehler.kept.KeptSdk
 import ch.orellbuehler.kept.R
+import ch.orellbuehler.kept.model.BillCodeResult
 import ch.orellbuehler.kept.model.BillNewPage
 import ch.orellbuehler.kept.model.BillSlipOption
+import ch.orellbuehler.kept.model.decodePage
 import ch.orellbuehler.kept.model.load
 import ch.orellbuehler.kept.ui.AppViewModel
 import ch.orellbuehler.kept.ui.common.LocalSession
@@ -60,6 +65,7 @@ import ch.orellbuehler.kept.ui.theme.kept
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class BillNewViewModel(
@@ -99,6 +105,32 @@ class BillNewViewModel(
 
     fun notify(text: String) = message(text)
 
+    private val mutableCode = MutableStateFlow(BillCodeReading())
+
+    /** What became of the QR code the camera read. */
+    val code: StateFlow<BillCodeReading> = mutableCode.asStateFlow()
+
+    fun clearCodeError() {
+        mutableCode.update { it.copy(error = null) }
+    }
+
+    /** Has the server read the text of a QR code. A server that does not know how yet answers 404: [outdated] says so. */
+    fun readCode(
+        payload: String,
+        outdated: String,
+    ) {
+        if (mutableCode.value.reading) return
+        mutableCode.value = BillCodeReading(reading = true)
+        viewModelScope.launch {
+            mutableCode.value =
+                try {
+                    BillCodeReading(result = decodePage<BillCodeResult>(sdk.endpoint("bills/read-code", jsonBody = readCodeBody(payload))))
+                } catch (e: KeptException) {
+                    BillCodeReading(error = if (e.kind == KeptErrorKind.NOT_FOUND) outdated else e.message.orEmpty())
+                }
+        }
+    }
+
     private val mutableReading = MutableStateFlow(false)
 
     /** True while a file another app shared is being read. */
@@ -120,8 +152,14 @@ class BillNewViewModel(
     }
 }
 
+data class BillCodeReading(
+    val reading: Boolean = false,
+    val error: String? = null,
+    val result: BillCodeResult? = null,
+)
+
 /**
- * Adds a bill: first an optional document that pre-fills the form, then the form itself.
+ * Adds a bill: first an optional QR code or document that pre-fills the form, then the form itself.
  * With [documentId] it starts from a document the server already has; with [app] it takes a file another app shared.
  */
 @Composable
@@ -135,7 +173,19 @@ fun BillNewScreen(
     val busy by vm.busy.collectAsStateWithLifecycle()
     val errors by vm.formErrors.collectAsStateWithLifecycle()
     val reading by vm.reading.collectAsStateWithLifecycle()
+    var scanning by rememberSaveable { mutableStateOf(false) }
     if (app != null) SharedFile(app, vm)
+    if (scanning) {
+        val outdated = stringResource(R.string.bills_scan_update_server)
+        BillCodeScanner(
+            onCode = {
+                scanning = false
+                vm.readCode(it, outdated)
+            },
+            onClose = { scanning = false },
+        )
+        return
+    }
     PageScaffold(
         title = stringResource(R.string.bills_new_title),
         state = state,
@@ -151,7 +201,16 @@ fun BillNewScreen(
     ) { page, padding ->
         ScrollColumn(padding) {
             if (reading) Reading()
-            NewBillContent(page, vm, busy || reading, errors)
+            NewBillContent(
+                page,
+                vm,
+                busy || reading,
+                errors,
+                onScan = {
+                    vm.clearCodeError()
+                    scanning = true
+                },
+            )
         }
     }
 }
@@ -182,6 +241,7 @@ private class UploadMessages(
     val tooLarge: String,
     val notSupported: String,
     val unreadable: String,
+    val noCamera: String,
 )
 
 @Composable
@@ -190,6 +250,7 @@ private fun uploadMessages() =
         stringResource(R.string.bills_upload_too_large),
         stringResource(R.string.bills_upload_not_supported),
         stringResource(R.string.bills_upload_unreadable),
+        stringResource(R.string.bills_upload_no_camera),
     )
 
 private fun BillNewViewModel.take(
@@ -201,14 +262,15 @@ private fun BillNewViewModel.take(
         UploadPrep.TooLarge -> notify(messages.tooLarge)
         UploadPrep.NotSupported -> notify(messages.notSupported)
         UploadPrep.Unreadable -> notify(messages.unreadable)
+        UploadPrep.NoCamera -> notify(messages.noCamera)
     }
 }
 
 @Composable
-private fun Reading() {
+private fun Reading(text: String = stringResource(R.string.bills_new_reading)) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-        Text(stringResource(R.string.bills_new_reading))
+        Text(text)
     }
 }
 
@@ -218,16 +280,24 @@ private fun NewBillContent(
     vm: BillNewViewModel,
     busy: Boolean,
     errors: Map<String, String>,
+    onScan: () -> Unit,
 ) {
     var manual by rememberSaveable { mutableStateOf(false) }
-    if (page.documentId == null && !manual) {
-        UploadStep(vm, busy, errors, onManual = { manual = true })
+    val code by vm.code.collectAsStateWithLifecycle()
+    val scanned = code.result
+    if (page.documentId == null && scanned == null && !manual) {
+        ScanStep(code, busy, onScan)
+        UploadStep(vm, busy || code.reading, errors, onManual = { manual = true })
         return
     }
     val currency = LocalSession.current?.preferences?.defaultCurrency ?: "CHF"
     val selected = page.slips.firstOrNull { it.selected }?.number
-    val form = rememberBillFormState("${page.documentId}:$selected") { draftToFormValues(page.draft, currency) }
-    when (page.extraction?.source) {
+    val form =
+        rememberBillFormState(
+            "${page.documentId}:$selected:${scanned != null}",
+        ) { draftToFormValues(scanned?.draft ?: page.draft, currency) }
+    val extraction = scanned?.extraction ?: page.extraction
+    when (extraction?.source) {
         "qr" ->
             Banner(
                 stringResource(R.string.bills_new_from_qr),
@@ -244,7 +314,7 @@ private fun NewBillContent(
             )
         "none" -> Banner(stringResource(R.string.bills_new_nothing), stringResource(R.string.bills_new_nothing_text), null, null)
     }
-    warningsBesidesSlips(page.extraction?.warnings.orEmpty(), page.slips.size).forEach { warning ->
+    warningsBesidesSlips(extraction?.warnings.orEmpty(), page.slips.size).forEach { warning ->
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = MaterialTheme.kept.warning, modifier = Modifier.size(18.dp))
             HintText(warning)
@@ -269,6 +339,26 @@ private fun NewBillContent(
         }
     }
     if (page.documentId != null) HintText(stringResource(R.string.bills_new_attached))
+}
+
+/** The camera reads the QR code of a paper bill; nothing is uploaded. */
+@Composable
+private fun ScanStep(
+    code: BillCodeReading,
+    busy: Boolean,
+    onScan: () -> Unit,
+) {
+    if (!LocalContext.current.hasCamera()) return
+    SectionCard(title = stringResource(R.string.bills_scan_title), subtitle = stringResource(R.string.bills_scan_text)) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (code.reading) Reading(stringResource(R.string.bills_scan_reading))
+            code.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            Button(onClick = onScan, enabled = !busy && !code.reading, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Outlined.QrCodeScanner, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text(stringResource(R.string.bills_scan_code), modifier = Modifier.padding(start = 8.dp))
+            }
+        }
+    }
 }
 
 @Composable

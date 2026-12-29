@@ -112,6 +112,7 @@ android {
             all {
                 // The page fixtures the server writes (src/routes/api/app/v1/contract.test.ts).
                 it.systemProperty("kept.contract.dir", rootProject.file("../src/lib/testing/fixtures/app-contract").absolutePath)
+                it.systemProperty("kept.fixtures.dir", rootProject.file("../src/lib/testing/fixtures").absolutePath)
             }
         }
     }
@@ -131,6 +132,13 @@ android {
         implementation(libs.kotlinx.coroutines.android)
         implementation(libs.work.runtime)
         implementation(libs.browser)
+        implementation(libs.camera.camera2)
+        implementation(libs.camera.lifecycle)
+        implementation(libs.camera.compose)
+        implementation(libs.zxing.core)
+        implementation(libs.onnxruntime.android)
+        implementation(libs.glance.appwidget)
+        implementation(libs.glance.material3)
         debugImplementation(libs.compose.ui.tooling)
         testImplementation(libs.kotlin.test)
         testImplementation(libs.kotlin.test.junit)
@@ -138,5 +146,7 @@ android {
         testImplementation(libs.turbine)
         testImplementation(libs.mockk)
         testImplementation(libs.ktor.client.mock)
+        // The same library for the computer the tests run on.
+        testImplementation(libs.onnxruntime)
     }
 }

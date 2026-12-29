@@ -1,5 +1,6 @@
 package ch.orellbuehler.kept.ui.bills
 
+import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipDescription
@@ -65,6 +66,9 @@ sealed interface UploadPrep {
     data object NotSupported : UploadPrep
 
     data object Unreadable : UploadPrep
+
+    /** The user does not let Kept use the camera. */
+    data object NoCamera : UploadPrep
 }
 
 /** The width and height in points of a PDF page that shows an image of this shape across A4's width. */
@@ -270,14 +274,23 @@ fun rememberDocumentSource(onResult: (UploadPrep) -> Unit): DocumentSource {
                 file.delete()
             }
         }
+
+    fun takePhoto() {
+        val dir = File(context.cacheDir, DOCUMENTS_DIR).apply { mkdirs() }
+        val file = File(dir, "photo-${System.currentTimeMillis()}.jpg")
+        photoPath = file.absolutePath
+        camera.launch(FileProvider.getUriForFile(context, "${context.packageName}.files", file))
+    }
+
+    // The camera app takes the photo, but Android refuses to open it for an app that may use the
+    // camera itself (the QR code scanner) as long as the user has not allowed that.
+    val permission =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) takePhoto() else onResult(UploadPrep.NoCamera)
+        }
     return DocumentSource(
         pickFile = { picker.launch(arrayOf("application/pdf", "image/*")) },
-        takePhoto = {
-            val dir = File(context.cacheDir, DOCUMENTS_DIR).apply { mkdirs() }
-            val file = File(dir, "photo-${System.currentTimeMillis()}.jpg")
-            photoPath = file.absolutePath
-            camera.launch(FileProvider.getUriForFile(context, "${context.packageName}.files", file))
-        },
+        takePhoto = { if (context.mayUseCamera()) takePhoto() else permission.launch(Manifest.permission.CAMERA) },
         reading = reading,
     )
 }
