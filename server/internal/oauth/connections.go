@@ -153,8 +153,9 @@ func RenameConnection(ctx context.Context, userID, id, name string) error {
 		if _, err := db.Update(ctx, "mcp_connections", db.Values{"name": clean}, "user_id = ? AND id = ?", userID, id); err != nil {
 			return err
 		}
-		return auth.LogEvent(ctx, "mcp_connection_updated", userID, "", auth.Subject{ID: id, Name: clean,
+		_, err = audit.Record(ctx, audit.Entry{UserID: userID, Action: "mcp_connection.update", EntityID: id, Summary: &clean,
 			Before: audit.Snapshot{"name": row.Name}, After: audit.Snapshot{"name": clean}})
+		return err
 	})
 }
 
