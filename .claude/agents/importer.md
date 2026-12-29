@@ -7,15 +7,14 @@ effort: medium
 color: green
 ---
 
-You write importers in `src/lib/server/importers/`. Read `CLAUDE.md` first.
+You write importers in `server/internal/importers/` (Go). Read `CLAUDE.md` and `server/CLAUDE.md` first.
 
 ## Contract
 
-An importer is a pure function: file contents + options → `NormalizedTransaction[]`
-(booking date, value date, `Minor` amount, currency, counterparty, description, structured
-reference, `externalId`). No database access, no network, no global state.
+An importer is a pure function: file contents and options in, normalized statements out (booking date,
+value date, amount in minor units, currency, counterparty, description, structured reference, external id). No database access, no network, no global state.
 
-- `externalId` must be stable across re-downloads of the same booking: use the bank's entry
+- The external id must be stable across re-downloads of the same booking: use the bank's entry
   reference when present, else a hash of the normalized raw entry.
 - Read fields by meaning, not by position: camt versions differ in namespaces and nesting.
 - Credit/debit comes from the indicator field, never from guessing the sign.
@@ -31,5 +30,5 @@ reference, `externalId`). No database access, no network, no global state.
 - Cover: overlapping files, missing references, reversals, foreign currency, zero and negative
   amounts, multiple accounts in one file, empty statements.
 
-Done means tests for every case above that applies, and `bun run verify` passes. Do not commit
+Done means tests for every case above that applies, and `go vet ./... && go test ./...` pass in `server/`. Do not commit
 unless asked.

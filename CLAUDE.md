@@ -20,8 +20,10 @@ Paperless-ngx is an optional integration, never a requirement.
 ## Commands
 
 ```bash
-bun dev                  # dev server
-bun run verify           # format:check + lint + check + test — run before every commit
+bun run build:spa        # the web app for the Go server (10 s); then in server/: go run ./cmd/kept
+cd server && go test ./...   # the server's tests; one package: go test ./internal/<package>
+bun run verify           # format:check + lint + check + test of src/ — run before every commit that touches it
+bun dev                  # the web app on the old server: fine for pages whose data did not change since 0.10.0
 bun run format           # prettier --write
 bun run lint:fix         # eslint --fix
 bun run check            # svelte-kit sync + svelte-check
@@ -30,7 +32,7 @@ bun run test:coverage
 bun run test:pg          # the suite on PostgreSQL (needs KEPT_TEST_DATABASE_URL; CI runs it too)
 bun run build && bun run start
 bun run db:generate      # after editing src/lib/server/db/schema.ts: writes drizzle/sqlite and drizzle/postgres
-                         # (db:generate:sqlite / db:generate:pg for one dialect)
+bun run server:schema    # right after it: copies the migrations and the table descriptions to server/
 bun run leak-guard --all # scan the whole tree for private terms
 bun run security         # semgrep, bun audit, trivy
 ```
@@ -39,131 +41,71 @@ Bun only — never npm, pnpm or yarn. Hooks run via prek: `prek install` once pe
 
 ## Stack
 
-Bun · SvelteKit 3 (`@sveltejs/adapter-bun`, configured in `vite.config.ts`) · TypeScript strict · Svelte 5 runes · Tailwind CSS v4 ·
-shadcn-svelte (`$lib/components/ui/`, add with `bunx shadcn-svelte@latest add <name>`) ·
-`@lucide/svelte` · Drizzle ORM on SQLite (`bun:sqlite`, the default) or PostgreSQL 17+ (`Bun.SQL`) ·
-files on disk or in S3 (`Bun.S3Client`) · Zod · Vitest · pdfmake for PDF
-reports (no Typst, no headless browser).
+Server: Go, one binary, on SQLite (the default) or PostgreSQL 17+, files on disk or in S3.
+Web app: SvelteKit 3 as a single-page app · Svelte 5 runes · TypeScript strict · Tailwind CSS v4 ·
+shadcn-svelte (`$lib/components/ui/`, add with `bunx shadcn-svelte@latest add <name>`) · `@lucide/svelte` · Vitest.
+Schema and migrations: Drizzle.
 
 ## Architecture
 
 ```
-src/lib/money.ts                 Minor-unit money type + parsing/formatting (the only way to handle amounts)
-src/lib/server/db/index.ts       facade: getDB() (resolves the open transaction), transaction({ lock }), afterCommit(), first(), isUniqueViolation(), likeContains(); runs migrations on startup
-src/lib/server/db/sqlite.ts      SQLite backend (bun:sqlite, WAL, foreign keys) behind a FIFO gate (gate.ts): one connection, one transaction at a time
-src/lib/server/db/postgres.ts    PostgreSQL backend (Bun.SQL pool, advisory locks, migration lock)
-src/lib/server/db/config.ts      readDatabaseConfig(): DATABASE_URL / DATABASE_PATH / KEPT_DB_*, validated with Zod
-src/lib/server/db/dialect.ts     which dialect this process uses ("sqlite" | "pg"), from DATABASE_URL; no bun: imports (drizzle-kit loads it)
-src/lib/server/db/columns.ts     dialect-switched schema builders — the only way to declare columns
-src/lib/server/db/schema.ts      Drizzle schema — one file, written with columns.ts; every table has created_at/updated_at
-src/lib/server/db/search.ts      escapeLike(), likeContains(): portable case-insensitive text search
-src/lib/server/storage/          BlobStore (put/get/has/delete/list) for user files: fs.ts (default), s3.ts, config.ts (KEPT_STORAGE*, KEPT_S3_*), getStore()
-src/lib/server/auth/             local users (Bun.password argon2id), sessions in the database
-src/lib/server/importers/        file format → NormalizedStatement[] (pure, no DB access)
-src/lib/server/imports/          upload → preview → confirm flow, history/undo, CSV mapping profiles
-src/lib/server/ledger/           institutions, accounts, transactions, snapshots, balances
-src/lib/server/bills/            bills, documents, QR-bill/PDF extraction, bill ↔ payment matching
-src/lib/server/dashboard/        aggregate queries for the dashboard
-src/lib/server/app-api/          the mobile apps' API (/api/app/v1): bearer session gate, bridge to page loads and actions, reminders
-src/lib/server/audit/           change log: runAsActor, recordChange (in the writing transaction), listChanges, revertChange(s)
-src/lib/server/auth/grant.ts     Grant: what a credential (API token or OAuth connection) may do and see; the one object both token surfaces use
-src/lib/server/external-api/     the token REST API's gate, DTOs and helpers (`/api/external/v1`)
-src/lib/server/mcp/              the MCP server (`/api/mcp`, stateless Streamable HTTP): gate, tool registry (`tools/`), one scope list per tool
-src/lib/server/oauth/            OAuth authorization server for /api/mcp: clients (DCR), authorize/consent, codes, tokens, connections, sweep; endpoints under /oauth and /.well-known
-src/lib/server/csrf.ts           the form-post origin check (SvelteKit's own is off in vite.config.ts), minus the OAuth client endpoints, the MCP server and the token API
-src/lib/server/events.ts         generic in-process events (integrations subscribe; core emits)
-src/lib/server/integrations/     optional adapters (paperless/) — the core never imports these
-src/lib/server/reports/          pdfmake document builders
-src/lib/{money,iban,references}.ts  client-safe helpers for amounts, IBANs, QRR/SCOR references
-drizzle/{sqlite,postgres}/       generated migrations, one folder per dialect (never edit by hand)
-src/routes/                      UI + API (`src/routes/api/`)
-src/lib/testing/fixtures/        synthetic sample files for importer tests
-server/                          the Go port of the server: what the released image runs; see server/CLAUDE.md
+server/                          the server (Go): everything the server does; see server/CLAUDE.md
+src/routes/                      the web pages (`+page.svelte`), with the type of their data in `+page.ts`
+src/lib/components/              Svelte components
+src/lib/page-data.ts             pageLoad<T>(): how a page gets its data from the Go server
+src/lib/money.ts                 minor-unit money type + parsing/formatting (the only way to handle amounts in the web app)
+src/lib/{iban,references}.ts     client-safe helpers for IBANs, QRR/SCOR references
+src/lib/server/db/schema.ts      the database schema (Drizzle, written with db/columns.ts); every table has created_at/updated_at
+drizzle/{sqlite,postgres}/       generated migrations, one folder per dialect (never edit by hand, except for data fix-ups)
+src/lib/testing/fixtures/        synthetic sample files for the tests of server/, src/ and mobile/, and what the apps rely on
+scripts/build-spa.ts             builds the web app into the Go server
 mobile/                          Android and iOS apps (Kotlin Multiplatform); see mobile/CLAUDE.md
+src/lib/server/, +page.server.ts, +layout.server.ts, +server.ts, hooks.server.ts    the old server, see below
 ```
 
-## Two servers
+## Server changes are made in Go only
 
-`Dockerfile` builds the Go server in `server/` with the web app inside: the image's normal tags. `Dockerfile.bun` builds the
-server in `src/` (`<version>-bun`), the way back. Both must work on the same database at any time.
+The old server in `src/` is what release 0.10.0 had, and it stays that way: **no feature, fix or test is added to it.**
+`Dockerfile.bun` publishes it as `<version>-bun`, the way back from the Go server. Only dependency updates touch it.
 
-- The server in `src/` is the specification: change it first, with tests, then port the change to `server/`, in the same
-  pull request or the next one. Run `bun run server:schema` after `bun run db:generate` or a new route.
-- `go-server.yml` replays the test suite of `src/` against the Go server. It runs on main after every change of a server
-  and shows what is not ported; **a release publishes no image before it passes**.
-- A setting, a command or a behaviour people see is documented for the Go server.
+- **A page whose data or actions change in Go** gets a `+page.ts` next to its `+page.svelte`, which declares the type of
+  the data (`pageLoad<T>()` in `src/lib/page-data.ts`; the types go into a `types.ts` beside it). Its `+page.server.ts` stays
+  untouched. A new page has no `+page.server.ts`. `docker.yml` builds the web app against the pages of the Go server.
+- **The schema is shared.** Edit `schema.ts`, then `bun run db:generate && bun run server:schema`, and commit all of it. The
+  old server runs on the same database: a new column is nullable or has a default, and nothing is renamed or dropped.
+- **Checks**: `go-server.yml` runs the tests of `server/`, on SQLite and PostgreSQL. They replay what 0.10.0 answered
+  from a recording that never changes; `server/CLAUDE.md` says what to do when an answer changes on purpose.
 
 ## Invariants
 
-- **Money is `Minor` (integer minor units) plus an ISO 4217 currency code.** Never floats, never
-  `Number(amountString)`. Parse with `parseAmount`, format with `formatAmount`.
-- **Booking/value dates are `YYYY-MM-DD` strings**; instants are `timestamp_ms` integers.
-- **Importers are pure**: `(file contents, options) → NormalizedTransaction[]`. Each result
-  carries a stable `externalId` (bank reference, or a hash of the raw row when the file has none)
-  so re-importing overlapping files never duplicates transactions.
+- **Money is integer minor units plus an ISO 4217 currency code**: `int64` in Go, `Minor` in the web app. Never floats,
+  never `Number(amountString)`. In the web app parse with `parseAmount`, format with `formatAmount`.
+- **Booking/value dates are `YYYY-MM-DD` strings**; instants are epoch milliseconds.
+- **Importers are pure**: file contents and options in, normalized statements out. Each transaction carries a stable
+  external id (bank reference, or a hash of the raw row when the file has none), so re-importing overlapping files
+  never duplicates transactions.
 - **Every query is scoped to the current user.** No endpoint returns another user's data.
-- **External input is parsed with Zod** (forms, API bodies, imported files, integration payloads).
-- **Service mutations record their change in the same transaction.** Every create, update and delete of user
-  data calls `recordChange`/`recordUpdate` (`$lib/server/audit`) inside the transaction that writes it, so the change
-  log commits or rolls back with the change; the actor comes from `runAsActor` (web, app, api, mcp, system), never
-  from a parameter. A new mutation also adds its action to `CHANGE_ACTIONS` and, when it can be undone, a revert handler.
-- **Token surfaces filter by the grant.** `/api/external/v1` and `/api/mcp` derive a `Grant` (`auth/grant.ts`) from the
-  credential; lists and lookups narrow transactions with `transactionVisibility()` / `visibleTransactionIds()`
-  (`ledger/visibility.ts`), writes call `requireTransaction()`/`requireAccount()`/`requireCategory()` first, and a scope
-  that cannot honour a restriction is listed in `SCOPE_CONFLICTS` (`$lib/api-tokens`). A new MCP tool declares its
-  scopes (`defineTool`) and is probed with restricted grants in `mcp/restrictions.test.ts`.
-- **Paperless is an adapter.** Nothing outside `integrations/paperless/` knows about Paperless;
-  a bill may reference a Paperless document id, but works without one.
-- **Transactions are `transaction(async (tx) => …)` from `$lib/server/db`.** Inside, `getDB()` resolves to
-  the same `tx`; a nested call is a savepoint. Await every query. **No network or file I/O inside a
-  transaction body** (the whole database waits behind it, FIFO): do I/O before it, or in `afterCommit()`,
-  which also carries events (`emitBillChanged`) and log lines that must only follow a commit. CPU-heavy work
-  (detection, hashing) runs outside too: read, compute, then a short transaction that re-checks and writes.
-  **Never await a promise or query builder that was created outside the current transaction from inside
-  its body**: if it needs the database it queues behind the transaction that is waiting for it, and both
-  hang until the gate timeout. `afterCommit` hooks are awaited before `transaction()` returns, so keep
-  them short; long I/O belongs in a detached task the hook starts. Work still running when a transaction
-  rolls back fails ("rolled back") instead of writing outside it, savepoints started side by side run one
-  after the other, and a transaction open longer than the watchdog (60 s) is rolled back by the database layer
-  (PostgreSQL: `transaction_timeout`, `KEPT_DB_TRANSACTION_TIMEOUT_MS`).
-- **Always await queries.** Builders are awaited, never run with `.all()/.get()/.run()/.values()/.execute()`;
-  a forgotten `await` drops the query. Lint enforces both (`no-floating-promises` with `checkThenables`,
-  `kept/no-query-terminals`, by receiver type).
-- **No raw SQL outside the `db/` helpers.** Use drizzle builders and `likeContains()`, `first()`, `alias`. A raw
-  `sql` fragment is allowed only when it is portable and passes `kept/no-pg-only-api` (the lint rule lists
-  what is banned); dialect-specific SQL belongs in `db/`.
-- **User files go only through `BlobStore`** (`getStore()` from `$lib/server/storage`): uploaded bills and
-  pending imports are never written with `node:fs` or an S3 client directly, so both storage backends
-  keep working. The watch folder and scheduled SQLite backups are the only other code that touches user files on disk.
-- **Queries must run on SQLite and PostgreSQL.** Columns come from `db/columns.ts` only; PostgreSQL-only
-  drizzle APIs and `::` casts in raw SQL are banned by lint outside `db/`. Aggregates and raw
-  `sql<number>` go through `.mapWith(Number)` (PostgreSQL returns int8 and numeric as strings), and a
-  timestamp is read as a Date column (`max(col)`), never as a raw `sql<number>`. Text search uses
-  `likeContains()`, not `like`; SQLite-only functions (`strftime`, `ifnull`, `group_concat`, scalar
-  `min/max`, `char`, `rowid`) are banned by lint. A cross-row invariant (check, then write across rows)
-  takes `transaction(fn, { lock })`: a no-op on SQLite, an advisory lock on PostgreSQL. One key per
-  transaction (enforced in tests): ledger, transfer, import, trade and snapshot writes share
-  `ledgerLock` (`ledger/lock.ts`), bills and allocations `billsLock`. Every list a
-  user sees has a total `ORDER BY`. Migrations: `bun run db:generate` writes both `drizzle/sqlite/` and
-  `drizzle/postgres/` (never edit either by hand except for data fix-ups); `DATABASE_URL=postgres://…`
-  selects PostgreSQL (see `db/config.ts`). `bun run test:pg` runs the whole suite on PostgreSQL
-  (`KEPT_TEST_DATABASE_URL=postgres://…` to a server of its own; each test file gets a database cloned
-  from a migrated template), and CI runs it on every push. Tests that only make sense on SQLite say why.
-- **Page data and action fields are an API.** The mobile apps reach every page in
-  `src/routes/api/app/v1/registry.ts` through `/api/app/v1/pages/` (`docs/app-api.md`): the JSON shape of
-  its `load` result and the field names of its form actions are what released apps depend on. Change them
-  additively only (add fields, never remove, rename or retype one, or make one nullable or optional; a new
-  form field is optional and keeps the stored value when it is not sent). `contract.test.ts` compares every page
-  with the fixtures in `src/lib/testing/fixtures/app-contract/`; after an additive change regenerate them with
-  `UPDATE_APP_CONTRACT=1 bun run test src/routes/api/app/v1/contract.test.ts`. A new page the apps should
-  reach is added to the registry and the contract test. `compat.test.ts` and `requests.test.ts` hold every released
-  app version to it (`src/lib/testing/fixtures/app-compat/README.md`): fix the server, not the recorded
-  request, and run `RECORD_APP_RELEASE=1 bun run test src/routes/api/app/v1/compat.test.ts` when raising the version.
-- **No swallowed errors.** No empty `catch`, no `catch { return null }` without logging and a
-  user-visible outcome.
-- Never log transaction descriptions, counterparties, IBANs or amounts.
-- Never log the `message` of a database error: drizzle's `DrizzleQueryError` carries the SQL and the bound
-  values (password hashes, TOTP secrets). Log `describeError(err)` / `errorCode(err)` from `$lib/server/errors`.
+- **External input is checked at the boundary** (forms, API bodies, imported files, integration payloads).
+- **Every create, update and delete of user data records its change in the same transaction** (`audit.Record`), so the
+  change log commits or rolls back with it. A new action also gets its label in `$lib/changes`, and a way to undo it
+  when there is one.
+- **Token surfaces filter by the grant.** `/api/external/v1` and `/api/mcp` show and change only what the credential's
+  grant allows (`server/internal/visibility`); a new MCP tool declares its scopes and is probed with restricted grants
+  in `internal/mcp/restrictions_test.go`.
+- **Paperless is an adapter.** Nothing outside `server/internal/paperless` and its pages knows about it; a bill may
+  reference a Paperless document id, but works without one.
+- **No network or file access inside a transaction**: the whole database waits behind it on SQLite.
+- **User files go only through the store** (`server/internal/storage`), so disk and S3 both keep working.
+- **Everything runs on SQLite and PostgreSQL**, and every list a user sees has a total `ORDER BY`.
+- **Page data and action fields are an API.** The mobile apps reach the pages that have an `App` name in the Go server
+  through `/api/app/v1/pages/` (`docs/app-api.md`), and released apps depend on the JSON of the data and on the field names
+  of the actions. Change them additively only (add fields, never remove, rename or retype one, or make one nullable or
+  optional; a new form field is optional and keeps the stored value when it is not sent). `server/internal/compat`
+  enforces it: it compares every page with `src/lib/testing/fixtures/app-contract/` and replays what every released app
+  sends (`app-compat/README.md`). Fix the server, not the recorded request.
+- **No swallowed errors.** No empty `catch`, no error that is only dropped: log it and give a user-visible outcome.
+- Never log transaction descriptions, counterparties, IBANs or amounts, nor the text of a database error: it carries
+  bound values (password hashes, TOTP secrets).
 
 ## Svelte 5
 
@@ -173,24 +115,24 @@ no `$:`, no `<slot />`, no stores for component state. Use Tailwind classes and 
 
 ## Testing
 
-- Unit tests sit next to the code (`foo.ts` → `foo.test.ts`).
+- Unit tests sit next to the code (`foo.go` → `foo_test.go`, `foo.ts` → `foo.test.ts`).
 - Importers and matching are tested against synthetic fixtures covering edge cases: overlapping
   files, missing references, foreign currencies, reversals, negative amounts.
 - Bug fixes start with a failing test.
 
 ## Subagents (`.claude/agents/`)
 
-| Agent        | Scope                                                                                     |
-| ------------ | ----------------------------------------------------------------------------------------- |
-| `backend`    | schema, migrations, auth, ledger, bills, matching, reports, API routes, Paperless adapter |
-| `importer`   | file-format parsers + their synthetic fixtures and tests                                  |
-| `frontend`   | Svelte pages and components, forms, tables, charts                                        |
-| `reviewer`   | read-only review of a change against these invariants and the privacy rules               |
-| `researcher` | read-only research on external systems, standards and APIs; returns a cited report        |
+| Agent        | Scope                                                                              |
+| ------------ | ---------------------------------------------------------------------------------- |
+| `backend`    | the Go server in `server/`, and the schema with its migrations                     |
+| `importer`   | file-format parsers + their synthetic fixtures and tests                           |
+| `frontend`   | Svelte pages and components, forms, tables, charts                                 |
+| `reviewer`   | read-only review of a change against these invariants and the privacy rules        |
+| `researcher` | read-only research on external systems, standards and APIs; returns a cited report |
 
 Split a feature by layer: backend first (with tests), then frontend, then `reviewer`.
 
 ## Git
 
 Conventional commits (`feat:`, `fix:`, `refactor:`, `chore:`, `docs:`, `test:`, `ci:`).
-Run `bun run verify` before committing. Never commit `.private-terms`, `.env` or anything in `data/`.
+Before committing run `bun run verify` for `src/`, `go vet ./... && gofmt -l . && go test ./...` for `server/`. Never commit `.private-terms`, `.env` or anything in `data/`.

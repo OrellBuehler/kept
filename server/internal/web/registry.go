@@ -11,7 +11,7 @@ import (
 type Load func(e *Event) (any, error)
 type Action func(e *Event) (any, error)
 
-// Page is what a `+page.server.ts` was. Route is the file route, such as
+// Page is the server's part of a web page. Route is the file route, such as
 // "(app)/accounts/[id]"; groups in parentheses are not part of the address.
 type Page struct {
 	Route string
@@ -84,6 +84,14 @@ func Pages() map[string]*Page {
 		out[r.id] = r.item
 	}
 	return out
+}
+
+// AppPage is the page the mobile apps reach by a path. For tests.
+func AppPage(path string) *Page {
+	if r, _ := match(appPages, path); r != nil {
+		return r.item
+	}
+	return nil
 }
 
 func Endpoints() map[string]*Endpoint {

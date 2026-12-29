@@ -64,9 +64,9 @@ its codes with the first passkey, or under Settings → Security on the web.
 
 ## Pages
 
-The bridge runs the `load` function and the form actions of the web pages
-(`src/routes/(app)/**/+page.server.ts`), so the apps can do what the web can without a second set
-of handlers. The pages are listed in `src/routes/api/app/v1/registry.ts`; the path under `/pages/`
+The bridge runs the `Load` function and the form actions of the web pages
+(`server/internal/pages/`), so the apps can do what the web can without a second set
+of handlers. A page is part of it when its `web.Page` has an `App` name; the path under `/pages/`
 is the web path (`/pages/dashboard` for `/`). Pages that hand out or manage credentials (security
 settings, API tokens), the integrations and the administrator pages are not bridged: the apps
 open those in the browser. The calendar link is: a phone is where people subscribe to it, and it
@@ -146,14 +146,14 @@ first). Released apps depend on the shape of every page's data and on the fields
 - Keep the names of actions and of their fields. A new field of an existing action is optional, and a
   request without it leaves the stored value as it is (`form.has("websiteUrl")` in the account form).
 
-Three tests in `src/routes/api/app/v1/` enforce it:
+The tests in `server/internal/compat/` enforce it:
 
-- `contract.test.ts` loads every page for a synthetic dataset and compares the shape with the fixtures
+- `TestContract` loads every page for a synthetic dataset and compares the shape with the fixtures
   in `src/lib/testing/fixtures/app-contract/`, which the apps' models are tested against. After an
   intended, additive change regenerate them with
-  `UPDATE_APP_CONTRACT=1 bun run test src/routes/api/app/v1/contract.test.ts`.
-- `compat.test.ts` compares the types of all pages, actions and endpoints with those of the last release.
-- `requests.test.ts` replays the requests of every released version against the current server.
+  `UPDATE_APP_CONTRACT=1 go test ./internal/compat -run TestContract` (in `server/`).
+- `TestReleasedRequests` replays the requests of every released version against the current server.
+- `TestReleased` checks that no request of the last release was changed or removed from them.
 
 The last two read `src/lib/testing/fixtures/app-compat/`; its README says how to add a request and what
 to run when the version is raised.

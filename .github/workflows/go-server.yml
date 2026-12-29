@@ -1,25 +1,23 @@
 name: Go server
 
-# The released image runs the Go server, which is held to the tests of the server in src/. A pull request
-# runs this when it changes the Go server. On main every change of a server runs it, so it shows there what
-# still has to be ported, and docker.yml publishes nothing before it is.
+# The tests of the server. They replay what release 0.10.0 answered (server/parity/recording.db.gz), so nothing
+# of the old server in src/ runs here. docker.yml publishes nothing before they pass.
 on:
   pull_request:
-    paths:
+    paths: &paths
       - "server/**"
+      # What the tests read outside of server/: the schema, the fixtures and what the apps send.
+      - "drizzle/**"
+      - "src/lib/server/db/**"
+      - "src/lib/testing/fixtures/**"
+      - "mobile/**/*.kt"
+      - "mobile/**/*.swift"
+      - "package.json"
       - ".bun-version"
       - ".github/workflows/go-server.yml"
   push:
     branches: [main]
-    paths:
-      - "server/**"
-      - "drizzle/**"
-      - "src/**/*.ts"
-      # A SvelteKit update can change what the web app expects of a server.
-      - "package.json"
-      - "bun.lock"
-      - ".bun-version"
-      - ".github/workflows/go-server.yml"
+    paths: *paths
   workflow_dispatch:
   workflow_call:
 
@@ -33,13 +31,12 @@ concurrency:
 
 jobs:
   test:
-    name: Same answers as the server in src/
+    name: Tests on SQLite and PostgreSQL
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     env:
       # The oldest supported major; docker.yml runs the image against the newest.
       PG_IMAGE: postgres:17@sha256:d74eeac9a635390a49bc21bd49fccd973de707e2a53a76ac49b552b8712ec46f
-      KEPT_PARITY_DB: ${{ github.workspace }}/corpus.db
       # The runner's Go fetches the version go.mod names.
       GOTOOLCHAIN: auto
 
@@ -70,18 +67,14 @@ jobs:
           go mod tidy -diff
           go vet ./...
 
-      # The table descriptions, the migrations and the list of routes are copies: making them again changes nothing.
-      - name: Schema and routes are the current ones
+      # The table descriptions and the migrations are copies: making them again changes nothing.
+      - name: Schema is the current one
         run: |
           bun run server:schema
           git add --intent-to-add server
           git diff --exit-code server
 
-      # Runs the test suite of src/ and writes down every call: its input, answer and rows.
-      - name: Record the server in src/
-        run: server/parity/record.sh "$KEPT_PARITY_DB"
-
-      - name: Replay on SQLite
+      - name: Test on SQLite
         working-directory: server
         run: go test ./...
 
@@ -104,7 +97,7 @@ jobs:
           echo "PostgreSQL did not become ready" >&2
           exit 1
 
-      - name: Replay on PostgreSQL
+      - name: Test on PostgreSQL
         working-directory: server
         run: |
           test -n "$KEPT_PARITY_POSTGRES"
