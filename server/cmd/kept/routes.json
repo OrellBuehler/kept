@@ -198,6 +198,7 @@
       "load": true,
       "actions": [
         "deleteCertificate",
+        "readCertificate",
         "saveCertificate",
         "saveProfile"
       ]

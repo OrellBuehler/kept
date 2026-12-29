@@ -17,6 +17,7 @@ import (
 	"testing"
 
 	"github.com/OrellBuehler/kept/server/internal/clock"
+	"github.com/OrellBuehler/kept/server/internal/db"
 	"github.com/OrellBuehler/kept/server/internal/inbox"
 	"github.com/OrellBuehler/kept/server/internal/parity"
 	"github.com/OrellBuehler/kept/server/internal/web"
@@ -46,7 +47,13 @@ var captures = []string{
 var later = []struct {
 	file, path string
 	seed       func(ctx context.Context, t *testing.T, userID string)
-}{}
+}{
+	{"pension.lump-sum", "pension?lump=50", func(ctx context.Context, t *testing.T, userID string) {
+		if _, err := db.Exec(ctx, "UPDATE pension_profiles SET canton = 'BE', married = ? WHERE user_id = ?", true, userID); err != nil {
+			t.Fatal(err)
+		}
+	}},
+}
 
 // byID are objects whose keys are ids: their values are compared, not their keys. By the start of the capture's name.
 var byID = map[string][]string{

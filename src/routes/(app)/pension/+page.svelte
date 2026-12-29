@@ -1,4 +1,8 @@
 <script lang="ts">
+  import { untrack } from "svelte";
+  import { beforeNavigate, goto } from "$app/navigation";
+  import { resolve } from "$app/paths";
+  import { page } from "$app/state";
   import PageHeader from "$lib/components/app/page-header.svelte";
   import ConfirmActionDialog from "$lib/components/ConfirmActionDialog.svelte";
   import * as Empty from "$lib/components/ui/empty";
@@ -14,6 +18,7 @@
   import Assumptions from "./Assumptions.svelte";
   import CertificateDialog from "./CertificateDialog.svelte";
   import Certificates from "./Certificates.svelte";
+  import LumpSumTaxCard from "./LumpSumTaxCard.svelte";
   import PensionAnswer from "./PensionAnswer.svelte";
   import ProfileCard from "./ProfileCard.svelte";
   import ProfileDialog from "./ProfileDialog.svelte";
@@ -23,7 +28,9 @@
     DEFAULT_PICK,
     earlyNote,
     isChanged,
+    isSameChoice,
     parseBuyIn,
+    queryOf,
     type Picked,
   } from "./view";
   import type { PageProps } from "./$types";
@@ -41,18 +48,48 @@
 
   const choice = $derived(choiceOf(picked, data.ages, data.scenario));
   const buyIn = $derived(parseBuyIn(choice.buyIn, data.scenario.maxBuyIn));
+  const wanted = $derived({
+    age: choice.age,
+    lumpBps: choice.lumpBps,
+    buyIn: buyIn.value,
+  });
   // Computed here for every change; nothing of the choice is stored.
   const projection = $derived(
     data.input &&
       pensionProjection(
         pensionScenarioInput(data.input, {
-          age: choice.age,
-          lumpBps: choice.lumpBps,
-          buyIn: buyIn.value,
+          ...wanted,
           buyInAccountId: data.scenario.buyInAccountId,
         }),
       ),
   );
+
+  /** The tax is calculated on the server, which gets the choice in the address. */
+  const paidOnce = $derived(
+    !!projection && projection.lumpSum + projection.pillar3aCapital > 0,
+  );
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => {
+    if (!projection || isSameChoice(wanted, data.scenario)) return;
+    const query = queryOf(wanted);
+    // Asked before: the server reads the address in another way than this page.
+    if (query === untrack(() => page.url.search)) return;
+    timer = setTimeout(() => {
+      // eslint-disable-next-line svelte/no-navigation-without-resolve
+      void goto(`${resolve("/(app)/pension")}${query}`, {
+        replace: true,
+        reset: false,
+      });
+    }, 250);
+    return () => clearTimeout(timer);
+  });
+  // The user went on: they are not called back to this page.
+  beforeNavigate(() => clearTimeout(timer));
+
+  function pick(change: Picked) {
+    picked = { ...picked, ...change };
+  }
 
   const current = $derived(
     data.certificates.filter((c) => data.current.includes(c.id)),
@@ -136,8 +173,17 @@
         )}
         {warnings}
         changed={isChanged(choice)}
-        onPick={(change) => (picked = { ...picked, ...change })}
-        onReset={() => (picked = { ...DEFAULT_PICK })}
+        onPick={pick}
+        onReset={() => pick(DEFAULT_PICK)}
+      />
+    {/if}
+
+    {#if paidOnce && !reached}
+      <LumpSumTaxCard
+        tax={data.projection?.lumpSumTax ?? null}
+        canton={data.profile.canton}
+        stale={!isSameChoice(wanted, data.scenario)}
+        onEditProfile={() => (profileOpen = true)}
       />
     {/if}
 
@@ -153,6 +199,7 @@
 
     <ProfileCard
       profile={data.profile}
+      cantons={data.cantons}
       ahv={data.ahv}
       spending={data.spending}
       onEdit={() => (profileOpen = true)}
@@ -180,6 +227,7 @@
 <ProfileDialog
   bind:open={profileOpen}
   profile={data.profile}
+  cantons={data.cantons}
   spending={data.spending}
 />
 

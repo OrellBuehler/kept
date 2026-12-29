@@ -11,6 +11,7 @@ import (
 	"github.com/OrellBuehler/kept/server/internal/db"
 	"github.com/OrellBuehler/kept/server/internal/js"
 	"github.com/OrellBuehler/kept/server/internal/ledger"
+	"github.com/OrellBuehler/kept/server/internal/pension/capitaltax"
 	"github.com/OrellBuehler/kept/server/internal/pillar3a"
 )
 
@@ -126,7 +127,7 @@ func Overview(ctx context.Context, userID, today string, query Query) (*PageData
 	}
 	data := &PageData{
 		Today: today, Profile: profile, Accounts: []AccountRef{}, Certificates: certificates,
-		Current: []string{}, Uncounted: []Uncounted{}, Ages: []int{}, Missing: []string{},
+		Current: []string{}, Uncounted: []Uncounted{}, Ages: []int{}, Missing: []string{}, Cantons: capitaltax.Cantons,
 	}
 	var current []CertificateView
 	for _, a := range accounts {
@@ -215,7 +216,10 @@ func Overview(ctx context.Context, userID, today string, query Query) (*PageData
 		data.Missing = append(data.Missing, "ahv")
 	}
 	if data.Input != nil {
-		data.Projection = Project(ScenarioInput(*data.Input, data.Scenario.Choice))
+		in := ScenarioInput(*data.Input, data.Scenario.Choice)
+		if data.Projection = Project(in); data.Projection != nil {
+			data.Projection.LumpSumTax = lumpSumTaxOf(in, data.Projection.Projection, profile)
+		}
 	}
 	return data, nil
 }

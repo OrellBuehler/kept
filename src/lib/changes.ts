@@ -450,6 +450,8 @@ export const FIELD_LABELS: Record<string, string> = {
   ahvIncome: "Average yearly income",
   ahvMissingYears: "Missing contribution years",
   monthlySpending: "Monthly spending",
+  canton: "Canton",
+  married: "Married",
   outTransactionId: "Money out",
   inTransactionId: "Money in",
   fromAccountId: "From account",

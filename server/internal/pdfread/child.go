@@ -23,7 +23,7 @@ import (
 const wasmMemoryPages = 16384
 
 func init() {
-	if len(os.Args) != 4 || os.Args[1] != childArgument {
+	if len(os.Args) != 4 || os.Args[1] != billArgument && os.Args[1] != rowsArgument {
 		return
 	}
 	budget, err1 := strconv.ParseInt(os.Args[2], 10, 64)
@@ -31,11 +31,11 @@ func init() {
 	if err1 != nil || err2 != nil {
 		os.Exit(2)
 	}
-	serve(time.Duration(budget), time.Duration(more))
+	serve(os.Args[1], time.Duration(budget), time.Duration(more))
 	os.Exit(0)
 }
 
-func serve(budget, more time.Duration) {
+func serve(task string, budget, more time.Duration) {
 	// Ends a child whose parent is gone and cannot kill it any more.
 	time.AfterFunc(max(budget, 0)+childGrace+time.Second, func() { os.Exit(3) })
 	debug.SetMemoryLimit(512 << 20)
@@ -45,7 +45,7 @@ func serve(budget, more time.Duration) {
 	var r reply
 	data, err := io.ReadAll(io.LimitReader(os.Stdin, MaxPDFBytes))
 	if err == nil {
-		r = read(data, budget, more)
+		r = read(task, data, budget, more)
 	} else {
 		r.Failure = "reading the input failed"
 	}
@@ -54,8 +54,8 @@ func serve(budget, more time.Duration) {
 	}
 }
 
-// read opens PDFium and extracts; it runs in the child.
-func read(data []byte, budget, more time.Duration) (r reply) {
+// read opens PDFium and does the task; it runs in the child.
+func read(task string, data []byte, budget, more time.Duration) (r reply) {
 	// The process ends right after, so nothing needs closing.
 	pdf, zxing, err := open()
 	if err != nil {
@@ -70,14 +70,21 @@ func read(data []byte, budget, more time.Duration) (r reply) {
 			r = reply{Error: errUnreadable, Log: e.log}
 		}
 	}()
-	extraction, err := e.extract(data)
+	if task == rowsArgument {
+		var rows []string
+		if rows, err = e.rows(data); err == nil {
+			return reply{Rows: &rows}
+		}
+	} else {
+		var extraction *BillExtraction
+		if extraction, err = e.extract(data); err == nil {
+			return reply{Extraction: extraction, Log: e.log}
+		}
+	}
 	if failed, ok := err.(*Error); ok {
 		return reply{Error: failed, Log: e.log}
 	}
-	if err != nil {
-		return reply{Failure: "extraction failed", Log: e.log}
-	}
-	return reply{Extraction: extraction, Log: e.log}
+	return reply{Failure: "extraction failed", Log: e.log}
 }
 
 func open() (pdfium.Pdfium, *reader, error) {

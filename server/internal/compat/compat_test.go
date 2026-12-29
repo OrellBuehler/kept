@@ -319,6 +319,10 @@ func TestReleasedRequests(t *testing.T) {
 	if err := db.Current().Migrate(context.Background()); err != nil {
 		t.Fatal(err)
 	}
+	// Values for the fields that came after the dataset: a form that does not know them has to keep them.
+	if _, err := db.Exec(context.Background(), "UPDATE pension_profiles SET canton = 'BE', married = ?", true); err != nil {
+		t.Fatal(err)
+	}
 	closeSeeded()
 	seeded := must(os.ReadFile(s.seeded))(t)
 

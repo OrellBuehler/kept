@@ -8,6 +8,9 @@
   IP address and the browser or program. Sign-ins, failed sign-ins, API tokens, connected apps, passkeys, passwords,
   calendar links, users and backups are in it too. Search it for a name, amount, token or address and filter it by
   who, token, kind, action and dates.
+- **Pension**: the tax on a lump sum and on pillar 3a when they are paid out, for your canton
+  ([how](docs/pension.md)).
+- **Pension**: fill in your pension certificate from its PDF.
 
 ## 0.10.0
 

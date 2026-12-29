@@ -41,7 +41,7 @@ var fieldOrder = func() map[string]map[string]int {
 		"payment_file":           "accountId messageId executionDate debtorName count createdAt items",
 		"payment_file.items":     "id billId amount currency executionDate endToEndId",
 		"pension_certificate":    "accountId asOf savings projected interestBps yearlyPension maxBuyIn homeWithdrawal early createdAt",
-		"pension_profile":        "birthMonth ahvSource ahvIncome ahvMissingYears ahvMonthly monthlySpending",
+		"pension_profile":        "birthMonth ahvSource ahvIncome ahvMissingYears ahvMonthly monthlySpending canton married",
 		"pillar3a_contribution":  "portfolioId transactionId date amount kind note gapYears createdAt",
 		"pillar3a_year":          "deduction earnedIncome",
 		"planned_item":           "accountId date amount currency label",
