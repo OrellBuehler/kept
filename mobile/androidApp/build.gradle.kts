@@ -50,6 +50,10 @@ android {
         targetSdk = 36
         versionCode = computedVersionCode
         versionName = appVersion
+        ndk {
+            // Not x86: no phone has it, and the models' runtime is large.
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+        }
     }
 
     signingConfigs {
@@ -102,6 +106,10 @@ android {
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        }
+        jniLibs {
+            // Compressed: the APK of a release holds the models' runtime once per processor.
+            useLegacyPackaging = true
         }
     }
 
