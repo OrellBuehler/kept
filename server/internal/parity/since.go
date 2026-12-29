@@ -13,11 +13,38 @@ import (
 // changedFields are fields of answers that are new or have another value. In is how the recorded name starts
 // ("page:(app)/settings/changes", "" for any), Field the path below the answer ("items[].session", "[].session" in a list,
 // "data.items[].session" in the body of a request, "change_log.after.color" in a JSON column).
-var changedFields = []struct{ In, Field string }{}
+var changedFields = []struct{ In, Field string }{
+	// The audit log says from where, and has more filters and kinds of entries: internal/pages/changes/audit_test.go.
+	{"page:(app)/settings/changes", "filters.session"},
+	{"page:(app)/settings/changes", "filters.op"},
+	{"page:(app)/settings/changes", "filters.from"},
+	{"page:(app)/settings/changes", "filters.to"},
+	{"page:(app)/settings/changes", "filters.q"},
+	{"page:(app)/settings/changes", "items[].actor.session"},
+	{"page:(app)/settings/changes", "items[].actor.address"},
+	{"page:(app)/settings/changes", "items[].actor.client"},
+	{"page:(app)/settings/changes", "actors[].prefix"},
+	{"page:(app)/settings/changes", "actors[].active"},
+	{"page:(app)/settings/changes", "entityTypes"},
+	{"audit/refs.listChangeActors", "[].prefix"},
+	{"audit/refs.listChangeActors", "[].active"},
+}
 
 // newRows are rows the recorded server never wrote, told apart by the value of a column
 // ({"change_log", "action", "session.signIn"}).
-var newRows = []struct{ Table, Column, Value string }{}
+var newRows = []struct{ Table, Column, Value string }{
+	// Sign-ins, keys and accounts are entries of the audit log: internal/pages/changes/audit_test.go.
+	{"change_log", "entity_type", "session"},
+	{"change_log", "entity_type", "password"},
+	{"change_log", "entity_type", "two_factor"},
+	{"change_log", "entity_type", "passkey"},
+	{"change_log", "entity_type", "api_token"},
+	{"change_log", "entity_type", "mcp_connection"},
+	{"change_log", "entity_type", "calendar_link"},
+	{"change_log", "entity_type", "user"},
+	{"change_log", "entity_type", "backup"},
+	{"change_log", "entity_type", "admin_check"},
+}
 
 // replayed is the recorded name of the case being compared (set by replay).
 var replayed string

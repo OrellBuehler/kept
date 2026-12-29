@@ -69,7 +69,7 @@ func init() {
 		limit := args.limit()
 		page, err := revert.ListChanges(c.ctx, c.userID, revert.ChangeFilters{
 			TokenID: &c.grant.Credential.ID, EntityType: args.optional("entityType"), EntityID: args.optional("entityId"),
-			Before: args.optional("cursor"), Limit: &limit,
+			Before: args.optional("cursor"), Limit: &limit, Security: new(false), // that it was connected is no change of data
 		})
 		if err != nil {
 			return nil, err

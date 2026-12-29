@@ -145,7 +145,10 @@ func ChangePassword(ctx context.Context, userID, current, next, keepSessionID st
 		if _, err := db.Update(ctx, "users", db.Values{"password_hash": nextHash}, "id = ?", userID); err != nil {
 			return err
 		}
-		return InvalidateUserSessions(ctx, userID, keepSessionID)
+		if err := InvalidateUserSessions(ctx, userID, keepSessionID); err != nil {
+			return err
+		}
+		return record(ctx, "password.update", userID, Subject{})
 	})
 }
 

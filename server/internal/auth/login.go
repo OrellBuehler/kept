@@ -3,6 +3,8 @@ package auth
 import (
 	"context"
 
+	"github.com/OrellBuehler/kept/server/internal/audit"
+	"github.com/OrellBuehler/kept/server/internal/bg"
 	"github.com/OrellBuehler/kept/server/internal/clock"
 	"github.com/OrellBuehler/kept/server/internal/db"
 )
@@ -20,8 +22,9 @@ type Authentication struct {
 	Pending *PendingToken
 }
 
-// IssueLogin is the full login of a user whose factors are all satisfied.
-func IssueLogin(ctx context.Context, userID string) (*LoginResult, error) {
+// IssueLogin is the full login of a user whose factors are all satisfied;
+// method is the last of them, see StartSession.
+func IssueLogin(ctx context.Context, userID, method string) (*LoginResult, error) {
 	row, err := FindUserByID(ctx, userID)
 	if err != nil {
 		return nil, err
@@ -35,7 +38,7 @@ func IssueLogin(ctx context.Context, userID string) (*LoginResult, error) {
 	if err := ClearSecondFactorFailures(ctx, row.ID); err != nil {
 		return nil, err
 	}
-	token, session, err := CreateSession(ctx, row.ID)
+	token, session, err := StartSession(ctx, row.ID, method)
 	if err != nil {
 		return nil, err
 	}
@@ -67,8 +70,13 @@ func Authenticate(ctx context.Context, username, password, ip string) (*Authenti
 		}
 		return &UserRef{row.ID, row.Username}, VerifyPassword(password, row.PasswordHash), nil
 	}()
-	if err != nil || row == nil || !ok {
+	if err != nil || row == nil {
 		return nil, err
+	}
+	if !ok {
+		// Detached: the time it takes would tell that the account exists.
+		bg.Go(ctx, func(ctx context.Context) error { return recordRefused(ctx, row.ID, "password") })
+		return nil, nil
 	}
 	attempt.Release()
 	second, err := HasSecondFactor(ctx, row.ID)
@@ -82,7 +90,7 @@ func Authenticate(ctx context.Context, username, password, ip string) (*Authenti
 		}
 		return &Authentication{Pending: &pending}, nil
 	}
-	login, err := IssueLogin(ctx, row.ID)
+	login, err := IssueLogin(ctx, row.ID, "password")
 	if err != nil {
 		return nil, err
 	}
@@ -116,6 +124,7 @@ func CompleteSecondFactor(ctx context.Context, pendingToken, code, ip string) (*
 	if pending == nil {
 		return nil, PendingExpiredError()
 	}
+	ctx = audit.SignedIn(ctx, pending.UserID, "")
 	attempt := SecondFactorLimiter.Acquire(pending.UserID, ip)
 	if err := attempt.Err(); err != nil {
 		return nil, err
@@ -146,7 +155,7 @@ func CompleteSecondFactor(ctx context.Context, pendingToken, code, ip string) (*
 		return nil, err
 	}
 	if !ok {
-		return nil, FailClaimedAttempt(ctx, pending.ID, *claimed)
+		return nil, RefuseSecondStep(ctx, *pending, *claimed, "code")
 	}
 	attempt.Release()
 	consumed, err := ConsumePendingLogin(ctx, pending.ID)
@@ -156,7 +165,7 @@ func CompleteSecondFactor(ctx context.Context, pendingToken, code, ip string) (*
 	if !consumed {
 		return nil, PendingExpiredError()
 	}
-	result, err := IssueLogin(ctx, pending.UserID)
+	result, err := IssueLogin(ctx, pending.UserID, "code")
 	if err != nil {
 		return nil, err
 	}

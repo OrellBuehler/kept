@@ -17,6 +17,7 @@ import (
 	"github.com/go-webauthn/webauthn/protocol/webauthncbor"
 	"github.com/go-webauthn/webauthn/protocol/webauthncose"
 
+	"github.com/OrellBuehler/kept/server/internal/audit"
 	"github.com/OrellBuehler/kept/server/internal/crypto"
 	"github.com/OrellBuehler/kept/server/internal/db"
 	"github.com/OrellBuehler/kept/server/internal/errs"
@@ -72,26 +73,44 @@ func ListPasskeys(ctx context.Context, userID string) ([]PasskeyInfo, error) {
 
 func passkeyNotFound() error { return Err(PasskeyNotFound, "Passkey not found.") }
 
-func RenamePasskey(ctx context.Context, userID, passkeyID, name string) error {
-	n, err := db.Update(ctx, "passkeys", db.Values{"name": name}, "id = ? AND user_id = ?", passkeyID, userID)
-	if err == nil && n != 1 {
-		err = passkeyNotFound()
+func passkeyName(ctx context.Context, userID, passkeyID string) (string, error) {
+	name, err := db.First[string](ctx, "SELECT name FROM passkeys WHERE id = ? AND user_id = ? LIMIT 1", passkeyID, userID)
+	if err != nil {
+		return "", err
 	}
-	return err
+	if name == nil {
+		return "", passkeyNotFound()
+	}
+	return *name, nil
+}
+
+func RenamePasskey(ctx context.Context, userID, passkeyID, name string) error {
+	return db.Tx(ctx, func(ctx context.Context) error {
+		before, err := passkeyName(ctx, userID, passkeyID)
+		if err != nil {
+			return err
+		}
+		if _, err := db.Update(ctx, "passkeys", db.Values{"name": name}, "id = ? AND user_id = ?", passkeyID, userID); err != nil {
+			return err
+		}
+		return record(ctx, "passkey.update", userID, Subject{ID: passkeyID, Name: name,
+			Before: audit.Snapshot{"name": before}, After: audit.Snapshot{"name": name}})
+	})
 }
 
 func DeletePasskey(ctx context.Context, userID, passkeyID string) error {
-	err := RemoveSecondFactor(ctx, userID, func(ctx context.Context) error {
-		n, err := db.Delete(ctx, "passkeys", "id = ? AND user_id = ?", passkeyID, userID)
-		if err == nil && n != 1 {
-			return passkeyNotFound()
+	var name string
+	err := RemoveSecondFactor(ctx, userID, func(ctx context.Context) (err error) {
+		if name, err = passkeyName(ctx, userID, passkeyID); err != nil {
+			return err
 		}
+		_, err = db.Delete(ctx, "passkeys", "id = ? AND user_id = ?", passkeyID, userID)
 		return err
 	})
 	if err != nil {
 		return err
 	}
-	return LogEvent(ctx, "passkey_removed", userID, "")
+	return LogEvent(ctx, "passkey_removed", userID, "", Subject{ID: passkeyID, Name: name})
 }
 
 func parseTransports(raw *string) []string {
@@ -395,7 +414,7 @@ func FinishRegistration(ctx context.Context, userID, name string, response Crede
 	if err != nil {
 		return nil, err
 	}
-	return row, LogEvent(ctx, "passkey_added", userID, "")
+	return row, LogEvent(ctx, "passkey_added", userID, "", Subject{ID: row.ID, Name: row.Name})
 }
 
 func verifyAssertion(c CredentialResponse, stored model.Passkey, challenge string, config WebauthnConfig) (counter int64, err error) {

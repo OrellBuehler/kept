@@ -3,7 +3,9 @@ package auth
 import (
 	"context"
 	"log"
+	"strings"
 
+	"github.com/OrellBuehler/kept/server/internal/audit"
 	"github.com/OrellBuehler/kept/server/internal/clock"
 	"github.com/OrellBuehler/kept/server/internal/db"
 	"github.com/OrellBuehler/kept/server/internal/jsonx"
@@ -26,6 +28,18 @@ type AdminActionDetails struct {
 	Details string   `json:"details"`
 }
 
+// adminAuditActions are the names of the actions in the administrator's own audit log.
+var adminAuditActions = map[string]string{
+	"user_create":           "user.create",
+	"user_delete":           "user.delete",
+	"user_reset_two_factor": "user.reset_two_factor",
+	"user_reset_password":   "user.reset_password",
+	"backup_link_issued":    "backup.create_link",
+	"backup_download":       "backup.download",
+	"admin_confirm_failed":  "admin_check.fail",
+	confirmRateLimited:      "admin_check.limit",
+}
+
 func insertAdminAction(ctx context.Context, actor UserRef, action string, opts AdminActionDetails) error {
 	v := db.Values{"actor_user_id": actor.ID, "actor_username": actor.Username, "action": action,
 		"target_user_id": nil, "target_username": nil, "details": nil}
@@ -35,8 +49,17 @@ func insertAdminAction(ctx context.Context, actor UserRef, action string, opts A
 	if opts.Details != "" {
 		v["details"] = opts.Details
 	}
-	_, err := db.Insert(ctx, "admin_audit_log", v)
-	return err
+	if _, err := db.Insert(ctx, "admin_audit_log", v); err != nil || actor.ID == serverActor.ID {
+		return err
+	}
+	about := Subject{}
+	if opts.Target != nil {
+		about.ID, about.Name = opts.Target.ID, opts.Target.Username
+	}
+	if key, value, ok := strings.Cut(opts.Details, "="); ok {
+		about.After = audit.Snapshot{key: value}
+	}
+	return record(ctx, adminAuditActions[action], actor.ID, about)
 }
 
 func logAdminAction(actor UserRef, action string, target *UserRef) {
@@ -51,11 +74,10 @@ func logAdminAction(actor UserRef, action string, target *UserRef) {
 // context only, never secrets. In a transaction the row commits or rolls back
 // with the change and the log line waits for the commit.
 func RecordAdminAction(ctx context.Context, actor UserRef, action string, opts AdminActionDetails) error {
-	if err := insertAdminAction(ctx, actor, action, opts); err != nil {
-		return err
-	}
-	db.AfterCommit(ctx, func(context.Context) { logAdminAction(actor, action, opts.Target) })
-	return nil
+	return db.Tx(ctx, func(ctx context.Context) error {
+		db.AfterCommit(ctx, func(context.Context) { logAdminAction(actor, action, opts.Target) })
+		return insertAdminAction(ctx, actor, action, opts)
+	})
 }
 
 const confirmRateLimited = "admin_confirm_rate_limited"

@@ -87,8 +87,8 @@ The old server in `src/` is what release 0.10.0 had, and it stays that way: **no
 - **Every query is scoped to the current user.** No endpoint returns another user's data.
 - **External input is checked at the boundary** (forms, API bodies, imported files, integration payloads).
 - **Every create, update and delete of user data records its change in the same transaction** (`audit.Record`), so the
-  change log commits or rolls back with it. A new action also gets its label in `$lib/changes`, and a way to undo it
-  when there is one.
+  audit log commits or rolls back with it. A new action also gets its label in `$lib/changes`, and a way to undo it
+  when there is one. Sign-ins, keys and accounts go through `auth.LogEvent`, never with a secret in a snapshot.
 - **Token surfaces filter by the grant.** `/api/external/v1` and `/api/mcp` show and change only what the credential's
   grant allows (`server/internal/visibility`); a new MCP tool declares its scopes and is probed with restricted grants
   in `internal/mcp/restrictions_test.go`.

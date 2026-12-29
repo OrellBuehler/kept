@@ -246,7 +246,7 @@ group are refused with an error naming the group:
   and bills only searches the columns left visible and is refused when none is; sorting by
   counterparty is refused when `counterparties` are hidden. `list_match_suggestions` is not offered
   when `account_numbers` are hidden (a reference match reveals one).
-- The change log leaves out the summary of entries that name a counterparty or a number.
+- The audit log leaves out the summary of entries that name a counterparty or a number.
 - Permissions that need a group are refused together with it, on the form (with the reason) and at
   use time, like restrictions: recurring payments need amounts, counterparties and descriptions;
   balances, budgets, forecast, investments, pillar 3a and taxes need amounts; `bills:write` needs all
@@ -254,13 +254,13 @@ group are refused with an error naming the group:
   `categories:write` needs amounts, counterparties, descriptions and account numbers.
 
 Not covered: account, category, security and portfolio names, bill statuses (`overdue`,
-`partially_paid`), and the names of changed fields in the change log. The links endpoints of the external API are
+`partially_paid`), and the names of changed fields in the audit log. The links endpoints of the external API are
 refused while anything is hidden, because a link's label is free text an app wrote. Existing tokens and connections hide nothing. `whoami` and `GET /me` list the hidden
 groups; changing them is recorded in the security log.
 
-## The change log and reverting
+## The audit log and reverting
 
-Every change made through MCP is recorded in Kept's change log with the connection's name and the
+Every change made through MCP is recorded in Kept's audit log with the connection's name and the
 kind `mcp`, in the same database transaction as the change itself, so it can be told apart from
 your own changes and reverted from there like any other. `changes:read` lets the assistant list the entries **its own connection**
 made (without amounts or other values: action, entity, a short label, the fields that changed), and
@@ -270,7 +270,7 @@ afterwards in a way that undoing would lose.
 
 **Deleting a bill keeps its document.** What an assistant does is meant to be revertible in full, so
 when an API token or an MCP connection deletes a bill, its uploaded invoice file is **not** removed
-along with it. Kept holds the document for 30 days; reverting the delete in the change log attaches
+along with it. Kept holds the document for 30 days; reverting the delete in the audit log attaches
 it to the restored bill again. After 30 days a sweep (hourly) removes the file if no bill uses it
 (a document a bill references again is never removed). A bill you delete yourself in the web app
 removes its document at once, as before; reverting that delete restores the bill without the

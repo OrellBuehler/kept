@@ -96,7 +96,7 @@ func appToken(e *web.Event) (*web.Response, error) {
 	if taken.Pending {
 		return web.Message(409, "Finish signing in in the browser first."), nil
 	}
-	result, err := auth.IssueLogin(e.Ctx, taken.UserID)
+	result, err := auth.IssueLogin(e.Ctx, taken.UserID, "browser")
 	if err != nil {
 		return nil, err
 	}
@@ -175,11 +175,12 @@ func appVerify(e *web.Event) (*web.Response, error) {
 }
 
 func appLogout(e *web.Event) (*web.Response, error) {
-	if _, err := e.RequireUser(); err != nil {
+	user, err := e.RequireUser()
+	if err != nil {
 		return nil, err
 	}
 	if e.Session != nil {
-		if err := auth.InvalidateSession(e.Ctx, e.Session.ID); err != nil {
+		if err := auth.EndSession(e.Ctx, user.ID, e.Session.ID); err != nil {
 			return nil, err
 		}
 	}

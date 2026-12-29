@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"slices"
 
+	"github.com/OrellBuehler/kept/server/internal/audit"
 	"github.com/OrellBuehler/kept/server/internal/auth"
 	"github.com/OrellBuehler/kept/server/internal/clock"
 	"github.com/OrellBuehler/kept/server/internal/db"
@@ -232,7 +233,7 @@ func ApproveAuthorization(ctx context.Context, userID, id string, choice auth.To
 	code := NewAuthorizationCode()
 	return db.TxValue(ctx, "oauth-authorizations:"+userID, func(ctx context.Context) (string, error) {
 		now := clock.Now()
-		row, _, err := pendingRequest(ctx, userID, id)
+		row, client, err := pendingRequest(ctx, userID, id)
 		if err != nil {
 			return "", err
 		}
@@ -263,6 +264,11 @@ func ApproveAuthorization(ctx context.Context, userID, id string, choice auth.To
 		}
 		if len(approved) == 0 {
 			return "", expiredRequest()
+		}
+		// The connection itself is recorded when the app redeems the code, as the app;
+		// this is who allowed it, and from which sign-in.
+		if _, err := audit.Record(ctx, audit.Entry{UserID: userID, Action: "mcp_connection.allow", EntityID: row.ID, Summary: &client.Name}); err != nil {
+			return "", err
 		}
 		return redirectWith(row.RedirectUri, answerParams(row.State, IssuerOf(requestURL), weburl.Param{"code", code}))
 	})
