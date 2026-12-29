@@ -2,7 +2,9 @@ package changes_test
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/base64"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -20,6 +22,8 @@ import (
 	"github.com/OrellBuehler/kept/server/internal/db"
 	_ "github.com/OrellBuehler/kept/server/internal/externalapi"
 	"github.com/OrellBuehler/kept/server/internal/ledger"
+	_ "github.com/OrellBuehler/kept/server/internal/mcp"
+	_ "github.com/OrellBuehler/kept/server/internal/oauth"
 	_ "github.com/OrellBuehler/kept/server/internal/pages/auth"
 	_ "github.com/OrellBuehler/kept/server/internal/pages/changes"
 	_ "github.com/OrellBuehler/kept/server/internal/pages/tokens"
@@ -78,6 +82,8 @@ func (c client) do(method, path, contentType, body string) *http.Response {
 	}
 	if c.bearer != "" {
 		req.Header.Set("Authorization", "Bearer "+c.bearer)
+		req.Header.Del("Origin")
+		req.Header.Set("Accept", "application/json, text/event-stream")
 	}
 	noRedirect := http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	res, err := noRedirect.Do(req)
@@ -230,11 +236,12 @@ func TestWho(t *testing.T) {
 
 	refused := alice.log("op=other&type=security_events").Items
 	if len(refused) != 1 || refused[0].Action != "session.refuse" || refused[0].Actor.Address != "2001:db8::17" ||
-		refused[0].Actor.Client != "curl/8.10.1" || refused[0].Actor.Session != "" || refused[0].After["signInMethod"] != "password" {
+		refused[0].Actor.Client != "curl/8.10.1" || refused[0].Actor.Session != "" || refused[0].After["refused"] != "password" {
 		t.Fatalf("refused sign-in: %+v", refused)
 	}
 	signedIn := alice.log("type=session&op=create").Items
-	if len(signedIn) != 1 || signedIn[0].Actor != (actor{Kind: "web", Session: signedIn[0].EntityID, Address: "203.0.113.7", Client: firefox}) {
+	if len(signedIn) != 1 || signedIn[0].Actor != (actor{Kind: "web", Session: signedIn[0].EntityID, Address: "203.0.113.7", Client: firefox}) ||
+		signedIn[0].After["signInMethod"] != "password" {
 		t.Fatalf("sign-in: %+v", signedIn)
 	}
 	if hash := auth.HashToken(alice.cookie); len(signedIn[0].EntityID) != 16 || !strings.HasPrefix(hash, signedIn[0].EntityID) {
@@ -295,6 +302,72 @@ func TestToken(t *testing.T) {
 	}
 }
 
+// Allowing an app is the owner's, from their sign-in; connecting and every change is the app's.
+func TestConnectedApp(t *testing.T) {
+	anyone, ctx := start(t)
+	user := must[auth.SessionUser](t)(auth.CreateFirstAdmin(ctx, auth.NewUser{Username: "alice", Password: password}))
+	alice := anyone.signIn("alice", password)
+	category := must[*ledger.CategoryView](t)(ledger.CreateCategory(ctx, user.ID, ledger.CategoryInput{Name: "Food", Kind: "expense"}))
+
+	app := anyone
+	app.agent, app.address = "example-assistant/1.4", "198.51.100.8"
+	read := func(res *http.Response, into any) {
+		t.Helper()
+		body := must[[]byte](t)(io.ReadAll(res.Body))
+		if err := json.Unmarshal(body, into); err != nil || res.StatusCode >= 300 {
+			t.Fatalf("%s: %d %s", res.Request.URL, res.StatusCode, body)
+		}
+	}
+	const back, verifier = "http://127.0.0.1:9999/callback", "a-code-verifier-that-is-long-enough-for-the-rfc"
+	var registered struct {
+		ID string `json:"client_id"`
+	}
+	read(app.do("POST", "/oauth/register", "application/json",
+		`{"client_name":"Example Assistant","redirect_uris":["`+back+`"],"token_endpoint_auth_method":"none"}`), &registered)
+	challenge := sha256.Sum256([]byte(verifier))
+	begun := alice.do("GET", "/api/web/page/oauth/authorize?"+url.Values{"client_id": {registered.ID}, "redirect_uri": {back}, "response_type": {"code"},
+		"code_challenge": {base64.RawURLEncoding.EncodeToString(challenge[:])}, "code_challenge_method": {"S256"},
+		"resource": {site + "/api/mcp"}, "scope": {"categories:write changes:read"}}.Encode(), "", "")
+	var redirect struct{ Location string }
+	read(begun, &redirect)
+	consent := must[*url.URL](t)(url.Parse(redirect.Location)).Query().Get("consent")
+	var approved struct{ Data string }
+	read(alice.form("/oauth/authorize?/approve", url.Values{"consent": {consent}, "scope": {"categories:write", "changes:read"}, "adminPassword": {password}}), &approved)
+	var values []any
+	if err := json.Unmarshal([]byte(approved.Data), &values); err != nil {
+		t.Fatal(err)
+	}
+	to, _ := unpack(values, 0).(map[string]any)["redirectTo"].(string)
+	var issued struct {
+		Token string `json:"access_token"`
+	}
+	read(app.form("/oauth/token", url.Values{"grant_type": {"authorization_code"}, "client_id": {registered.ID}, "redirect_uri": {back},
+		"code": {must[*url.URL](t)(url.Parse(to)).Query().Get("code")}, "code_verifier": {verifier}, "resource": {site + "/api/mcp"}}), &issued)
+
+	app.bearer = issued.Token
+	var called struct {
+		Result struct{ IsError bool }
+	}
+	read(app.do("POST", "/api/mcp", "application/json", `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"delete_category","arguments":{"categoryId":"`+
+		category.ID+`"}}}`), &called)
+
+	log := alice.log("").Items
+	same(t, "of the app", actions(answer{Items: log})[:3], []string{"category.delete", "mcp_connection.create", "mcp_connection.allow"})
+	connection := log[1].EntityID
+	by := actor{Kind: "mcp", TokenID: connection, Label: "Example Assistant", Address: "198.51.100.8", Client: "example-assistant/1.4"}
+	if log[0].Actor != by || log[1].Actor != by {
+		t.Errorf("made by the app: %+v", log[:2])
+	}
+	if owner := (actor{Kind: "web", Session: log[2].Actor.Session, Address: "203.0.113.7", Client: firefox}); log[2].Actor != owner || owner.Session == "" {
+		t.Errorf("allowed: %+v", log[2])
+	}
+	res := app.do("POST", "/api/mcp", "application/json", `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"list_changes","arguments":{}}}`)
+	if body := string(must[[]byte](t)(io.ReadAll(res.Body))); !strings.Contains(body, "category.delete") || strings.Contains(body, "mcp_connection") {
+		t.Errorf("the app's own list: %s", body)
+	}
+	same(t, "of the connection", actions(alice.log("token="+connection)), []string{"category.delete", "mcp_connection.create"})
+}
+
 // What an administrator does to an account is in both logs, and only the
 // administrator's own says from where.
 func TestAdministrator(t *testing.T) {
@@ -335,17 +408,20 @@ func TestSearch(t *testing.T) {
 	record("b", audit.Snapshot{"amount": -125050, "currency": "CHF"}, audit.Snapshot{"amount": -130000, "currency": "CHF"})
 	record("c", audit.Snapshot{"counterpartyIban": nil, "note": nil}, audit.Snapshot{"counterpartyIban": "CH" + "9300762011623852957", "note": `the "big" one, 100%`})
 	record("d", audit.Snapshot{"taxYear": 2024}, audit.Snapshot{"taxYear": 2025})
+	record("e", nil, audit.Snapshot{"transferId": "bd661fc8-21ac-41c1-8612-fa2404cd2881"})
 
 	for q, want := range map[string]string{
-		"MÜESLI":                     "a", // the name behind an id, in any case
-		"1'250.50":                   "b",
-		"1300":                       "b",
-		"ch93 0076 2011 6238 5295 7": "c",
-		`"BIG"`:                      "c",
-		"100%":                       "c",
-		"2025":                       "d",
-		"categoryId":                 "", // the name of a field is not what an entry shows
-		"nothing like this":          "",
+		"MÜESLI":                               "a", // the name behind an id, in any case
+		"1'250.50":                             "b",
+		"1300":                                 "b",
+		"ch93 0076 2011 6238 5295 7":           "c",
+		`"BIG"`:                                "c",
+		"100%":                                 "c",
+		"2025":                                 "d",
+		"categoryId":                           "", // the name of a field is not what an entry shows
+		"nothing like this":                    "",
+		"8612":                                 "", // an id is found whole or not at all
+		"bd661fc8-21ac-41c1-8612-fa2404cd2881": "e",
 	} {
 		got := ""
 		for _, e := range alice.log("type=transaction&q=" + url.QueryEscape(q)).Items {

@@ -391,7 +391,7 @@
       </li>
       <li>
         Neither ever gets access to your login or settings. You can revoke
-        access at any time, and changes are listed in the change log.
+        access at any time, and changes are listed in the audit log.
       </li>
     </ul>
   </Disclosure>
@@ -547,8 +547,8 @@
     <Dialog.Header>
       <Dialog.Title>Rename app</Dialog.Title>
       <Dialog.Description>
-        The name is shown here and in the change log from now on. Entries
-        already written keep the name they were made under.
+        The name is shown here and in the audit log from now on. Entries already
+        written keep the name they were made under.
       </Dialog.Description>
     </Dialog.Header>
     <form

@@ -78,7 +78,7 @@ iPhone, covering nearly everything the web app does.
 | **Reports**              | PDF account statement, open bills, net worth and tax reconciliation; a year-end folder for the tax return; payments as CSV.                                                                                                                       |
 | **Notifications**        | Bills due, budgets used up, low balances, stale imports, room in pillar 3a — by ntfy, signed webhook or (for administrators) email; on the phone as local reminders. Due dates in your calendar through a private link ([how](docs/calendar.md)). |
 | **Integrations**         | Optional [Paperless-ngx](#paperless-ngx) sync, a token [REST API](docs/external-api.md) for companion apps, the [MCP server](docs/mcp.md), a watch-folder import.                                                                                 |
-| **Security**             | Local users, an administrator who creates the others, every user sees only their own data, TOTP and passkeys, a change log that can revert.                                                                                                       |
+| **Security**             | Local users, an administrator who creates the others, every user sees only their own data, TOTP and passkeys, an audit log that says who did what and can undo it.                                                                                |
 | **Your data**            | SQLite or PostgreSQL, local files or S3, scheduled SQLite backups, installable as a web app that caches nothing personal on the device.                                                                                                           |
 
 eBill invoices can't be received directly by a self-hosted app. Download the invoice PDF in your
@@ -482,6 +482,24 @@ browser must be on exactly that origin. Set `ORIGIN` to the URL you actually use
 until you re-register them; TOTP is unaffected. Without `ORIGIN`, the request URL is used, which
 is only correct when Kept is not behind a proxy.
 
+### Audit log
+
+**Settings > Audit log** lists every change to your data and every sign-in, newest first:
+
+- **Who:** you in a browser, the mobile app, an API token or connected app by its name (and the first
+  characters of the token), an administrator, or Kept itself. Every entry also names the IP address and the
+  browser or program it came from, and one click shows everything else from the same sign-in, token or address.
+- **What:** the values before and after, and for most changes a button to undo it. Sign-ins (also failed ones, at
+  most 20 an hour), passwords, two-factor, passkeys, API tokens, connected apps, calendar links, users and backups
+  are in the same list.
+- **Find:** search for a name, amount, IBAN, token or IP address, and filter by who, token, kind, action and dates.
+
+Reading is not recorded: the log does not say which payments an API token looked at, only what it changed. Entries
+from before 0.11.0 have no address, and sign-ins and keys are listed from 0.11.0 on. Behind a reverse proxy set
+`ADDRESS_HEADER`, otherwise every entry has the address of the proxy. Every user sees only their own log. An
+administrator's actions on an account are in both logs, without the administrator's address in the user's. Entries are
+kept for good, addresses included.
+
 ### External API for companion apps
 
 Apps you run yourself can read bills, transactions, categories, recurring payments and account
@@ -500,7 +518,7 @@ can connect by signing in (OAuth) from its own consent page, with
 separate read and write permissions and an optional restriction to some accounts or categories;
 you can also hide whole groups of data from it (amounts, counterparties, account numbers,
 descriptions, notes), on the MCP server and the external API alike.
-Everything it changes is recorded in the change log and can be reverted. See
+Everything it changes is recorded in the audit log and can be reverted. See
 [docs/mcp.md](docs/mcp.md).
 
 ### Android and iOS apps
@@ -531,7 +549,7 @@ networks (Paperless for members, ntfy, webhooks) are made directly and ignore `H
 
 The periodic sync also notices documents that stopped being bills: the tag was removed, they left
 the saved view, or they were deleted in Paperless. A bill with no payment linked is deleted (the
-change log can undo it) and the document is not imported again, even if it gets the tag back. A
+audit log can undo it) and the document is not imported again, even if it gets the tag back. A
 bill with a payment is kept, with a note asking you to check it. Nothing is removed while Paperless
 cannot be reached or after you change the bill source, until the documents are seen in the new source.
 

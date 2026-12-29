@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Audit log** (Settings, before: Change log): who did what, down to the API token or connected app, with the
+  IP address and the browser or program. Sign-ins, failed sign-ins, API tokens, connected apps, passkeys, passwords,
+  calendar links, users and backups are in it too. Search it for a name, amount, token or address and filter it by
+  who, token, kind, action and dates.
+
 ## 0.10.0
 
 ### Added

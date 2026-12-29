@@ -138,6 +138,6 @@ func recordRefused(ctx context.Context, userID, method string) error {
 		return err
 	}
 	return db.Tx(ctx, func(ctx context.Context) error {
-		return record(audit.SignedIn(ctx, userID, ""), "session.refuse", userID, Subject{After: audit.Snapshot{"signInMethod": method}})
+		return record(audit.SignedIn(ctx, userID, ""), "session.refuse", userID, Subject{After: audit.Snapshot{"refused": method}})
 	})
 }

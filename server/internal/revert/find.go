@@ -2,6 +2,7 @@ package revert
 
 import (
 	"context"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -25,6 +26,8 @@ type finder struct {
 	// needles are all of these as they stand in a stored snapshot.
 	needles []string
 }
+
+var uuid = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
 
 func newFinder(ctx context.Context, userID, query string) (*finder, error) {
 	f := &finder{ids: map[string]bool{}}
@@ -95,7 +98,11 @@ func (f *finder) matches(e Entry) bool {
 func (f *finder) inValue(v any) bool {
 	switch v := v.(type) {
 	case string:
-		return f.ids[v] || f.in(&v)
+		// An id is only found whole: "400" is in many of them.
+		if uuid.MatchString(v) {
+			return f.ids[v] || js.Lower(v) == f.terms[0]
+		}
+		return f.in(&v)
 	case int64:
 		// A year or a count is found as the whole number it is.
 		return strconv.FormatInt(v, 10) == f.terms[0] || f.amount != nil && (v == *f.amount || v == -*f.amount)

@@ -137,6 +137,7 @@ var Actions = []Action{
 	{"api_token.create", Create},
 	{"api_token.update", Update},
 	{"api_token.revoke", Delete},
+	{"mcp_connection.allow", Other},
 	{"mcp_connection.create", Create},
 	{"mcp_connection.update", Update},
 	{"mcp_connection.revoke", Delete},
