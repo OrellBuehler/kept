@@ -12,6 +12,7 @@ class ReminderRouteTest {
         assertEquals(Routes.IMPORT, reminderRoute("stale-import"))
         assertEquals(Routes.FORECAST, reminderRoute("low-balance"))
         assertEquals(Routes.PILLAR_3A, reminderRoute("pillar3a"))
+        assertEquals(Routes.RECURRING, reminderRoute("cancel-by"))
         assertNull(reminderRoute("bill-due"))
         assertNull(reminderRoute("settings/security"))
         assertNull(reminderRoute(null))

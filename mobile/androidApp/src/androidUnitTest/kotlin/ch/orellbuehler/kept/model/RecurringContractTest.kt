@@ -33,6 +33,11 @@ class RecurringContractTest {
         assertTrue(total.outflowMonthly > 0 && total.inflowAnnual > 0)
         assertNull(page.series.first { it.priceChange == null }.priceChange)
         assertTrue(page.series.none { it.accountClosed })
+        assertEquals(14, page.cancelByDays)
+        val rent = page.series.first { it.cancelBy != null }
+        assertEquals(10, rent.cancelBy?.length)
+        assertEquals(10, rent.cancelInDays)
+        assertNull(decodePage<RecurringPage>("""{"series":[],"totals":[]}""").cancelByDays)
         assertTrue(decodePage<RecurringSeries>("""{"id":"s","accountClosed":true}""").accountClosed)
     }
 }

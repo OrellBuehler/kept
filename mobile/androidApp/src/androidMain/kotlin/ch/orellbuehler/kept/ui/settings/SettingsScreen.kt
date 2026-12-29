@@ -235,6 +235,12 @@ private fun RemindersCard() {
             }
             SwitchRow(stringResource(R.string.reminders_low_balance), settings.lowBalance, { update(settings.copy(lowBalance = it)) })
             SwitchRow(stringResource(R.string.reminders_pillar3a), settings.pillar3a, { update(settings.copy(pillar3a = it)) })
+            SwitchRow(stringResource(R.string.reminders_cancel_by), settings.cancelBy, { update(settings.copy(cancelBy = it)) })
+            if (settings.cancelBy) {
+                NumberChoice(R.string.reminders_cancel_by_days, listOf(7, 14, 30, 60), settings.cancelByDays) {
+                    update(settings.copy(cancelByDays = it))
+                }
+            }
         }
     }
 }

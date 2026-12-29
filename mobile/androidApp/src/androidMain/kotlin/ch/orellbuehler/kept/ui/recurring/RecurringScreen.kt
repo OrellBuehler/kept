@@ -53,6 +53,7 @@ import ch.orellbuehler.kept.ui.components.AmountText
 import ch.orellbuehler.kept.ui.components.AmountTone
 import ch.orellbuehler.kept.ui.components.Choice
 import ch.orellbuehler.kept.ui.components.ChoiceField
+import ch.orellbuehler.kept.ui.components.DateField
 import ch.orellbuehler.kept.ui.components.FormSheet
 import ch.orellbuehler.kept.ui.components.FormTextField
 import ch.orellbuehler.kept.ui.components.MessagePane
@@ -81,7 +82,8 @@ class RecurringViewModel(
         name: String,
         cadence: String,
         amount: String,
-    ) = submit(PATH, "edit", editFields(id, name, cadence, amount).toFormBody())
+        cancelBy: String?,
+    ) = submit(PATH, "edit", editFields(id, name, cadence, amount, cancelBy).toFormBody())
 }
 
 /** Payments and income that repeat, detected from the transactions. */
@@ -129,22 +131,48 @@ fun RecurringScreen(nav: Navigator) {
             if (groups.confirmed.isNotEmpty()) {
                 page.totals.forEach { TotalsCard(it) }
                 val both = groups.moneyOut.isNotEmpty() && groups.moneyIn.isNotEmpty()
-                SeriesCard(if (both) stringResource(R.string.recurring_money_out) else null, groups.moneyOut, busy, vm, ::edit)
-                SeriesCard(if (both) stringResource(R.string.recurring_money_in) else null, groups.moneyIn, busy, vm, ::edit)
+                SeriesCard(
+                    if (both) stringResource(R.string.recurring_money_out) else null,
+                    groups.moneyOut,
+                    busy,
+                    page.cancelByDays,
+                    vm,
+                    ::edit,
+                )
+                SeriesCard(
+                    if (both) stringResource(R.string.recurring_money_in) else null,
+                    groups.moneyIn,
+                    busy,
+                    page.cancelByDays,
+                    vm,
+                    ::edit,
+                )
             }
             val found = groups.suggested.size
-            SeriesCard(pluralStringResource(R.plurals.recurring_to_check, found, found), groups.suggested, busy, vm, ::edit)
+            SeriesCard(
+                pluralStringResource(R.plurals.recurring_to_check, found, found),
+                groups.suggested,
+                busy,
+                page.cancelByDays,
+                vm,
+                ::edit,
+            )
             if (groups.dismissed.isNotEmpty()) {
                 TextButton(onClick = { dismissedOpen = !dismissedOpen }) {
                     Icon(if (dismissedOpen) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = null)
                     Text(stringResource(R.string.recurring_dismissed, groups.dismissed.size), Modifier.padding(start = 8.dp))
                 }
-                if (dismissedOpen) SeriesCard(null, groups.dismissed, busy, vm, ::edit)
+                if (dismissedOpen) SeriesCard(null, groups.dismissed, busy, page.cancelByDays, vm, ::edit)
             }
         }
         editing?.let { series ->
-            EditSheet(series, busy, errors, onDismiss = { editing = null }) { name, cadence, amount ->
-                vm.edit(series.id, name, cadence, amount)
+            EditSheet(series, asksCancelBy(series, page.cancelByDays), busy, errors, onDismiss = { editing = null }) {
+                name,
+                cadence,
+                amount,
+                cancelBy,
+                ->
+                vm.edit(series.id, name, cadence, amount, cancelBy)
             }
         }
     }
@@ -182,6 +210,7 @@ private fun SeriesCard(
     title: String?,
     series: List<RecurringSeries>,
     busy: Boolean,
+    cancelByDays: Int?,
     vm: RecurringViewModel,
     onEdit: (RecurringSeries) -> Unit,
 ) {
@@ -189,7 +218,7 @@ private fun SeriesCard(
     SectionCard(title = title, contentPadding = false) {
         series.forEachIndexed { index, item ->
             if (index > 0) RowDivider()
-            SeriesRow(item, busy, vm, onEdit)
+            SeriesRow(item, busy, cancelByDays, vm, onEdit)
         }
     }
 }
@@ -208,6 +237,7 @@ private fun cadenceLabel(cadence: String): String =
 private fun SeriesRow(
     series: RecurringSeries,
     busy: Boolean,
+    cancelByDays: Int?,
     vm: RecurringViewModel,
     onEdit: (RecurringSeries) -> Unit,
 ) {
@@ -237,6 +267,7 @@ private fun SeriesRow(
                         MaterialTheme.kept.warning,
                     )
                 }
+                CancelLine(series, cancelByDays)
                 if (series.overdue && series.status == "confirmed") {
                     Muted(stringResource(R.string.recurring_overdue), MaterialTheme.kept.warning)
                 }
@@ -260,6 +291,34 @@ private fun SeriesRow(
                 }
         }
     }
+}
+
+/** "today", "tomorrow" or "in 5 days". */
+@Composable
+internal fun daysAhead(days: Int): String =
+    when (days) {
+        0 -> stringResource(R.string.recurring_today)
+        1 -> stringResource(R.string.recurring_tomorrow)
+        else -> pluralStringResource(R.plurals.recurring_in_days, days, days)
+    }
+
+@Composable
+private fun CancelLine(
+    series: RecurringSeries,
+    cancelByDays: Int?,
+) {
+    val cancelBy = series.cancelBy
+    val days = series.cancelInDays
+    if (cancelBy == null || days == null || series.status == "dismissed") return
+    val date = LocalFormats.current.date(cancelBy)
+    Muted(
+        if (days < 0) {
+            stringResource(R.string.recurring_cancel_passed, date)
+        } else {
+            stringResource(R.string.recurring_cancel_by, date, daysAhead(days))
+        },
+        if (cancelSoon(series, cancelByDays)) MaterialTheme.kept.warning else MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 /** When it was last seen and what it costs a year, and the rare actions. */
@@ -315,18 +374,20 @@ private fun SeriesMenu(
 @Composable
 private fun EditSheet(
     series: RecurringSeries,
+    askCancelBy: Boolean,
     busy: Boolean,
     errors: Map<String, String>,
     onDismiss: () -> Unit,
-    onSubmit: (name: String, cadence: String, amount: String) -> Unit,
+    onSubmit: (name: String, cadence: String, amount: String, cancelBy: String?) -> Unit,
 ) {
     var name by rememberSaveable { mutableStateOf(series.name) }
     var cadence by rememberSaveable { mutableStateOf(series.cadence) }
     var amount by rememberSaveable { mutableStateOf(Amounts.toInput(abs(series.amount), series.currency)) }
+    var cancelBy by rememberSaveable { mutableStateOf(series.cancelBy.orEmpty()) }
     FormSheet(
         title = stringResource(R.string.recurring_edit_title),
         onDismiss = onDismiss,
-        onSubmit = { onSubmit(name, cadence, amount) },
+        onSubmit = { onSubmit(name, cadence, amount, if (askCancelBy) cancelBy else null) },
         busy = busy,
         error = errors["form"],
     ) {
@@ -355,5 +416,15 @@ private fun EditSheet(
             error = errors["amount"],
             currency = series.currency,
         )
+        if (askCancelBy) {
+            DateField(
+                label = stringResource(R.string.recurring_field_cancel_by),
+                value = cancelBy,
+                onValueChange = { cancelBy = it },
+                error = errors["cancelBy"],
+                optional = true,
+                hint = stringResource(R.string.recurring_cancel_by_hint),
+            )
+        }
     }
 }

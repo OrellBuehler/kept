@@ -329,7 +329,9 @@ final class SDKClient: @unchecked Sendable {
                 staleImportDays: Int(settings.staleImportDays),
                 hour: Int(settings.hour),
                 lowBalance: settings.lowBalance,
-                pillar3a: settings.pillar3a
+                pillar3a: settings.pillar3a,
+                cancelBy: settings.cancelBy,
+                cancelByDays: Int(settings.cancelByDays)
             )
         }
         set {
@@ -344,7 +346,9 @@ final class SDKClient: @unchecked Sendable {
                 staleImportDays: Int32(newValue.staleImportDays),
                 hour: Int32(newValue.hour),
                 lowBalance: newValue.lowBalance,
-                pillar3a: newValue.pillar3a
+                pillar3a: newValue.pillar3a,
+                cancelBy: newValue.cancelBy,
+                cancelByDays: Int32(newValue.cancelByDays)
             )
         }
     }
