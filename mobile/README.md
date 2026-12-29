@@ -131,7 +131,7 @@ ios) only retries a platform of a release that already exists.
   always increase.
 - **Older versions**: people update their apps late, so the server keeps working with every released
   version. After raising the version in `../package.json`, run
-  `RECORD_APP_RELEASE=1 bun run test src/routes/api/app/v1/compat.test.ts` and commit the result; the
+  `RECORD_APP_RELEASE=1 go test ./internal/compat -run TestReleased` in `../server` and commit the result; the
   tests fail until then (`../src/lib/testing/fixtures/app-compat/README.md`).
 - **Android job**: builds a signed AAB and APK, uploads both as workflow artifacts, attaches them
   to the GitHub release as `kept-<version>.apk` and `.aab`, and uploads the AAB to the Google
