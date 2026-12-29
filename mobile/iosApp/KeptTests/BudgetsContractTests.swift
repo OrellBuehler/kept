@@ -66,7 +66,7 @@ final class BudgetsContractTests: XCTestCase {
         XCTAssertGreaterThan(yearly.totalSpent, 0)
         XCTAssertFalse(report.rows.contains { $0.categoryName == "Food" })
         XCTAssertEqual(report.monthly.rows.count, report.rows.count)
-        XCTAssertTrue(BudgetsLogic.hasPeriods(page.report))
+        XCTAssertTrue(page.hasPeriods)
 
         let food = try XCTUnwrap(yearly.rows.first)
         let query = BudgetsLogic.paymentsQuery(food, currency: "CHF", month: "2026-10", period: .year)
@@ -81,10 +81,14 @@ final class BudgetsContractTests: XCTestCase {
     }
 
     func testAServerWithoutYearlyBudgets() throws {
-        let json = #"{"month":"2026-10","currencies":[{"currency":"CHF","rows":[],"unbudgeted":[],"totalBudget":0,"totalSpent":0}]}"#
-        let report = try JSONDecoder().decode(BudgetsPage.Report.self, from: Data(json.utf8))
-        XCTAssertFalse(BudgetsLogic.hasPeriods(report))
-        XCTAssertTrue(BudgetsLogic.hasPeriods(BudgetsPage.Report(month: "2026-10", currencies: [])))
+        let json = #"""
+        {"month":"2026-10","basis":"share","hasShared":false,"currentMonth":"2026-10","previousMonth":"2026-09",
+        "nextMonth":"2026-11","categories":[],"currencies":["CHF"],"report":{"month":"2026-10","currencies":[
+        {"currency":"CHF","rows":[],"unbudgeted":[],"totalBudget":0,"totalSpent":0}]}}
+        """#
+        let page = try JSONDecoder().decode(BudgetsPage.self, from: Data(json.utf8))
+        XCTAssertFalse(page.hasPeriods)
+        XCTAssertNil(page.report.currencies.first?.yearly)
     }
 
     func testFractionAndName() {

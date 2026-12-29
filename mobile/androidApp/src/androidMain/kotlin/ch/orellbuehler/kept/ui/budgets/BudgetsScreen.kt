@@ -223,7 +223,7 @@ fun BudgetsScreen(nav: Navigator) {
                 categories = expense,
                 preset = editing.categoryId ?: unusedCategory(page.report, expense, editing.currency),
                 currencies = page.currencies,
-                periods = hasPeriods(page.report),
+                periods = YEAR in page.periods,
                 busy = busy,
                 errors = errors,
                 onDismiss = { sheet = BudgetSheet.Closed },

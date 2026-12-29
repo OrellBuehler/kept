@@ -87,6 +87,8 @@ func load(e *web.Event) (any, error) {
 		"report":        report,
 		"categories":    categories,
 		"currencies":    currencies,
+		// Tells the apps that this server knows yearly budgets.
+		"periods": []string{budgets.Month, budgets.Year},
 	}, nil
 }
 

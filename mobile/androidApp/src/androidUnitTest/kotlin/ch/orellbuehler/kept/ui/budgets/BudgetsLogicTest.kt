@@ -8,9 +8,7 @@ import ch.orellbuehler.kept.model.BudgetSection
 import ch.orellbuehler.kept.model.BudgetUnbudgetedRow
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 class BudgetsLogicTest {
     private val food = BudgetCategory("a", "Food")
@@ -46,13 +44,6 @@ class BudgetsLogicTest {
         assertNull(unusedCategory(report, listOf(food), "CHF"))
         val yearly = BudgetReport(currencies = listOf(BudgetCurrencyReport("CHF", yearly = BudgetSection(listOf(BudgetRow("1", "a"))))))
         assertEquals("b", unusedCategory(yearly, listOf(food, groceries), "CHF"))
-    }
-
-    @Test
-    fun aServerWithoutYearlyBudgetsIsNotOfferedOne() {
-        assertTrue(hasPeriods(BudgetReport()))
-        assertFalse(hasPeriods(BudgetReport(currencies = listOf(BudgetCurrencyReport("CHF")))))
-        assertTrue(hasPeriods(BudgetReport(currencies = listOf(BudgetCurrencyReport("CHF", yearly = BudgetSection())))))
     }
 
     @Test

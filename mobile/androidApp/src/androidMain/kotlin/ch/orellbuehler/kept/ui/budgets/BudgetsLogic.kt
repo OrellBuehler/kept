@@ -53,9 +53,6 @@ fun budgetCategoryLabel(
     return if (parent != null) "${parent.name} / ${category.name}" else category.name
 }
 
-/** Whether the server knows yearly budgets. Without any budget there is no telling, so they are offered. */
-fun hasPeriods(report: BudgetReport): Boolean = report.currencies.isEmpty() || report.currencies.any { it.yearly != null }
-
 /** The subcategories a monthly budget leaves out because they have one of the [yearly] budgets. */
 fun leftOut(
     row: BudgetRow,

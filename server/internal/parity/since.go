@@ -36,10 +36,12 @@ var changedFields = []struct{ In, Field string }{
 	{"categories/budgets.", "change_log.before.period"},
 	{"categories/categories.deleteCategory", "change_log.before.budgets[].period"},
 	{"page:(app)/budgets", "report.currencies[].yearly"},
+	{"page:(app)/budgets", "periods"},
 	{"page:(app)/budgets", "values.period"},
 	{"page:(app)/budgets", "change_log.after.period"},
 	{"page:(app)/budgets", "change_log.before.period"},
 	{"endpoint:api/app/v1/pages/", "data.report.currencies[].yearly"},
+	{"endpoint:api/app/v1/pages/", "data.periods"},
 	{"endpoint:api/app/v1/pages/", "data.values.period"},
 	{"endpoint:api/app/v1/pages/", "change_log.after.period"},
 }

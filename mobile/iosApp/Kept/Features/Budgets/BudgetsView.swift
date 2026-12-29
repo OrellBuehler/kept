@@ -359,7 +359,7 @@ struct BudgetsView: View {
             row: item.row,
             rowCurrency: item.currency,
             period: item.period,
-            hasPeriods: store.state.value.map { BudgetsLogic.hasPeriods($0.report) } ?? false,
+            hasPeriods: store.state.value?.hasPeriods ?? false,
             categories: expenseCategories,
             presetCategoryId: preset,
             currencies: store.state.value?.currencies ?? [],

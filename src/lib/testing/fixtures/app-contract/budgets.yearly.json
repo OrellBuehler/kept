@@ -107,6 +107,10 @@
     "hasShared": true,
     "month": "2026-10",
     "nextMonth": "2026-11",
+    "periods": [
+      "month",
+      "year"
+    ],
     "previousMonth": "2026-09",
     "report": {
       "month": "2026-10",
@@ -178,7 +182,7 @@
           "yearly": {
             "rows": [
               {
-                "budgetId": "e8b09dcc-a5dd-46d7-961e-4e590fc8a2f9",
+                "budgetId": "3d2226fc-c2c5-4c91-b9c1-21655c5dbd52",
                 "categoryId": "1882e2e1-ce2a-42f4-9911-2eb4a19fe2af",
                 "categoryName": "Food",
                 "parentName": null,

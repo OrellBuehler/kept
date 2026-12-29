@@ -26,6 +26,7 @@ class BudgetsContractTest {
         assertTrue(page.categories.any { it.kind == "income" })
         assertTrue(page.categories.any { it.parentId != null })
         assertEquals(listOf("CHF", "EUR"), page.currencies)
+        assertEquals(listOf("month", "year"), page.periods)
     }
 
     @Test

@@ -190,6 +190,10 @@
     "currencies": [
       "CHF",
       "EUR"
+    ],
+    "periods": [
+      "month",
+      "year"
     ]
   }
 }

@@ -14,6 +14,8 @@ data class BudgetsPage(
     val report: BudgetReport = BudgetReport(),
     val categories: List<BudgetCategory> = emptyList(),
     val currencies: List<String> = emptyList(),
+    /** The periods a budget can have. Empty from older servers, which only know monthly budgets. */
+    val periods: List<String> = emptyList(),
 )
 
 @Serializable

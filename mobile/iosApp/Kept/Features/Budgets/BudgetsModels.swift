@@ -12,6 +12,10 @@ struct BudgetsPage: Decodable, Sendable {
     let report: Report
     let categories: [Category]
     let currencies: [String]
+    /// The periods a budget can have; nil from older servers, which only know monthly budgets.
+    let periods: [String]?
+
+    var hasPeriods: Bool { periods?.contains(Period.year.rawValue) == true }
 
     struct Report: Decodable, Sendable {
         let month: String
@@ -119,11 +123,6 @@ enum BudgetsLogic {
     nonisolated static func rowName(category: String, parent: String?) -> String {
         if let parent, !parent.isEmpty { return parent + " / " + category }
         return category
-    }
-
-    /// Whether the server knows yearly budgets. Without any budget there is no telling, so they are offered.
-    nonisolated static func hasPeriods(_ report: BudgetsPage.Report) -> Bool {
-        report.currencies.isEmpty || report.currencies.contains { $0.yearly != nil }
     }
 
     /// The subcategories a monthly budget leaves out because they have one of the `yearly` budgets.
