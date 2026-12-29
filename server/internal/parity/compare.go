@@ -42,6 +42,9 @@ func resetLimiters() {
 
 const timeTolerance = 10_000
 
+// recordedOn is when the recording was made, 29 December 2026.
+const recordedOn = 1_798_511_400_000
+
 var (
 	uuid = regexp.MustCompile(`[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`)
 	// Values made at random, equal when both sides have one of the same kind.
@@ -300,7 +303,7 @@ func same(want, got any) bool {
 
 // differ lists the differences. Strict tells null from missing.
 func differ(path string, want, got any, strict bool, out *[]string) {
-	if len(*out) > 12 {
+	if len(*out) > 12 || changedField(path) {
 		return
 	}
 	add := func(format string, a ...any) { *out = append(*out, path+": "+fmt.Sprintf(format, a...)) }
@@ -351,14 +354,14 @@ func differ(path string, want, got any, strict bool, out *[]string) {
 		}
 		for _, k := range jsonx.SortedKeys(w) {
 			v, has := g[k]
-			if !has && (strict || w[k] != nil) {
+			if !has && (strict || w[k] != nil) && !changedField(path+"."+k) {
 				*out = append(*out, fmt.Sprintf("%s.%s: missing, want %s", path, k, show(w[k])))
 				continue
 			}
 			differ(path+"."+k, w[k], v, strict, out)
 		}
 		for _, k := range jsonx.SortedKeys(g) {
-			if _, has := w[k]; !has && (strict || g[k] != nil) {
+			if _, has := w[k]; !has && (strict || g[k] != nil) && !changedField(path+"."+k) {
 				*out = append(*out, fmt.Sprintf("%s.%s: not expected, got %s", path, k, show(g[k])))
 			}
 		}
@@ -568,7 +571,25 @@ func compareResponse(want, got *naming, o map[string]any, r *web.Response) []str
 	return out
 }
 
-func isTimeColumn(t string, i int, cols []db.Column) bool { return cols[i].Kind == db.Time }
+var recordedTables = map[string]bool{}
+
+func recordedTable(name string) bool {
+	known, asked := recordedTables[name]
+	if !asked {
+		known = corpus.QueryRow("SELECT 1 FROM data WHERE body GLOB ? LIMIT 1", `{"table":"`+name+`"*`).Scan(new(int)) == nil
+		recordedTables[name] = known
+	}
+	return known
+}
+
+func recordedColumn(expected []table, name, column string) bool {
+	for _, t := range expected {
+		if t.Table == name {
+			return slices.Contains(t.Columns, column)
+		}
+	}
+	return true
+}
 
 func compareWorlds(want, got *naming, expected, actual []table) []string {
 	var out []string
@@ -578,14 +599,23 @@ func compareWorlds(want, got *naming, expected, actual []table) []string {
 	}{{want, expected}, {got, actual}} {
 		for ti := range side.tables {
 			t := &side.tables[ti]
+			t.Rows = slices.DeleteFunc(t.Rows, func(r []any) bool { return isNewRow(t.Table, t.Columns, r) })
 			keys := make([]string, len(t.Rows))
 			order := make([]int, len(t.Rows))
-			cols := db.Columns(t.Table)
+			cols := make([]db.Column, len(t.Columns))
+			for j, name := range t.Columns {
+				at := slices.IndexFunc(db.Columns(t.Table), func(c db.Column) bool { return c.Name == name })
+				if at < 0 {
+					return []string{fmt.Sprintf("table %s has no column %s any more", t.Table, name)}
+				}
+				cols[j] = db.Columns(t.Table)[at]
+			}
 			for i, r := range t.Rows {
 				order[i] = i
 				var b strings.Builder
 				for j := range t.Columns {
-					if cols[j].Name == "seq" || isTimeColumn(t.Table, j, cols) || r[j] == nil {
+					// A column the recording does not have cannot tell its rows apart.
+					if cols[j].Name == "seq" || cols[j].Kind == db.Time || r[j] == nil || !recordedColumn(expected, t.Table, t.Columns[j]) {
 						continue
 					}
 					s := fmt.Sprint(r[j])
@@ -641,6 +671,9 @@ func compareWorlds(want, got *naming, expected, actual []table) []string {
 	for _, name := range jsonx.SortedKeys(db.Tables()) {
 		a, b := w[name], g[name]
 		if len(a.Rows) != len(b.Rows) {
+			if len(a.Rows) == 0 && !recordedTable(name) {
+				continue
+			}
 			out = append(out, fmt.Sprintf("table %s: want %d rows, got %d\n    want %s\n    got  %s", name, len(a.Rows), len(b.Rows), sample(want, a), sample(got, b)))
 			continue
 		}
@@ -648,8 +681,11 @@ func compareWorlds(want, got *naming, expected, actual []table) []string {
 		for i := range a.Rows {
 			for j, c := range cols {
 				at := slices.Index(a.Columns, c.Name)
+				if at < 0 {
+					continue
+				}
 				x, y := a.Rows[i][at], b.Rows[i][j]
-				if ok, wv, gv := sameCell(want, got, c, x, y); !ok {
+				if ok, wv, gv := sameCell(want, got, name, c, x, y); !ok {
 					id := ""
 					if at := slices.Index(b.Columns, "id"); at >= 0 {
 						id = got.name(fmt.Sprint(b.Rows[i][at]))
@@ -683,7 +719,7 @@ func sample(n *naming, t table) string {
 	return s
 }
 
-func sameCell(want, got *naming, c db.Column, x, y any) (bool, string, string) {
+func sameCell(want, got *naming, table string, c db.Column, x, y any) (bool, string, string) {
 	a, b := cell(x), cell(y)
 	if c.Kind == db.Time || c.Name == "seq" {
 		f, ok1 := a.(float64)
@@ -698,7 +734,7 @@ func sameCell(want, got *naming, c db.Column, x, y any) (bool, string, string) {
 				return false, show(a), show(b)
 			}
 			// The database fills created_at with the real time, not the frozen one.
-			byDatabase := (c.Name == "created_at" || c.Name == "updated_at") && math.Abs(g-real) < 60_000 && f < real && real-f < 60*86_400_000
+			byDatabase := (c.Name == "created_at" || c.Name == "updated_at") && math.Abs(g-real) < 60_000 && math.Abs(f-recordedOn) < 86_400_000
 			if close2(f, g) || f == g || math.Abs(f-now) < 60_000 && math.Abs(g-real) < 60_000 || byDatabase {
 				return true, "", ""
 			}
@@ -711,10 +747,12 @@ func sameCell(want, got *naming, c db.Column, x, y any) (bool, string, string) {
 		s2, ok2 := b.(string)
 		if ok1 && ok2 && json.Unmarshal([]byte(s1), &wv) == nil && json.Unmarshal([]byte(s2), &gv) == nil {
 			var d []string
-			differ("", want.expected(wv), got.tree(gv), true, &d)
+			path := table + "." + c.Name
+			differ(path, want.expected(wv), got.tree(gv), true, &d)
 			if len(d) == 0 {
 				// The change log is shown in the order of its fields.
-				if x, y := fieldNames(s1), fieldNames(s2); (c.Name == "before" || c.Name == "after") && !slices.Equal(x, y) {
+				known := func(name string) bool { return changedField(path + "." + name) }
+				if x, y := slices.DeleteFunc(fieldNames(s1), known), slices.DeleteFunc(fieldNames(s2), known); (c.Name == "before" || c.Name == "after") && !slices.Equal(x, y) {
 					return false, "fields " + strings.Join(x, " "), "fields " + strings.Join(y, " ")
 				}
 				return true, "", ""

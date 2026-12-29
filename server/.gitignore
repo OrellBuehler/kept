@@ -1,7 +1,8 @@
 /data/
 /secret.key
-parity/corpus.db*
-parity/recorded/
+/parity/recording.db
+/parity/recording.db.*
+!/parity/recording.db.gz
 /dist/
 /kept
 /internal/dist/dist/*

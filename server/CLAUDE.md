@@ -1,34 +1,49 @@
 # server/: the Go server
 
-The same server as `../src/lib/server` + `../src/routes/**/+*.ts`, as one binary without a runtime.
-It is the server of the released image; the TypeScript server is published as `<version>-bun`, the way back.
-**The TypeScript code is the specification**: same routes, same answers, same texts, same rows, same files, same
-environment variables. An existing database (SQLite or PostgreSQL) must work with either server at any time, so the
-Go server never changes the schema on its own: migrations are copies of `../drizzle` (a test compares them).
-
-A feature starts in `../src` with its tests and is then ported here. `.github/workflows/go-server.yml` finds what is
-missing: recorded calls that are answered differently or not replayed, a page, action or endpoint without a
-counterpart (`cmd/kept/routes_test.go`), a schema that is not copied. A release waits for it.
+What Kept's server does, as one binary without a runtime. It is the server of the released image and the only place
+where the server changes. It began as a copy of the TypeScript server in `../src`, which stays as release 0.10.0 had it
+and is published as `<version>-bun`, the way back: **never add anything to that one.** Both run on the same database
+(SQLite or PostgreSQL), so migrations only add to it: a new column is nullable or has a default.
 
 ## Commands (in `server/`)
 
 ```bash
 go vet ./... && gofmt -l .           # both must print nothing
+go test ./...                        # everything on SQLite (3 minutes)
 go test ./internal/<package>         # unit tests and the replay of the recorded calls
 KEPT_PARITY_CASE=<id> go test ./internal/<package>   # one recorded call, with its arguments and outcome
 KEPT_PARITY_POSTGRES="$(devdb kept_go)" go test ./internal/<package>   # the same on PostgreSQL
-go run ./cmd/kept                    # the server
-bun run server:schema                # in the root: copies the schema, the migrations and the list of routes
-parity/record.sh corpus.db           # records the calls the tests replay (about 6 minutes)
+go run ./cmd/kept                    # the server; `bun run build:spa` in the root builds its web app first (10 s)
+UPDATE_ROUTES=1 go test ./cmd/kept   # after adding a page or endpoint: writes routes.json, which the web build reads
+bun run server:schema                # in the root, after `bun run db:generate`: copies the schema and the migrations
 bun parity/peek.ts "<name>" [n]      # print recorded calls ("ledger/accounts.createAccount", "page:(app)/bills?/create")
 ```
 
-## Parity: how a port is proved
+## A change, from start to end
 
-`parity/` records every call the TypeScript test suite makes to an exported function of `$lib/server/**`
-(and the shared `$lib/*.ts` helpers), to a page load, an action or an endpoint: arguments, clock,
-environment, database and files before, the outcome, database and files after. `internal/parity` replays
-them against the Go code. In a package's `parity_test.go`:
+1. **Schema**, if it changes: `../src/lib/server/db/schema.ts`, then `bun run db:generate && bun run server:schema`.
+2. **Server**, with Go tests next to the code. A bug fix starts with a failing test.
+3. **Page**: when the data or the actions of a page change, give it a `+page.ts` that declares them (below). Its
+   `+page.server.ts` belongs to the old server and stays untouched; a new page has none.
+4. **Apps**: a page with an `App` name is a contract with released apps, see "The apps".
+
+```ts
+// src/routes/(app)/bills/+page.ts, with the types in types.ts beside it
+import { pageLoad } from "$lib/page-data";
+import type { BillsData } from "./types";
+
+export const load = pageLoad<BillsData>({ search: true }); // search: the page reads the query string
+```
+
+`PageProps` in `+page.svelte` then has that type. Keep `search` as the page needs it: with `true` the data is loaded again
+when the query string changes. The page cannot import anything of `$lib/server`, except types.
+
+## The recording: what 0.10.0 answered
+
+`parity/recording.db.gz` holds 17,000 calls of the TypeScript test suite as of 0.10.0, to the functions of `$lib/server/**`,
+to page loads, actions and endpoints: arguments, clock, environment, database and files before, the outcome, database and
+files after. `internal/parity` replays them, so they are the regression tests of everything the server did then. **The
+recording never changes and there is no way to add to it**: what is new gets Go tests. In a package's `parity_test.go`:
 
 ```go
 parity.Run(t, parity.Funcs{"ledger/accounts.createAccount": CreateAccount, …}, parity.Skip{…})
@@ -36,18 +51,36 @@ parity.RunRoutes(t, nil, "(app)/settings/categories*")        // pages, actions,
 parity.RunRoutes(t, nil, "http:* /api/external/v1/*")          // whole requests through the server
 ```
 
-- A recorded name is `<module below src/lib/server>.<function>` or `lib/<module>.<function>`.
-- Every recorded function of a module you port is either in `Funcs` or in `Skip` with the reason. The test
-  log lists what is missing ("recorded but not replayed").
-- **Never skip a case because it is hard to match.** Valid reasons: the function has no counterpart (a
-  brand constructor, a reset helper of the TypeScript tests), the test spies on or stubs something inside the
-  TypeScript process (a fake `fetch`, a mocked module, a forced failure), or a race the recorder produced.
-- A Go function takes `ctx` first and then the recorded arguments in order. When the signatures differ, wrap
-  it in a closure in the test; do not bend the Go API to the harness.
-- When a replay fails, the Go code is wrong until shown otherwise: read the TypeScript code and its test.
-- Things without recorded calls (failures of outside services, HTTP clients, races) get a normal Go test.
+A Go function takes `ctx` first and then the recorded arguments in order. When its signature changes, wrap it in a closure
+in the test; do not bend the Go API to the harness.
 
-Look at `internal/ledger/categories.go`, `rules.go`, `internal/pages/settings/` and their tests first: they are the pattern.
+**When a replay fails**, the change broke something that worked, unless it was meant to. Then say so in one of these:
+
+| What changed on purpose                             | What to do                                                                                                     |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| A new column or table                               | Nothing: the recording does not know it, so it is not compared                                                 |
+| A new field in an answer, or another value in one   | A line in `changedFields` in `internal/parity/since.go`, as narrow as possible                                 |
+| A row that was not written before (a new audit row) | A line in `newRows` in the same file                                                                           |
+| Other behaviour, or a function that is gone         | The recorded test or function in the package's `parity.Skip`, with the reason: what it does now and since when |
+
+Each of these is compared by nothing from then on, so **it needs a Go test of its own**. Never use them because a case is
+hard to match.
+
+## The apps
+
+Released apps read the data of the pages with an `App` name and send the fields of their actions (`../docs/app-api.md`).
+`internal/compat` holds what they rely on, and all of it has to stay green:
+
+- `TestContract` compares every page's data with `../src/lib/testing/fixtures/app-contract/`: nothing may disappear, change
+  its type or become null. After adding a field, `UPDATE_APP_CONTRACT=1 go test ./internal/compat -run TestContract`
+  writes it to the fixtures.
+- `TestReleasedRequests` replays what each released app sends (`../src/lib/testing/fixtures/app-compat/`, README there).
+- `TestReleased` fails when the version in `../package.json` is raised, until
+  `RECORD_APP_RELEASE=1 go test ./internal/compat -run TestReleased` wrote down what the new release promises.
+
+## Where to look first
+
+`internal/ledger/categories.go`, `rules.go`, `internal/pages/settings/` and their tests are the pattern.
 
 ## Building blocks (read the package comments and signatures before writing your own)
 
@@ -56,7 +89,7 @@ Look at `internal/ledger/categories.go`, `rules.go`, `internal/pages/settings/` 
 | `db`                                              | `All/First/Value/Exec` with plain SQL and `?`, `Insert/InsertRow/InsertOn/InsertAll/Update/UpdateRows/Delete` with `db.Values`, `Tx/TxLock/TxValue`, `ReadSnapshotValue`, `AfterCommit`, `Cols[T](alias)`, `LikeContains` |
 | `model`                                           | one struct per table (generated)                                                                                                                                                                                          |
 | `errs`                                            | `errs.NotFound("Bill")`, `errs.New/ForField(code, message, field)`; `errs.Describe(err)` for logs                                                                                                                         |
-| `form`                                            | what Zod did: same checks, same order, same messages; shared fields in `form/fields.go`                                                                                                                                   |
+| `form`                                            | checks of forms and API bodies, with the messages people see; shared fields in `form/fields.go`                                                                                                                           |
 | `jsonx`                                           | JSON as `JSON.stringify` writes it; `jsonx.Object` / `jsonx.Map[V]` keep insertion order; `jsonx.Set`                                                                                                                     |
 | `js`                                              | string length, slicing, trimming, case, `localeCompare`, rounding as JavaScript does them                                                                                                                                 |
 | `money`, `quantity`, `iban`, `reference`, `dates` | amounts (minor units), 1e-8 decimals, IBANs, QRR/SCOR, calendar arithmetic                                                                                                                                                |
@@ -75,23 +108,19 @@ Look at `internal/ledger/categories.go`, `rules.go`, `internal/pages/settings/` 
 - **Money is `int64` minor units plus a currency code**, quantities `int64` scaled by 1e8. Never floats.
 - Every query is scoped to the user. Plain SQL that runs on SQLite and PostgreSQL alike: no `::`, `ifnull`,
   `strftime`, `group_concat`, `rowid`, no `ILIKE`; text search is `db.LikeContains`. Every list a user sees has
-  a total `ORDER BY`. Text comparisons in SQL order differ between the databases: sort in Go (`js.Compare`)
-  where the TypeScript code does.
+  a total `ORDER BY`. Text sorts differently in the two databases: sort names in Go (`js.Compare`).
 - The transaction travels in `ctx`: inside `db.Tx(ctx, func(ctx) …)` use the inner `ctx` for everything. Nested
   calls are savepoints. No network or file access inside: do it before, or in `db.AfterCommit`. A transaction
   takes one lock key and no other; the same key again in a nested call is fine.
-- `json` names are the wire format, `db` names the columns. `*T` is "can be null". A field that TypeScript leaves
-  out (`undefined`) is `omitempty` on a pointer, slice or map: it is omitted only when nil. A nil slice is written
-  as `[]`. `db.Instant` is a JavaScript `Date` (ISO string in JSON); when the TypeScript code returns
-  `.getTime()`, use `int64`.
+- `json` names are the wire format, `db` names the columns. `*T` is "can be null". A field that can be missing
+  is `omitempty` on a pointer, slice or map: it is omitted only when nil. A nil slice is written as `[]`.
+  `db.Instant` is an ISO string in JSON; use `int64` for epoch milliseconds.
 - Snapshots of the change log hold plain values: `int64` epoch milliseconds, never an `Instant`.
 - Every create, update and delete of user data records its change inside the transaction that writes it.
-- Texts a person can read stay exactly as they are.
 - Log with `log.Printf`, never a description, counterparty, IBAN, amount, token, secret or the text of a
   database error (`errs.Describe(err)` instead).
 - Handle every error; return it or log it with a user-visible outcome.
-- Comments: carry over the ones that explain **why**; no comments that repeat the code. Do not mention
-  the TypeScript code in comments.
+- Comments explain **why**; no comments that repeat the code.
 - Prefer less code: plain functions, small structs next to their use, no interfaces for a single
   implementation, no option structs for one option. Standard library first; a new dependency needs a reason.
 - Tests next to the code, synthetic data only (this repository is public; see `../CLAUDE.md`).

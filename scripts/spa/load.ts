@@ -1,5 +1,5 @@
-// Copied into the single-page build as $lib/spa-load: what the server loads
-// were, asked from the server that renders their data as an ActionResult.
+// Takes the place of $lib/page-data in the single-page build: asks the server
+// for the data of a page, which comes as an ActionResult.
 import { deserialize } from "$app/forms";
 import { error, redirect, type LoadEvent } from "@sveltejs/kit";
 
@@ -43,15 +43,19 @@ function unwrap(result: ReturnType<typeof deserialize>, to?: string) {
 }
 
 /** `search`: the page's data depends on the query string, so a change reloads it. */
-export function pageLoad(search: boolean) {
+export function pageLoad<T>({ search }: { search: boolean }) {
   return async ({ url, fetch, untrack }: LoadEvent) => {
     const query = search ? url.search : untrack(() => url.search);
-    return unwrap(await request(fetch, url.pathname + query));
+    return unwrap(await request(fetch, url.pathname + query)) as T;
   };
 }
 
 // The signed-in layout loads once and again after a change, not per navigation.
-export async function layoutLoad({ url, fetch, untrack }: LoadEvent) {
+export function layoutLoad<T>() {
+  return async (event: LoadEvent) => (await signedIn(event)) as T;
+}
+
+async function signedIn({ url, fetch, untrack }: LoadEvent) {
   const result = await request(fetch, "/~layout");
   // The server can only name the data address it was asked for; send the
   // person back to the page they are on instead.

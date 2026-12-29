@@ -14,3 +14,4 @@ docs/review
 server/internal/dist/dist
 server/internal/db/migrations
 server/internal/mcp/tools.json
+server/cmd/kept/routes.json

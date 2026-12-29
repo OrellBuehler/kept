@@ -3,7 +3,7 @@ package storage_test
 import (
 	"context"
 	"os"
-	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -13,11 +13,12 @@ import (
 )
 
 func TestParity(t *testing.T) {
-	// The recorded working directory was the repository's root.
-	cwd, _ := os.Getwd()
-	root := filepath.Join(cwd, "..", "..", "..")
-	t.Chdir(root)
-	t.Setenv("KEPT_PARITY_DB", filepath.Join(root, "server", "parity", "corpus.db"))
+	// The recorded working directory, which a relative directory is resolved from.
+	const recordedRoot = "/home/user/kept"
+	cwd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
 	parity.Run(t, parity.Funcs{
 		"storage/config.readStorageConfig": func(env map[string]string) (any, error) {
 			c, err := storage.ReadConfig(func(k string) (string, bool) { v, ok := env[k]; return v, ok })
@@ -25,7 +26,11 @@ func TestParity(t *testing.T) {
 				return nil, err
 			}
 			if c.S3 == nil {
-				return jsonx.Object{{Key: "kind", Value: "fs"}, {Key: "dir", Value: c.Dir}}, nil
+				dir := c.Dir
+				if rest, ok := strings.CutPrefix(dir, cwd); ok {
+					dir = recordedRoot + rest
+				}
+				return jsonx.Object{{Key: "kind", Value: "fs"}, {Key: "dir", Value: dir}}, nil
 			}
 			s := c.S3
 			out := jsonx.Object{{Key: "kind", Value: "s3"}, {Key: "bucket", Value: s.Bucket}}

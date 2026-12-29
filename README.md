@@ -142,14 +142,14 @@ permissions and how to connect each client.
 
 ## Tech stack
 
-| Layer   | Choice                                                                                                                            |
-| ------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Web     | SvelteKit 3 · Svelte 5 runes · Tailwind CSS 4 · shadcn-svelte                                                                     |
-| Server  | Go, one binary with the web app inside ([server/](server/README.md)); its specification is the SvelteKit server in `src/`, on Bun |
-| Data    | SQLite or PostgreSQL 17+ · schema and migrations from Drizzle ORM · migrations on start                                           |
-| Files   | Local disk or S3                                                                                                                  |
-| Mobile  | Kotlin Multiplatform core · Jetpack Compose · SwiftUI                                                                             |
-| Quality | Vitest on SQLite and PostgreSQL · CodeQL · Semgrep · Trivy · Gitleaks                                                             |
+| Layer   | Choice                                                                                  |
+| ------- | --------------------------------------------------------------------------------------- |
+| Web     | SvelteKit 3 · Svelte 5 runes · Tailwind CSS 4 · shadcn-svelte                           |
+| Server  | Go, one binary with the web app inside ([server/](server/README.md))                    |
+| Data    | SQLite or PostgreSQL 17+ · schema and migrations from Drizzle ORM · migrations on start |
+| Files   | Local disk or S3                                                                        |
+| Mobile  | Kotlin Multiplatform core · Jetpack Compose · SwiftUI                                   |
+| Quality | Go tests and Vitest on SQLite and PostgreSQL · CodeQL · Semgrep · Trivy · Gitleaks      |
 
 ## Run it
 
@@ -203,8 +203,8 @@ container to less than 512 MB. It runs with a read-only file system when it has 
 Up to 0.9.0 the image ran a server written in TypeScript on Bun. The tags `latest`, `x.y` and `x.y.z` now hold its port to
 Go, which works on the same data with the same settings: change the tag as for any update, and make a backup first.
 
-The previous server is still published for every release with `-bun` behind the tag, for example `latest-bun`. If something
-does not work for you, stop the container, start the `-bun` image **of the same version** on the same volume or
+The previous server is still published for every release with `-bun` behind the tag, for example `latest-bun`. It works as in
+0.10.0 and gets no new features. If something does not work for you, stop the container, start the `-bun` image **of the same version** on the same volume or
 database, and [report it](https://github.com/OrellBuehler/kept/issues). Never run both on the same data at the same time.
 
 ### Choosing a backend
@@ -567,24 +567,28 @@ Behind a reverse proxy or CDN, don't cache or rewrite `/sw.js` and `/workbox-*.j
 
 ## Development
 
-Requires [Bun](https://bun.sh) and [prek](https://github.com/j178/prek).
+Requires [Bun](https://bun.sh), [Go](https://go.dev) and [prek](https://github.com/j178/prek).
 
 ```bash
 bun install
 prek install
-bun dev
-bun run verify   # format, lint, typecheck, tests (SQLite)
-bun run test:pg  # the same tests on PostgreSQL
+bun run verify       # format, lint, typecheck and tests of src/
+bun run build:spa    # the web app, into the server
+
+cd server
+go test ./...        # the tests of the server
+ORIGIN=http://localhost:3000 KEPT_SECRET_KEY="$(openssl rand -base64 32)" go run ./cmd/kept
 ```
 
-This is the SvelteKit app in `src/`: the web app and the server the Go server in `server/` is ported from. The tests of
-`src/` are recorded and replayed against the port, and nothing is released before it gives the same answers
-([server/README.md](server/README.md)).
+The server is in `server/` ([server/README.md](server/README.md)), the web pages are in `src/`. Beside the pages, `src/`
+still holds the previous server, as it was in 0.10.0: `bun dev` runs it with the pages, which is the quickest way to work on
+one whose data has not changed since. Server changes go into `server/` only.
 
-`test:pg` needs `KEPT_TEST_DATABASE_URL`, the URL of a throwaway PostgreSQL server (each test file gets its
+`bun run test:pg` needs `KEPT_TEST_DATABASE_URL`, the URL of a throwaway PostgreSQL server (each test file gets its
 own database; without the variable the PostgreSQL tests are skipped). The S3 contract tests run when
 `KEPT_TEST_S3_ENDPOINT`, `KEPT_TEST_S3_BUCKET`, `KEPT_TEST_S3_ACCESS_KEY_ID` and `KEPT_TEST_S3_SECRET_ACCESS_KEY`
-point at a throwaway bucket. `bun run db:generate` writes the migrations for both databases.
+point at a throwaway bucket. `bun run db:generate` writes the migrations for both databases, `bun run server:schema`
+copies them to the server.
 
 Test fixtures are synthetic; never commit real statements or bills.
 

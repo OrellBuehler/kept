@@ -25,8 +25,7 @@ jobs:
     secrets:
       KEPT_PRIVATE_TERMS: ${{ secrets.KEPT_PRIVATE_TERMS }}
 
-  # The default image runs the Go server: nothing is published while it lacks
-  # something the server in src/ has.
+  # The default image runs the Go server: nothing is published before its tests pass.
   go:
     name: Go server gate
     if: github.event_name != 'pull_request'
@@ -49,7 +48,7 @@ jobs:
             file: Dockerfile
             suffix: ""
             upgrade: --page-data
-          # The server in src/, for going back to it.
+          # The old server in src/, for going back to it.
           - name: Build image (Bun)
             file: Dockerfile.bun
             suffix: -bun
