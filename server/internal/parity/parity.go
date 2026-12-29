@@ -1,19 +1,21 @@
-// Package parity replays what the TypeScript server did in its own test suite
-// (recorded by server/parity) against the Go code: the same database, files,
-// clock and arguments must give the same result and leave the same rows.
+// Package parity replays recorded calls: what the server of release 0.10.0 did
+// in its test suite. The same database, files, clock and arguments must still
+// give the same result and leave the same rows, apart from what changed on
+// purpose (since.go). The recording is parity/recording.db.gz and stays as it is.
 //
 // A package's test calls Run with its functions under their recorded names;
-// pages and endpoints are replayed by RunRoutes. KEPT_PARITY_DB names the
-// packed corpus, parity/corpus.db by default; without it the tests are skipped.
+// pages and endpoints are replayed by RunRoutes.
 package parity
 
 import (
+	"compress/gzip"
 	"context"
 	"database/sql"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -47,8 +49,7 @@ type Funcs map[string]any
 // Skip names recorded cases that are known not to apply, with the reason: a
 // function ("ledger/logos.prepareLogo"), a test of the recorded suite ("dedupe >
 // finds the pair"), the calls of a function in a test ("<function> @ <test>")
-// or the second one of them ("<function> @ <test> #2"). The ids of cases are not
-// used here: they change with every recording.
+// or the second one of them ("<function> @ <test> #2").
 type Skip map[string]string
 
 // Unordered are functions that return a list in no promised order.
@@ -91,22 +92,45 @@ var corpus *sql.DB
 
 func open(t testing.TB) {
 	t.Helper()
-	path := os.Getenv("KEPT_PARITY_DB")
-	if path == "" {
-		path = filepath.Join(moduleRoot(), "parity", "corpus.db")
-	}
-	if _, err := os.Stat(path); err != nil {
-		t.Skipf("no recorded corpus at %s (see server/CLAUDE.md)", path)
-	}
 	if corpus == nil {
-		c, err := sql.Open("sqlite", "file:"+path+"?mode=ro&immutable=1")
+		path, err := unpack(filepath.Join(moduleRoot(), "parity"))
 		if err != nil {
 			t.Fatal(err)
 		}
-		corpus = c
+		if corpus, err = sql.Open("sqlite", "file:"+path+"?mode=ro&immutable=1"); err != nil {
+			t.Fatal(err)
+		}
 	}
 	db.Strict = true
 	setup(t)
+}
+
+// unpack returns the unpacked recording, which stays next to the packed one.
+// Packages are tested side by side, so it appears under its name when complete.
+func unpack(dir string) (path string, err error) {
+	path = filepath.Join(dir, "recording.db")
+	if _, err := os.Stat(path); err == nil {
+		return path, nil
+	}
+	packed, err := os.Open(path + ".gz")
+	if err != nil {
+		return "", err
+	}
+	defer packed.Close()
+	z, err := gzip.NewReader(packed)
+	if err != nil {
+		return "", err
+	}
+	out, err := os.CreateTemp(dir, "recording.db.*")
+	if err != nil {
+		return "", err
+	}
+	defer os.Remove(out.Name())
+	_, err = io.Copy(out, z)
+	if err := errors.Join(err, out.Close()); err != nil {
+		return "", err
+	}
+	return path, os.Rename(out.Name(), path)
 }
 
 func moduleRoot() string {
@@ -114,21 +138,8 @@ func moduleRoot() string {
 	return filepath.Join(filepath.Dir(file), "..", "..")
 }
 
-// releaseVersion is the version of package.json, which the recorded server answers with.
-func releaseVersion(t testing.TB) string {
-	t.Helper()
-	text, err := os.ReadFile(filepath.Join(moduleRoot(), "..", "package.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var pkg struct {
-		Version string `json:"version"`
-	}
-	if err := json.Unmarshal(text, &pkg); err != nil {
-		t.Fatal(err)
-	}
-	return pkg.Version
-}
+// recordedVersion is what the recorded server says it is.
+const recordedVersion = "0.10.0"
 
 var ready bool
 
@@ -137,7 +148,7 @@ func setup(t testing.TB) {
 		return
 	}
 	time.Local = time.UTC
-	version.Version = releaseVersion(t)
+	version.Version = recordedVersion
 	cfg := db.Config{Path: ":memory:", TransactionTimeoutMs: 60_000}
 	if address := os.Getenv("KEPT_PARITY_POSTGRES"); address != "" {
 		url, err := ownDatabase(address)
@@ -253,10 +264,7 @@ func Run(t *testing.T, funcs Funcs, skip Skip) {
 		t.Run(module+"/"+fn, func(t *testing.T) {
 			list := cases(t, name)
 			if len(list) == 0 {
-				if os.Getenv("CI") != "" {
-					t.Errorf("no recorded calls of %s: the recording is incomplete", name)
-				}
-				t.Skipf("no recorded calls of %s", name)
+				t.Fatalf("no recorded calls of %s", name)
 			}
 			replayAll(t, name, list, skip, func(c recorded, ctx context.Context) result { return call(c, ctx, f) })
 		})
@@ -413,17 +421,16 @@ func setEnv(want map[string]string) {
 	}
 }
 
-func replay(c recorded, run func(c recorded, ctx context.Context) result) (problems []string) {
+// arrange puts the server into the state the call was recorded in.
+func arrange(c recorded) (ctx context.Context, before []table, store storage.Store, err error) {
+	replayed = c.Name
 	setEnv(c.Env)
 	clock.Freeze(clock.Instant(int64(c.Now)))
-	defer clock.Unfreeze()
-	store := storage.NewMemory()
+	store = storage.NewMemory()
 	storage.Use(store)
 	resetLimiters()
 	db.ResetSeq()
-	db.NewID = recordedIDs(c)
-	defer func() { db.NewID = nil }()
-	ctx := context.Background()
+	ctx = context.Background()
 	if a, ok := c.Actor.(map[string]any); ok {
 		actor := audit.Actor{}
 		actor.Kind, _ = a["kind"].(string)
@@ -436,26 +443,56 @@ func replay(c recorded, run func(c recorded, ctx context.Context) result) (probl
 		}
 		ctx = audit.As(ctx, actor)
 	}
-	var before []table
-	if c.Before != nil {
-		tables, err := loadTables(c.Before.DB)
+	if c.Before == nil {
+		return ctx, nil, store, nil
+	}
+	if before, err = loadTables(c.Before.DB); err != nil {
+		return nil, nil, nil, err
+	}
+	if err := fill(before); err != nil {
+		return nil, nil, nil, fmt.Errorf("loading the database: %w", err)
+	}
+	for key, id := range c.Before.Blobs {
+		b, err := blob(id)
+		if err == nil {
+			err = store.Put(ctx, key, b, "")
+		}
 		if err != nil {
-			return []string{"harness: " + err.Error()}
-		}
-		if err := fill(tables); err != nil {
-			return []string{"harness: loading the database: " + err.Error()}
-		}
-		before = tables
-		for key, id := range c.Before.Blobs {
-			b, err := blob(id)
-			if err == nil {
-				err = store.Put(ctx, key, b, "")
-			}
-			if err != nil {
-				return []string{"harness: " + err.Error()}
-			}
+			return nil, nil, nil, err
 		}
 	}
+	return ctx, before, store, nil
+}
+
+// Visit calls visit with the recorded requests of an endpoint in a test, each on the data it was recorded with.
+func Visit(t *testing.T, name, test string, visit func(e *web.Event)) {
+	t.Helper()
+	open(t)
+	defer clock.Unfreeze()
+	for _, c := range cases(t, name) {
+		if c.Test != test {
+			continue
+		}
+		ctx, _, _, err := arrange(c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		e, err := eventOf(c.Args[0], ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		visit(e)
+	}
+}
+
+func replay(c recorded, run func(c recorded, ctx context.Context) result) (problems []string) {
+	defer clock.Unfreeze()
+	ctx, before, store, err := arrange(c)
+	if err != nil {
+		return []string{"harness: " + err.Error()}
+	}
+	db.NewID = recordedIDs(c)
+	defer func() { db.NewID = nil }()
 	res := func() (r result) {
 		defer func() {
 			p := recover()

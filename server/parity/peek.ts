@@ -1,9 +1,7 @@
 /** Prints recorded calls: `bun parity/peek.ts "<name or glob>" [count] [full]`. Without a match it lists similar names. */
 import { Database } from "bun:sqlite";
-const db = new Database(
-  process.env.KEPT_PARITY_DB ?? import.meta.dir + "/corpus.db",
-  { readonly: true },
-);
+// The first Go test that replays recorded calls unpacks it.
+const db = new Database(import.meta.dir + "/recording.db", { readonly: true });
 const [name = "*", count = "2", full] = process.argv.slice(2);
 const rows = db
   .query(

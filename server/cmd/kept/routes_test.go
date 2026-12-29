@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"maps"
+	"os"
 	"reflect"
 	"slices"
 	"testing"
@@ -25,39 +26,52 @@ type endpoint struct {
 	Methods []string `json:"methods"`
 }
 
-// TestRoutes: the server answers everything the web app and the apps can call, and nothing else.
+type routes struct {
+	Pages     map[string]page     `json:"pages"`
+	Endpoints map[string]endpoint `json:"endpoints"`
+}
+
+// TestRoutes: routes.json lists what the server answers. The build of the web app reads it, and a page or
+// action that goes missing shows in it. After a change: UPDATE_ROUTES=1 go test ./cmd/kept
 func TestRoutes(t *testing.T) {
-	var want struct {
-		Pages     map[string]page     `json:"pages"`
-		Endpoints map[string]endpoint `json:"endpoints"`
-	}
-	if err := json.Unmarshal(routesJSON, &want); err != nil {
-		t.Fatal(err)
-	}
-	pages, endpoints := map[string]page{}, map[string]endpoint{}
+	now := routes{map[string]page{}, map[string]endpoint{}}
 	for id, p := range web.Pages() {
-		pages[id] = page{p.App, p.Load != nil, names(p.Actions)}
+		now.Pages[id] = page{p.App, p.Load != nil, names(p.Actions)}
 	}
 	for id, e := range web.Endpoints() {
-		endpoints[id] = endpoint{e.App, names(e.Methods)}
+		now.Endpoints[id] = endpoint{e.App, names(e.Methods)}
 	}
-	compare(t, "page", want.Pages, pages)
-	compare(t, "endpoint", want.Endpoints, endpoints)
+	if os.Getenv("UPDATE_ROUTES") != "" {
+		text, err := json.MarshalIndent(now, "", "  ")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile("routes.json", append(text, '\n'), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	var listed routes
+	if err := json.Unmarshal(routesJSON, &listed); err != nil {
+		t.Fatal(err)
+	}
+	compare(t, "page", listed.Pages, now.Pages)
+	compare(t, "endpoint", listed.Endpoints, now.Endpoints)
 }
 
 func names[V any](m map[string]V) []string { return append([]string{}, slices.Sorted(maps.Keys(m))...) }
 
-func compare[T any](t *testing.T, kind string, want, got map[string]T) {
-	for id, w := range want {
-		if g, ok := got[id]; !ok {
-			t.Errorf("%s %q is missing", kind, id)
-		} else if !reflect.DeepEqual(w, g) {
-			t.Errorf("%s %q: want %+v, got %+v", kind, id, w, g)
+func compare[T any](t *testing.T, kind string, listed, now map[string]T) {
+	for id, l := range listed {
+		if n, ok := now[id]; !ok {
+			t.Errorf("%s %q is gone", kind, id)
+		} else if !reflect.DeepEqual(l, n) {
+			t.Errorf("%s %q: listed as %+v, is %+v", kind, id, l, n)
 		}
 	}
-	for id := range got {
-		if _, ok := want[id]; !ok {
-			t.Errorf("%s %q is not one of the web app's", kind, id)
+	for id := range now {
+		if _, ok := listed[id]; !ok {
+			t.Errorf("%s %q is not listed: UPDATE_ROUTES=1 go test ./cmd/kept", kind, id)
 		}
 	}
 }
