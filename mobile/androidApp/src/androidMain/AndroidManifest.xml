@@ -100,6 +100,40 @@
             android:name=".reminders.ReminderActionReceiver"
             android:exported="false" />
 
+        <receiver
+            android:name=".widgets.BillsWidgetReceiver"
+            android:exported="false"
+            android:label="@string/widget_bills">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_bills" />
+        </receiver>
+        <receiver
+            android:name=".widgets.BudgetWidgetReceiver"
+            android:exported="false"
+            android:label="@string/widget_budget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_budget" />
+        </receiver>
+        <receiver
+            android:name=".widgets.AvailableWidgetReceiver"
+            android:exported="false"
+            android:label="@string/widget_available">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_available" />
+        </receiver>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"

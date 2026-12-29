@@ -4,4 +4,5 @@
     <color name="launcher_background">#FFFFFF</color>
     <color name="launcher_foreground">#111111</color>
     <color name="notification">#107F6D</color>
+    <color name="widget_card">#FFFFFF</color>
 </resources>
