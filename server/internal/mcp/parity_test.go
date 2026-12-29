@@ -5,7 +5,6 @@ import (
 
 	"github.com/OrellBuehler/kept/server/internal/externalapi"
 	"github.com/OrellBuehler/kept/server/internal/parity"
-	"github.com/OrellBuehler/kept/server/internal/version"
 	"github.com/OrellBuehler/kept/server/internal/web"
 )
 
@@ -32,9 +31,8 @@ var limited = parity.Skip{
 }
 
 func TestRoutes(t *testing.T) {
-	previous := version.Version
-	version.Version, web.NoOriginCheck = "0.9.0", true
-	defer func() { version.Version, web.NoOriginCheck = previous, false }()
+	web.NoOriginCheck = true
+	defer func() { web.NoOriginCheck = false }()
 	parity.RunRoutes(t, limited, "http:* /api/mcp*")
 	parity.RunRoutes(t, nil, "api/mcp*")
 }

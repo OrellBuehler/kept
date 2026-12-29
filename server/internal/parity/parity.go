@@ -34,6 +34,7 @@ import (
 	"github.com/OrellBuehler/kept/server/internal/jsonx"
 	_ "github.com/OrellBuehler/kept/server/internal/model" // registers the tables
 	"github.com/OrellBuehler/kept/server/internal/storage"
+	"github.com/OrellBuehler/kept/server/internal/version"
 	"github.com/OrellBuehler/kept/server/internal/web"
 )
 
@@ -113,6 +114,22 @@ func moduleRoot() string {
 	return filepath.Join(filepath.Dir(file), "..", "..")
 }
 
+// releaseVersion is the version of package.json, which the recorded server answers with.
+func releaseVersion(t testing.TB) string {
+	t.Helper()
+	text, err := os.ReadFile(filepath.Join(moduleRoot(), "..", "package.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pkg struct {
+		Version string `json:"version"`
+	}
+	if err := json.Unmarshal(text, &pkg); err != nil {
+		t.Fatal(err)
+	}
+	return pkg.Version
+}
+
 var ready bool
 
 func setup(t testing.TB) {
@@ -120,6 +137,7 @@ func setup(t testing.TB) {
 		return
 	}
 	time.Local = time.UTC
+	version.Version = releaseVersion(t)
 	cfg := db.Config{Path: ":memory:", TransactionTimeoutMs: 60_000}
 	if address := os.Getenv("KEPT_PARITY_POSTGRES"); address != "" {
 		url, err := ownDatabase(address)

@@ -5,11 +5,9 @@ import (
 
 	_ "github.com/OrellBuehler/kept/server/internal/pages/auth"
 	"github.com/OrellBuehler/kept/server/internal/parity"
-	"github.com/OrellBuehler/kept/server/internal/version"
 )
 
 func TestParity(t *testing.T) {
-	version.Version = "0.9.0"
 	const filled = "the rate limit was filled by the earlier requests of the recorded test; TestSignInLimits covers it"
 	parity.RunRoutes(t, parity.Skip{
 		"page:(app)/settings/security#load @ settings/security > load shows enrolment secret only while pending and never leaks key material #2":            "the QR image of the enrolment comes from another PNG encoder; TestQREncode compares the symbol",
