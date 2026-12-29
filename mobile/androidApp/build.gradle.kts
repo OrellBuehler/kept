@@ -110,7 +110,7 @@ android {
             isIncludeAndroidResources = true
             isReturnDefaultValues = true
             all {
-                // The page fixtures the server writes (src/routes/api/app/v1/contract.test.ts).
+                // The page fixtures the server writes (server/internal/compat/contract_test.go).
                 it.systemProperty("kept.contract.dir", rootProject.file("../src/lib/testing/fixtures/app-contract").absolutePath)
             }
         }

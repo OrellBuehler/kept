@@ -21,15 +21,15 @@ CI runs the same (`mobile-android.yml`). Kotlin style comes from `.editorconfig`
 ## How the apps talk to the server
 
 Everything goes through `/api/app/v1` (`docs/app-api.md`): sign-in, `session`, `reminders`, and
-the bridge, which runs the `load` and the form actions of the web pages and answers JSON.
+the bridge, which runs the `Load` and the form actions of the web pages and answers JSON.
 
-- **A page's data is the web page's `load` result.** `GET pages/bills/<id>` is what
-  `src/routes/(app)/bills/[id]/+page.server.ts` returns. Read that file (and the types it uses)
+- **A page's data is what the web page gets.** `GET pages/bills/<id>` is what the `Load` of
+  `(app)/bills/[id]` in `../server/internal/pages/bills/` returns. Read that file (and the types it uses)
   to know what a field means; read the matching fixture in
   `../src/lib/testing/fixtures/app-contract/` to see the exact JSON.
 - **An action is the web page's form action.** `POST pages/bills/<id>?_action=allocate` with the
   form's fields as a JSON object of strings. The field names, formats and error keys are the ones
-  of the Zod schema the action parses (`src/lib/server/**/schemas.ts`): send what the HTML form
+  of the form the action parses (`form.` in the same package): send what the HTML form
   would send. Amounts are typed text ("1'234.50"), dates `YYYY-MM-DD`, a checkbox is `"on"` or
   absent, an empty optional field is `""` or absent as the schema expects.
 - **The page fixtures are the contract.** The server writes `../src/lib/testing/fixtures/app-contract/*.json` from a synthetic
