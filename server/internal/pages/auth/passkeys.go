@@ -363,7 +363,7 @@ func secondStep(e *web.Event, in assertion, config auth.WebauthnConfig, ip strin
 		return "", nil, err
 	}
 	if verified == "" {
-		return "", web.Message(400, passkeyRefused), auth.FailClaimedAttempt(e.Ctx, pending.ID, *claimed)
+		return "", web.Message(400, passkeyRefused), auth.RefuseSecondStep(e.Ctx, *pending, *claimed, "passkey")
 	}
 	attempt.Release()
 	consumed, err := auth.ConsumePendingLogin(e.Ctx, pending.ID)
@@ -413,7 +413,7 @@ func loginVerify(e *web.Event) (*web.Response, error) {
 	if no != nil {
 		return no, nil
 	}
-	result, err := auth.IssueLogin(e.Ctx, userID)
+	result, err := auth.IssueLogin(e.Ctx, userID, "passkey")
 	if err != nil {
 		return nil, err
 	}

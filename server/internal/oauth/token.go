@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/OrellBuehler/kept/server/internal/audit"
 	"github.com/OrellBuehler/kept/server/internal/auth"
 	"github.com/OrellBuehler/kept/server/internal/clock"
 	"github.com/OrellBuehler/kept/server/internal/db"
@@ -130,7 +131,7 @@ func ExchangeAuthorizationCode(ctx context.Context, in CodeExchange, requestURL 
 			// A code is redeemed once. A second use means it leaked: what the
 			// first use issued is revoked.
 			if row.ConnectionID != nil {
-				if _, err := revokeConnection(ctx, *row.ConnectionID, *row.ConnectionID); err != nil {
+				if _, err := revokeConnection(ctx, *row.ConnectionID, "reused"); err != nil {
 					return outcome{}, err
 				}
 			}
@@ -170,7 +171,7 @@ func ExchangeAuthorizationCode(ctx context.Context, in CodeExchange, requestURL 
 				return outcome{}, err
 			}
 			if winner != nil && *winner != nil {
-				if _, err := revokeConnection(ctx, **winner, **winner); err != nil {
+				if _, err := revokeConnection(ctx, **winner, "reused"); err != nil {
 					return outcome{}, err
 				}
 			}
@@ -197,7 +198,13 @@ func ExchangeAuthorizationCode(ctx context.Context, in CodeExchange, requestURL 
 		if _, err := db.Update(ctx, "oauth_authorizations", db.Values{"connection_id": connectionID}, "id = ?", row.ID); err != nil {
 			return outcome{}, err
 		}
-		if err := auth.LogEvent(ctx, "mcp_connection_granted", row.UserID, ""); err != nil {
+		granted, err := credentialOf(model.McpConnection{Scopes: row.Scopes, CategoryIds: row.CategoryIds, AccountIds: row.AccountIds, HiddenFields: row.HiddenFields})
+		if err != nil {
+			return outcome{}, err
+		}
+		about := auth.Subject{ID: connectionID, Name: client.Name, After: audit.Pick(granted, "scopes", "categoryIds", "accountIds", "hiddenFields")}
+		about.After["expiresAt"] = auth.Millis(row.ConnectionExpiresAt)
+		if err := auth.LogEvent(asConnection(ctx, row.UserID, connectionID, client.Name), "mcp_connection_granted", row.UserID, "", about); err != nil {
 			return outcome{}, err
 		}
 		return issueTokens(ctx, connectionID, held, row.ConnectionExpiresAt)
@@ -231,7 +238,7 @@ func RefreshTokens(ctx context.Context, in Refresh, requestURL *url.URL) (*Token
 			return invalidGrant(bad)
 		}
 		end := func() (outcome, error) {
-			if _, err := revokeConnection(ctx, row.ID, row.ID); err != nil {
+			if _, err := revokeConnection(ctx, row.ID, "reused"); err != nil {
 				return outcome{}, err
 			}
 			return invalidGrant(bad)
@@ -296,7 +303,7 @@ func RevokeToken(ctx context.Context, in Revocation) error {
 		if row == nil || err != nil || row.ClientID != in.ClientID {
 			return err
 		}
-		_, err = revokeConnection(ctx, row.ConnectionID, row.ConnectionID)
+		_, err = revokeConnection(ctx, row.ConnectionID, "client")
 		return err
 	})
 }

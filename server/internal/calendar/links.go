@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"strconv"
 
+	"github.com/OrellBuehler/kept/server/internal/audit"
 	"github.com/OrellBuehler/kept/server/internal/auth"
 	"github.com/OrellBuehler/kept/server/internal/clock"
 	"github.com/OrellBuehler/kept/server/internal/crypto"
@@ -72,7 +73,7 @@ func CreateLink(ctx context.Context, userID string, in LinkInput) (*CreatedLink,
 		}); err != nil {
 			return err
 		}
-		return auth.LogEvent(ctx, "calendar_link_created", userID, "")
+		return auth.LogEvent(ctx, "calendar_link_created", userID, "", auth.Subject{ID: created.ID, Name: in.Name, After: settings(in)})
 	})
 	if err != nil {
 		return nil, err
@@ -94,29 +95,48 @@ func ListLinks(ctx context.Context, userID string) ([]LinkInfo, error) {
 	return out, nil
 }
 
-// changeLink runs a change of one of the user's links and records it.
-func changeLink(ctx context.Context, userID, event string, change func(ctx context.Context) (int64, error)) error {
-	return db.Tx(ctx, func(ctx context.Context) error {
-		n, err := change(ctx)
-		if err != nil {
-			return err
-		}
-		if n == 0 {
-			return errs.NotFound("Calendar link")
-		}
-		return auth.LogEvent(ctx, event, userID, "")
-	})
+func settings(in LinkInput) audit.Snapshot {
+	return audit.Snapshot{"name": in.Name, "showAmounts": in.ShowAmounts}
+}
+
+func findLink(ctx context.Context, userID, id string) (LinkInput, error) {
+	row, err := db.First[model.CalendarLink](ctx, "SELECT "+linkColumns+" FROM calendar_links WHERE user_id = ? AND id = ? LIMIT 1", userID, id)
+	if err != nil {
+		return LinkInput{}, err
+	}
+	if row == nil {
+		return LinkInput{}, errs.NotFound("Calendar link")
+	}
+	return LinkInput{row.Name, row.ShowAmounts}, nil
 }
 
 func UpdateLink(ctx context.Context, userID, id string, in LinkInput) error {
-	return changeLink(ctx, userID, "calendar_link_updated", func(ctx context.Context) (int64, error) {
-		return db.Update(ctx, "calendar_links", db.Values{"name": in.Name, "show_amounts": in.ShowAmounts}, "user_id = ? AND id = ?", userID, id)
+	return db.Tx(ctx, func(ctx context.Context) error {
+		before, err := findLink(ctx, userID, id)
+		if err != nil {
+			return err
+		}
+		if _, err := db.Update(ctx, "calendar_links", db.Values{"name": in.Name, "show_amounts": in.ShowAmounts}, "user_id = ? AND id = ?", userID, id); err != nil {
+			return err
+		}
+		b, a, changed := audit.Diff(settings(before), settings(in))
+		if !changed {
+			return nil
+		}
+		return auth.LogEvent(ctx, "calendar_link_updated", userID, "", auth.Subject{ID: id, Name: in.Name, Before: b, After: a})
 	})
 }
 
 func RemoveLink(ctx context.Context, userID, id string) error {
-	return changeLink(ctx, userID, "calendar_link_revoked", func(ctx context.Context) (int64, error) {
-		return db.Delete(ctx, "calendar_links", "user_id = ? AND id = ?", userID, id)
+	return db.Tx(ctx, func(ctx context.Context) error {
+		before, err := findLink(ctx, userID, id)
+		if err != nil {
+			return err
+		}
+		if _, err := db.Delete(ctx, "calendar_links", "user_id = ? AND id = ?", userID, id); err != nil {
+			return err
+		}
+		return auth.LogEvent(ctx, "calendar_link_revoked", userID, "", auth.Subject{ID: id, Name: before.Name, Before: settings(before)})
 	})
 }
 

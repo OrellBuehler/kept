@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/OrellBuehler/kept/server/internal/audit"
 	"github.com/OrellBuehler/kept/server/internal/clock"
 	"github.com/OrellBuehler/kept/server/internal/crypto"
 	"github.com/OrellBuehler/kept/server/internal/db"
@@ -195,11 +196,12 @@ func CreateAPIToken(ctx context.Context, userID string, in NewAPIToken) (*Create
 		if err != nil {
 			return nil, err
 		}
-		if err := LogEvent(ctx, "api_token_created", userID, ""); err != nil {
+		info, err := apiTokenRow{*row}.info()
+		if err != nil {
 			return nil, err
 		}
-		info, err := apiTokenRow{*row}.info()
-		return &CreatedAPIToken{token, info}, err
+		about := Subject{ID: row.ID, Name: row.Name, After: audit.Pick(info, "prefix", "scopes", "categoryIds", "accountIds", "hiddenFields", "expiresAt")}
+		return &CreatedAPIToken{token, info}, LogEvent(ctx, "api_token_created", userID, "", about)
 	})
 }
 
@@ -242,7 +244,7 @@ func UpdateAPITokenHiddenFields(ctx context.Context, userID, id string, hidden [
 		if row.RevokedAt != nil {
 			return errs.New(errs.Invalid, "This token has been revoked.")
 		}
-		held, categories, accounts, _, err := row.lists()
+		held, categories, accounts, hiddenBefore, err := row.lists()
 		if err != nil {
 			return err
 		}
@@ -252,7 +254,8 @@ func UpdateAPITokenHiddenFields(ctx context.Context, userID, id string, hidden [
 		if _, err := db.Update(ctx, "api_tokens", db.Values{"hidden_fields": scopes.List(chosen).DB()}, "user_id = ? AND id = ?", userID, id); err != nil {
 			return err
 		}
-		return LogEvent(ctx, "api_token_updated", userID, "")
+		return LogEvent(ctx, "api_token_updated", userID, "", Subject{ID: id, Name: row.Name,
+			Before: audit.Snapshot{"hiddenFields": hiddenBefore}, After: audit.Snapshot{"hiddenFields": chosen}})
 	})
 }
 
@@ -282,7 +285,7 @@ func RevokeAPIToken(ctx context.Context, userID, id string) error {
 		if _, err := db.Update(ctx, "api_tokens", db.Values{"revoked_at": now}, "user_id = ? AND id = ?", userID, id); err != nil {
 			return err
 		}
-		return LogEvent(ctx, "api_token_revoked", userID, "")
+		return LogEvent(ctx, "api_token_revoked", userID, "", Subject{ID: id, Name: row.Name, Before: audit.Snapshot{"prefix": row.Prefix}})
 	})
 }
 

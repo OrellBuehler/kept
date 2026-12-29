@@ -204,6 +204,9 @@ type Change struct {
 	ActorKind         string      `db:"actor_kind" json:"actorKind"`
 	ActorTokenID      *string     `db:"actor_token_id" json:"actorTokenId"`
 	ActorLabel        *string     `db:"actor_label" json:"actorLabel"`
+	ActorSession      *string     `db:"actor_session" json:"actorSession"`
+	ActorAddress      *string     `db:"actor_address" json:"actorAddress"`
+	ActorClient       *string     `db:"actor_client" json:"actorClient"`
 	Action            string      `db:"action" json:"action"`
 	EntityType        string      `db:"entity_type" json:"entityType"`
 	EntityID          string      `db:"entity_id" json:"entityId"`
@@ -1153,6 +1156,9 @@ func init() {
 		{Name: "actor_kind", Kind: db.Text},
 		{Name: "actor_token_id", Kind: db.Text},
 		{Name: "actor_label", Kind: db.Text},
+		{Name: "actor_session", Kind: db.Text},
+		{Name: "actor_address", Kind: db.Text},
+		{Name: "actor_client", Kind: db.Text},
 		{Name: "action", Kind: db.Text},
 		{Name: "entity_type", Kind: db.Text},
 		{Name: "entity_id", Kind: db.Text},

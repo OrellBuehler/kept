@@ -94,7 +94,7 @@ func (s *Server) appAPI(e *Event) *Response {
 		return NoStore(Unauthorized("The session has ended. Sign in again.", ""))
 	}
 	e.User, e.Session = &v.User, &v.Session
-	e.Ctx = audit.As(e.Ctx, audit.Actor{Kind: audit.App, UserID: v.User.ID})
+	e.Ctx = audit.SignedIn(e.Ctx, v.User.ID, v.Session.ID)
 	return NoStore(AsJSONError(s.dispatch(e)))
 }
 

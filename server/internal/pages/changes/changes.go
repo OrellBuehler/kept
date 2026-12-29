@@ -1,11 +1,10 @@
-// Package changes answers /settings/changes: the change history and its undo.
+// Package changes answers /settings/changes: the audit log and the undo of its entries.
 package changes
 
 import (
 	"fmt"
 	"regexp"
 	"slices"
-	"strings"
 
 	"github.com/OrellBuehler/kept/server/internal/audit"
 	"github.com/OrellBuehler/kept/server/internal/errs"
@@ -25,15 +24,11 @@ const (
 	maxSelected        = 200
 )
 
-var entityTypes = func() []string {
-	var out []string
-	for _, a := range audit.Actions {
-		if kind, _, _ := strings.Cut(a.Name, "."); !slices.Contains(out, kind) {
-			out = append(out, kind)
-		}
-	}
-	return out
-}()
+// The two halves of the log, chosen in the same menu as the entity types.
+const (
+	allData     = "data"
+	allSecurity = "security_events"
+)
 
 var cursorPattern = regexp.MustCompile(`^[0-9]{1,16}:[0-9A-Za-z-]{1,64}$`)
 
@@ -60,15 +55,30 @@ func load(e *web.Event) (any, error) {
 	}
 	actor, ok1 := param("actor", func(v string) bool { return slices.Contains(audit.ActorKinds, v) })
 	token, ok2 := param("token", validID)
-	kind, ok3 := param("type", func(v string) bool { return slices.Contains(entityTypes, v) })
+	kind, ok3 := param("type", func(v string) bool {
+		return v == allData || v == allSecurity || slices.Contains(audit.EntityTypes, v)
+	})
 	entity, ok4 := param("entity", validID)
 	before, ok5 := param("before", cursorPattern.MatchString)
-	if !ok1 || !ok2 || !ok3 || !ok4 || !ok5 {
+	session, ok6 := param("session", validID)
+	op, ok7 := param("op", func(v string) bool { return slices.Contains(audit.Ops, v) })
+	from, ok8 := param("from", form.IsDate)
+	to, ok9 := param("to", form.IsDate)
+	if !ok1 || !ok2 || !ok3 || !ok4 || !ok5 || !ok6 || !ok7 || !ok8 || !ok9 {
 		return web.Error(400, "That filter is not valid.")
 	}
 	limit := pageSize
-	page, err := revert.ListChanges(e.Ctx, user.ID, revert.ChangeFilters{ActorKind: actor, TokenID: token, EntityType: kind,
-		EntityID: entity, Before: before, Limit: &limit})
+	filters := revert.ChangeFilters{ActorKind: actor, TokenID: token, Session: session, EntityType: kind, EntityID: entity,
+		Op: op, From: from, To: to, Before: before, Limit: &limit}
+	if kind != nil && (*kind == allData || *kind == allSecurity) {
+		filters.EntityType, filters.Security = nil, new(*kind == allSecurity)
+	}
+	// Typed by hand, so cut to length rather than refused.
+	var query *string
+	if q := js.Trim(js.Head(js.Trim(e.Query("q")), 100)); q != "" {
+		query, filters.Query = &q, &q
+	}
+	page, err := revert.ListChanges(e.Ctx, user.ID, filters)
 	if err != nil {
 		return nil, err
 	}
@@ -85,9 +95,10 @@ func load(e *web.Event) (any, error) {
 		items[i] = item{entry, revert.WhyNotRevertible(entry)}
 	}
 	return web.M{
-		"filters":     jsonx.Object{{Key: "actor", Value: actor}, {Key: "token", Value: token}, {Key: "type", Value: kind}, {Key: "entity", Value: entity}},
+		"filters": jsonx.Object{{Key: "actor", Value: actor}, {Key: "token", Value: token}, {Key: "type", Value: kind}, {Key: "entity", Value: entity},
+			{Key: "session", Value: session}, {Key: "op", Value: op}, {Key: "from", Value: from}, {Key: "to", Value: to}, {Key: "q", Value: query}},
 		"isFirstPage": before == nil, "items": items, "nextCursor": page.NextCursor, "refs": refs, "actors": actors,
-		"entityTypes": entityTypes, "revertAllLimit": revertAllLimit,
+		"entityTypes": audit.EntityTypes, "revertAllLimit": revertAllLimit,
 	}, nil
 }
 

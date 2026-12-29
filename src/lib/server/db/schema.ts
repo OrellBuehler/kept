@@ -1857,7 +1857,14 @@ export const externalLinks = table(
   ],
 );
 
-export const ACTOR_KINDS = ["web", "app", "api", "mcp", "system"] as const;
+export const ACTOR_KINDS = [
+  "web",
+  "app",
+  "api",
+  "mcp",
+  "admin",
+  "system",
+] as const;
 export type ActorKind = (typeof ACTOR_KINDS)[number];
 
 /**
@@ -1880,6 +1887,11 @@ export const changeLog = table(
     actorKind: text("actor_kind", { enum: ACTOR_KINDS }).notNull(),
     actorTokenId: text("actor_token_id"),
     actorLabel: text("actor_label"),
+    /** The sign-in the change was made in: the start of the session's id. */
+    actorSession: text("actor_session"),
+    actorAddress: text("actor_address"),
+    /** The User-Agent the browser, app or script sent. */
+    actorClient: text("actor_client"),
     /** `<entity>.<verb>`, such as `bill.update`. */
     action: text("action").notNull(),
     entityType: text("entity_type").notNull(),
@@ -1897,6 +1909,7 @@ export const changeLog = table(
     index("change_log_user_seq_idx").on(t.userId, t.seq),
     index("change_log_user_actor_idx").on(t.userId, t.actorKind, t.seq),
     index("change_log_user_token_idx").on(t.userId, t.actorTokenId, t.seq),
+    index("change_log_user_session_idx").on(t.userId, t.actorSession, t.seq),
     index("change_log_user_entity_idx").on(
       t.userId,
       t.entityType,

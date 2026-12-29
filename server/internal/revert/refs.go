@@ -3,6 +3,7 @@ package revert
 import (
 	"context"
 
+	"github.com/OrellBuehler/kept/server/internal/clock"
 	"github.com/OrellBuehler/kept/server/internal/db"
 	"github.com/OrellBuehler/kept/server/internal/jsonx"
 )
@@ -150,6 +151,10 @@ type ActorOption struct {
 	TokenID string `db:"actor_token_id" json:"tokenId"`
 	// Label is the name the token or connection had when it last acted.
 	Label *string `db:"actor_label" json:"label"`
+	// Prefix is how an API token starts, to tell it from others of the same name.
+	Prefix *string `db:"-" json:"prefix"`
+	// Active is false once it was revoked, expired or removed.
+	Active bool `db:"-" json:"active"`
 }
 
 // ListChangeActors is every token or connection that ever made a change of the
@@ -170,6 +175,24 @@ func ListChangeActors(ctx context.Context, userID string) ([]ActorOption, error)
 		if !seen.Has(r.TokenID) {
 			seen.Add(r.TokenID)
 			out = append(out, r.ActorOption)
+		}
+	}
+	keys, err := db.All[struct {
+		ID        string      `db:"id"`
+		Prefix    *string     `db:"prefix"`
+		ExpiresAt *db.Instant `db:"expires_at"`
+		RevokedAt *db.Instant `db:"revoked_at"`
+	}](ctx, `SELECT id, prefix, expires_at, revoked_at FROM api_tokens WHERE user_id = ?
+		UNION ALL SELECT id, NULL, expires_at, revoked_at FROM mcp_connections WHERE user_id = ?`, userID, userID)
+	if err != nil {
+		return nil, err
+	}
+	now := clock.Now()
+	for _, k := range keys {
+		for i := range out {
+			if out[i].TokenID == k.ID {
+				out[i].Prefix, out[i].Active = k.Prefix, k.RevokedAt == nil && (k.ExpiresAt == nil || *k.ExpiresAt > now)
+			}
 		}
 	}
 	return out, nil
