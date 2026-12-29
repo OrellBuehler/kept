@@ -1,6 +1,8 @@
 // Builds the web app as a single-page app for the Go server: a copy of src/ in
-// .spa/ whose server loads are replaced by loads that fetch the same data, built
-// with SvelteKit's fallback page and written to server/internal/dist/dist.
+// .spa/ whose pages fetch their data from it, built with SvelteKit's fallback
+// page and written to server/internal/dist/dist. A page has a +page.ts for that
+// (see src/lib/page-data.ts); one that still has only the load of the server in
+// src/ gets it here.
 import { createHash } from "node:crypto";
 import {
   cpSync,
@@ -51,6 +53,14 @@ function readsUrl(code: string, file: string): boolean | null {
   return trimmed.startsWith("{") ? /\burl\b/.test(trimmed) : true;
 }
 
+/** The pages of the Go server and whether they have data, by directory. */
+function serverPages(): Map<string, boolean> {
+  const { pages } = JSON.parse(
+    readFileSync(join(root, "server/cmd/kept/routes.json"), "utf8"),
+  ) as { pages: Record<string, { load: boolean }> };
+  return new Map(Object.entries(pages).map(([dir, p]) => [dir, p.load]));
+}
+
 /** Writes the copy and returns the route ids that must come out as pages. */
 function generate(): string[] {
   rmSync(work, { recursive: true, force: true });
@@ -61,37 +71,58 @@ function generate(): string[] {
     filter: (from) => !skip.test(relative(source, from)),
   });
   cpSync(join(root, "static"), join(work, "static"), { recursive: true });
-  cpSync(join(root, "scripts/spa/load.ts"), join(work, "src/lib/spa-load.ts"));
+  cpSync(join(root, "scripts/spa/load.ts"), join(work, "src/lib/page-data.ts"));
 
   const routes = join(source, "routes");
   const pages = new Set<string>();
+  const loads = new Set<string>();
   for (const file of walk(routes)) {
     const name = relative(routes, file);
     if (name.startsWith("api/")) continue;
-    const match = name.match(/(^|\/)\+(page|layout)(\.svelte|\.server\.ts)$/);
+    const match = name.match(
+      /(^|\/)\+(page|layout)(\.svelte|\.ts|\.server\.ts)$/,
+    );
     if (!match) {
-      if (/(^|\/)\+(page|layout)(\.ts|@.*)$/.test(name)) {
-        throw new Error(`${name}: universal loads and resets are not handled`);
+      if (/(^|\/)\+(page|layout)@.*$/.test(name)) {
+        throw new Error(`${name}: resets are not handled`);
       }
       continue;
     }
     const [, , kind, ext] = match;
     const dir = dirname(name) === "." ? "" : dirname(name);
-    if (kind === "page") pages.add(`/${dir}`);
-    if (ext !== ".server.ts") continue;
-    const search = readsUrl(readFileSync(file, "utf8"), name);
-    if (search === null) continue;
-    if (kind === "layout" && dir !== "(app)") {
+    if (kind === "page") pages.add(dir);
+    if (ext === ".svelte") continue;
+    const target = join(work, "src/routes", dir, `+${kind}.ts`);
+    if (ext === ".server.ts") {
+      if (existsSync(join(routes, dir, `+${kind}.ts`))) continue;
+      const search = readsUrl(readFileSync(file, "utf8"), name);
+      if (search === null) continue;
+      mkdirSync(dirname(target), { recursive: true });
+      writeFileSync(
+        target,
+        kind === "layout"
+          ? `import { layoutLoad } from "$lib/page-data";\n\nexport const load = layoutLoad();\n`
+          : `import { pageLoad } from "$lib/page-data";\n\nexport const load = pageLoad({ search: ${search} });\n`,
+      );
+    }
+    if (kind === "page") loads.add(dir);
+    else if (dir !== "(app)") {
       throw new Error(`${name}: the server has data for one layout only`);
     }
-    const target = join(work, "src/routes", dir, `+${kind}.ts`);
-    mkdirSync(dirname(target), { recursive: true });
-    writeFileSync(
-      target,
-      kind === "layout"
-        ? `export { layoutLoad as load } from "$lib/spa-load";\n`
-        : `import { pageLoad } from "$lib/spa-load";\n\nexport const load = pageLoad(${search});\n`,
-    );
+  }
+
+  const served = serverPages();
+  for (const dir of new Set([...pages, ...served.keys()])) {
+    if (!pages.has(dir)) {
+      throw new Error(`${dir}: the server has a page the web app does not`);
+    }
+    if (loads.has(dir) !== (served.get(dir) ?? false)) {
+      throw new Error(
+        loads.has(dir)
+          ? `${dir}: the page asks for data the server does not have`
+          : `${dir}: the server has data for the page: add a +page.ts (src/lib/page-data.ts)`,
+      );
+    }
   }
 
   writeFileSync(
@@ -105,7 +136,7 @@ function generate(): string[] {
   for (const file of ["package.json", "tsconfig.json"]) {
     cpSync(join(root, file), join(work, file));
   }
-  return [...pages].sort();
+  return [...pages].map((dir) => `/${dir}`).sort();
 }
 
 function adapter(expected: string[]): Adapter {
