@@ -192,8 +192,9 @@ Elsewhere: on `accounts/<id>`, `setCategory` answers with `offer` (`{ categoryId
 (a rule for the payee, filing its payments without a category). `addTransaction` takes an optional
 `categoryId`; without one the user's rules apply. A client that may send a payment late or a second
 time adds a `requestId` (a UUID of its own): a payment already saved under it, or found in a statement
-imported meanwhile, is not added again, and the answer has the `id` of the one that is there. On
-`settings/categories`,
+imported meanwhile, is not added again, and the answer has the `id` of the one that is there. While the
+user is still at the form it also sends `typedNow=on`: then only the `requestId` counts, and a payment
+like one in a statement is added as another one. On `settings/categories`,
 `?_action=addCommonCategories` adds a starting set while there are no categories.
 
 | Parameter       | Values                                                                                                                                                 |

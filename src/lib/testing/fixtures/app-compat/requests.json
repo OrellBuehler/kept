@@ -542,6 +542,23 @@
     }
   },
   {
+    "app": "0.11.0",
+    "request": "POST pages/accounts/<checking>?_action=addTransaction",
+    "body": {
+      "bookingDate": "<today>",
+      "valueDate": "",
+      "amount": "-12.50",
+      "counterpartyName": "Example Kiosk",
+      "counterpartyIban": "",
+      "description": "",
+      "reference": "",
+      "note": "",
+      "categoryId": "<food>",
+      "requestId": "2f1c1f0e-5b7a-4c0e-9d57-6f3a0b8f4e12",
+      "typedNow": "on"
+    }
+  },
+  {
     "app": "0.6.0",
     "request": "POST pages/accounts/<checking>?_action=updateTransaction",
     "body": {

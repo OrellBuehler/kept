@@ -124,7 +124,7 @@ func TestRevertUnrecorded(t *testing.T) {
 
 	t.Run("transfer", func(t *testing.T) {
 		payment := func(accountID string, amount int64) string {
-			return must[*ledger.TransactionView](t)(ledger.CreateManualTransaction(ctx, user, accountID, ledger.TransactionInput{BookingDate: "2026-03-01", Amount: amount}, nil, nil)).ID
+			return must[*ledger.TransactionView](t)(ledger.CreateManualTransaction(ctx, user, accountID, ledger.TransactionInput{BookingDate: "2026-03-01", Amount: amount}, nil, nil, false)).ID
 		}
 		out, in := payment(first, -500), payment(second, 500)
 		id := must[string](t)(transfers.LinkManually(ctx, user, out, in))
