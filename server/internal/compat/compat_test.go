@@ -57,15 +57,15 @@ const fixtures = "../../../src/lib/testing/fixtures"
 type appRequest struct {
 	App      string         `json:"app"`
 	Request  string         `json:"request"`
-	Body     map[string]any `json:"body"`
-	As       string         `json:"as"`
-	Answers  map[string]any `json:"answers"`
-	Type     string         `json:"type"`
-	Redirect string         `json:"redirect"`
+	Body     map[string]any `json:"body,omitempty"`
+	As       string         `json:"as,omitempty"`
+	Answers  map[string]any `json:"answers,omitempty"`
+	Type     string         `json:"type,omitempty"`
+	Redirect string         `json:"redirect,omitempty"`
 	Edits    *struct {
 		Entity  string   `json:"entity"`
-		Changes []string `json:"changes"`
-	} `json:"edits"`
+		Changes []string `json:"changes,omitempty"`
+	} `json:"edits,omitempty"`
 }
 
 type dataset struct {
@@ -283,11 +283,7 @@ func sources(t *testing.T) string {
 }
 
 func TestReleasedRequests(t *testing.T) {
-	raw := must(os.ReadFile(filepath.Join(fixtures, "app-compat", "requests.json")))(t)
-	var requests []appRequest
-	if err := json.Unmarshal(raw, &requests); err != nil {
-		t.Fatal(err)
-	}
+	requests := readRequests(t)
 	if len(requests) < 175 {
 		t.Fatalf("%d requests", len(requests))
 	}
@@ -297,6 +293,8 @@ func TestReleasedRequests(t *testing.T) {
 	s := &server{t: t, seeded: filepath.Join(dir, "seeded.db"), work: filepath.Join(dir, "work.db"),
 		handler: &web.Server{Config: web.Config{BodyLimit: -1}}}
 	parity.Dataset(t, "app-requests", &s.data)
+	before := db.Current()
+	t.Cleanup(func() { db.Use(before) })
 	local := time.Local
 	time.Local = time.UTC
 	t.Cleanup(func() { time.Local = local })
