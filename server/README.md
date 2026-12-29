@@ -4,7 +4,7 @@ Kept as one program: the API, the web app and the scheduled work in a single bin
 runtime, no Node and no Bun on the machine, and its Docker image holds nothing but the binary.
 
 It is what `ghcr.io/orellbuehler/kept` runs. The server of `../src`, on Bun, came before it and is published with `-bun`
-behind the tag. Both work on the same data: the same SQLite file or PostgreSQL database, the same uploaded files, the
+behind the tag; it stays as it was in 0.10.0 and gets nothing new. Both work on the same data: the same SQLite file or PostgreSQL database, the same uploaded files, the
 same environment variables, the same sign-ins and API tokens. Stop one server, start the other, in either direction.
 **Never run both on one database at the same time**, and make a backup first, as before any update.
 
@@ -37,5 +37,5 @@ give the container a `/tmp` (`--tmpfs /tmp`), and do not limit its memory to les
 
 ## Working on it
 
-`CLAUDE.md` beside this file describes how the code is laid out, how it is compared with the server in `../src` and
-how to run the tests.
+`CLAUDE.md` beside this file describes how the code is laid out, how to make a change and how to run the tests. They
+replay what the server of 0.10.0 answered (`parity/recording.db.gz`), so nothing that worked then breaks unnoticed.

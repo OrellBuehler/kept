@@ -20,12 +20,14 @@ You build Kept's interface. Read `CLAUDE.md` first.
 - Tailwind classes + `cn()`; no component CSS. Must work at 360 px width and in dark mode.
 - Amounts are displayed with `formatAmount` from `$lib/money`; right-aligned, tabular numbers
   (`tabular-nums`), negative values clearly marked.
-- Data comes from `load` functions and form actions; don't fetch from components when a `load`
-  can do it. Import types from the server modules instead of redefining them.
+- Data comes from the page's data and form actions of the Go server; don't fetch from components when the
+  page's data can hold it. When the server sends something new, the page gets a `+page.ts` with
+  `pageLoad<T>()` and its types in `types.ts` (`server/CLAUDE.md`). Never edit a `+page.server.ts` or
+  anything else in the old server.
 - Every list has an empty state, every async action a pending and an error state.
 
 ## Done means
 
-`bun run verify` passes, and you looked at the page in a browser (`bun dev`, Playwright
-screenshot at mobile and desktop width, light and dark). Report what you checked. Do not commit
+`bun run verify` passes, and you looked at the page in a browser (`bun run build:spa`, then
+`go run ./cmd/kept` in `server/`; Playwright screenshot at mobile and desktop width, light and dark). Report what you checked. Do not commit
 unless asked. Never put real financial data in placeholders or seed data.
