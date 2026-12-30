@@ -8,11 +8,15 @@ import {
   earlyNote,
   gapOf,
   isChanged,
+  isSameChoice,
   lumpOptions,
+  notFound,
   parseBuyIn,
   partsOf,
+  queryOf,
   rangeOf,
   roundToTen,
+  taxOf,
 } from "./view";
 
 function phase(
@@ -201,5 +205,83 @@ describe("earlyNote", () => {
     expect(earlyNote([65], [withValues], true)).toBeNull();
     expect(earlyNote([65], [], true)).toBeNull();
     expect(earlyNote([65], [without], false)).toBeNull();
+  });
+});
+
+describe("the choice in the address", () => {
+  const choice = (age: number, lumpBps: number, buyIn: number) => ({
+    age,
+    lumpBps,
+    buyIn: minor(buyIn),
+  });
+
+  it("names only what is not the default", () => {
+    expect(queryOf(choice(65, 0, 0))).toBe("");
+    expect(queryOf(choice(63, 0, 0))).toBe("?age=63");
+    expect(queryOf(choice(65, 1_250, 500_050))).toBe(
+      "?lump=12.5&buyIn=5000.50",
+    );
+  });
+
+  it("tells when the server has answered another one", () => {
+    expect(isSameChoice(choice(63, 0, 1), choice(63, 0, 1))).toBe(true);
+    expect(isSameChoice(choice(63, 0, 1), choice(63, 0, 2))).toBe(false);
+    expect(isSameChoice(choice(63, 0, 1), choice(64, 0, 1))).toBe(false);
+    expect(isSameChoice(choice(63, 0, 1), choice(63, 5, 1))).toBe(false);
+  });
+});
+
+describe("taxOf", () => {
+  it("rounds so that the figures add up", () => {
+    const shown = taxOf({
+      canton: { code: "BE", name: "Bern", town: "Bern" },
+      married: false,
+      ratesOf: 2026,
+      payouts: [
+        {
+          year: 2046,
+          pensionFund: minor(10_500_400),
+          pillar3a: minor(12_026_400),
+          federalTax: minor(303_499),
+          cantonalTax: minor(984_499),
+          net: minor(21_238_802),
+        },
+      ],
+      tax: minor(1_287_998),
+      net: minor(21_238_802),
+      savedApart: minor(386_597),
+    });
+    expect(shown.payouts[0]).toMatchObject({
+      pensionFund: 10_500_000,
+      pillar3a: 12_026_000,
+      federalTax: 303_000,
+      cantonalTax: 984_000,
+      net: 21_239_000,
+    });
+    expect(shown).toMatchObject({
+      tax: 1_287_000,
+      net: 21_239_000,
+      savedApart: 387_000,
+    });
+  });
+});
+
+describe("notFound", () => {
+  const found = {
+    asOf: "2026-01-01",
+    savings: minor(1),
+    projected: minor(2),
+    interestBps: 125,
+    yearlyPension: minor(1),
+    maxBuyIn: minor(0),
+    homeWithdrawal: null,
+    early: [{ age: 63, capital: minor(1), yearlyPension: null }],
+  };
+
+  it("names what the form still needs", () => {
+    expect(notFound(found)).toEqual([]);
+    expect(
+      notFound({ ...found, asOf: null, maxBuyIn: null, early: [] }),
+    ).toEqual(["the date", "maximum buy-in", "retiring earlier"]);
   });
 });

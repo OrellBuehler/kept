@@ -1,13 +1,15 @@
 {
   "data": {
-    "today": "2026-12-23",
+    "today": "2026-12-29",
     "profile": {
       "birthMonth": null,
       "ahvSource": null,
       "ahvMonthly": null,
       "ahvIncome": null,
       "ahvMissingYears": 0,
-      "monthlySpending": null
+      "monthlySpending": null,
+      "canton": null,
+      "married": null
     },
     "accounts": [],
     "certificates": [],
@@ -25,14 +27,146 @@
       "age": 65,
       "lumpBps": 0,
       "buyIn": 0,
-      "maxBuyIn": null,
-      "buyInAccountId": null
+      "buyInAccountId": null,
+      "maxBuyIn": null
     },
     "projection": null,
     "missing": [
       "certificate",
       "birthMonth",
       "ahv"
+    ],
+    "cantons": [
+      {
+        "code": "AG",
+        "name": "Aargau",
+        "town": "Aarau"
+      },
+      {
+        "code": "AR",
+        "name": "Appenzell Ausserrhoden",
+        "town": "Herisau"
+      },
+      {
+        "code": "AI",
+        "name": "Appenzell Innerrhoden",
+        "town": "Appenzell"
+      },
+      {
+        "code": "BL",
+        "name": "Basel-Landschaft",
+        "town": "Liestal"
+      },
+      {
+        "code": "BS",
+        "name": "Basel-Stadt",
+        "town": "Basel"
+      },
+      {
+        "code": "BE",
+        "name": "Bern",
+        "town": "Bern"
+      },
+      {
+        "code": "FR",
+        "name": "Fribourg",
+        "town": "Fribourg"
+      },
+      {
+        "code": "GE",
+        "name": "Geneva",
+        "town": "Geneva"
+      },
+      {
+        "code": "GL",
+        "name": "Glarus",
+        "town": "Glarus"
+      },
+      {
+        "code": "GR",
+        "name": "Graubünden",
+        "town": "Chur"
+      },
+      {
+        "code": "JU",
+        "name": "Jura",
+        "town": "Delémont"
+      },
+      {
+        "code": "LU",
+        "name": "Lucerne",
+        "town": "Lucerne"
+      },
+      {
+        "code": "NE",
+        "name": "Neuchâtel",
+        "town": "Neuchâtel"
+      },
+      {
+        "code": "NW",
+        "name": "Nidwalden",
+        "town": "Stans"
+      },
+      {
+        "code": "OW",
+        "name": "Obwalden",
+        "town": "Sarnen"
+      },
+      {
+        "code": "SG",
+        "name": "St. Gallen",
+        "town": "St. Gallen"
+      },
+      {
+        "code": "SH",
+        "name": "Schaffhausen",
+        "town": "Schaffhausen"
+      },
+      {
+        "code": "SZ",
+        "name": "Schwyz",
+        "town": "Schwyz"
+      },
+      {
+        "code": "SO",
+        "name": "Solothurn",
+        "town": "Solothurn"
+      },
+      {
+        "code": "TG",
+        "name": "Thurgau",
+        "town": "Frauenfeld"
+      },
+      {
+        "code": "TI",
+        "name": "Ticino",
+        "town": "Bellinzona"
+      },
+      {
+        "code": "UR",
+        "name": "Uri",
+        "town": "Altdorf"
+      },
+      {
+        "code": "VS",
+        "name": "Valais",
+        "town": "Sion"
+      },
+      {
+        "code": "VD",
+        "name": "Vaud",
+        "town": "Lausanne"
+      },
+      {
+        "code": "ZG",
+        "name": "Zug",
+        "town": "Zug"
+      },
+      {
+        "code": "ZH",
+        "name": "Zurich",
+        "town": "Zurich"
+      }
     ]
   }
 }

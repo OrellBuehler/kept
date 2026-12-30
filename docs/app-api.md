@@ -380,11 +380,22 @@ that is not in `ages`, is the default.
 - `projection.warnings` are stable codes, ignore those you do not know: `buy_in_lump_sum`,
   `home_withdrawal_first`, `lump_sum_consent`, `ahv_until_65`, `ahv_women_born_1961_1969`.
 - `certificates[].problem` is `null`, `projected_too_low`, `after_retirement` or `early_too_high`.
+- `projection.lumpSumTax` (since 0.11.0) is the tax on what is paid out once: `payouts` by calendar
+  year, each with `pensionFund`, `pillar3a`, `federalTax`, `cantonalTax` (the municipality included) and
+  `net`; `tax` and `net` in total; `savedApart`, how much less it would be with pillar 3a in an earlier
+  year, or `0`; `canton`, `married` and `ratesOf`, the tax year of the rates. It is `null` while
+  `profile.canton` is, and when nothing is paid out once. The monthly amounts are before this tax.
+- `cantons` (since 0.11.0) are the ones to choose from, by name: `code`, `name` and `town`, the main town
+  whose rates are used.
 - The 13th AHV pension is not in `ahv.monthly` or `profile.ahvMonthly`; `phases[].ahv` includes it,
   spread over the year.
 
 Actions:
 
+- `?_action=readCertificate` (since 0.11.0): `file`, the PDF of a certificate. It answers `certificate` with
+  `asOf`, `savings`, `projected`, `interestBps`, `yearlyPension`, `maxBuyIn`, `homeWithdrawal` (each `null`
+  when it was not found) and `early`, to fill in the form with. Nothing is stored. A PDF without text or
+  without such numbers is refused with an error for `file`.
 - `?_action=saveCertificate`: `id` (empty for a new one), `accountId` or `accountName` (creates the
   pension account), `asOf`, `savings`, `projected`, `interest` (percent, empty is 1.25),
   `yearlyPension`, `maxBuyIn`, `homeWithdrawal`, and the rows of earlier ages as the lists
@@ -396,7 +407,8 @@ Actions:
 - `?_action=deleteCertificate`: `id`. The balance stays on the account.
 - `?_action=saveProfile`: `birthMonth` (`YYYY-MM`), `ahvSource` (`amount`, `estimate`, `none`),
   `ahvMonthly` for `amount`, `ahvIncome` and `ahvMissingYears` for `estimate`, `monthlySpending`
-  (empty uses the user's own average). It replaces the whole profile.
+  (empty uses the user's own average). It replaces the whole profile. Since 0.11.0 also `canton` (the code,
+  empty for none) and `married` (`yes` or `no`); either keeps its value when it is not sent.
 
 ## Recurring payments
 

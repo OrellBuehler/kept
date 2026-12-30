@@ -50,6 +50,11 @@ var later = []struct {
 	file, path string
 	seed       func(ctx context.Context, t *testing.T, userID string)
 }{
+	{"pension.lump-sum", "pension?lump=50", func(ctx context.Context, t *testing.T, userID string) {
+		if _, err := db.Exec(ctx, "UPDATE pension_profiles SET canton = 'BE', married = ? WHERE user_id = ?", true, userID); err != nil {
+			t.Fatal(err)
+		}
+	}},
 	{"budgets.yearly", "budgets?month=2026-10", func(ctx context.Context, t *testing.T, userID string) {
 		category := must(db.Value[string](ctx, "SELECT id FROM categories WHERE user_id = ? AND name = 'Food'", userID))(t)
 		must(budgets.CreateBudget(ctx, userID, budgets.BudgetInput{CategoryID: category, Currency: "CHF", Amount: 500_000, Period: budgets.Year}))(t)
@@ -272,7 +277,7 @@ func TestContract(t *testing.T) {
 			switch {
 			case len(added) == 0 || t.Failed():
 			case !update:
-				t.Logf("%s does not have %s yet: run UPDATE_APP_CONTRACT=1 go test ./internal/compat -run TestContract",
+				t.Errorf("%s does not have %s yet: run UPDATE_APP_CONTRACT=1 go test ./internal/compat -run TestContract",
 					path, strings.Join(added, ", "))
 			default:
 				var out bytes.Buffer

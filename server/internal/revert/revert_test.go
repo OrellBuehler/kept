@@ -112,6 +112,13 @@ func TestRevertUnrecorded(t *testing.T) {
 		if got := must[int64](t)(db.Value[int64](ctx, "SELECT ahv_monthly FROM pension_profiles WHERE user_id = ?", user)); got != amount {
 			t.Errorf("monthly pension %d", got)
 		}
+		before, after, married := "BE", "ZH", true
+		check(t, pension.SaveProfile(ctx, user, pension.Profile{AhvSource: &kind, AhvMonthly: &amount, Canton: &before}))
+		check(t, pension.SaveProfile(ctx, user, pension.Profile{AhvSource: &kind, AhvMonthly: &amount, Canton: &after, Married: &married}))
+		undo(t, "pension_profile.update")
+		if got := must[pension.Profile](t)(pension.GetProfile(ctx, user)); got.Canton == nil || *got.Canton != before || got.Married != nil {
+			t.Errorf("got %+v", got)
+		}
 
 		count := func() string {
 			return value(t, "SELECT CAST(count(*) AS TEXT) FROM pension_certificates WHERE user_id = ?", user)

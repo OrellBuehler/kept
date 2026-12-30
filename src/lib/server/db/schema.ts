@@ -1660,6 +1660,10 @@ export const pensionProfiles = table(
     ahvMissingYears: int("ahv_missing_years").notNull().default(0),
     /** Null: the user's own average spending. */
     monthlySpending: minor("monthly_spending"),
+    /** The two letters of the canton whose tax applies to a lump sum. */
+    canton: text("canton"),
+    /** Null until the user has said it. */
+    married: bool("married"),
     ...timestamps(),
   },
   (t) => [uniqueIndex("pension_profiles_user_id_uq").on(t.userId)],

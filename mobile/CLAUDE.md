@@ -21,15 +21,15 @@ CI runs the same (`mobile-android.yml`). Kotlin style comes from `.editorconfig`
 ## How the apps talk to the server
 
 Everything goes through `/api/app/v1` (`docs/app-api.md`): sign-in, `session`, `reminders`, and
-the bridge, which runs the `load` and the form actions of the web pages and answers JSON.
+the bridge, which runs the `Load` and the form actions of the web pages and answers JSON.
 
-- **A page's data is the web page's `load` result.** `GET pages/bills/<id>` is what
-  `src/routes/(app)/bills/[id]/+page.server.ts` returns. Read that file (and the types it uses)
+- **A page's data is what the web page gets.** `GET pages/bills/<id>` is what the `Load` of
+  `(app)/bills/[id]` in `../server/internal/pages/bills/` returns. Read that file (and the types it uses)
   to know what a field means; read the matching fixture in
   `../src/lib/testing/fixtures/app-contract/` to see the exact JSON.
 - **An action is the web page's form action.** `POST pages/bills/<id>?_action=allocate` with the
   form's fields as a JSON object of strings. The field names, formats and error keys are the ones
-  of the Zod schema the action parses (`src/lib/server/**/schemas.ts`): send what the HTML form
+  of the form the action parses (`form.` in the same package): send what the HTML form
   would send. Amounts are typed text ("1'234.50"), dates `YYYY-MM-DD`, a checkbox is `"on"` or
   absent, an empty optional field is `""` or absent as the schema expects.
 - **The page fixtures are the contract.** The server writes `../src/lib/testing/fixtures/app-contract/*.json` from a synthetic
@@ -188,9 +188,11 @@ device.
 ## iOS is compile-gated by CI
 
 There is no Swift compile on Linux. Do not try to compile Swift locally. Push, then read the iOS
-checks: `ios-build` first (shared framework plus simulator app build), then `ios-tests`
-(Kotlin/Native tests of `shared`, then the app's unit tests on a simulator); `ios-gate` is the
-always-reporting required check.
+checks: `ios-tests` builds the shared framework and the simulator app, checks the App Intents texts, then
+runs the Kotlin/Native tests of `shared` and the app's unit tests on a simulator, all in one job because
+Macs are scarce; `ios-gate` is the always-reporting required check. A job that GitHub cancelled because it
+had no Mac free is started again by `mobile-ios-retry.yml`, up to three times, unless the pull request has
+the label `no-ios-retry`.
 
 Swift 6 language mode, deployment target iOS 18. Check new Swift against these before pushing:
 
@@ -219,6 +221,10 @@ Swift 6 language mode, deployment target iOS 18. Check new Swift against these b
 Signing material (`*.jks`, `*.p12`, `*.mobileprovision`) is gitignored and must never be
 committed. `iosApp/ExportOptions.plist` has no team id (the workflow injects it) and its profile
 name `Kept App Store` must match the provisioning profile.
+
+Titles, descriptions and phrases of App Intents never name Apple or its products (Siri, iPhone, Mac):
+App Store Connect refuses the build after the upload (error 90626). `scripts/ios/intent-texts.mjs`
+checks the built app in both workflows.
 
 The API is additive-only, and the server is released before the app builds that need a new field
 or page: an older app must keep working against a newer server.

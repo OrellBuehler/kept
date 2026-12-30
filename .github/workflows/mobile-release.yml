@@ -564,6 +564,9 @@ jobs:
             verify "$appex"
           done
 
+      - name: Check the App Intents texts
+        run: node mobile/scripts/ios/intent-texts.mjs "$RUNNER_TEMP/verify/Payload/Kept.app"
+
       - name: Upload to TestFlight
         env:
           KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
@@ -607,3 +610,31 @@ jobs:
         with:
           name: release-ipa
           path: ${{ runner.temp }}/export/*.ipa
+
+  # App Store Connect looks at a build only after altool is done with it, and can
+  # still refuse it. Waiting for that needs no Mac.
+  ios-processing:
+    needs: [prepare, ios-release]
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          sparse-checkout: mobile/scripts/ios
+
+      - name: Wait for App Store Connect to process the build
+        env:
+          API_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_API_KEY_BASE64 }}
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          export ASC_PRIVATE_KEY_PATH="$RUNNER_TEMP/asc.p8"
+          (umask 077 && echo "$API_KEY_BASE64" | base64 -d > "$ASC_PRIVATE_KEY_PATH")
+          node mobile/scripts/ios/build-upload.mjs ch.orellbuehler.kept "$VERSION" "$BUILD_NUMBER"

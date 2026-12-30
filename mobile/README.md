@@ -142,7 +142,7 @@ ios) only retries a platform of a release that already exists.
   always increase.
 - **Older versions**: people update their apps late, so the server keeps working with every released
   version. After raising the version in `../package.json`, run
-  `RECORD_APP_RELEASE=1 bun run test src/routes/api/app/v1/compat.test.ts` and commit the result; the
+  `RECORD_APP_RELEASE=1 go test ./internal/compat -run TestReleased` in `../server` and commit the result; the
   tests fail until then (`../src/lib/testing/fixtures/app-compat/README.md`).
 - **Android job**: builds a signed AAB and APK, uploads both as workflow artifacts, attaches them
   to the GitHub release as `kept-<version>.apk` and `.aab`, and uploads the AAB to the Google
@@ -152,7 +152,8 @@ ios) only retries a platform of a release that already exists.
   archives with App Store Connect API key cloud signing, removes the development certificates
   that cloud signing created, exports with manual signing (Apple Distribution certificate and the
   two profiles), verifies the signature and uploads to TestFlight. The IPA is kept as workflow
-  artifact.
+  artifact. A second job waits until App Store Connect has processed the build and fails with
+  Apple's errors when it refuses it: only then is the build on TestFlight.
 
 A platform whose secrets are missing is skipped when a release is published (the run says which
 secrets it misses), so server releases are never blocked by the apps. Started by hand, the

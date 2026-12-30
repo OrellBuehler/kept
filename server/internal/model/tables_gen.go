@@ -710,6 +710,8 @@ type PensionProfile struct {
 	AhvIncome       *int64     `db:"ahv_income" json:"ahvIncome"`
 	AhvMissingYears int64      `db:"ahv_missing_years" json:"ahvMissingYears"`
 	MonthlySpending *int64     `db:"monthly_spending" json:"monthlySpending"`
+	Canton          *string    `db:"canton" json:"canton"`
+	Married         *bool      `db:"married" json:"married"`
 	CreatedAt       db.Instant `db:"created_at" json:"createdAt"`
 	UpdatedAt       db.Instant `db:"updated_at" json:"updatedAt"`
 }
@@ -1639,6 +1641,8 @@ func init() {
 		{Name: "ahv_income", Kind: db.Int},
 		{Name: "ahv_missing_years", Kind: db.Int},
 		{Name: "monthly_spending", Kind: db.Int},
+		{Name: "canton", Kind: db.Text},
+		{Name: "married", Kind: db.Bool},
 		{Name: "created_at", Kind: db.Time},
 		{Name: "updated_at", Kind: db.Time},
 	})
