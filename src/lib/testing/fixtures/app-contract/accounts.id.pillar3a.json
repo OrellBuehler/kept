@@ -1,7 +1,8 @@
 {
   "data": {
+    "today": "2026-12-26",
     "account": {
-      "id": "1b4250a7-5d4b-4388-af2d-178b66dcc2c6",
+      "id": "55939878-4160-4f58-9677-204832b7b6be",
       "name": "Example Pillar 3a",
       "type": "pillar_3a",
       "currency": "CHF",
@@ -21,7 +22,7 @@
       "shareBps": 10000,
       "sharedWith": null,
       "institution": {
-        "id": "e63d6445-5276-4750-92ee-cadfcebbcc83",
+        "id": "868b37e0-cb17-4085-a6b7-3244f82b20e2",
         "name": "Example Broker",
         "color": null,
         "logoVersion": null,
@@ -36,9 +37,139 @@
       "lastCheckedAt": null
     },
     "balance": 846000,
+    "value": {
+      "cash": 0,
+      "holdings": 0,
+      "portfolios": 846000,
+      "total": 846000,
+      "positions": [],
+      "estimated": false
+    },
+    "hasHoldings": false,
+    "showPortfolios": true,
+    "hasGoals": false,
+    "portfolios": [
+      {
+        "id": "611647f1-826f-4be7-ba3d-6bad9eaa5b24",
+        "accountId": "55939878-4160-4f58-9677-204832b7b6be",
+        "name": "Example Portfolio A",
+        "number": "P-001",
+        "strategy": "Equity 60",
+        "depositReference": "000000000000000000000000218",
+        "openedOn": "2025-11-21",
+        "closedOn": null,
+        "closeReason": null,
+        "sortOrder": 0,
+        "latestValue": 846000,
+        "latestValueDate": "2026-12-22",
+        "latestGain": 96000,
+        "latestGainBps": 1244
+      },
+      {
+        "id": "f04c0c73-f597-47c7-8138-582eddf362ff",
+        "accountId": "55939878-4160-4f58-9677-204832b7b6be",
+        "name": "Example Portfolio B",
+        "number": null,
+        "strategy": null,
+        "depositReference": null,
+        "openedOn": "2025-01-25",
+        "closedOn": "2026-11-26",
+        "closeReason": "transfer",
+        "sortOrder": 1,
+        "latestValue": 300000,
+        "latestValueDate": "2026-10-27",
+        "latestGain": null,
+        "latestGainBps": null
+      }
+    ],
+    "portfolioValues": {
+      "611647f1-826f-4be7-ba3d-6bad9eaa5b24": [
+        {
+          "id": "de15ca45-0c5a-47f5-a506-5436fde3ae22",
+          "portfolioId": "611647f1-826f-4be7-ba3d-6bad9eaa5b24",
+          "date": "2026-12-22",
+          "amount": 846000,
+          "gain": 96000,
+          "gainBps": 1244,
+          "note": null
+        },
+        {
+          "id": "ac161d42-dbf6-4a78-8317-893eacfee2b8",
+          "portfolioId": "611647f1-826f-4be7-ba3d-6bad9eaa5b24",
+          "date": "2026-10-27",
+          "amount": 820000,
+          "gain": 70000,
+          "gainBps": 912,
+          "note": "Quarterly statement"
+        }
+      ],
+      "f04c0c73-f597-47c7-8138-582eddf362ff": [
+        {
+          "id": "e69c6c14-319d-46b3-acd1-2bacd8613a66",
+          "portfolioId": "f04c0c73-f597-47c7-8138-582eddf362ff",
+          "date": "2026-10-27",
+          "amount": 300000,
+          "gain": null,
+          "gainBps": null,
+          "note": "Quarterly statement"
+        }
+      ]
+    },
+    "trades": [],
+    "securities": [
+      {
+        "id": "641da82c-ec19-4771-be4f-92c8fe4cd58e",
+        "name": "Example Bond Fund",
+        "kind": "bond",
+        "isin": "EX0000000021",
+        "symbol": null,
+        "currency": "CHF"
+      },
+      {
+        "id": "aaf358b5-bda8-44c4-9cda-8089f3e91d2c",
+        "name": "Example Stock Corp",
+        "kind": "stock",
+        "isin": null,
+        "symbol": null,
+        "currency": "USD"
+      },
+      {
+        "id": "da4875a6-c1c6-487f-82e2-aab709126a69",
+        "name": "Example World ETF",
+        "kind": "etf",
+        "isin": "EX0000000013",
+        "symbol": "EXWLD",
+        "currency": "CHF"
+      }
+    ],
+    "institutions": [
+      {
+        "id": "049816c4-0f78-462d-9ec3-74310529bd2e",
+        "name": "Example Bank"
+      },
+      {
+        "id": "868b37e0-cb17-4085-a6b7-3244f82b20e2",
+        "name": "Example Broker"
+      }
+    ],
+    "transactions": {
+      "items": [],
+      "total": 0,
+      "page": 1,
+      "pageSize": 25,
+      "pageCount": 1
+    },
+    "focused": null,
+    "transactionLinks": {},
+    "snapshots": [],
+    "transfers": {
+      "mirrorCount": 0,
+      "fillSuggestion": null,
+      "needsAmount": []
+    },
     "categories": [
       {
-        "id": "2de04125-0b2a-434c-9510-58bf27434318",
+        "id": "8d625c46-7339-4c2f-9a3f-34233a429c57",
         "name": "Donations",
         "parentId": null,
         "kind": "expense",
@@ -46,7 +177,7 @@
         "icon": "gift"
       },
       {
-        "id": "1882e2e1-ce2a-42f4-9911-2eb4a19fe2af",
+        "id": "5e8bae64-c58e-444d-a299-3c08fabfd33a",
         "name": "Food",
         "parentId": null,
         "kind": "expense",
@@ -54,23 +185,23 @@
         "icon": "utensils"
       },
       {
-        "id": "763b3a9b-5474-4523-918f-2b251220bf15",
+        "id": "2fb92b86-d905-49b7-b26f-5b54d99d437d",
         "name": "Groceries",
-        "parentId": "1882e2e1-ce2a-42f4-9911-2eb4a19fe2af",
+        "parentId": "5e8bae64-c58e-444d-a299-3c08fabfd33a",
         "kind": "expense",
         "color": "#ef6c00",
         "icon": "shopping-cart"
       },
       {
-        "id": "b4a5f445-c681-4ceb-8b6c-330592768314",
+        "id": "dadfa958-4ace-43ef-a488-919445cdf476",
         "name": "Restaurants",
-        "parentId": "1882e2e1-ce2a-42f4-9911-2eb4a19fe2af",
+        "parentId": "5e8bae64-c58e-444d-a299-3c08fabfd33a",
         "kind": "expense",
         "color": null,
         "icon": null
       },
       {
-        "id": "f9e956b9-05cc-4370-93f2-e69ff1328c3b",
+        "id": "1d04d2e8-601c-4546-ab0a-b8d6360fa470",
         "name": "Gifts received",
         "parentId": null,
         "kind": "income",
@@ -78,7 +209,7 @@
         "icon": "gift"
       },
       {
-        "id": "9732be49-fb03-49c5-bed9-cb10f72374f2",
+        "id": "f92ae02e-3cae-4cb3-9420-4b5650c3f0ce",
         "name": "Health",
         "parentId": null,
         "kind": "expense",
@@ -86,15 +217,15 @@
         "icon": "heart-pulse"
       },
       {
-        "id": "f7a09383-f571-403b-81cd-1de6f7613359",
+        "id": "106b44ad-9b72-495a-87fe-62f0fb9de380",
         "name": "Pharmacy",
-        "parentId": "9732be49-fb03-49c5-bed9-cb10f72374f2",
+        "parentId": "f92ae02e-3cae-4cb3-9420-4b5650c3f0ce",
         "kind": "expense",
         "color": "#ad1457",
         "icon": "heart-pulse"
       },
       {
-        "id": "18d4633a-8bf5-4fa9-b5be-03f50d53d428",
+        "id": "b14a03fe-d546-4ad1-b058-f7f48c261d71",
         "name": "Housing",
         "parentId": null,
         "kind": "expense",
@@ -102,7 +233,7 @@
         "icon": "house"
       },
       {
-        "id": "c4b2b29c-74f2-48c2-8031-a4c2bde80767",
+        "id": "14fa2402-9217-4762-b0a9-e33a351f6a03",
         "name": "Insurance",
         "parentId": null,
         "kind": "expense",
@@ -110,7 +241,7 @@
         "icon": "shield"
       },
       {
-        "id": "b7c0662e-e19d-44c7-aca4-fdaa30d0e645",
+        "id": "f40218a3-00e7-4602-9dcb-082d0a0098ee",
         "name": "Salary",
         "parentId": null,
         "kind": "income",
@@ -118,7 +249,7 @@
         "icon": "wallet"
       },
       {
-        "id": "79f95eda-1e2f-4cf0-b51f-0d436afb05ff",
+        "id": "86f7e66e-1e1b-4818-b7b9-eeac6363a33b",
         "name": "Subscriptions",
         "parentId": null,
         "kind": "expense",
@@ -126,7 +257,7 @@
         "icon": null
       },
       {
-        "id": "ed8efb8b-3104-4aee-930b-4652c3937c1a",
+        "id": "0c1b8672-dd5d-48e6-b32d-70f1ec0a9333",
         "name": "Transport",
         "parentId": null,
         "kind": "expense",
@@ -134,7 +265,6 @@
         "icon": "car"
       }
     ],
-    "filterErrors": {},
     "filters": {
       "from": "",
       "to": "",
@@ -144,138 +274,6 @@
       "atLeast": "",
       "atMost": ""
     },
-    "focused": null,
-    "hasGoals": false,
-    "hasHoldings": false,
-    "institutions": [
-      {
-        "id": "92c133fa-7b34-4d4d-b65e-fba42dcafe29",
-        "name": "Example Bank"
-      },
-      {
-        "id": "e63d6445-5276-4750-92ee-cadfcebbcc83",
-        "name": "Example Broker"
-      }
-    ],
-    "ownTransferIds": [],
-    "portfolioValues": {
-      "4bb9afd5-4c88-4dbf-aa79-18b002a0f008": [
-        {
-          "id": "0d26b61b-2560-47a0-8acc-09b6cf57303b",
-          "portfolioId": "4bb9afd5-4c88-4dbf-aa79-18b002a0f008",
-          "date": "2026-12-25",
-          "amount": 846000,
-          "gain": 96000,
-          "gainBps": 1244,
-          "note": null
-        },
-        {
-          "id": "109f4a63-a58c-45f3-ae13-76f26c7635ed",
-          "portfolioId": "4bb9afd5-4c88-4dbf-aa79-18b002a0f008",
-          "date": "2026-10-30",
-          "amount": 820000,
-          "gain": 70000,
-          "gainBps": 912,
-          "note": "Quarterly statement"
-        }
-      ],
-      "aa5ee531-1f71-4a1c-8bcb-da57d1003607": [
-        {
-          "id": "207391d5-6f33-46aa-99d7-f048a59f7dd7",
-          "portfolioId": "aa5ee531-1f71-4a1c-8bcb-da57d1003607",
-          "date": "2026-10-30",
-          "amount": 300000,
-          "gain": null,
-          "gainBps": null,
-          "note": "Quarterly statement"
-        }
-      ]
-    },
-    "portfolios": [
-      {
-        "id": "4bb9afd5-4c88-4dbf-aa79-18b002a0f008",
-        "accountId": "1b4250a7-5d4b-4388-af2d-178b66dcc2c6",
-        "name": "Example Portfolio A",
-        "number": "P-001",
-        "strategy": "Equity 60",
-        "depositReference": "000000000000000000000000218",
-        "openedOn": "2025-11-24",
-        "closedOn": null,
-        "closeReason": null,
-        "sortOrder": 0,
-        "latestValue": 846000,
-        "latestValueDate": "2026-12-25",
-        "latestGain": 96000,
-        "latestGainBps": 1244
-      },
-      {
-        "id": "aa5ee531-1f71-4a1c-8bcb-da57d1003607",
-        "accountId": "1b4250a7-5d4b-4388-af2d-178b66dcc2c6",
-        "name": "Example Portfolio B",
-        "number": null,
-        "strategy": null,
-        "depositReference": null,
-        "openedOn": "2025-01-28",
-        "closedOn": "2026-11-29",
-        "closeReason": "transfer",
-        "sortOrder": 1,
-        "latestValue": 300000,
-        "latestValueDate": "2026-10-30",
-        "latestGain": null,
-        "latestGainBps": null
-      }
-    ],
-    "receipts": {},
-    "securities": [
-      {
-        "id": "fe168c12-90c1-4b77-96bc-d45be4597d24",
-        "name": "Example Bond Fund",
-        "kind": "bond",
-        "isin": "EX0000000021",
-        "symbol": null,
-        "currency": "CHF"
-      },
-      {
-        "id": "27688058-6ae2-4f18-ad5d-4ba81ad43a5f",
-        "name": "Example Stock Corp",
-        "kind": "stock",
-        "isin": null,
-        "symbol": null,
-        "currency": "USD"
-      },
-      {
-        "id": "69b513d1-7877-45ea-b570-4e4993becd8f",
-        "name": "Example World ETF",
-        "kind": "etf",
-        "isin": "EX0000000013",
-        "symbol": "EXWLD",
-        "currency": "CHF"
-      }
-    ],
-    "showPortfolios": true,
-    "snapshots": [],
-    "today": "2026-12-29",
-    "trades": [],
-    "transactionLinks": {},
-    "transactions": {
-      "items": [],
-      "total": 0,
-      "page": 1,
-      "pageSize": 25,
-      "pageCount": 1
-    },
-    "transfers": {
-      "fillSuggestion": null,
-      "mirrorCount": 0,
-      "needsAmount": []
-    },
-    "value": {
-      "cash": 0,
-      "holdings": 0,
-      "portfolios": 846000,
-      "total": 846000,
-      "positions": [],
-      "estimated": false
-    }
+    "filterErrors": {}
   }
 }
