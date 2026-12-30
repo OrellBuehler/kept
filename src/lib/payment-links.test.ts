@@ -22,6 +22,7 @@ import {
   monthRange,
   nodeQuery,
   paymentsQuery,
+  yearToMonthRange,
 } from "./payment-links";
 
 const parsed = (query: string) =>
@@ -35,6 +36,13 @@ describe("links into the payments list", () => {
     });
     expect(monthRange("2024-02").to).toBe("2024-02-29");
     expect(monthRange("2026-12").to).toBe("2026-12-31");
+  });
+
+  it("gives the year up to a month", () => {
+    expect(yearToMonthRange("2024-02")).toEqual({
+      from: "2024-01-01",
+      to: "2024-02-29",
+    });
   });
 
   it("is read back as the same filter", () => {

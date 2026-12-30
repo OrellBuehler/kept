@@ -367,7 +367,7 @@ func DeleteCategory(ctx context.Context, userID, id string) error {
 		}
 		budgetData := []audit.Snapshot{}
 		for _, b := range budgets {
-			budgetData = append(budgetData, audit.Snapshot{"id": b.ID, "currency": b.Currency, "amount": b.Amount, "createdAt": int64(b.CreatedAt)})
+			budgetData = append(budgetData, audit.Snapshot{"id": b.ID, "currency": b.Currency, "amount": b.Amount, "period": b.Period, "createdAt": int64(b.CreatedAt)})
 		}
 		mappingData := []audit.Snapshot{}
 		for _, m := range mappings {

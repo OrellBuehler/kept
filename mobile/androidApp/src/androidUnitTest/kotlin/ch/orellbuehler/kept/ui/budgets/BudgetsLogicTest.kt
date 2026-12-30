@@ -4,6 +4,7 @@ import ch.orellbuehler.kept.model.BudgetCategory
 import ch.orellbuehler.kept.model.BudgetCurrencyReport
 import ch.orellbuehler.kept.model.BudgetReport
 import ch.orellbuehler.kept.model.BudgetRow
+import ch.orellbuehler.kept.model.BudgetSection
 import ch.orellbuehler.kept.model.BudgetUnbudgetedRow
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -41,6 +42,26 @@ class BudgetsLogicTest {
         assertEquals("a", unusedCategory(report, listOf(food, groceries), "EUR"))
         assertEquals("b", unusedCategory(report, listOf(food, groceries), ""))
         assertNull(unusedCategory(report, listOf(food), "CHF"))
+        val yearly = BudgetReport(currencies = listOf(BudgetCurrencyReport("CHF", yearly = BudgetSection(listOf(BudgetRow("1", "a"))))))
+        assertEquals("b", unusedCategory(yearly, listOf(food, groceries), "CHF"))
+    }
+
+    @Test
+    fun namesTheSubcategoriesWithAYearlyBudget() {
+        val yearly =
+            listOf(BudgetRow("1", "b", "Groceries", "Food"), BudgetRow("2", "c", "Insurance", "Home"), BudgetRow("3", "d", "Fees", "Food"))
+        assertEquals("Groceries, Fees", leftOut(BudgetRow("4", "a", "Food"), yearly))
+        assertEquals("", leftOut(BudgetRow("4", "a", "Travel"), yearly))
+        assertEquals("", leftOut(BudgetRow("4", "a", "Food", "Home"), yearly))
+    }
+
+    @Test
+    fun aYearlyBudgetLeadsToThePaymentsSinceJanuary() {
+        val row = BudgetRow("1", "a")
+        val list = "payments/filtered/category=a&transfers=false&currency=CHF"
+        assertEquals("$list&from=2026-02-01&to=2026-02-28", budgetRoute(row, "CHF", "2026-02", MONTH))
+        assertEquals("$list&from=2026-01-01&to=2026-02-28", budgetRoute(row, "CHF", "2026-02", YEAR))
+        assertNull(budgetRoute(row, "CHF", "", YEAR))
     }
 
     @Test
@@ -78,9 +99,9 @@ class BudgetsLogicTest {
     @Test
     fun formSendsWhatTheWebFormSends() {
         assertEquals(
-            mapOf("id" to null, "categoryId" to "cat", "currency" to "CHF", "amount" to "400.00"),
-            budgetFields(null, "cat", " chf ", " 400.00 "),
+            mapOf("id" to null, "categoryId" to "cat", "currency" to "CHF", "amount" to "400.00", "period" to "year"),
+            budgetFields(null, "cat", " chf ", " 400.00 ", YEAR),
         )
-        assertEquals("id1", budgetFields("id1", "cat", "CHF", "1")["id"])
+        assertEquals("id1", budgetFields("id1", "cat", "CHF", "1", null)["id"])
     }
 }

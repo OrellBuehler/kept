@@ -9,48 +9,71 @@
   import CategoryBadge from "$lib/components/CategoryBadge.svelte";
   import { minor } from "$lib/money";
   import { resolve } from "$app/paths";
-  import { monthRange, paymentsQuery } from "$lib/payment-links";
+  import type { BudgetPeriod } from "$lib/category-types";
+  import {
+    monthRange,
+    paymentsQuery,
+    yearToMonthRange,
+  } from "$lib/payment-links";
+  import { usePreferences } from "$lib/preferences.svelte";
   import { cn } from "$lib/utils";
   import MoreHorizontalIcon from "@lucide/svelte/icons/ellipsis";
   import PencilIcon from "@lucide/svelte/icons/pencil";
   import PlusIcon from "@lucide/svelte/icons/plus";
   import Trash2Icon from "@lucide/svelte/icons/trash-2";
   import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert";
-  import type { PageData } from "./$types";
-
-  type Report = PageData["report"]["currencies"][number];
-  type Row = Report["rows"][number];
+  import type { BudgetCurrency, BudgetRow, BudgetSection } from "./types";
 
   let {
-    report,
+    section,
+    period,
+    currency,
     month,
+    unbudgeted = [],
+    apart = [],
     onAdd,
     onEdit,
     onDelete,
   }: {
-    report: Report;
-    /** "YYYY-MM", for the links to the payments behind a row. */
+    section: BudgetSection;
+    period: BudgetPeriod;
+    currency: string;
+    /** "YYYY-MM"; yearly budgets count from January to the end of it. */
     month: string;
+    unbudgeted?: BudgetCurrency["unbudgeted"];
+    /** The yearly budgets a monthly budget on their parent leaves out. */
+    apart?: BudgetRow[];
     onAdd: (currency: string, categoryId?: string) => void;
-    onEdit: (row: Row, currency: string) => void;
-    onDelete: (row: Row) => void;
+    onEdit: (row: BudgetRow, currency: string, period: BudgetPeriod) => void;
+    onDelete: (row: BudgetRow) => void;
   } = $props();
 
-  const hasBudgets = $derived(report.rows.length > 0);
+  const prefs = usePreferences();
+
+  const adjective = $derived(period === "year" ? "yearly" : "monthly");
+  const hasBudgets = $derived(section.rows.length > 0);
   let unbudgetedChoice = $state<boolean | null>(null);
   const unbudgetedOpen = $derived(unbudgetedChoice ?? !hasBudgets);
 
   const rows = $derived(
-    report.rows.toSorted((a, b) => Number(b.over) - Number(a.over)),
+    section.rows.toSorted((a, b) => Number(b.over) - Number(a.over)),
   );
-  const overRows = $derived(report.rows.filter((r) => r.over));
-  const left = $derived(minor(report.totalBudget - report.totalSpent));
+  const overRows = $derived(section.rows.filter((r) => r.over));
+  const left = $derived(minor(section.totalBudget - section.totalSpent));
   const unbudgetedTotal = $derived(
-    minor(report.unbudgeted.reduce((sum, r) => sum + r.spent, 0)),
+    minor(unbudgeted.reduce((sum, r) => sum + r.spent, 0)),
   );
 
   const label = (r: { categoryName: string; parentName: string | null }) =>
     r.parentName ? `${r.parentName} / ${r.categoryName}` : r.categoryName;
+
+  const leftOut = (row: BudgetRow) =>
+    row.parentName === null
+      ? apart
+          .filter((r) => r.parentName === row.categoryName)
+          .map((r) => r.categoryName)
+          .join(", ")
+      : "";
 
   function percent(spent: number, budget: number) {
     return Math.max(0, Math.min(100, Math.round((spent / budget) * 100)));
@@ -60,9 +83,9 @@
     resolve("/(app)/payments") +
     paymentsQuery({
       categoryId,
-      currency: report.currency,
+      currency,
       direct,
-      ...monthRange(month),
+      ...(period === "year" ? yearToMonthRange(month) : monthRange(month)),
     });
   const linkClass =
     "focus-visible:ring-ring/50 min-w-0 flex-1 rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-[3px]";
@@ -75,7 +98,7 @@
   <Card.Header class="grid-cols-1">
     {#if hasBudgets}
       <Card.Description>
-        {left < 0 ? "Spent more than your budgets" : "Left in your budgets"}
+        {left < 0 ? "Spent more than" : "Left in"} your {adjective} budgets
       </Card.Description>
       <p
         class={cn(
@@ -86,30 +109,32 @@
         {#if left < 0}
           <TriangleAlertIcon class="size-6 shrink-0" aria-hidden="true" />
           <span>
-            <Amount value={minor(-left)} currency={report.currency} /> over
+            <Amount value={minor(-left)} {currency} /> over
           </span>
         {:else}
-          <Amount value={left} currency={report.currency} />
+          <Amount value={left} {currency} />
         {/if}
       </p>
       <Progress
-        value={percent(report.totalSpent, report.totalBudget)}
+        value={percent(section.totalSpent, section.totalBudget)}
         max={100}
-        aria-label="Spent of all budgets"
+        aria-label="Spent of all {adjective} budgets"
         class={barClass(left < 0)}
       />
       <p class="text-muted-foreground text-sm">
         <Amount
-          value={report.totalSpent}
-          currency={report.currency}
+          value={section.totalSpent}
+          {currency}
           class="text-muted-foreground"
         /> spent of
         <Amount
-          value={report.totalBudget}
-          currency={report.currency}
+          value={section.totalBudget}
+          {currency}
           class="text-muted-foreground"
         />
-        budgeted
+        budgeted{period === "year"
+          ? `, up to the end of ${prefs.month(month)}`
+          : ""}
       </p>
       {#if overRows.length > 0}
         <p
@@ -125,12 +150,14 @@
         </p>
       {/if}
     {:else}
-      <Card.Title>No {report.currency} budget yet</Card.Title>
+      <Card.Title>
+        No {apart.length > 0 ? "monthly " : ""}{currency} budget yet
+      </Card.Title>
       <Card.Description>
-        A budget is a monthly spending limit for a category. You then see what
-        is left of it.
+        A budget is a monthly or yearly spending limit for a category. You then
+        see what is left of it.
       </Card.Description>
-      <Button class="mt-2 w-fit" onclick={() => onAdd(report.currency)}>
+      <Button class="mt-2 w-fit" onclick={() => onAdd(currency)}>
         <PlusIcon /> Add budget
       </Button>
     {/if}
@@ -159,12 +186,9 @@
               >
                 {#if row.over}
                   <TriangleAlertIcon class="size-4" aria-hidden="true" />
-                  <Amount
-                    value={minor(-row.remaining)}
-                    currency={report.currency}
-                  /> over
+                  <Amount value={minor(-row.remaining)} {currency} /> over
                 {:else}
-                  <Amount value={row.remaining} currency={report.currency} /> left
+                  <Amount value={row.remaining} {currency} /> left
                 {/if}
               </span>
               <DropdownMenu.Root>
@@ -183,7 +207,7 @@
                 </DropdownMenu.Trigger>
                 <DropdownMenu.Content align="end">
                   <DropdownMenu.Item
-                    onSelect={() => onEdit(row, report.currency)}
+                    onSelect={() => onEdit(row, currency, period)}
                   >
                     <PencilIcon /> Edit
                   </DropdownMenu.Item>
@@ -205,21 +229,24 @@
             <p class="text-muted-foreground text-xs">
               <Amount
                 value={row.spent}
-                currency={report.currency}
+                {currency}
                 class="text-muted-foreground"
               /> of
               <Amount
                 value={row.budget}
-                currency={report.currency}
+                {currency}
                 class="text-muted-foreground"
               />
+              {#if leftOut(row)}
+                · without {leftOut(row)} (yearly budget)
+              {/if}
             </p>
           </li>
         {/each}
       </ul>
     {/if}
 
-    {#if report.unbudgeted.length > 0}
+    {#if unbudgeted.length > 0}
       <Collapsible.Root
         bind:open={() => unbudgetedOpen, (v) => (unbudgetedChoice = v)}
       >
@@ -231,14 +258,14 @@
             Spent without a budget:
             <Amount
               value={unbudgetedTotal}
-              currency={report.currency}
+              {currency}
               class="text-muted-foreground"
             />
           </span>
         </Collapsible.Trigger>
         <Collapsible.Content>
           <ul class="divide-y">
-            {#each report.unbudgeted as row (row.categoryId)}
+            {#each unbudgeted as row (row.categoryId)}
               <li class="flex items-center gap-2 py-1">
                 <!-- eslint-disable svelte/no-navigation-without-resolve -->
                 <!-- Without a budget a parent counts its own payments only. -->
@@ -254,17 +281,13 @@
                   />
                 </a>
                 <!-- eslint-enable svelte/no-navigation-without-resolve -->
-                <Amount
-                  value={row.spent}
-                  currency={report.currency}
-                  class="text-sm"
-                />
+                <Amount value={row.spent} {currency} class="text-sm" />
                 <Button
                   variant="ghost"
                   size="sm"
                   class="-me-2 max-sm:size-9 max-sm:px-0"
                   aria-label="Set a budget for {label(row)}"
-                  onclick={() => onAdd(report.currency, row.categoryId)}
+                  onclick={() => onAdd(currency, row.categoryId)}
                 >
                   <PlusIcon />
                   <span class="max-sm:sr-only">Set budget</span>
