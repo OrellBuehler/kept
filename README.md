@@ -525,7 +525,8 @@ Everything it changes is recorded in the audit log and can be reverted. See
 
 Kept has native apps for Android and iOS that talk to your own server: enter its address on first
 start, then sign in with your Kept account. They do what the web does and can remind you of bills
-that are due, without a push service. On the iPhone you can add a payment, scan a bill and ask what is
+that are due, without a push service. Without a connection you can still read the pages you opened last
+and add a payment, which is sent later. On the iPhone you can add a payment, scan a bill and ask what is
 due from Siri, Spotlight, the Shortcuts app and the Action button, and payments with Apple Pay can add themselves. The Android app is in beta on Google Play: join the
 [kept-test group](https://groups.google.com/g/kept-test), then [become a tester](https://play.google.com/apps/testing/ch.orellbuehler.kept) with the same Google account.
 The APK is also attached to the [releases](https://github.com/OrellBuehler/kept/releases). The

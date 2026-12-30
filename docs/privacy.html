@@ -135,7 +135,7 @@
     <main class="doc" id="content">
       <span class="kicker">Kept apps and website</span>
       <h1>Privacy policy</h1>
-      <p class="meta">Last updated: 25 December 2026</p>
+      <p class="meta">Last updated: 30 December 2026</p>
 
       <div class="summary">
         <p>
@@ -199,6 +199,10 @@
           Settings, imports and forms are not copied.
         </li>
         <li>
+          Payments you added while the server could not be reached, until it has
+          them. They are encrypted and left out of backups like the copies.
+        </li>
+        <li>
           On iPhone the few figures the widgets show: your next bills, this
           month's budgets and the money available now. They are in the Keychain,
           where only the app and its widgets can read them. While the phone is
@@ -221,7 +225,8 @@
         On Android these settings are excluded from the system's cloud backup.
         On iPhone the server address, user name and reminder settings can be
         part of a backup of the device that you make yourself; the session
-        token, the copied pages and the widgets' figures cannot.
+        token, the copied pages, waiting payments and the widgets' figures
+        cannot.
       </p>
 
       <h2>Permissions and what they are for</h2>
@@ -272,8 +277,9 @@
         <li>
           <strong>Sign out</strong> ends the session on your server (when it can
           be reached) and removes the session token, the user name, the copied
-          pages and the widgets' figures from the device. You stay connected to
-          the server and can sign in again.
+          pages and the widgets' figures from the device. It also deletes
+          payments that still wait for the server; the app asks first. You stay
+          connected to the server and can sign in again.
         </li>
         <li>
           <strong>Disconnect from this server</strong> also removes the server
