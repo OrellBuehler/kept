@@ -150,6 +150,20 @@
         "update"
       ]
     },
+    "(app)/health": {
+      "app": "",
+      "load": true,
+      "actions": [
+        "createCost",
+        "deleteCost",
+        "deletePerson",
+        "markSubmitted",
+        "removeStatement",
+        "savePerson",
+        "setStatement",
+        "updateCost"
+      ]
+    },
     "(app)/import": {
       "app": "import",
       "load": true,

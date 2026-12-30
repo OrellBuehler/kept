@@ -2409,6 +2409,20 @@
           <path d="M5 18v2M19 18v2" />
         </symbol>
         <symbol
+          id="i-heart-pulse"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path
+            d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"
+          />
+          <path d="M3.22 13H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27" />
+        </symbol>
+        <symbol
           id="i-file"
           viewBox="0 0 24 24"
           fill="none"
@@ -3188,7 +3202,61 @@
               </div>
             </article>
 
-            <article class="tile wide reveal">
+            <article class="tile half reveal">
+              <span class="ico"
+                ><svg aria-hidden="true"><use href="#i-heart-pulse" /></svg
+              ></span>
+              <h3>Health costs, followed up</h3>
+              <p>
+                See which doctor's bills your insurer has refunded, what is
+                still to come, and how much of your franchise and co-payment is
+                used this year. For everyone in the household.
+              </p>
+              <div class="viz list">
+                <div>
+                  <div class="row">
+                    <span class="grow">Franchise</span
+                    ><span class="num">300 of 300</span>
+                  </div>
+                  <div class="bar"><i style="--w: 100%"></i></div>
+                </div>
+                <div>
+                  <div class="row">
+                    <span class="grow">Co-payment</span
+                    ><span class="num">42 of 700</span>
+                  </div>
+                  <div class="bar">
+                    <i style="--w: 6%; --c: var(--accent-2)"></i>
+                  </div>
+                </div>
+                <table class="tax num">
+                  <thead>
+                    <tr>
+                      <th>Treated by</th>
+                      <th>Bill</th>
+                      <th>Refund</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>Doctor</td>
+                      <td>480.00</td>
+                      <td>162.00</td>
+                      <td><span class="pill ok">paid</span></td>
+                    </tr>
+                    <tr>
+                      <td>Physiotherapy</td>
+                      <td>240.00</td>
+                      <td>~216.00</td>
+                      <td><span class="pill warn">sent</span></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </article>
+
+            <article class="tile half reveal" style="--d: 0.08s">
               <span class="ico"
                 ><svg aria-hidden="true"><use href="#i-armchair" /></svg
               ></span>
@@ -3231,7 +3299,7 @@
               </div>
             </article>
 
-            <article class="tile reveal" style="--d: 0.08s">
+            <article class="tile reveal">
               <span class="ico"
                 ><svg aria-hidden="true"><use href="#i-chart" /></svg
               ></span>
@@ -3271,7 +3339,7 @@
               </div>
             </article>
 
-            <article class="tile half reveal">
+            <article class="tile reveal" style="--d: 0.08s">
               <span class="ico"
                 ><svg aria-hidden="true"><use href="#i-file" /></svg
               ></span>
@@ -3300,7 +3368,7 @@
               </div>
             </article>
 
-            <article class="tile half reveal" style="--d: 0.08s">
+            <article class="tile reveal" style="--d: 0.16s">
               <span class="ico"
                 ><svg aria-hidden="true"><use href="#i-plug" /></svg
               ></span>
@@ -3472,9 +3540,9 @@
               <h3>What the web does</h3>
               <p>
                 The apps work on the same data as the web. Add a bill from a
-                photo, a scan or a PDF and match its payment. Security settings,
-                API tokens, Paperless and administration open in the browser
-                instead.
+                photo, a scan or a PDF and match its payment. Health costs,
+                security settings, API tokens, Paperless and administration are
+                in the browser.
               </p>
               <div class="viz">
                 <ul class="pills">

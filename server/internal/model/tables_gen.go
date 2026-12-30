@@ -303,6 +303,49 @@ type FxRate struct {
 	UpdatedAt db.Instant `db:"updated_at" json:"updatedAt"`
 }
 
+// HealthCost is a row of health_costs.
+type HealthCost struct {
+	ID                  string     `db:"id" json:"id"`
+	UserID              string     `db:"user_id" json:"userId"`
+	PersonID            string     `db:"person_id" json:"personId"`
+	BillID              *string    `db:"bill_id" json:"billId"`
+	TreatmentDate       string     `db:"treatment_date" json:"treatmentDate"`
+	Provider            string     `db:"provider" json:"provider"`
+	Amount              int64      `db:"amount" json:"amount"`
+	Coverage            string     `db:"coverage" json:"coverage"`
+	Payer               string     `db:"payer" json:"payer"`
+	SubmittedOn         *string    `db:"submitted_on" json:"submittedOn"`
+	FranchisePart       *int64     `db:"franchise_part" json:"franchisePart"`
+	CoPayment           *int64     `db:"co_payment" json:"coPayment"`
+	NotCovered          *int64     `db:"not_covered" json:"notCovered"`
+	RefundTransactionID *string    `db:"refund_transaction_id" json:"refundTransactionId"`
+	Refunded            bool       `db:"refunded" json:"refunded"`
+	Note                *string    `db:"note" json:"note"`
+	CreatedAt           db.Instant `db:"created_at" json:"createdAt"`
+	UpdatedAt           db.Instant `db:"updated_at" json:"updatedAt"`
+}
+
+// HealthFranchise is a row of health_franchises.
+type HealthFranchise struct {
+	ID        string     `db:"id" json:"id"`
+	UserID    string     `db:"user_id" json:"userId"`
+	PersonID  string     `db:"person_id" json:"personId"`
+	Year      int64      `db:"year" json:"year"`
+	Amount    int64      `db:"amount" json:"amount"`
+	CreatedAt db.Instant `db:"created_at" json:"createdAt"`
+	UpdatedAt db.Instant `db:"updated_at" json:"updatedAt"`
+}
+
+// HealthPeople is a row of health_people.
+type HealthPeople struct {
+	ID        string     `db:"id" json:"id"`
+	UserID    string     `db:"user_id" json:"userId"`
+	Name      string     `db:"name" json:"name"`
+	BirthYear *int64     `db:"birth_year" json:"birthYear"`
+	CreatedAt db.Instant `db:"created_at" json:"createdAt"`
+	UpdatedAt db.Instant `db:"updated_at" json:"updatedAt"`
+}
+
 // Import is a row of imports.
 type Import struct {
 	ID                 string     `db:"id" json:"id"`
@@ -1239,6 +1282,43 @@ func init() {
 		{Name: "date", Kind: db.Text},
 		{Name: "rate", Kind: db.Int},
 		{Name: "source", Kind: db.Text},
+		{Name: "created_at", Kind: db.Time},
+		{Name: "updated_at", Kind: db.Time},
+	})
+	db.RegisterTable("health_costs", []db.Column{
+		{Name: "id", Kind: db.Text, Gen: db.GenID},
+		{Name: "user_id", Kind: db.Text},
+		{Name: "person_id", Kind: db.Text},
+		{Name: "bill_id", Kind: db.Text},
+		{Name: "treatment_date", Kind: db.Text},
+		{Name: "provider", Kind: db.Text},
+		{Name: "amount", Kind: db.Int},
+		{Name: "coverage", Kind: db.Text},
+		{Name: "payer", Kind: db.Text},
+		{Name: "submitted_on", Kind: db.Text},
+		{Name: "franchise_part", Kind: db.Int},
+		{Name: "co_payment", Kind: db.Int},
+		{Name: "not_covered", Kind: db.Int},
+		{Name: "refund_transaction_id", Kind: db.Text},
+		{Name: "refunded", Kind: db.Bool},
+		{Name: "note", Kind: db.Text},
+		{Name: "created_at", Kind: db.Time},
+		{Name: "updated_at", Kind: db.Time},
+	})
+	db.RegisterTable("health_franchises", []db.Column{
+		{Name: "id", Kind: db.Text, Gen: db.GenID},
+		{Name: "user_id", Kind: db.Text},
+		{Name: "person_id", Kind: db.Text},
+		{Name: "year", Kind: db.Int},
+		{Name: "amount", Kind: db.Int},
+		{Name: "created_at", Kind: db.Time},
+		{Name: "updated_at", Kind: db.Time},
+	})
+	db.RegisterTable("health_people", []db.Column{
+		{Name: "id", Kind: db.Text, Gen: db.GenID},
+		{Name: "user_id", Kind: db.Text},
+		{Name: "name", Kind: db.Text},
+		{Name: "birth_year", Kind: db.Int},
 		{Name: "created_at", Kind: db.Time},
 		{Name: "updated_at", Kind: db.Time},
 	})

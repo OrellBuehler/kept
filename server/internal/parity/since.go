@@ -28,6 +28,10 @@ var changedFields = []struct{ In, Field string }{
 	{"page:(app)/settings/changes", "entityTypes"},
 	{"audit/refs.listChangeActors", "[].prefix"},
 	{"audit/refs.listChangeActors", "[].active"},
+	// The people of the health costs: internal/pages/health/health_test.go.
+	{"page:(app)/settings/changes", "refs.people"},
+	{"audit/refs.resolveReferences", "people"},
+	{"audit/refs.collectReferenceIds", "person"},
 	// The tax on the lump sum, with the canton and married it needs: internal/pension/lumpsumtax_test.go.
 	{"page:(app)/pension", "cantons"},
 	{"page:(app)/pension", "profile.canton"},

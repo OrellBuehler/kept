@@ -5,6 +5,7 @@
  */
 import { ACCOUNT_TYPE_LABELS } from "$lib/account-types";
 import { API_SCOPE_LABELS, HIDDEN_FIELD_LABELS } from "$lib/api-tokens";
+import { HEALTH_COVERAGE_LABELS, HEALTH_PAYER_LABELS } from "$lib/health-types";
 import {
   SECURITY_KIND_LABELS,
   TRADE_SIDE_LABELS,
@@ -105,6 +106,12 @@ export const ACTION_LABELS: Record<string, string> = {
   "pension_certificate.update": "Edited a pension certificate",
   "pension_certificate.delete": "Deleted a pension certificate",
   "pension_profile.update": "Changed the pension details",
+  "health_person.create": "Added a person to the health costs",
+  "health_person.update": "Edited a person of the health costs",
+  "health_person.delete": "Deleted a person of the health costs",
+  "health_cost.create": "Added a health cost",
+  "health_cost.update": "Edited a health cost",
+  "health_cost.delete": "Deleted a health cost",
   "notification_setting.update": "Changed notification settings",
   "notification_channel.create": "Set up a notification channel",
   "notification_channel.update": "Changed a notification channel",
@@ -202,6 +209,8 @@ export const ENTITY_LABELS: Record<string, { one: string; many: string }> = {
     many: "Pension certificates",
   },
   pension_profile: { one: "Pension details", many: "Pension details" },
+  health_person: { one: "Insured person", many: "Insured people" },
+  health_cost: { one: "Health cost", many: "Health costs" },
   notification_setting: {
     one: "Notification setting",
     many: "Notification settings",
@@ -450,6 +459,19 @@ export const FIELD_LABELS: Record<string, string> = {
   ahvIncome: "Average yearly income",
   ahvMissingYears: "Missing contribution years",
   monthlySpending: "Monthly spending",
+  personId: "Person",
+  birthYear: "Year of birth",
+  franchises: "Franchise",
+  treatmentDate: "Treated on",
+  provider: "Treated by",
+  coverage: "Insurance",
+  payer: "Who pays the bill",
+  submittedOn: "Sent to the insurer",
+  franchisePart: "Franchise",
+  coPayment: "Co-payment",
+  notCovered: "Not covered",
+  refundTransactionId: "Refund",
+  refunded: "Refunded outside of Kept",
   canton: "Canton",
   married: "Married",
   outTransactionId: "Money out",
@@ -518,6 +540,9 @@ export const MONEY_FIELDS: ReadonlySet<string> = new Set([
   "ahvMonthly",
   "ahvIncome",
   "monthlySpending",
+  "franchisePart",
+  "coPayment",
+  "notCovered",
 ]);
 
 /** Fields holding numbers scaled by 1e8 (see quantity.ts). */
@@ -569,6 +594,8 @@ const VALUE_LABELS: Record<string, Record<string, string>> = {
     manual: "By hand",
   },
   type: ACCOUNT_TYPE_LABELS,
+  coverage: HEALTH_COVERAGE_LABELS,
+  payer: HEALTH_PAYER_LABELS,
   deductionType: DEDUCTION_LABELS,
   source: { manual: "By hand", mirror: "Copied from a transfer" },
   linkedType: { transaction: "Payment" },
@@ -621,6 +648,8 @@ export interface ChangeReferencesLike {
   >;
   securities: Record<string, string>;
   portfolios: Record<string, string>;
+  /** Missing in an answer of an older server. */
+  people?: Record<string, string>;
 }
 
 export interface Formatters {
@@ -675,13 +704,16 @@ function reference(
       return refs.securities[id] ?? "Deleted security";
     case "portfolioId":
       return refs.portfolios[id] ?? "Deleted portfolio";
+    case "personId":
+      return refs.people?.[id] ?? "Deleted person";
     case "billId": {
       const bill = refs.bills[id];
       return bill ? (bill.name ?? "Unnamed bill") : "Deleted bill";
     }
     case "transactionId":
     case "outTransactionId":
-    case "inTransactionId": {
+    case "inTransactionId":
+    case "refundTransactionId": {
       const tx = refs.transactions[id];
       if (!tx) return "Deleted payment";
       const booked = date(tx.bookingDate);
@@ -699,6 +731,8 @@ const CHF_ENTITIES: ReadonlySet<string> = new Set([
   "pillar3a_year",
   "pension_certificate",
   "pension_profile",
+  "health_person",
+  "health_cost",
 ]);
 
 /**
@@ -829,6 +863,16 @@ export function formatChangeValue(
           .map(
             (i) =>
               `${reference("billId", i.billId, ctx)} ${ctx.amount(i.amount as Minor, i.currency)}`,
+          )
+          .join("; "),
+      );
+    }
+    if (field === "franchises") {
+      return clip(
+        (value as { year: number; amount: number }[])
+          .map(
+            (f) =>
+              `${formatChangeValue("amount", f.amount, ctx, currency)} from ${f.year}`,
           )
           .join("; "),
       );
