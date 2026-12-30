@@ -8,6 +8,10 @@
   IP address and the browser or program. Sign-ins, failed sign-ins, API tokens, connected apps, passkeys, passwords,
   calendar links, users and backups are in it too. Search it for a name, amount, token or address and filter it by
   who, token, kind, action and dates.
+- **Health costs** (Year-end): which bills of doctors and pharmacies your health insurer has refunded, what is still
+  to come, and how much of the franchise and the co-payment is used in the year of the treatment. Add everyone in the
+  household with their own franchise, start from a bill (its menu, Health cost), mark it as sent and enter the
+  insurer's statement; the payment of the refund fills in the amounts.
 - **Android**: widgets for the next bills, what is left of the budget and the money available now, on
   the home screen.
 - **Android**: scan the QR code of a Swiss QR-bill with the camera and the new bill is filled in at
