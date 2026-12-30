@@ -3,9 +3,14 @@ name: Retry iOS checks
 # GitHub often has no Mac with Xcode 27 free and cancels a job that waited too long. This runs such a job again, in at
 # most three more attempts. Only that error counts: a failed build or test, a run somebody cancelled and a run of an
 # older commit stay as they are. The label `no-ios-retry` on a pull request turns it off there, to leave the Macs to
-# others. It runs on a schedule because a run that a workflow has started again does not
-# reliably trigger `workflow_run`.
+# others.
+#
+# It looks at all runs each time, so any of these events will do: an iOS run that has ended, which may not be reported
+# when a workflow had started it again, a Quality run, which every push has, and a schedule, which can be hours late.
 on:
+  workflow_run:
+    workflows: [Mobile iOS, Quality]
+    types: [completed]
   schedule:
     - cron: "7,37 * * * *"
   workflow_dispatch:
