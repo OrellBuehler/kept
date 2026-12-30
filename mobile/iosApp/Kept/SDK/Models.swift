@@ -50,17 +50,21 @@ enum LoginOutcome: Sendable {
     case codeRequired(totp: Bool)
 }
 
-/// A payment by card that the server does not have yet.
-struct WaitingCardPayment: Identifiable, Sendable, Equatable {
+/// A new payment that the server does not have yet: typed into the app, or a payment by card that the phone reported.
+struct WaitingPayment: Identifiable, Sendable, Equatable {
     let id: String
+    let accountId: String
     let accountName: String
     let currency: String
-    /// In `currency`; nil when it was paid in another one.
-    let minor: Int64?
-    /// The amount as the phone wrote it.
-    let paid: String
-    let merchant: String
+    /// What the form of a new payment holds.
+    let fields: [String: String]
+    /// Who was paid, else what for; "" when neither is known.
+    let title: String
     let date: String
+    /// Below zero for money out; nil when it was paid in another currency.
+    let minor: Int64?
+    /// The amount as the phone wrote it; nil for a payment that was typed.
+    let paid: String?
     /// Why the user has to look at it. Nil while it only waits for the server.
     let problem: String?
 }
@@ -140,6 +144,8 @@ struct ActionResult: Sendable {
     let json: Data
     /// Where the web page navigates after the action, if it does.
     let redirect: String?
+    /// The server could not be reached: what was entered waits on this device and is sent later.
+    var waiting = false
 
     func decode<T: Decodable>(_ type: T.Type) throws -> T {
         do {
@@ -182,11 +188,13 @@ struct ReminderPreferences: Sendable, Equatable {
     var hour = 9
     var lowBalance = false
     var pillar3a = false
+    var cancelBy = true
+    var cancelByDays = 14
 }
 
 struct ReminderNotification: Sendable {
     let id: String
-    /// "bill-overdue", "bill-due", "budget", "stale-import", "low-balance" or "pillar3a".
+    /// "bill-overdue", "bill-due", "budget", "stale-import", "low-balance", "pillar3a" or "cancel-by".
     let kind: String
     let title: String
     let body: String

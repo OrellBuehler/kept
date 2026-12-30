@@ -100,6 +100,8 @@
     <string name="notification_settings_stale_days">Days without an import</string>
     <string name="notification_settings_low_balance">An account runs low within 30 days</string>
     <string name="notification_settings_pillar3a">Pillar 3a still has room in December</string>
+    <string name="notification_settings_cancel_by">Cancellation deadline</string>
+    <string name="notification_settings_cancel_by_days">Days before the last day to cancel</string>
     <string name="notification_settings_save_triggers">Save triggers</string>
     <string name="notification_settings_triggers_saved">Triggers saved.</string>
     <string name="notification_settings_saved">Saved.</string>

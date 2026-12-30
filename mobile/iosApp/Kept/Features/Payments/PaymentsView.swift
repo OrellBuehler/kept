@@ -5,6 +5,8 @@ struct PaymentsView: View {
     @State private var store: PageStore<PaymentsPage>
     private let isTab: Bool
 
+    @Environment(Router.self) private var router
+
     /// `query` filters the list from the start, for the figures that link into it. The tab itself keeps
     /// the open payment in the router, so that an iPad can show it beside the list.
     init(query: [String: String] = [:], isTab: Bool = false) {
@@ -17,6 +19,15 @@ struct PaymentsView: View {
             PaymentsBody(store: store, page: page, isTab: isTab)
         }
         .reloadsBesideDetails(store)
+        .followsWaitingPayments(store)
+        .toolbar {
+            // Adding works without the server too; the list brings its own button once it is there.
+            if case .failed = store.state {
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Add payment", systemImage: "plus") { router.addingPayment = true }
+                }
+            }
+        }
     }
 }
 
@@ -44,6 +55,7 @@ struct PaymentsBody: View {
 
     var body: some View {
         List {
+            if !page.filters.isActive { WaitingPaymentsSection() }
             upcomingSection
             overviewSection
             paymentGroups

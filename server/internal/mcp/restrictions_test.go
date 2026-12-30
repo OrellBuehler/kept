@@ -72,7 +72,7 @@ func seed(t *testing.T) *world {
 		v := must[*ledger.TransactionView](t)(ledger.CreateManualTransaction(ctx, uid, account, ledger.TransactionInput{
 			BookingDate: "2026-03-10", Amount: -amount, CounterpartyName: text("Payee " + mark), Description: text("Desc " + mark),
 			CounterpartyIBAN: text(example.Value("IBAN_CH")),
-		}, &category, nil))
+		}, &category, nil, false))
 		if err := ledger.SetTransactionNote(ctx, uid, v.ID, text("Note "+mark)); err != nil {
 			t.Fatal(err)
 		}

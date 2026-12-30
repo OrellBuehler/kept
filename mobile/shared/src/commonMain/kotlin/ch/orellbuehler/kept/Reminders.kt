@@ -30,6 +30,9 @@ data class ReminderSettings(
     val hour: Int = 9,
     val lowBalance: Boolean = false,
     val pillar3a: Boolean = false,
+    /** Remind this many days before a recurring payment can no longer be cancelled. */
+    val cancelBy: Boolean = true,
+    val cancelByDays: Int = 14,
 )
 
 @Serializable
@@ -63,7 +66,7 @@ internal data class ReminderSnapshot(
 /** A notification to show now. */
 data class ReminderNotice(
     val key: String,
-    /** "bill-overdue", "bill-due", "budget", "stale-import", "low-balance" or "pillar3a". */
+    /** "bill-overdue", "bill-due", "budget", "stale-import", "low-balance", "pillar3a" or "cancel-by". */
     val kind: String,
     val title: String,
     val body: String,
@@ -146,6 +149,7 @@ class Reminders internal constructor(
         if (current.staleImport) query["staleImportDays"] = current.staleImportDays.toString()
         if (current.lowBalance) query["lowBalance"] = "true"
         if (current.pillar3a) query["pillar3a"] = "true"
+        if (current.cancelBy) query["cancelByDays"] = current.cancelByDays.toString()
         val snapshot =
             try {
                 KeptJson.decodeFromString<ReminderSnapshot>(sdk.get("reminders", query))

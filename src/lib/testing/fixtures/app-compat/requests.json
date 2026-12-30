@@ -44,6 +44,10 @@
     "request": "GET reminders?billDueDays=3&billOverdue=true&budgetPercent=100&staleImportDays=30&lowBalance=true&pillar3a=true"
   },
   {
+    "app": "0.11.0",
+    "request": "GET reminders?billDueDays=3&billOverdue=true&budgetPercent=100&staleImportDays=30&lowBalance=true&pillar3a=true&cancelByDays=14"
+  },
+  {
     "app": "0.6.0",
     "request": "GET pages/dashboard?range=3m",
     "answers": { "dashboard": { "range": "3m" } }
@@ -539,6 +543,23 @@
       "counterpartyName": "Example Kiosk",
       "description": "",
       "note": ""
+    }
+  },
+  {
+    "app": "0.11.0",
+    "request": "POST pages/accounts/<checking>?_action=addTransaction",
+    "body": {
+      "bookingDate": "<today>",
+      "valueDate": "",
+      "amount": "-12.50",
+      "counterpartyName": "Example Kiosk",
+      "counterpartyIban": "",
+      "description": "",
+      "reference": "",
+      "note": "",
+      "categoryId": "<food>",
+      "requestId": "2f1c1f0e-5b7a-4c0e-9d57-6f3a0b8f4e12",
+      "typedNow": "on"
     }
   },
   {
@@ -1376,6 +1397,21 @@
     "edits": { "entity": "series.<series>", "changes": ["name"] }
   },
   {
+    "app": "0.11.0",
+    "request": "POST pages/recurring?_action=edit",
+    "body": {
+      "id": "<series>",
+      "name": "Rent",
+      "cadence": "monthly",
+      "amount": "1800.00",
+      "cancelBy": ""
+    },
+    "edits": {
+      "entity": "series.<series>",
+      "changes": ["name", "cancelBy", "cancelInDays"]
+    }
+  },
+  {
     "app": "0.6.0",
     "request": "POST pages/taxes?_action=create",
     "body": {
@@ -1613,6 +1649,26 @@
       "pillar3aEnabled": "on"
     },
     "edits": { "entity": "settings", "changes": ["lowBalanceEnabled"] }
+  },
+  {
+    "app": "0.11.0",
+    "request": "POST pages/settings/notifications?_action=saveSettings",
+    "body": {
+      "billDueEnabled": "on",
+      "billDueDays": "5",
+      "billOverdueEnabled": "on",
+      "budgetEnabled": "on",
+      "budgetPercent": "90",
+      "staleImportDays": "21",
+      "lowBalanceEnabled": "on",
+      "pillar3aEnabled": "on",
+      "cancelByEnabled": "off",
+      "cancelByDays": "21"
+    },
+    "edits": {
+      "entity": "settings",
+      "changes": ["cancelByEnabled", "cancelByDays"]
+    }
   },
   {
     "app": "0.6.0",

@@ -89,6 +89,8 @@ final class SettingsPagesContractTests: XCTestCase {
         XCTAssertEqual(triggers.fields.first { $0.name == "billDueDays" }?.value, "5")
         XCTAssertFalse(names.contains("lowBalanceEnabled"))
         XCTAssertFalse(names.contains("pillar3aEnabled"))
+        XCTAssertFalse(names.contains("cancelByEnabled"))
+        XCTAssertFalse(names.contains("cancelByDays"))
 
         let channel = NotificationSettingsLogic.channelForm(
             kind: "ntfy",
@@ -108,6 +110,8 @@ final class SettingsPagesContractTests: XCTestCase {
         let page = try ContractTests.decode(NotificationSettingsPage.self, "settings.notifications")
         XCTAssertEqual(page.settings.lowBalanceEnabled, false)
         XCTAssertEqual(page.settings.pillar3aEnabled, false)
+        XCTAssertEqual(page.settings.cancelByEnabled, true)
+        XCTAssertEqual(page.settings.cancelByDays, 14)
         let form = NotificationSettingsLogic.triggerForm(
             billDueEnabled: false,
             billDueDays: "3",
@@ -117,16 +121,21 @@ final class SettingsPagesContractTests: XCTestCase {
             staleImportEnabled: false,
             staleImportDays: "14",
             lowBalanceEnabled: false,
-            pillar3aEnabled: true
+            pillar3aEnabled: true,
+            cancelByEnabled: false,
+            cancelByDays: " 30 "
         )
         XCTAssertEqual(form.fields.first { $0.name == "lowBalanceEnabled" }?.value, "off")
         XCTAssertEqual(form.fields.first { $0.name == "pillar3aEnabled" }?.value, "on")
+        XCTAssertEqual(form.fields.first { $0.name == "cancelByEnabled" }?.value, "off")
+        XCTAssertEqual(form.fields.first { $0.name == "cancelByDays" }?.value, "30")
     }
 
     @MainActor
     func testReminderPages() {
         XCTAssertEqual(ReminderScheduler.webPath(kind: "low-balance"), "/forecast")
         XCTAssertEqual(ReminderScheduler.webPath(kind: "pillar3a"), "/pillar-3a")
+        XCTAssertEqual(ReminderScheduler.webPath(kind: "cancel-by"), "/recurring")
         XCTAssertNil(ReminderScheduler.webPath(kind: "bill-overdue"))
         XCTAssertEqual(ReminderScheduler.webPath(kind: "budget"), "/budgets")
         let router = Router()

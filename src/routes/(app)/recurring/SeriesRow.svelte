@@ -8,7 +8,9 @@
   import { submitHandler } from "$lib/form-submit";
   import { minor } from "$lib/money";
   import { usePreferences } from "$lib/preferences.svelte";
-  import { CADENCE_LABELS } from "$lib/recurring-types";
+  import { CADENCE_LABELS, daysAhead } from "$lib/recurring-types";
+  import { cn } from "$lib/utils";
+  import CalendarClockIcon from "@lucide/svelte/icons/calendar-clock";
   import CheckIcon from "@lucide/svelte/icons/check";
   import ClockIcon from "@lucide/svelte/icons/clock";
   import MoreHorizontalIcon from "@lucide/svelte/icons/ellipsis";
@@ -17,14 +19,17 @@
   import TrendingUpIcon from "@lucide/svelte/icons/trending-up";
   import UndoIcon from "@lucide/svelte/icons/undo-2";
   import XIcon from "@lucide/svelte/icons/x";
-  import type { PageData } from "./$types";
-
-  type Series = PageData["series"][number];
+  import type { Series } from "./types";
 
   let {
     series: s,
+    cancelByDays,
     onEdit,
-  }: { series: Series; onEdit: (series: Series) => void } = $props();
+  }: {
+    series: Series;
+    cancelByDays?: number;
+    onEdit: (series: Series) => void;
+  } = $props();
 
   const prefs = usePreferences();
 
@@ -82,6 +87,25 @@
             <Amount value={price.previous} currency={s.currency} />
             to
             <Amount value={price.latest} currency={s.currency} />
+          </span>
+        </p>
+      {/if}
+      {#if s.cancelBy && s.cancelInDays !== null && s.status !== "dismissed"}
+        <p
+          class={cn(
+            "flex items-start gap-1 text-xs",
+            s.cancelInDays >= 0 && s.cancelInDays <= (cancelByDays ?? 0)
+              ? "text-amber-700 dark:text-amber-400"
+              : "text-muted-foreground",
+          )}
+        >
+          <CalendarClockIcon class="mt-0.5 size-3.5 shrink-0" />
+          <span>
+            {#if s.cancelInDays < 0}
+              Could be cancelled until {prefs.date(s.cancelBy)}
+            {:else}
+              Cancel by {prefs.date(s.cancelBy)}, {daysAhead(s.cancelInDays)}
+            {/if}
           </span>
         </p>
       {/if}

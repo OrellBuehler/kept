@@ -6,6 +6,7 @@ import (
 
 	"github.com/OrellBuehler/kept/server/internal/clock"
 	"github.com/OrellBuehler/kept/server/internal/form"
+	"github.com/OrellBuehler/kept/server/internal/notifications"
 	"github.com/OrellBuehler/kept/server/internal/recurring"
 	"github.com/OrellBuehler/kept/server/internal/web"
 )
@@ -36,13 +37,18 @@ func init() {
 			if err != nil {
 				return nil, err
 			}
-			return web.M{"series": series, "totals": recurring.RecurringTotals(series)}, nil
+			settings, err := notifications.GetSettings(e.Ctx, user.ID)
+			if err != nil {
+				return nil, err
+			}
+			// The apps also tell by cancelByDays that this server takes a cancel-by date.
+			return web.M{"series": series, "totals": recurring.RecurringTotals(series), "cancelByDays": settings.CancelByDays}, nil
 		},
 		Actions: map[string]web.Action{
 			"confirm": seriesAction("confirm", recurring.ConfirmSeries),
 			"dismiss": seriesAction("dismiss", recurring.DismissSeries),
 			"restore": seriesAction("restore", recurring.RestoreSeries),
-			"edit": web.FormAction("edit", []string{"id", "name", "cadence", "amount"},
+			"edit": web.FormAction("edit", []string{"id", "name", "cadence", "amount", "cancelBy"},
 				func(p *form.Parser) seriesEdit {
 					in := recurring.ParseSeriesEdit(p)
 					return seriesEdit{form.ID(p, "id"), in}

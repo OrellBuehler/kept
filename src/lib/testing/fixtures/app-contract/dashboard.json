@@ -1,156 +1,131 @@
 {
   "data": {
-    "today": "2026-11-22",
-    "forecastAlerts": [
+    "cancelDeadlines": [
       {
-        "accountId": "09d4adeb-6055-4732-9aa7-55fcf812b195",
-        "name": "Example Checking",
-        "currency": "CHF",
-        "date": "2026-12-04",
-        "balance": -125665
-      }
-    ],
-    "needsAmount": [
-      {
-        "transferId": "58b2355c-fc0f-40a1-87d8-d0f1d853e59d",
-        "sourceTransactionId": "9babb64f-7819-4cd5-aa5b-0fe5e8d87103",
-        "sourceAccountId": "09d4adeb-6055-4732-9aa7-55fcf812b195",
-        "sourceAccountName": "Example Checking",
-        "targetAccountId": "5d4c0dbe-cff7-4a0c-bf61-4abf5e369332",
-        "targetAccountName": "Example Euro Account",
-        "targetCurrency": "EUR",
-        "direction": "in",
-        "bookingDate": "2026-11-16",
-        "amount": -20000,
-        "currency": "CHF",
-        "description": "Top up euros",
-        "linkCandidate": {
-          "id": "b11e2ba1-1c92-4c4b-a6ef-5203c804a6e9",
-          "bookingDate": "2026-11-17",
-          "amount": 21000,
-          "currency": "EUR",
-          "description": "Incoming transfer"
-        }
+        "seriesId": "0607039a-ce4b-4516-afe6-c9f3da702d0f",
+        "name": "Example Property Management AG",
+        "cancelBy": "2027-01-08",
+        "inDays": 10
       }
     ],
     "dashboard": {
-      "today": "2026-11-22",
+      "today": "2026-12-29",
       "range": "6m",
       "hasShared": true,
       "netWorth": {
-        "from": "2026-05-22",
-        "to": "2026-11-22",
+        "from": "2026-06-29",
+        "to": "2026-12-29",
         "step": "week",
         "series": [
           {
             "currency": "CHF",
             "points": [
               {
-                "date": "2026-05-24",
+                "date": "2026-06-30",
                 "amount": 7155650
               },
               {
-                "date": "2026-05-31",
+                "date": "2026-07-07",
                 "amount": 7155650
               },
               {
-                "date": "2026-06-07",
+                "date": "2026-07-14",
                 "amount": 7155650
               },
               {
-                "date": "2026-06-14",
+                "date": "2026-07-21",
                 "amount": 7155650
               },
               {
-                "date": "2026-06-21",
+                "date": "2026-07-28",
                 "amount": 7155650
               },
               {
-                "date": "2026-06-28",
+                "date": "2026-08-04",
                 "amount": 7155150
               },
               {
-                "date": "2026-07-05",
+                "date": "2026-08-11",
                 "amount": 7155150
               },
               {
-                "date": "2026-07-12",
+                "date": "2026-08-18",
                 "amount": 7155150
               },
               {
-                "date": "2026-07-19",
+                "date": "2026-08-25",
                 "amount": 7155150
               },
               {
-                "date": "2026-07-26",
-                "amount": 7155150
-              },
-              {
-                "date": "2026-08-02",
+                "date": "2026-09-01",
                 "amount": 6975150
               },
               {
-                "date": "2026-08-09",
-                "amount": 6963775
+                "date": "2026-09-08",
+                "amount": 6965025
               },
               {
-                "date": "2026-08-16",
-                "amount": 6966585
+                "date": "2026-09-15",
+                "amount": 6962585
               },
               {
-                "date": "2026-08-23",
+                "date": "2026-09-22",
                 "amount": 6961005
               },
               {
-                "date": "2026-08-30",
-                "amount": 7911105
+                "date": "2026-09-29",
+                "amount": 7911005
               },
               {
-                "date": "2026-09-06",
+                "date": "2026-10-06",
                 "amount": 7722695
               },
               {
-                "date": "2026-09-13",
+                "date": "2026-10-13",
                 "amount": 7721505
               },
               {
-                "date": "2026-09-20",
+                "date": "2026-10-20",
                 "amount": 7710445
               },
               {
-                "date": "2026-09-27",
-                "amount": 9780445
+                "date": "2026-10-27",
+                "amount": 8660445
               },
               {
-                "date": "2026-10-04",
+                "date": "2026-11-03",
                 "amount": 9591205
               },
               {
-                "date": "2026-10-11",
-                "amount": 9708800
+                "date": "2026-11-10",
+                "amount": 9583800
               },
               {
-                "date": "2026-10-18",
-                "amount": 9689170
+                "date": "2026-11-17",
+                "amount": 9693400
               },
               {
-                "date": "2026-10-25",
-                "amount": 10336550
+                "date": "2026-11-24",
+                "amount": 9671700
               },
               {
-                "date": "2026-11-01",
+                "date": "2026-12-01",
                 "amount": 10151730
               },
               {
-                "date": "2026-11-08",
+                "date": "2026-12-08",
+                "amount": 10151730
+              },
+              {
+                "date": "2026-12-15",
                 "amount": 10144730
               },
               {
-                "date": "2026-11-15",
+                "date": "2026-12-22",
                 "amount": 9968880
               },
               {
-                "date": "2026-11-22",
+                "date": "2026-12-29",
                 "amount": 9545830
               }
             ]
@@ -159,111 +134,111 @@
             "currency": "EUR",
             "points": [
               {
-                "date": "2026-05-24",
+                "date": "2026-06-30",
                 "amount": 80000
               },
               {
-                "date": "2026-05-31",
+                "date": "2026-07-07",
                 "amount": 80000
               },
               {
-                "date": "2026-06-07",
+                "date": "2026-07-14",
                 "amount": 80000
               },
               {
-                "date": "2026-06-14",
+                "date": "2026-07-21",
                 "amount": 80000
               },
               {
-                "date": "2026-06-21",
+                "date": "2026-07-28",
                 "amount": 80000
               },
               {
-                "date": "2026-06-28",
+                "date": "2026-08-04",
                 "amount": 80000
               },
               {
-                "date": "2026-07-05",
+                "date": "2026-08-11",
                 "amount": 80000
               },
               {
-                "date": "2026-07-12",
+                "date": "2026-08-18",
                 "amount": 80000
               },
               {
-                "date": "2026-07-19",
+                "date": "2026-08-25",
                 "amount": 80000
               },
               {
-                "date": "2026-07-26",
+                "date": "2026-09-01",
                 "amount": 80000
               },
               {
-                "date": "2026-08-02",
+                "date": "2026-09-08",
                 "amount": 80000
               },
               {
-                "date": "2026-08-09",
+                "date": "2026-09-15",
                 "amount": 80000
               },
               {
-                "date": "2026-08-16",
+                "date": "2026-09-22",
                 "amount": 80000
               },
               {
-                "date": "2026-08-23",
+                "date": "2026-09-29",
                 "amount": 80000
               },
               {
-                "date": "2026-08-30",
+                "date": "2026-10-06",
                 "amount": 80000
               },
               {
-                "date": "2026-09-06",
+                "date": "2026-10-13",
                 "amount": 80000
               },
               {
-                "date": "2026-09-13",
+                "date": "2026-10-20",
                 "amount": 80000
               },
               {
-                "date": "2026-09-20",
+                "date": "2026-10-27",
                 "amount": 80000
               },
               {
-                "date": "2026-09-27",
+                "date": "2026-11-03",
                 "amount": 80000
               },
               {
-                "date": "2026-10-04",
+                "date": "2026-11-10",
                 "amount": 80000
               },
               {
-                "date": "2026-10-11",
+                "date": "2026-11-17",
                 "amount": 80000
               },
               {
-                "date": "2026-10-18",
+                "date": "2026-11-24",
                 "amount": 105000
               },
               {
-                "date": "2026-10-25",
+                "date": "2026-12-01",
                 "amount": 100000
               },
               {
-                "date": "2026-11-01",
+                "date": "2026-12-08",
                 "amount": 100000
               },
               {
-                "date": "2026-11-08",
+                "date": "2026-12-15",
                 "amount": 97650
               },
               {
-                "date": "2026-11-15",
+                "date": "2026-12-22",
                 "amount": 97650
               },
               {
-                "date": "2026-11-22",
+                "date": "2026-12-29",
                 "amount": 118650
               }
             ]
@@ -274,111 +249,111 @@
             "currency": "CHF",
             "points": [
               {
-                "date": "2026-05-24",
+                "date": "2026-06-30",
                 "amount": 7005650
               },
               {
-                "date": "2026-05-31",
+                "date": "2026-07-07",
                 "amount": 7005650
               },
               {
-                "date": "2026-06-07",
+                "date": "2026-07-14",
                 "amount": 7005650
               },
               {
-                "date": "2026-06-14",
+                "date": "2026-07-21",
                 "amount": 7005650
               },
               {
-                "date": "2026-06-21",
+                "date": "2026-07-28",
                 "amount": 7005650
               },
               {
-                "date": "2026-06-28",
+                "date": "2026-08-04",
                 "amount": 7005150
               },
               {
-                "date": "2026-07-05",
+                "date": "2026-08-11",
                 "amount": 7005150
               },
               {
-                "date": "2026-07-12",
+                "date": "2026-08-18",
                 "amount": 7005150
               },
               {
-                "date": "2026-07-19",
+                "date": "2026-08-25",
                 "amount": 7005150
               },
               {
-                "date": "2026-07-26",
-                "amount": 7005150
-              },
-              {
-                "date": "2026-08-02",
+                "date": "2026-09-01",
                 "amount": 6825150
               },
               {
-                "date": "2026-08-09",
-                "amount": 6813775
+                "date": "2026-09-08",
+                "amount": 6815025
               },
               {
-                "date": "2026-08-16",
-                "amount": 6816585
+                "date": "2026-09-15",
+                "amount": 6812585
               },
               {
-                "date": "2026-08-23",
+                "date": "2026-09-22",
                 "amount": 6811005
               },
               {
-                "date": "2026-08-30",
-                "amount": 7761105
+                "date": "2026-09-29",
+                "amount": 7761005
               },
               {
-                "date": "2026-09-06",
+                "date": "2026-10-06",
                 "amount": 7572695
               },
               {
-                "date": "2026-09-13",
+                "date": "2026-10-13",
                 "amount": 7571505
               },
               {
-                "date": "2026-09-20",
+                "date": "2026-10-20",
                 "amount": 7560445
               },
               {
-                "date": "2026-09-27",
-                "amount": 9630445
+                "date": "2026-10-27",
+                "amount": 8510445
               },
               {
-                "date": "2026-10-04",
+                "date": "2026-11-03",
                 "amount": 9441205
               },
               {
-                "date": "2026-10-11",
-                "amount": 9558800
+                "date": "2026-11-10",
+                "amount": 9433800
               },
               {
-                "date": "2026-10-18",
-                "amount": 9539170
+                "date": "2026-11-17",
+                "amount": 9543400
               },
               {
-                "date": "2026-10-25",
-                "amount": 10186550
+                "date": "2026-11-24",
+                "amount": 9521700
               },
               {
-                "date": "2026-11-01",
+                "date": "2026-12-01",
                 "amount": 10001730
               },
               {
-                "date": "2026-11-08",
+                "date": "2026-12-08",
+                "amount": 10001730
+              },
+              {
+                "date": "2026-12-15",
                 "amount": 9979730
               },
               {
-                "date": "2026-11-15",
+                "date": "2026-12-22",
                 "amount": 9809880
               },
               {
-                "date": "2026-11-22",
+                "date": "2026-12-29",
                 "amount": 9386830
               }
             ]
@@ -387,111 +362,111 @@
             "currency": "EUR",
             "points": [
               {
-                "date": "2026-05-24",
+                "date": "2026-06-30",
                 "amount": 80000
               },
               {
-                "date": "2026-05-31",
+                "date": "2026-07-07",
                 "amount": 80000
               },
               {
-                "date": "2026-06-07",
+                "date": "2026-07-14",
                 "amount": 80000
               },
               {
-                "date": "2026-06-14",
+                "date": "2026-07-21",
                 "amount": 80000
               },
               {
-                "date": "2026-06-21",
+                "date": "2026-07-28",
                 "amount": 80000
               },
               {
-                "date": "2026-06-28",
+                "date": "2026-08-04",
                 "amount": 80000
               },
               {
-                "date": "2026-07-05",
+                "date": "2026-08-11",
                 "amount": 80000
               },
               {
-                "date": "2026-07-12",
+                "date": "2026-08-18",
                 "amount": 80000
               },
               {
-                "date": "2026-07-19",
+                "date": "2026-08-25",
                 "amount": 80000
               },
               {
-                "date": "2026-07-26",
+                "date": "2026-09-01",
                 "amount": 80000
               },
               {
-                "date": "2026-08-02",
+                "date": "2026-09-08",
                 "amount": 80000
               },
               {
-                "date": "2026-08-09",
+                "date": "2026-09-15",
                 "amount": 80000
               },
               {
-                "date": "2026-08-16",
+                "date": "2026-09-22",
                 "amount": 80000
               },
               {
-                "date": "2026-08-23",
+                "date": "2026-09-29",
                 "amount": 80000
               },
               {
-                "date": "2026-08-30",
+                "date": "2026-10-06",
                 "amount": 80000
               },
               {
-                "date": "2026-09-06",
+                "date": "2026-10-13",
                 "amount": 80000
               },
               {
-                "date": "2026-09-13",
+                "date": "2026-10-20",
                 "amount": 80000
               },
               {
-                "date": "2026-09-20",
+                "date": "2026-10-27",
                 "amount": 80000
               },
               {
-                "date": "2026-09-27",
+                "date": "2026-11-03",
                 "amount": 80000
               },
               {
-                "date": "2026-10-04",
+                "date": "2026-11-10",
                 "amount": 80000
               },
               {
-                "date": "2026-10-11",
+                "date": "2026-11-17",
                 "amount": 80000
               },
               {
-                "date": "2026-10-18",
+                "date": "2026-11-24",
                 "amount": 105000
               },
               {
-                "date": "2026-10-25",
+                "date": "2026-12-01",
                 "amount": 100000
               },
               {
-                "date": "2026-11-01",
+                "date": "2026-12-08",
                 "amount": 100000
               },
               {
-                "date": "2026-11-08",
+                "date": "2026-12-15",
                 "amount": 97650
               },
               {
-                "date": "2026-11-15",
+                "date": "2026-12-22",
                 "amount": 97650
               },
               {
-                "date": "2026-11-22",
+                "date": "2026-12-29",
                 "amount": 118650
               }
             ]
@@ -514,7 +489,7 @@
       },
       "accounts": [
         {
-          "id": "09d4adeb-6055-4732-9aa7-55fcf812b195",
+          "id": "b11376b3-ac84-49a3-aac1-3d1ed5823404",
           "name": "Example Checking",
           "type": "current",
           "currency": "CHF",
@@ -523,7 +498,7 @@
           "websiteUrl": null,
           "depositIban": null,
           "institution": {
-            "id": "99143ab8-cc3f-4fcd-8349-9356c18f8136",
+            "id": "92c133fa-7b34-4d4d-b65e-fba42dcafe29",
             "name": "Example Bank",
             "color": "#1a73e8",
             "logoVersion": "fa25202f7fd431e3",
@@ -538,8 +513,8 @@
           "shareBps": 10000,
           "sharedWith": null,
           "shareBalance": 112860,
-          "lastBookingDate": "2026-11-21",
-          "lastImportAt": 1795372853185,
+          "lastBookingDate": "2026-12-28",
+          "lastImportAt": 1798511522129,
           "lastCheckedAt": null,
           "lastSnapshotDate": "2025-01-31",
           "lastPortfolioValueDate": null,
@@ -548,7 +523,7 @@
           "staleDays": 0
         },
         {
-          "id": "deff505a-857f-49e6-818c-9e9905326f2a",
+          "id": "ad581e4e-5b5b-41c3-b2c0-d8472b83ff3b",
           "name": "Example Savings",
           "type": "savings",
           "currency": "CHF",
@@ -557,7 +532,7 @@
           "websiteUrl": null,
           "depositIban": null,
           "institution": {
-            "id": "99143ab8-cc3f-4fcd-8349-9356c18f8136",
+            "id": "92c133fa-7b34-4d4d-b65e-fba42dcafe29",
             "name": "Example Bank",
             "color": "#1a73e8",
             "logoVersion": "fa25202f7fd431e3",
@@ -572,17 +547,17 @@
           "shareBps": 10000,
           "sharedWith": null,
           "shareBalance": 1251000,
-          "lastBookingDate": "2026-11-02",
+          "lastBookingDate": "2026-12-09",
           "lastImportAt": null,
           "lastCheckedAt": null,
-          "lastSnapshotDate": "2026-11-12",
+          "lastSnapshotDate": "2026-12-19",
           "lastPortfolioValueDate": null,
           "stale": false,
           "noData": false,
           "staleDays": 10
         },
         {
-          "id": "72b10af8-5a5b-4141-acaa-25c24a06aa91",
+          "id": "5123b54f-ace5-4e94-84ac-ed6c752a2cf2",
           "name": "Example Credit Card",
           "type": "credit_card",
           "currency": "CHF",
@@ -591,7 +566,7 @@
           "websiteUrl": null,
           "depositIban": null,
           "institution": {
-            "id": "99143ab8-cc3f-4fcd-8349-9356c18f8136",
+            "id": "92c133fa-7b34-4d4d-b65e-fba42dcafe29",
             "name": "Example Bank",
             "color": "#1a73e8",
             "logoVersion": "fa25202f7fd431e3",
@@ -606,8 +581,8 @@
           "shareBps": 10000,
           "sharedWith": null,
           "shareBalance": 359650,
-          "lastBookingDate": "2026-11-14",
-          "lastImportAt": 1795372853201,
+          "lastBookingDate": "2026-12-21",
+          "lastImportAt": 1798511522149,
           "lastCheckedAt": null,
           "lastSnapshotDate": null,
           "lastPortfolioValueDate": null,
@@ -616,7 +591,7 @@
           "staleDays": 0
         },
         {
-          "id": "6faa4697-2b8e-44c5-987f-7504c19e6db0",
+          "id": "1495a266-8f3c-4b38-b108-c6ad59e94bef",
           "name": "Example Brokerage",
           "type": "investment",
           "currency": "CHF",
@@ -625,7 +600,7 @@
           "websiteUrl": null,
           "depositIban": null,
           "institution": {
-            "id": "200d317e-d80f-4708-a041-86df1fc3d647",
+            "id": "e63d6445-5276-4750-92ee-cadfcebbcc83",
             "name": "Example Broker",
             "color": null,
             "logoVersion": null,
@@ -644,7 +619,7 @@
           "shareBps": 10000,
           "sharedWith": null,
           "shareBalance": 2023320,
-          "lastBookingDate": "2026-08-04",
+          "lastBookingDate": "2026-09-10",
           "lastImportAt": null,
           "lastCheckedAt": null,
           "lastSnapshotDate": null,
@@ -654,7 +629,7 @@
           "staleDays": 5
         },
         {
-          "id": "e830d6db-f28b-46e9-b3ed-865186f49705",
+          "id": "1b4250a7-5d4b-4388-af2d-178b66dcc2c6",
           "name": "Example Pillar 3a",
           "type": "pillar_3a",
           "currency": "CHF",
@@ -663,7 +638,7 @@
           "websiteUrl": null,
           "depositIban": "CH4431999123000889012",
           "institution": {
-            "id": "200d317e-d80f-4708-a041-86df1fc3d647",
+            "id": "e63d6445-5276-4750-92ee-cadfcebbcc83",
             "name": "Example Broker",
             "color": null,
             "logoVersion": null,
@@ -682,13 +657,13 @@
           "lastImportAt": null,
           "lastCheckedAt": null,
           "lastSnapshotDate": null,
-          "lastPortfolioValueDate": "2026-11-18",
+          "lastPortfolioValueDate": "2026-12-25",
           "stale": false,
           "noData": false,
           "staleDays": 4
         },
         {
-          "id": "00c8febf-2a63-4e4d-9308-a538bdf99a12",
+          "id": "7efb8502-60f4-48ed-b3c5-826daecb8c60",
           "name": "Example Pension Fund",
           "type": "pension",
           "currency": "CHF",
@@ -709,14 +684,14 @@
           "lastBookingDate": null,
           "lastImportAt": null,
           "lastCheckedAt": null,
-          "lastSnapshotDate": "2026-10-08",
+          "lastSnapshotDate": "2026-11-14",
           "lastPortfolioValueDate": null,
           "stale": false,
           "noData": false,
           "staleDays": 45
         },
         {
-          "id": "5d4c0dbe-cff7-4a0c-bf61-4abf5e369332",
+          "id": "9c207629-99a4-42c2-87d9-6d9f63d4a52f",
           "name": "Example Euro Account",
           "type": "current",
           "currency": "EUR",
@@ -725,7 +700,7 @@
           "websiteUrl": null,
           "depositIban": null,
           "institution": {
-            "id": "99143ab8-cc3f-4fcd-8349-9356c18f8136",
+            "id": "92c133fa-7b34-4d4d-b65e-fba42dcafe29",
             "name": "Example Bank",
             "color": "#1a73e8",
             "logoVersion": "fa25202f7fd431e3",
@@ -740,17 +715,17 @@
           "shareBps": 10000,
           "sharedWith": null,
           "shareBalance": 118650,
-          "lastBookingDate": "2026-11-17",
+          "lastBookingDate": "2026-12-24",
           "lastImportAt": null,
           "lastCheckedAt": null,
-          "lastSnapshotDate": "2026-10-23",
+          "lastSnapshotDate": "2026-11-29",
           "lastPortfolioValueDate": null,
           "stale": false,
           "noData": false,
           "staleDays": 30
         },
         {
-          "id": "e21427ce-594e-4e99-895e-8af59e193ded",
+          "id": "b02fcee1-d6e8-4011-af16-38f871486810",
           "name": "Example Joint Account",
           "type": "current",
           "currency": "CHF",
@@ -759,7 +734,7 @@
           "websiteUrl": null,
           "depositIban": null,
           "institution": {
-            "id": "99143ab8-cc3f-4fcd-8349-9356c18f8136",
+            "id": "92c133fa-7b34-4d4d-b65e-fba42dcafe29",
             "name": "Example Bank",
             "color": "#1a73e8",
             "logoVersion": "fa25202f7fd431e3",
@@ -774,7 +749,7 @@
           "shareBps": 5000,
           "sharedWith": "Alice Example",
           "shareBalance": 159000,
-          "lastBookingDate": "2026-11-11",
+          "lastBookingDate": "2026-12-18",
           "lastImportAt": null,
           "lastCheckedAt": null,
           "lastSnapshotDate": null,
@@ -784,7 +759,7 @@
           "staleDays": null
         },
         {
-          "id": "7716fa56-e09a-452c-bbd0-777845cb71aa",
+          "id": "7b6fd591-599c-4538-a588-3a881d332200",
           "name": "Example Wallet",
           "type": "cash",
           "currency": "CHF",
@@ -822,12 +797,12 @@
           "ladder": [
             {
               "months": 3,
-              "availableFrom": "2027-02-22",
+              "availableFrom": "2027-03-29",
               "balance": 751000,
               "shareBalance": 751000,
               "accounts": [
                 {
-                  "id": "deff505a-857f-49e6-818c-9e9905326f2a",
+                  "id": "ad581e4e-5b5b-41c3-b2c0-d8472b83ff3b",
                   "name": "Example Savings"
                 }
               ]
@@ -865,8 +840,8 @@
         }
       ],
       "month": {
-        "month": "2026-11",
-        "previousMonth": "2026-10",
+        "month": "2026-12",
+        "previousMonth": "2026-11",
         "totals": [
           {
             "currency": "CHF",
@@ -897,8 +872,8 @@
         ]
       },
       "shareMonth": {
-        "month": "2026-11",
-        "previousMonth": "2026-10",
+        "month": "2026-12",
+        "previousMonth": "2026-11",
         "totals": [
           {
             "currency": "CHF",
@@ -929,70 +904,98 @@
         ]
       },
       "spending": {
-        "month": "2026-11",
+        "month": "2026-12",
         "currencies": [
           {
             "currency": "CHF",
             "total": 204220,
             "items": [
               {
-                "categoryId": "ce731cb5-c8b7-4c25-96d9-eb0c292c37c5",
+                "categoryId": "18d4633a-8bf5-4fa9-b5be-03f50d53d428",
                 "name": "Housing",
                 "color": "#6a1b9a",
                 "icon": "house",
                 "spent": 180000
               },
               {
-                "categoryId": "93d9bb1c-e756-4c96-ad92-206c29021ea5",
-                "name": "Food",
-                "color": "#e65100",
-                "icon": "utensils",
-                "spent": 12220
-              },
-              {
-                "categoryId": "b34c8640-c1b2-4076-be20-f9e3baa03d46",
+                "categoryId": "c4b2b29c-74f2-48c2-8031-a4c2bde80767",
                 "name": "Insurance",
                 "color": null,
                 "icon": "shield",
                 "spent": 12000
+              },
+              {
+                "categoryId": "1882e2e1-ce2a-42f4-9911-2eb4a19fe2af",
+                "name": "Food",
+                "color": "#e65100",
+                "icon": "utensils",
+                "spent": 11300
+              },
+              {
+                "categoryId": "ed8efb8b-3104-4aee-930b-4652c3937c1a",
+                "name": "Transport",
+                "color": null,
+                "icon": "car",
+                "spent": 500
+              },
+              {
+                "categoryId": "9732be49-fb03-49c5-bed9-cb10f72374f2",
+                "name": "Health",
+                "color": "#c62828",
+                "icon": "heart-pulse",
+                "spent": 420
               }
             ]
           }
         ],
-        "uncategorizedCount": 10
+        "uncategorizedCount": 6
       },
       "spendingTotal": {
-        "month": "2026-11",
+        "month": "2026-12",
         "currencies": [
           {
             "currency": "CHF",
             "total": 210220,
             "items": [
               {
-                "categoryId": "ce731cb5-c8b7-4c25-96d9-eb0c292c37c5",
+                "categoryId": "18d4633a-8bf5-4fa9-b5be-03f50d53d428",
                 "name": "Housing",
                 "color": "#6a1b9a",
                 "icon": "house",
                 "spent": 180000
               },
               {
-                "categoryId": "93d9bb1c-e756-4c96-ad92-206c29021ea5",
+                "categoryId": "1882e2e1-ce2a-42f4-9911-2eb4a19fe2af",
                 "name": "Food",
                 "color": "#e65100",
                 "icon": "utensils",
-                "spent": 18220
+                "spent": 17300
               },
               {
-                "categoryId": "b34c8640-c1b2-4076-be20-f9e3baa03d46",
+                "categoryId": "c4b2b29c-74f2-48c2-8031-a4c2bde80767",
                 "name": "Insurance",
                 "color": null,
                 "icon": "shield",
                 "spent": 12000
+              },
+              {
+                "categoryId": "ed8efb8b-3104-4aee-930b-4652c3937c1a",
+                "name": "Transport",
+                "color": null,
+                "icon": "car",
+                "spent": 500
+              },
+              {
+                "categoryId": "9732be49-fb03-49c5-bed9-cb10f72374f2",
+                "name": "Health",
+                "color": "#c62828",
+                "icon": "heart-pulse",
+                "spent": 420
               }
             ]
           }
         ],
-        "uncategorizedCount": 10
+        "uncategorizedCount": 6
       },
       "bills": {
         "overdue": {
@@ -1027,29 +1030,29 @@
         },
         "upcoming": [
           {
-            "id": "f8ecf84e-c559-4056-882a-3b29c004f49d",
+            "id": "58965d57-b74d-491c-a13f-37ed1cc9ed8d",
             "kind": "invoice",
             "creditorName": "Example Dental Clinic",
             "invoiceNumber": null,
             "amount": 60000,
             "remaining": 35000,
             "currency": "CHF",
-            "dueDate": "2026-11-27",
+            "dueDate": "2027-01-03",
             "dueInDays": 5
           },
           {
-            "id": "45dc014c-aad4-48d3-9c75-12c799843209",
+            "id": "9479acbb-f233-4c7d-922d-52cc2fcdbfd0",
             "kind": "invoice",
             "creditorName": "Example Supplier AG",
             "invoiceNumber": "2001",
             "amount": 194975,
             "remaining": 194975,
             "currency": "CHF",
-            "dueDate": "2026-12-04",
+            "dueDate": "2027-01-10",
             "dueInDays": 12
           }
         ],
-        "unmatchedSuggestions": 5
+        "unmatchedSuggestions": 4
       },
       "unmatched": {
         "days": 60,
@@ -1057,39 +1060,39 @@
       },
       "imports": [
         {
-          "accountId": "09d4adeb-6055-4732-9aa7-55fcf812b195",
+          "accountId": "b11376b3-ac84-49a3-aac1-3d1ed5823404",
           "accountName": "Example Checking",
-          "lastImportAt": 1795372853185,
-          "lastBookingDate": "2026-11-21",
+          "lastImportAt": 1798511522129,
+          "lastBookingDate": "2026-12-28",
           "stale": false,
           "staleDays": 0
         },
         {
-          "accountId": "deff505a-857f-49e6-818c-9e9905326f2a",
+          "accountId": "ad581e4e-5b5b-41c3-b2c0-d8472b83ff3b",
           "accountName": "Example Savings",
           "lastImportAt": null,
-          "lastBookingDate": "2026-11-02",
+          "lastBookingDate": "2026-12-09",
           "stale": false,
           "staleDays": 10
         },
         {
-          "accountId": "72b10af8-5a5b-4141-acaa-25c24a06aa91",
+          "accountId": "5123b54f-ace5-4e94-84ac-ed6c752a2cf2",
           "accountName": "Example Credit Card",
-          "lastImportAt": 1795372853201,
-          "lastBookingDate": "2026-11-14",
+          "lastImportAt": 1798511522149,
+          "lastBookingDate": "2026-12-21",
           "stale": false,
           "staleDays": 0
         },
         {
-          "accountId": "6faa4697-2b8e-44c5-987f-7504c19e6db0",
+          "accountId": "1495a266-8f3c-4b38-b108-c6ad59e94bef",
           "accountName": "Example Brokerage",
           "lastImportAt": null,
-          "lastBookingDate": "2026-08-04",
+          "lastBookingDate": "2026-09-10",
           "stale": false,
           "staleDays": 5
         },
         {
-          "accountId": "e830d6db-f28b-46e9-b3ed-865186f49705",
+          "accountId": "1b4250a7-5d4b-4388-af2d-178b66dcc2c6",
           "accountName": "Example Pillar 3a",
           "lastImportAt": null,
           "lastBookingDate": null,
@@ -1097,7 +1100,7 @@
           "staleDays": 4
         },
         {
-          "accountId": "00c8febf-2a63-4e4d-9308-a538bdf99a12",
+          "accountId": "7efb8502-60f4-48ed-b3c5-826daecb8c60",
           "accountName": "Example Pension Fund",
           "lastImportAt": null,
           "lastBookingDate": null,
@@ -1105,23 +1108,23 @@
           "staleDays": 45
         },
         {
-          "accountId": "5d4c0dbe-cff7-4a0c-bf61-4abf5e369332",
+          "accountId": "9c207629-99a4-42c2-87d9-6d9f63d4a52f",
           "accountName": "Example Euro Account",
           "lastImportAt": null,
-          "lastBookingDate": "2026-11-17",
+          "lastBookingDate": "2026-12-24",
           "stale": false,
           "staleDays": 30
         },
         {
-          "accountId": "e21427ce-594e-4e99-895e-8af59e193ded",
+          "accountId": "b02fcee1-d6e8-4011-af16-38f871486810",
           "accountName": "Example Joint Account",
           "lastImportAt": null,
-          "lastBookingDate": "2026-11-11",
+          "lastBookingDate": "2026-12-18",
           "stale": false,
           "staleDays": null
         },
         {
-          "accountId": "7716fa56-e09a-452c-bbd0-777845cb71aa",
+          "accountId": "7b6fd591-599c-4538-a588-3a881d332200",
           "accountName": "Example Wallet",
           "lastImportAt": null,
           "lastBookingDate": null,
@@ -1131,6 +1134,39 @@
       ],
       "staleAccounts": 0,
       "overdueBills": 1
-    }
+    },
+    "forecastAlerts": [
+      {
+        "accountId": "b11376b3-ac84-49a3-aac1-3d1ed5823404",
+        "name": "Example Checking",
+        "currency": "CHF",
+        "date": "2027-01-01",
+        "balance": -1625690
+      }
+    ],
+    "needsAmount": [
+      {
+        "transferId": "48e3eef2-8398-4ead-bfaa-94af4d7a2ed0",
+        "sourceTransactionId": "4daf2d46-0d0a-4e87-bfc6-9e66e1fe35ec",
+        "sourceAccountId": "b11376b3-ac84-49a3-aac1-3d1ed5823404",
+        "sourceAccountName": "Example Checking",
+        "targetAccountId": "9c207629-99a4-42c2-87d9-6d9f63d4a52f",
+        "targetAccountName": "Example Euro Account",
+        "targetCurrency": "EUR",
+        "direction": "in",
+        "bookingDate": "2026-12-23",
+        "amount": -20000,
+        "currency": "CHF",
+        "description": "Top up euros",
+        "linkCandidate": {
+          "id": "6d5f18af-faf2-40b1-8673-e04fabfbaa90",
+          "bookingDate": "2026-12-24",
+          "amount": 21000,
+          "currency": "EUR",
+          "description": "Incoming transfer"
+        }
+      }
+    ],
+    "today": "2026-12-29"
   }
 }
