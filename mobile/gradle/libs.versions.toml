@@ -21,7 +21,7 @@ camera = "1.7.0"
 glance = "1.2.0"
 zxing = "3.6.0"
 # Stays below 1.29.0: from that version on the Android library reports usage to Microsoft.
-onnxruntime = "1.23.2"
+onnxruntime = "1.28.0"
 
 [libraries]
 # Compose
