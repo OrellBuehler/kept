@@ -4,9 +4,9 @@ import Foundation
 /// The action of a Wallet automation in the Shortcuts app: adds what was just paid with Apple Pay. It runs while the
 /// phone is locked and where the server is out of reach; the payment then waits on the device.
 struct LogApplePayIntent: AppIntent {
-    static let title: LocalizedStringResource = "Log an Apple Pay payment"
+    static let title: LocalizedStringResource = "Log a card payment"
     static let description = IntentDescription(
-        "For a Wallet automation: adds the payment you just made with Apple Pay to an account in Kept."
+        "For an automation that runs when you pay by card: adds the payment to an account in Kept."
     )
     static let authenticationPolicy: IntentAuthenticationPolicy = .alwaysAllowed
 

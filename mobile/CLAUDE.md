@@ -192,5 +192,9 @@ Signing material (`*.jks`, `*.p12`, `*.mobileprovision`) is gitignored and must 
 committed. `iosApp/ExportOptions.plist` has no team id (the workflow injects it) and its profile
 name `Kept App Store` must match the provisioning profile.
 
+Titles, descriptions and phrases of App Intents never name Apple or its products (Siri, iPhone, Mac):
+App Store Connect refuses the build after the upload (error 90626). `scripts/ios/intent-texts.mjs`
+checks the built app in both workflows.
+
 The API is additive-only, and the server is released before the app builds that need a new field
 or page: an older app must keep working against a newer server.

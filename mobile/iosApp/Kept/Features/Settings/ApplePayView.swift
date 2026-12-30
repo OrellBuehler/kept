@@ -32,7 +32,7 @@ struct ApplePayView: View {
     private static let steps = [
         "In the Shortcuts app open Automation, tap + and choose Wallet. On iOS 18 it is called Transaction.",
         "Choose the cards that belong to one account and Run Immediately. Add another automation for another account.",
-        "Create a new shortcut for it and add the Kept action \u{201C}Log an Apple Pay payment\u{201D}.",
+        "Create a new shortcut for it and add the Kept action \u{201C}Log a card payment\u{201D}.",
         "Tap Amount, choose Shortcut Input, tap it again and choose Amount. Do the same with Merchant, then choose the account.",
     ]
 
