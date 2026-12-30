@@ -13,6 +13,10 @@
   budget of its parent leaves it out, so one annual bill no longer uses up the month. On the web and in the apps, in
   the reminders about budgets and in the MCP tool `get_budgets`. An app that is not updated yet keeps working and shows
   the monthly budgets.
+- **Health costs** (Year-end): which bills of doctors and pharmacies your health insurer has refunded, what is still
+  to come, and how much of the franchise and the co-payment is used in the year of the treatment. Add everyone in the
+  household with their own franchise, start from a bill (its menu, Health cost), mark it as sent and enter the
+  insurer's statement; the payment of the refund fills in the amounts.
 
 ## 0.10.0
 

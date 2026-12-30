@@ -31,6 +31,8 @@ var fieldOrder = func() map[string]map[string]int {
 		"csv_profile":            "accountId name profile",
 		"external_link":          "source label url linkedType linkedId",
 		"forecast_setting":       "threshold defaultPayment currency",
+		"health_cost":            "personId provider treatmentDate amount billId coverage payer submittedOn franchisePart coPayment notCovered refundTransactionId refunded note createdAt",
+		"health_person":          "name birthYear franchises createdAt",
 		"import":                 "accountId format fileName statementFrom statementTo newCount duplicateCount replacedManual removedTransactions restoredManual",
 		"institution":            "name bic color websiteUrl logoVersion",
 		"integration":            "syncEnabled allowInsecureTls billSource fieldMapping addressChanged tokenChanged documentsReset webhookSecretRotated",

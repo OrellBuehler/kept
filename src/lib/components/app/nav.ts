@@ -14,6 +14,7 @@ export type NavHref =
   | "/(app)/goals"
   | "/(app)/recurring"
   | "/(app)/taxes"
+  | "/(app)/health"
   | "/(app)/review"
   | "/(app)/reports"
   | "/(app)/settings/account";

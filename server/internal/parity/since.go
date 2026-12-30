@@ -44,6 +44,10 @@ var changedFields = []struct{ In, Field string }{
 	{"endpoint:api/app/v1/pages/", "data.periods"},
 	{"endpoint:api/app/v1/pages/", "data.values.period"},
 	{"endpoint:api/app/v1/pages/", "change_log.after.period"},
+	// The people of the health costs: internal/pages/health/health_test.go.
+	{"page:(app)/settings/changes", "refs.people"},
+	{"audit/refs.resolveReferences", "people"},
+	{"audit/refs.collectReferenceIds", "person"},
 }
 
 // newRows are rows the recorded server never wrote, told apart by the value of a column
