@@ -7,9 +7,11 @@ final class SDKClient: @unchecked Sendable {
     static let shared = SDKClient()
 
     private let sdk: KeptSdk
+    let appVersion: String
 
     private init() {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev"
+        appVersion = version
         sdk = KeptSdk(
             secure: KeychainStore(),
             prefs: DefaultsStore(),
@@ -61,8 +63,26 @@ final class SDKClient: @unchecked Sendable {
     func connect(_ address: String) async throws -> ServerDetails {
         try await call {
             let info = try await self.sdk.connect(address: address)
-            return ServerDetails(version: info.version, setupRequired: info.setupRequired)
+            return self.details(info)
         }
+    }
+
+    /// What the connected server says about itself, asked anew: it may have been updated.
+    func serverDetails() async throws -> ServerDetails {
+        try await call {
+            let info = try await self.sdk.serverInfo()
+            return self.details(info)
+        }
+    }
+
+    private func details(_ info: ServerInfo) -> ServerDetails {
+        let outdated: ServerDetails.Outdated?
+        switch info.outdated(appVersion: appVersion) {
+        case .app: outdated = .app
+        case .server: outdated = .server
+        default: outdated = nil
+        }
+        return ServerDetails(version: info.version, setupRequired: info.setupRequired, outdated: outdated)
     }
 
     func disconnect() {

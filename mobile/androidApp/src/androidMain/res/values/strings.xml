@@ -67,7 +67,6 @@
     <string name="settings_title">Settings</string>
     <string name="settings_signed_in_as">Signed in as %1$s</string>
     <string name="settings_server">Server</string>
-    <string name="settings_server_version">Kept %1$s</string>
     <string name="settings_kept">Kept</string>
     <string name="settings_categories">Categories and rules</string>
     <string name="settings_preferences">Preferences</string>
@@ -85,7 +84,12 @@
     <string name="settings_forget_server">Disconnect from this server</string>
     <string name="settings_forget_server_text">Signs you out and removes the server address and all settings from this device. Nothing is deleted on the server.</string>
     <string name="settings_forget_server_confirm">Disconnect</string>
-    <string name="settings_app_version">App version %1$s</string>
+    <string name="settings_versions">Versions</string>
+    <string name="settings_app">App</string>
+    <string name="settings_version_loading">Checking…</string>
+    <string name="settings_version_unknown">Unknown</string>
+    <string name="settings_app_outdated">The app is outdated. Update it to %1$s to get everything your server offers.</string>
+    <string name="settings_server_outdated">Your server is outdated. Update Kept on the server to %1$s to use everything in this app.</string>
 
     <!-- Reminders -->
     <string name="reminders_title">Reminders</string>

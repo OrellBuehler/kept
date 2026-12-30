@@ -120,6 +120,47 @@ class KeptSdkTest {
             assertFalse(sdk.insecure)
         }
 
+    @Test
+    fun asksTheServerForItsVersionAgain() =
+        runTest {
+            var answer: MockRequestHandleScope.() -> HttpResponseData = { json(SERVER) }
+            val sdk = sdk { answer() }
+            sdk.connect("kept.example.org")
+
+            answer = { json("""{"app":"kept","version":"0.11.0","apiLevel":1,"setupRequired":false}""") }
+            assertEquals("0.11.0", sdk.serverInfo().version)
+            answer = { json("""{"app":"kept","apiLevel":1}""") }
+            assertEquals("", sdk.serverInfo().version)
+
+            answer = { respond("Bad gateway", HttpStatusCode.BadGateway) }
+            assertEquals(KeptErrorKind.NETWORK, assertFailsWith<KeptException> { sdk.serverInfo() }.kind)
+            answer = { respond("<html>") }
+            assertEquals(KeptErrorKind.SERVER, assertFailsWith<KeptException> { sdk.serverInfo() }.kind)
+            answer = { throw IllegalStateException("no route") }
+            assertEquals(KeptErrorKind.NETWORK, assertFailsWith<KeptException> { sdk.serverInfo() }.kind)
+            assertEquals(SessionState.SignedOut("https://kept.example.org"), sdk.state.value)
+        }
+
+    @Test
+    fun theOlderOfAppAndServerIsOutdated() {
+        fun outdated(
+            app: String,
+            server: String,
+        ) = ServerInfo(version = server).outdated(app)
+
+        assertNull(outdated("0.10.0", "0.10.0"))
+        assertEquals(Outdated.APP, outdated("0.9.2", "0.10.0"))
+        assertEquals(Outdated.APP, outdated("0.10.0", "0.10.1"))
+        assertEquals(Outdated.APP, outdated("0.99.99", "1.0.0"))
+        assertEquals(Outdated.SERVER, outdated("0.10.0", "0.9.2"))
+        assertEquals(Outdated.SERVER, outdated("0.10.1", "0.10.0"))
+        assertNull(outdated("0.11.0", "0.11.0-rc.1"))
+        for (unknown in listOf("", "dev", "1.0", "main", "0.10", "x0.10.0", "1.2.3456789")) {
+            assertNull(outdated("0.10.0", unknown), unknown)
+            assertNull(outdated(unknown, "0.10.0"), unknown)
+        }
+    }
+
     private val browserStart =
         """{"request":"req","secret":"sec","path":"/login/app?request=req","expiresAt":"2030-01-01T00:00:00.000Z"}"""
     private val browserBack = "ch.orellbuehler.kept://signin?request=req&code=cod"

@@ -17,15 +17,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import ch.orellbuehler.kept.BuildConfig
 import ch.orellbuehler.kept.R
 import ch.orellbuehler.kept.ReminderSettings
 import ch.orellbuehler.kept.reminders.ReminderScheduler
@@ -45,6 +46,7 @@ import ch.orellbuehler.kept.ui.components.SwitchRow
 import ch.orellbuehler.kept.ui.nav.Navigator
 import ch.orellbuehler.kept.ui.nav.Routes
 import ch.orellbuehler.kept.ui.theme.kept
+import kotlinx.coroutines.launch
 
 /** The app's own settings (reminders, server, sign-out) and the way into Kept's settings pages. */
 @Composable
@@ -56,11 +58,14 @@ fun SettingsScreen(
     val session = LocalSession.current
     val context = LocalContext.current
     var confirmDisconnect by remember { mutableStateOf(false) }
+    val server = remember(sdk) { ServerVersion(sdk) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(server) { server.load() }
 
     PageScaffold(
         title = stringResource(R.string.settings_title),
-        state = Load.Ready(Unit),
-        onRefresh = {},
+        state = Load.Ready(Unit, refreshing = server.refreshing),
+        onRefresh = { scope.launch { server.refresh() } },
         onBack = nav::back,
     ) { _, padding ->
         ScrollColumn(padding) {
@@ -136,12 +141,7 @@ fun SettingsScreen(
                 )
             }
 
-            Text(
-                stringResource(R.string.settings_app_version, BuildConfig.VERSION_NAME),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 4.dp),
-            )
+            VersionCard(server)
         }
     }
 

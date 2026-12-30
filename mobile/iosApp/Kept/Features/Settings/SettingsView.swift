@@ -7,14 +7,11 @@ struct SettingsView: View {
     @Environment(Router.self) private var router
     @Environment(\.session) private var session
     @State private var confirmDisconnect = false
+    @State private var server = ServerVersion()
 
     private var host: String {
         let url = SDKClient.shared.serverURL ?? ""
         return url.components(separatedBy: "://").last ?? url
-    }
-
-    private var appVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
     }
 
     var body: some View {
@@ -66,12 +63,14 @@ struct SettingsView: View {
                 Button("Disconnect from this server", role: .destructive) {
                     confirmDisconnect = true
                 }
-            } footer: {
-                Text("App version \(appVersion)")
             }
+
+            VersionSection(server: server)
         }
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
+        .task { await server.load() }
+        .refreshable { await server.load() }
         .confirmationDialog(
             "Disconnect from this server",
             isPresented: $confirmDisconnect,

@@ -128,6 +128,16 @@ class KeptSdk(
         return info
     }
 
+    /** What the connected server says about itself, asked anew: it may have been updated since [connect]. */
+    @Throws(KeptException::class, CancellationException::class)
+    suspend fun serverInfo(): ServerInfo {
+        val server = serverUrl ?: throw KeptException(KeptErrorKind.NOT_KEPT, "Set the server address first.")
+        val response = askServer(server)
+        val body = transport.text(response)
+        if (response.status.value != 200) throw failure(response, body)
+        return decode<ServerInfo>(body)
+    }
+
     /** Forgets the server and everything stored for it. */
     fun disconnect() {
         clearSession()
@@ -328,12 +338,13 @@ class KeptSdk(
             val probe =
                 launch(Dispatchers.IO) {
                     delay(probeAfterMillis)
-                    if (server == null) return@launch
-                    withTimeoutOrNull(probeTimeoutMillis) { transport.send(HttpMethod.Get, server, "server") }
-                        ?: throw transport.unreachable()
+                    if (server != null) askServer(server)
                 }
             request().also { probe.cancel() }
         }
+
+    private suspend fun askServer(server: String): HttpResponse =
+        withTimeoutOrNull(probeTimeoutMillis) { transport.send(HttpMethod.Get, server, "server") } ?: throw transport.unreachable()
 
     /**
      * Runs a page's form action. A refused form (validation, conflict) is a normal result with

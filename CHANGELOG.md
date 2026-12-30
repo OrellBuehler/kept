@@ -17,6 +17,7 @@
   to come, and how much of the franchise and the co-payment is used in the year of the treatment. Add everyone in the
   household with their own franchise, start from a bill (its menu, Health cost), mark it as sent and enter the
   insurer's statement; the payment of the refund fills in the amounts.
+- **Apps**: Settings shows the version of the app and of the connected server, and says which of the two is outdated.
 
 ## 0.10.0
 

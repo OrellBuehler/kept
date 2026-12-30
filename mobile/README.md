@@ -36,6 +36,9 @@ time it was loaded, when the server is slow or cannot be reached. The copies are
 key in the Android Keystore / iOS Keychain, left out of backups and deleted when you sign out.
 Saving something needs the server.
 
+**Versions.** The bottom of Settings shows the version of the app and of the connected server, and says
+which of the two to update when they are not of the same release.
+
 **On an iPad** every page is in a sidebar. Payments, bills and accounts show the list and the
 details side by side.
 
