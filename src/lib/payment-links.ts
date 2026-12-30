@@ -79,3 +79,8 @@ export function monthRange(month: string): Period {
   const lastDay = new Date(Date.UTC(year, number, 0)).getUTCDate();
   return { from: `${month}-01`, to: `${month}-${lastDay}` };
 }
+
+/** From January to the last day of a "YYYY-MM" month: what a yearly budget counts. */
+export function yearToMonthRange(month: string): Period {
+  return { from: `${month.slice(0, 4)}-01-01`, to: monthRange(month).to };
+}

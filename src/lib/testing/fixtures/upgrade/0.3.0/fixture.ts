@@ -121,6 +121,9 @@ export const newTables = [
   "deduction_year_migration",
   "external_links",
   "fx_rates",
+  "health_costs",
+  "health_franchises",
+  "health_people",
   "market_data_settings",
   "mcp_connections",
   "oauth_authorizations",
@@ -176,6 +179,7 @@ export const expected: Expected = {
       "creditor_street",
       "creditor_town",
     ],
+    budgets: ["period"],
     category_rules: ["seq"],
     documents: ["held_until"],
     institutions: ["website_url"],
@@ -212,6 +216,8 @@ export const expected: Expected = {
           creditor_street: none,
           creditor_town: none,
         };
+      case "budgets":
+        return { period: "t:month" };
       case "institutions":
         return { website_url: none };
       case "category_rules":

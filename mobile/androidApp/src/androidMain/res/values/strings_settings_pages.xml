@@ -94,7 +94,7 @@
     <string name="notification_settings_bill_due">Bill due soon</string>
     <string name="notification_settings_bill_due_days">Days before the due date</string>
     <string name="notification_settings_bill_overdue">Bill overdue</string>
-    <string name="notification_settings_budget">Monthly budget reached</string>
+    <string name="notification_settings_budget">Budget reached</string>
     <string name="notification_settings_budget_percent">Percent of the budget</string>
     <string name="notification_settings_stale">Account not imported for a while</string>
     <string name="notification_settings_stale_days">Days without an import</string>

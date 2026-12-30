@@ -11,22 +11,23 @@
   import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
   import PiggyBankIcon from "@lucide/svelte/icons/piggy-bank";
   import PlusIcon from "@lucide/svelte/icons/plus";
-  import type { PageData, PageProps } from "./$types";
+  import type { BudgetPeriod } from "$lib/category-types";
+  import type { PageProps } from "./$types";
   import BudgetCard from "./BudgetCard.svelte";
   import BudgetFormDialog from "./BudgetFormDialog.svelte";
-
-  type Row = PageData["report"]["currencies"][number]["rows"][number];
+  import type { BudgetCurrency, BudgetRow } from "./types";
 
   const prefs = usePreferences();
 
   let { data }: PageProps = $props();
 
   let formOpen = $state(false);
-  let editing = $state<Row | null>(null);
+  let editing = $state<BudgetRow | null>(null);
   let formCurrency = $state("");
+  let formPeriod = $state<BudgetPeriod>("month");
   let presetCategoryId = $state("");
   let deleteOpen = $state(false);
-  let deleting = $state<Row | null>(null);
+  let deleting = $state<BudgetRow | null>(null);
 
   const monthLabel = $derived(prefs.month(data.month));
   const expenseCategories = $derived(
@@ -35,9 +36,13 @@
   const empty = $derived(
     expenseCategories.length === 0 || data.report.currencies.length === 0,
   );
+  const budgetsOf = (c: BudgetCurrency) => [
+    ...c.rows,
+    ...(c.yearly?.rows ?? []),
+  ];
   // A currency card without budgets carries its own "Add budget" button.
   const anyBudget = $derived(
-    data.report.currencies.some((c) => c.rows.length > 0),
+    data.report.currencies.some((c) => budgetsOf(c).length > 0),
   );
 
   function monthQuery(month: string) {
@@ -53,7 +58,7 @@
     const used = new Set(
       data.report.currencies
         .filter((c) => !currency || c.currency === currency)
-        .flatMap((c) => c.rows.map((r) => r.categoryId)),
+        .flatMap((c) => budgetsOf(c).map((r) => r.categoryId)),
     );
     return expenseCategories.find((c) => !used.has(c.id))?.id ?? "";
   }
@@ -61,16 +66,18 @@
   function add(currency = "", categoryId = "") {
     editing = null;
     formCurrency = currency;
+    formPeriod = "month";
     presetCategoryId = categoryId || unused(currency);
     formOpen = true;
   }
-  function edit(row: Row, currency: string) {
+  function edit(row: BudgetRow, currency: string, period: BudgetPeriod) {
     editing = row;
     formCurrency = currency;
+    formPeriod = period;
     presetCategoryId = "";
     formOpen = true;
   }
-  function askDelete(row: Row) {
+  function askDelete(row: BudgetRow) {
     deleting = row;
     deleteOpen = true;
   }
@@ -155,8 +162,8 @@
       <Empty.Media variant="icon"><PiggyBankIcon /></Empty.Media>
       <Empty.Title>Create a category first</Empty.Title>
       <Empty.Description>
-        A budget is a monthly spending limit for a category, such as groceries.
-        Add a category first.
+        A budget is a monthly or yearly spending limit for a category, such as
+        groceries. Add a category first.
       </Empty.Description>
     </Empty.Header>
     <Empty.Content>
@@ -171,8 +178,8 @@
       <Empty.Media variant="icon"><PiggyBankIcon /></Empty.Media>
       <Empty.Title>No budgets yet</Empty.Title>
       <Empty.Description>
-        A budget is a monthly spending limit for a category. You then see what
-        is left of it.
+        A budget is a monthly or yearly spending limit for a category. You then
+        see what is left of it.
       </Empty.Description>
     </Empty.Header>
     <Empty.Content>
@@ -184,13 +191,26 @@
 {:else}
   <div class="grid grid-cols-[minmax(0,1fr)] gap-4">
     {#each data.report.currencies as report (report.currency)}
-      <BudgetCard
-        {report}
-        month={data.month}
-        onAdd={add}
-        onEdit={edit}
-        onDelete={askDelete}
-      />
+      {@const common = {
+        currency: report.currency,
+        month: data.month,
+        onAdd: add,
+        onEdit: edit,
+        onDelete: askDelete,
+      }}
+      {@const yearly = report.yearly?.rows ?? []}
+      {#if report.rows.length > 0 || report.unbudgeted.length > 0 || yearly.length === 0}
+        <BudgetCard
+          {...common}
+          period="month"
+          section={report}
+          unbudgeted={report.unbudgeted}
+          apart={yearly}
+        />
+      {/if}
+      {#if report.yearly && yearly.length > 0}
+        <BudgetCard {...common} period="year" section={report.yearly} />
+      {/if}
     {/each}
   </div>
 {/if}
@@ -199,6 +219,7 @@
   bind:open={formOpen}
   budget={editing}
   currency={formCurrency}
+  period={formPeriod}
   {presetCategoryId}
   categories={expenseCategories}
   currencies={data.currencies}
