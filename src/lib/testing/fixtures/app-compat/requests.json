@@ -1302,6 +1302,36 @@
     }
   },
   {
+    "app": "0.11.0",
+    "request": "POST pages/pension?_action=saveProfile",
+    "body": {
+      "birthMonth": "<birthMonth>",
+      "ahvSource": "estimate",
+      "ahvMonthly": "",
+      "ahvIncome": "88000",
+      "ahvMissingYears": "0",
+      "monthlySpending": "",
+      "canton": "ZH",
+      "married": "no"
+    },
+    "edits": { "entity": "profile", "changes": ["canton", "married"] }
+  },
+  {
+    "app": "0.11.0",
+    "request": "POST pages/pension?_action=readCertificate",
+    "body": { "file": "file:pension/certificate.pdf" },
+    "answers": {
+      "certificate": {
+        "asOf": "2026-01-01",
+        "savings": 4625000,
+        "projected": 21000000,
+        "interestBps": 125,
+        "yearlyPension": 1050000,
+        "maxBuyIn": 3000000
+      }
+    }
+  },
+  {
     "app": "0.6.0",
     "request": "POST pages/pillar-3a?_action=setYear",
     "body": {

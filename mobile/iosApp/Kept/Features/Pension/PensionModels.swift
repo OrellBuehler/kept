@@ -21,6 +21,17 @@ struct PensionPage: Decodable, Sendable {
     let projection: Projection?
     /// "certificate", "birthMonth" and "ahv"; others are ignored.
     let missing: [String]
+    /// The cantons whose tax the server knows; nil from a server before 0.11.0, which neither estimates that tax nor
+    /// reads certificates.
+    let cantons: [Canton]?
+
+    struct Canton: Decodable, Equatable, Sendable, Identifiable {
+        let code: String
+        let name: String
+        /// The main town, whose tax rates are used.
+        let town: String
+        var id: String { code }
+    }
 
     struct Profile: Decodable, Sendable {
         let birthMonth: String?
@@ -30,6 +41,9 @@ struct PensionPage: Decodable, Sendable {
         let ahvIncome: Int64?
         let ahvMissingYears: Int
         let monthlySpending: Int64?
+        /// The code of the canton, such as "BE".
+        let canton: String?
+        let married: Bool?
     }
 
     struct AccountRef: Decodable, Sendable, Identifiable {
@@ -94,6 +108,34 @@ struct PensionPage: Decodable, Sendable {
         let lumpSum: Int64
         let conversionBps: Int?
         let warnings: [String]
+        /// What pillar 3a pays out once.
+        let pillar3aCapital: Int64?
+        /// Nil without a canton, and when nothing is paid out once.
+        let lumpSumTax: LumpSumTax?
+    }
+
+    /// The tax on what is paid out once, with the rates of the year `ratesOf`.
+    struct LumpSumTax: Decodable, Sendable {
+        let canton: Canton
+        let married: Bool
+        let ratesOf: Int
+        /// By year.
+        let payouts: [Payout]
+        /// Less tax with pillar 3a paid out in an earlier year; 0 when not possible.
+        let savedApart: Int64
+    }
+
+    /// What is paid out once within a calendar year. `cantonalTax` includes the municipality.
+    struct Payout: Decodable, Equatable, Sendable, Identifiable {
+        let year: Int
+        let pensionFund: Int64
+        let pillar3a: Int64
+        let federalTax: Int64
+        let cantonalTax: Int64
+        var id: Int { year }
+
+        var tax: Int64 { federalTax + cantonalTax }
+        var left: Int64 { pensionFund + pillar3a - tax }
     }
 
     /// What a month brings from `fromAge` on.
@@ -107,6 +149,22 @@ struct PensionPage: Decodable, Sendable {
         let total: Int64
         let low: Int64
         let high: Int64
+    }
+}
+
+/// What `readCertificate` answers: the numbers it found in the PDF of a certificate, nil for the others.
+struct PensionRead: Decodable, Sendable {
+    let certificate: Certificate
+
+    struct Certificate: Decodable, Sendable {
+        let asOf: String?
+        let savings: Int64?
+        let projected: Int64?
+        let interestBps: Int?
+        let yearlyPension: Int64?
+        let maxBuyIn: Int64?
+        let homeWithdrawal: Int64?
+        let early: [PensionPage.Early]?
     }
 }
 

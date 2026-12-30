@@ -54,6 +54,18 @@
     <string name="pension_warning_ahv_until_65">AHV is counted from 65. When you stop working earlier, contributions to it continue until then.</string>
     <string name="pension_warning_ahv_women">Women born from 1961 to 1969 can have an earlier reference age, also at the pension fund, or an AHV supplement. The official AHV projection and your certificate show yours.</string>
 
+    <string name="pension_tax">Tax when it is paid out</string>
+    <string name="pension_tax_canton_missing">It depends on where you live.</string>
+    <string name="pension_add_canton">Add your canton</string>
+    <string name="pension_tax_once">About %1$s tax, once. %2$s is left.</string>
+    <string name="pension_tax_federal">Federal tax</string>
+    <string name="pension_tax_cantonal">Tax of canton and municipality</string>
+    <string name="pension_tax_left">Left</string>
+    <string name="pension_tax_apart">What is paid out in the same year is taxed together. With pillar 3a in an earlier year than the pension fund it would be about %1$s less.</string>
+    <string name="pension_tax_rates_single">With the rates of %1$d in %2$s for single people, without church tax. Other municipalities differ.</string>
+    <string name="pension_tax_rates_married">With the rates of %1$d in %2$s for married couples, without church tax. Other municipalities differ.</string>
+    <string name="pension_tax_partner">In most cantons, what your partner is paid out in the same year counts too.</string>
+
     <string name="pension_certificate_one">Your certificate</string>
     <string name="pension_certificate_several">Your certificates</string>
     <string name="pension_certificate_new">Add new certificate</string>
@@ -89,6 +101,8 @@
     <string name="pension_edit_you_description">Edit your details</string>
     <string name="pension_birth_month">Birth month</string>
     <string name="pension_ahv_at_65">AHV pension at 65</string>
+    <string name="pension_canton">Canton</string>
+    <string name="pension_married">Married</string>
     <string name="pension_monthly_spending">Monthly spending</string>
     <string name="pension_not_filled_in">Not filled in</string>
     <string name="pension_a_month">%1$s a month</string>
@@ -111,7 +125,20 @@
 
     <string name="pension_form_add">Add certificate</string>
     <string name="pension_form_edit">Edit certificate</string>
-    <string name="pension_form_text">Copy the numbers from your pension certificate (Vorsorgeausweis, certificat de prévoyance).</string>
+    <string name="pension_form_text">The numbers are on your pension certificate (Vorsorgeausweis, certificat de prévoyance).</string>
+    <string name="pension_read_file">Fill in from a PDF or image</string>
+    <string name="pension_read_photo">Fill in from a photo</string>
+    <string name="pension_read_hint">Your server reads the certificate and does not keep it.</string>
+    <string name="pension_reading">Reading the certificate…</string>
+    <string name="pension_read_done">Filled in. Compare the numbers with your certificate before you save.</string>
+    <string name="pension_read_missing">Not found: %1$s.</string>
+    <string name="pension_missing_as_of">the date</string>
+    <string name="pension_missing_savings">savings today</string>
+    <string name="pension_missing_projected">projected savings</string>
+    <string name="pension_missing_interest">projection interest</string>
+    <string name="pension_missing_yearly_pension">yearly pension</string>
+    <string name="pension_missing_max_buy_in">maximum buy-in</string>
+    <string name="pension_missing_early">retiring earlier</string>
     <string name="pension_field_fund">Pension fund</string>
     <string name="pension_field_fund_hint">Each fund has its own account.</string>
     <string name="pension_field_fund_other">Another pension fund</string>
@@ -141,6 +168,8 @@
     <string name="pension_you_text">What the estimate needs besides your certificate.</string>
     <string name="pension_field_month">Month of birth</string>
     <string name="pension_field_year">Year of birth</string>
+    <string name="pension_field_canton_hint">Optional. For the tax when a lump sum or pillar 3a is paid out.</string>
+    <string name="pension_field_married">Married or in a registered partnership</string>
     <string name="pension_field_ahv">AHV pension</string>
     <string name="pension_ahv_source_amount">I have the official projection</string>
     <string name="pension_ahv_source_estimate">Estimate it</string>

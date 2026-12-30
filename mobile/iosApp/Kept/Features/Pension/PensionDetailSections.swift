@@ -115,7 +115,7 @@ struct PensionCertificateSections: View {
     }
 }
 
-/// Birth month, AHV and spending, with the button for their form.
+/// Birth month, canton, AHV and spending, with the button for their form.
 struct PensionProfileSection: View {
     let page: PensionPage
     let onEdit: () -> Void
@@ -149,7 +149,7 @@ struct PensionAssumptionsSection: View {
     }
 }
 
-private struct PensionValueRow: View {
+struct PensionValueRow: View {
     let item: PensionValue
 
     var body: some View {

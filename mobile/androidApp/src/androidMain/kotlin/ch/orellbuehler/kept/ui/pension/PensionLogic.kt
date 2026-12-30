@@ -4,10 +4,15 @@ import androidx.annotation.StringRes
 import ch.orellbuehler.kept.Amounts
 import ch.orellbuehler.kept.R
 import ch.orellbuehler.kept.model.PensionAccount
+import ch.orellbuehler.kept.model.PensionCanton
 import ch.orellbuehler.kept.model.PensionCertificate
+import ch.orellbuehler.kept.model.PensionEarly
+import ch.orellbuehler.kept.model.PensionLumpSumTax
 import ch.orellbuehler.kept.model.PensionPage
+import ch.orellbuehler.kept.model.PensionPayout
 import ch.orellbuehler.kept.model.PensionPhase
 import ch.orellbuehler.kept.model.PensionProfile
+import ch.orellbuehler.kept.model.PensionReading
 import ch.orellbuehler.kept.ui.accounts.shareToInput
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -243,6 +248,49 @@ fun notCounted(page: PensionPage): List<PensionNotCounted> {
     )
 }
 
+/** Whether the server estimates the tax on payouts and reads certificates; one before 0.11.0 does neither. */
+fun knowsTax(page: PensionPage): Boolean = page.cantons.isNotEmpty()
+
+fun cantonOf(page: PensionPage): PensionCanton? = page.cantons.firstOrNull { it.code == page.profile.canton }
+
+/** Something is paid out once, and the server can estimate its tax: with a canton it did. */
+fun showsTax(page: PensionPage): Boolean {
+    val projection = page.projection ?: return false
+    if (!knowsTax(page) || isReached(page) || projection.lumpSum + projection.pillar3aCapital <= 0) return false
+    return projection.lumpSumTax != null || page.profile.canton == null
+}
+
+/** The payouts of a year and their tax, to 10 francs; [left] is what the others add up to. */
+data class PensionPayoutShown(
+    val year: Int,
+    val pensionFund: Long,
+    val pillar3a: Long,
+    val federalTax: Long,
+    val cantonalTax: Long,
+) {
+    val tax: Long get() = federalTax + cantonalTax
+    val left: Long get() = pensionFund + pillar3a - tax
+}
+
+data class PensionTaxShown(
+    val payouts: List<PensionPayoutShown>,
+    val savedApart: Long,
+) {
+    val tax: Long get() = payouts.sumOf { it.tax }
+    val left: Long get() = payouts.sumOf { it.left }
+}
+
+private fun shown(payout: PensionPayout) =
+    PensionPayoutShown(
+        year = payout.year,
+        pensionFund = roundToTen(payout.pensionFund),
+        pillar3a = roundToTen(payout.pillar3a),
+        federalTax = roundToTen(payout.federalTax),
+        cantonalTax = roundToTen(payout.cantonalTax),
+    )
+
+fun taxOf(tax: PensionLumpSumTax): PensionTaxShown = PensionTaxShown(tax.payouts.map(::shown), roundToTen(tax.savedApart))
+
 /** What is paid into pillar 3a a year, as the assumptions show it; null when nothing is. */
 fun pillar3aAssumed(page: PensionPage): Long? =
     page.pillar3a.yearly
@@ -376,6 +424,20 @@ fun accountChoices(
 
 private fun amountText(value: Long?): String = value?.let { Amounts.toInput(it, PENSION_CURRENCY) }.orEmpty()
 
+private fun rowOf(early: PensionEarly) = PensionEarlyRow(early.age.toString(), amountText(early.capital), amountText(early.yearlyPension))
+
+/** The numbers of a certificate the document did not say, as the form calls them. */
+fun notFound(reading: PensionReading): List<Int> =
+    listOfNotNull(
+        R.string.pension_missing_as_of.takeIf { reading.asOf == null },
+        R.string.pension_missing_savings.takeIf { reading.savings == null },
+        R.string.pension_missing_projected.takeIf { reading.projected == null },
+        R.string.pension_missing_interest.takeIf { reading.interestBps == null },
+        R.string.pension_missing_yearly_pension.takeIf { reading.yearlyPension == null },
+        R.string.pension_missing_max_buy_in.takeIf { reading.maxBuyIn == null },
+        R.string.pension_missing_early.takeIf { reading.early.isEmpty() },
+    )
+
 /** The certificate form as typed. [id] is empty for a new one. */
 data class CertificateFormValues(
     val id: String = "",
@@ -417,6 +479,22 @@ data class CertificateFormValues(
                 listOf("earlyAge" to it.age.trim(), "earlyCapital" to it.capital.trim(), "earlyPension" to it.pension.trim())
             }
 
+    /** With the numbers of [reading]; what it did not find stays, but not the ages of a document read [before] it. */
+    fun filledIn(
+        reading: PensionReading,
+        before: PensionReading? = null,
+    ): CertificateFormValues =
+        copy(
+            asOf = reading.asOf ?: asOf,
+            savings = reading.savings?.let(::amountText) ?: savings,
+            projected = reading.projected?.let(::amountText) ?: projected,
+            interest = reading.interestBps?.let(::shareToInput) ?: interest,
+            yearlyPension = reading.yearlyPension?.let(::amountText) ?: yearlyPension,
+            maxBuyIn = reading.maxBuyIn?.let(::amountText) ?: maxBuyIn,
+            homeWithdrawal = reading.homeWithdrawal?.let(::amountText) ?: homeWithdrawal,
+            early = reading.early.map(::rowOf).ifEmpty { early.takeIf { it != before?.early?.map(::rowOf) }.orEmpty() },
+        )
+
     companion object {
         /** A new certificate goes to the account of the first current one; [newAccountName] is used without an account. */
         fun of(
@@ -440,10 +518,7 @@ data class CertificateFormValues(
                 yearlyPension = amountText(certificate.yearlyPension),
                 maxBuyIn = amountText(certificate.maxBuyIn),
                 homeWithdrawal = amountText(certificate.homeWithdrawal),
-                early =
-                    certificate.early.map {
-                        PensionEarlyRow(it.age.toString(), amountText(it.capital), amountText(it.yearlyPension))
-                    },
+                early = certificate.early.map(::rowOf),
             )
         }
     }
@@ -461,12 +536,18 @@ data class ProfileFormValues(
     val ahvIncome: String = "",
     val ahvMissingYears: String = "",
     val monthlySpending: String = "",
+    val canton: String = "",
+    /** Null until answered. */
+    val married: Boolean? = null,
 ) {
     /** Half a birth month is sent as it is, so that the server asks for the rest. */
     private val birthMonth: String get() = if (year.isBlank() && month.isBlank()) "" else "${year.trim()}-$month"
 
-    /** It replaces the whole profile; the server drops what belongs to another way of filling in the AHV. */
-    fun fields(): List<Pair<String, String>> =
+    /**
+     * It replaces the whole profile; the server drops what belongs to another way of filling in the AHV.
+     * Where the form does not ask for the canton ([withTax] is false), it is not sent either.
+     */
+    fun fields(withTax: Boolean): List<Pair<String, String>> =
         listOf(
             "birthMonth" to birthMonth,
             "ahvSource" to ahvSource,
@@ -474,7 +555,16 @@ data class ProfileFormValues(
             "ahvIncome" to ahvIncome.trim(),
             "ahvMissingYears" to ahvMissingYears.trim(),
             "monthlySpending" to monthlySpending.trim(),
-        )
+        ) + if (withTax) listOf("canton" to canton, "married" to marriedText) else emptyList()
+
+    /** An unanswered question stays unanswered. */
+    private val marriedText: String
+        get() =
+            when (married) {
+                true -> "yes"
+                false -> "no"
+                null -> ""
+            }
 
     companion object {
         fun of(profile: PensionProfile): ProfileFormValues =
@@ -486,6 +576,8 @@ data class ProfileFormValues(
                 ahvIncome = amountText(profile.ahvIncome),
                 ahvMissingYears = profile.ahvMissingYears.toString(),
                 monthlySpending = amountText(profile.monthlySpending),
+                canton = profile.canton.orEmpty(),
+                married = profile.married,
             )
     }
 }

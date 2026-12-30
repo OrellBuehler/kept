@@ -25,6 +25,8 @@
 - **Pension**: the tax on a lump sum and on pillar 3a when they are paid out, for your canton
   ([how](docs/pension.md)).
 - **Pension**: fill in your pension certificate from its PDF.
+- **Apps**: the tax on a lump sum and on pillar 3a, and a pension certificate filled in from its PDF, a photo or
+  a scan. The server must be this release or newer.
 - **Android**: widgets for the next bills, what is left of the budget and the money available now, on
   the home screen.
 - **Android**: scan the QR code of a Swiss QR-bill with the camera and the new bill is filled in at
