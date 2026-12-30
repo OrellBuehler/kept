@@ -221,7 +221,7 @@ final class PensionContractTests: XCTestCase {
             XCTAssertTrue(item.value.contains("•••"), item.label)
         }
         let profile = PensionLogic.profileValues(page, formats: hidden)
-        XCTAssertEqual(profile.map { $0.label }, ["Birth month", "AHV pension at 65", "Monthly spending"])
+        XCTAssertEqual(profile.map { $0.label }, ["Birth month", "Canton", "AHV pension at 65", "Monthly spending"])
         XCTAssertEqual(profile.last?.value, "CHF •••")
         XCTAssertEqual(profile.last?.detail, "Your average of up to 12 months")
         XCTAssertEqual(PensionLogic.buyInHint(3_000_000, capped: false, formats: hidden), "Up to CHF •••")
