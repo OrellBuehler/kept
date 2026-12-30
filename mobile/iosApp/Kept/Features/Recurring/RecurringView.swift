@@ -13,7 +13,7 @@ struct RecurringView: View {
             content(page)
         }
         .sheet(item: $editing) { series in
-            RecurringEditSheet(store: store, series: series)
+            RecurringEditSheet(store: store, series: series, cancelByDays: store.state.value?.cancelByDays)
         }
     }
 
@@ -115,7 +115,7 @@ struct RecurringView: View {
             Button {
                 editing = series
             } label: {
-                RecurringRow(series: series)
+                RecurringRow(series: series, cancelByDays: store.state.value?.cancelByDays)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -185,6 +185,7 @@ struct RecurringView: View {
 /// One detected series: name, interval, next date and amount; what needs attention below.
 struct RecurringRow: View {
     let series: RecurringPage.Series
+    let cancelByDays: Int?
     @Environment(\.formats) private var formats
 
     var body: some View {
@@ -194,6 +195,10 @@ struct RecurringRow: View {
                 Text(detail).font(.caption).foregroundStyle(.secondary)
                 if series.status != "dismissed", let change = series.priceChange {
                     Text(priceText(change)).font(.caption).foregroundStyle(KeptColor.warning)
+                }
+                if let cancel = RecurringLogic.cancelText(series, date: { formats.date($0) }) {
+                    let soon = RecurringLogic.cancelSoon(series, cancelByDays: cancelByDays)
+                    Text(cancel).font(.caption).foregroundStyle(soon ? KeptColor.warning : Color.secondary)
                 }
                 if series.overdue && series.status == "confirmed" {
                     Text("Overdue, not seen yet").font(.caption).foregroundStyle(KeptColor.warning)
@@ -225,16 +230,20 @@ struct RecurringRow: View {
 struct RecurringEditSheet: View {
     let store: PageStore<RecurringPage>
     let series: RecurringPage.Series
+    let cancelByDays: Int?
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.formats) private var formats
     @State private var name: String
     @State private var cadence: String
     @State private var amount: String
+    @State private var cancelBy: String
 
-    init(store: PageStore<RecurringPage>, series: RecurringPage.Series) {
+    init(store: PageStore<RecurringPage>, series: RecurringPage.Series, cancelByDays: Int?) {
         self.store = store
         self.series = series
+        self.cancelByDays = cancelByDays
+        _cancelBy = State(initialValue: series.cancelBy ?? "")
         _name = State(initialValue: series.name)
         _cadence = State(initialValue: series.cadence)
         _amount = State(initialValue: RecurringLogic.amountText(series.amount, series.currency))
@@ -266,7 +275,19 @@ struct RecurringEditSheet: View {
         } footer: {
             Text("Your changes are kept when the payments are scanned again.")
         }
+        if asksCancelBy {
+            Section {
+                DateField("Cancel by", value: $cancelBy, optional: true)
+                FieldError(store.formErrors["cancelBy"])
+            } footer: {
+                Text("The last day to cancel. Kept reminds you before it. Clear it once you have cancelled.")
+            }
+        }
         history
+    }
+
+    private var asksCancelBy: Bool {
+        RecurringLogic.asksCancelBy(series, cancelByDays: cancelByDays)
     }
 
     private var history: some View {
@@ -295,6 +316,8 @@ struct RecurringEditSheet: View {
         form.set("name", name)
         form.set("cadence", cadence)
         form.set("amount", amount)
+        // Left out rather than blank when it was not asked for: blank removes the date.
+        if asksCancelBy { form.set("cancelBy", cancelBy) }
         let result = await store.submit("edit", form: form)
         return result != nil
     }

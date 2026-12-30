@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "4226a1ea-942c-45fb-a23a-d335c73c7af1",
+  "id": "af45cb27-a0f2-457f-805f-3925d5e3d7c6",
   "prevId": "f55c50fd-fcf2-45e6-8b16-e9c4d899582a",
   "tables": {
     "accounts": {
@@ -1240,6 +1240,14 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
+        },
+        "period": {
+          "name": "period",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'month'"
         },
         "created_at": {
           "name": "created_at",
@@ -6071,20 +6079,6 @@
         },
         "monthly_spending": {
           "name": "monthly_spending",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "canton": {
-          "name": "canton",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "married": {
-          "name": "married",
           "type": "integer",
           "primaryKey": false,
           "notNull": false,

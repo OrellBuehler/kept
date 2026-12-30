@@ -13,6 +13,7 @@ import (
 	"github.com/OrellBuehler/kept/server/internal/holdings"
 	"github.com/OrellBuehler/kept/server/internal/jsonx"
 	"github.com/OrellBuehler/kept/server/internal/notifications"
+	"github.com/OrellBuehler/kept/server/internal/recurring"
 )
 
 func accountFacts(ctx context.Context, userID string) ([]notifications.AccountFact, error) {
@@ -109,7 +110,8 @@ func pillar3aFact(ctx context.Context, userID, today string) (*notifications.Pil
 // gatherFacts also hands back the bill views it read, when it read any.
 func gatherFacts(ctx context.Context, userID string, settings notifications.TriggerSettings, today string) (notifications.Facts, []bills.WithStatus, error) {
 	facts := notifications.Facts{Today: today, Month: today[:7], Bills: []notifications.BillFact{},
-		Budgets: []notifications.BudgetFact{}, Accounts: []notifications.AccountFact{}, LowBalances: []notifications.LowBalanceFact{}}
+		Budgets: []notifications.BudgetFact{}, Accounts: []notifications.AccountFact{}, LowBalances: []notifications.LowBalanceFact{},
+		Cancellations: []notifications.CancelFact{}}
 	var views []bills.WithStatus
 	var err error
 	if settings.BudgetEnabled {
@@ -121,6 +123,10 @@ func gatherFacts(ctx context.Context, userID string, settings notifications.Trig
 			for _, r := range c.Rows {
 				facts.Budgets = append(facts.Budgets, notifications.BudgetFact{BudgetID: r.BudgetID, CategoryName: r.CategoryName,
 					Budget: r.Budget, Spent: r.Spent, Currency: c.Currency})
+			}
+			for _, r := range c.Yearly.Rows {
+				facts.Budgets = append(facts.Budgets, notifications.BudgetFact{BudgetID: r.BudgetID, CategoryName: r.CategoryName,
+					Budget: r.Budget, Spent: r.Spent, Currency: c.Currency, Yearly: true})
 			}
 		}
 	}
@@ -148,7 +154,16 @@ func gatherFacts(ctx context.Context, userID string, settings notifications.Trig
 		}
 	}
 	if settings.Pillar3aEnabled {
-		facts.Pillar3a, err = pillar3aFact(ctx, userID, today)
+		if facts.Pillar3a, err = pillar3aFact(ctx, userID, today); err != nil {
+			return facts, nil, err
+		}
+	}
+	if settings.CancelByEnabled {
+		var deadlines []recurring.CancelDeadline
+		deadlines, err = recurring.CancelDeadlines(ctx, userID, today, settings.CancelByDays)
+		for _, d := range deadlines {
+			facts.Cancellations = append(facts.Cancellations, notifications.CancelFact(d))
+		}
 	}
 	return facts, views, err
 }

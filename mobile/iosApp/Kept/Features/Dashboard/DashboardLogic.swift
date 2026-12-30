@@ -5,6 +5,7 @@ struct DashboardAttention: Identifiable, Sendable {
     enum Kind: Equatable, Sendable {
         case lowBalance(name: String, date: String)
         case overdue(count: Int, withoutAmount: Int)
+        case cancel(name: String, date: String, days: Int)
         case transfers(name: String, count: Int)
         case matches(Int)
         case unlinked(Int)
@@ -13,7 +14,7 @@ struct DashboardAttention: Identifiable, Sendable {
     }
 
     enum Target: Equatable, Sendable {
-        case forecast, bills, importFiles
+        case forecast, bills, importFiles, recurring
         case account(String)
     }
 
@@ -76,13 +77,14 @@ enum DashboardLogic {
                 amounts: [Dashboard.Money(currency: alert.currency, amount: alert.balance)]
             )
         }
-        items += billItems(page.dashboard, transfers: page.needsAmount)
+        items += billItems(page.dashboard, deadlines: page.cancelDeadlines ?? [], transfers: page.needsAmount)
         items += accountItems(page.dashboard.accounts, today: page.today, includeEmpty: includeEmpty)
         return items
     }
 
     private nonisolated static func billItems(
         _ dashboard: Dashboard,
+        deadlines: [DashboardPage.CancelDeadline],
         transfers: [DashboardPage.NeedsAmount]
     ) -> [DashboardAttention] {
         var items: [DashboardAttention] = []
@@ -96,6 +98,13 @@ enum DashboardLogic {
                     target: .bills,
                     amounts: totals.filter { $0.amount != 0 || totals.count == 1 }
                 )
+            )
+        }
+        items += deadlines.map { deadline in
+            DashboardAttention(
+                id: "cancel-" + deadline.seriesId,
+                kind: .cancel(name: deadline.name, date: deadline.cancelBy, days: deadline.inDays),
+                target: .recurring
             )
         }
         var targets: [String] = []
@@ -162,6 +171,8 @@ enum DashboardLogic {
         case let .overdue(count, withoutAmount):
             let base = plural(count, "bill") + " overdue"
             return withoutAmount > 0 ? base + " (\(withoutAmount) without amount)" : base
+        case let .cancel(name, day, days):
+            return "Cancel \(name) by \(date(day)), \(RecurringLogic.daysAhead(days))"
         case let .transfers(name, count):
             let verb = count == 1 ? "needs" : "need"
             return "\(plural(count, "transfer")) to \(name) \(verb) the amount received"
@@ -184,7 +195,7 @@ enum DashboardLogic {
         case .matches: return "Review"
         case .unlinked: return "Check"
         case let .empty(_, spending): return spending ? "Import statement" : "Enter balance"
-        case .lowBalance, .overdue, .stale: return nil
+        case .lowBalance, .overdue, .cancel, .stale: return nil
         }
     }
 

@@ -307,7 +307,8 @@ func assertStillManual(row *TransactionRow) error {
 // already stands for it, "" when there is none. That is what an earlier call saved
 // under externalID (an import that has taken it over keeps that id in
 // manual_original), or a row of a statement imported before the phone got through.
-func alreadySaved(ctx context.Context, userID, accountID, externalID string, in TransactionInput) (string, error) {
+// Of a payment typed just now only the first counts: one like it in a statement is another.
+func alreadySaved(ctx context.Context, userID, accountID, externalID string, in TransactionInput, typedNow bool) (string, error) {
 	type saved struct {
 		ID               string  `db:"id"`
 		ExternalID       string  `db:"external_id"`
@@ -339,7 +340,7 @@ func alreadySaved(ctx context.Context, userID, accountID, externalID string, in 
 			return r.ID, nil
 		}
 		// A bank does not book a card payment before the day it was made.
-		if r.Source == "import" && r.ManualOriginal == nil && r.BookingDate >= in.BookingDate {
+		if !typedNow && r.Source == "import" && r.ManualOriginal == nil && r.BookingDate >= in.BookingDate {
 			booked = append(booked, manualmatch.Row{Key: r.ID, ValueDate: r.ValueDate, Payment: manualmatch.Payment{
 				BookingDate: r.BookingDate, Amount: r.Amount, CounterpartyName: r.CounterpartyName,
 				CounterpartyIBAN: r.CounterpartyIBAN, Description: r.Description, Reference: r.Reference,
@@ -358,7 +359,7 @@ func alreadySaved(ctx context.Context, userID, accountID, externalID string, in 
 // CreateManualTransaction adds a payment by hand. Without chosenCategoryID the
 // user's rules pick the category, as they do for imports. With a requestID a
 // payment that is there already is not saved again (alreadySaved).
-func CreateManualTransaction(ctx context.Context, userID, accountID string, in TransactionInput, chosenCategoryID, requestID *string) (*TransactionView, error) {
+func CreateManualTransaction(ctx context.Context, userID, accountID string, in TransactionInput, chosenCategoryID, requestID *string, typedNow bool) (*TransactionView, error) {
 	externalID := "manual:" + db.ID()
 	if requestID != nil {
 		externalID = "manual:" + *requestID
@@ -369,7 +370,7 @@ func CreateManualTransaction(ctx context.Context, userID, accountID string, in T
 			return "", err
 		}
 		if requestID != nil {
-			if saved, err := alreadySaved(ctx, userID, accountID, externalID, in); err != nil || saved != "" {
+			if saved, err := alreadySaved(ctx, userID, accountID, externalID, in, typedNow); err != nil || saved != "" {
 				return saved, err
 			}
 		}

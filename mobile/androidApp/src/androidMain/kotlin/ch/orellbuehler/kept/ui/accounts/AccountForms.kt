@@ -2,6 +2,7 @@ package ch.orellbuehler.kept.ui.accounts
 
 import ch.orellbuehler.kept.Amounts
 import ch.orellbuehler.kept.FormBody
+import ch.orellbuehler.kept.QueuedPayment
 import ch.orellbuehler.kept.model.AccountDetailPortfolio
 import ch.orellbuehler.kept.model.AccountDetailPortfolioValue
 import ch.orellbuehler.kept.model.AccountDetailTrade
@@ -231,6 +232,23 @@ data class TxDraft(
     ): FormBody = toFields(transactionId, noteOnly).toFormBody()
 
     companion object {
+        /** A new payment that waits for the server, as it was entered. */
+        fun from(payment: QueuedPayment): TxDraft {
+            val amount = payment.fields["amount"].orEmpty()
+            return TxDraft(
+                bookingDate = payment.fields["bookingDate"].orEmpty(),
+                valueDate = payment.fields["valueDate"].orEmpty(),
+                outgoing = amount.isEmpty() || amount.startsWith("-"),
+                amount = amount.removePrefix("-"),
+                counterpartyName = payment.fields["counterpartyName"].orEmpty(),
+                counterpartyIban = payment.fields["counterpartyIban"].orEmpty(),
+                description = payment.fields["description"].orEmpty(),
+                reference = payment.fields["reference"].orEmpty(),
+                note = payment.fields["note"].orEmpty(),
+                categoryId = payment.fields["categoryId"].orEmpty(),
+            )
+        }
+
         fun from(
             tx: AccountDetailTx?,
             currency: String,

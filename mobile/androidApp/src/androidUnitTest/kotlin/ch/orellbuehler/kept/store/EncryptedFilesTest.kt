@@ -13,7 +13,7 @@ import kotlin.test.assertTrue
 class EncryptedFilesTest {
     private val directory: File = Files.createTempDirectory("copies").toFile()
     private val secure = MapStore()
-    private val files = EncryptedFiles(directory, secure)
+    private val files = EncryptedFiles(directory, secure, "copies.key")
 
     @AfterTest
     fun cleanUp() {
@@ -62,7 +62,7 @@ class EncryptedFilesTest {
     fun `a lost key makes old files unreadable, and new ones work`() {
         files.write("1", "page")
         secure.values.clear()
-        val later = EncryptedFiles(directory, secure)
+        val later = EncryptedFiles(directory, secure, "copies.key")
 
         assertNull(later.read("1"))
         assertTrue(later.write("2", "new"))
@@ -73,7 +73,7 @@ class EncryptedFilesTest {
     fun `the key survives a new instance`() {
         files.write("1", "page")
 
-        assertEquals("page", EncryptedFiles(directory, secure).read("1"))
+        assertEquals("page", EncryptedFiles(directory, secure, "copies.key").read("1"))
     }
 
     @Test
@@ -88,5 +88,21 @@ class EncryptedFilesTest {
         assertNull(files.read("2"))
         assertEquals(emptyList(), directory.list()?.toList())
         assertTrue(secure.values.isEmpty())
+    }
+
+    @Test
+    fun `clearing one directory leaves the files of another readable`() {
+        val other = Files.createTempDirectory("waiting").toFile()
+        try {
+            val waiting = EncryptedFiles(other, secure, "waiting.key")
+            waiting.write("1", "payment")
+            files.write("1", "page")
+
+            files.clear()
+
+            assertEquals("payment", EncryptedFiles(other, secure, "waiting.key").read("1"))
+        } finally {
+            other.deleteRecursively()
+        }
     }
 }

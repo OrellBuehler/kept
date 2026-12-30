@@ -65,15 +65,22 @@ func init() {
 			}
 			return when(named, name)
 		}
+		section := func(s budgets.Section, currency string) jsonx.Object {
+			return object("totalBudget", decimal(s.TotalBudget, currency), "totalSpent", decimal(s.TotalSpent, currency),
+				"budgets", each(s.Rows, func(r budgets.BudgetRow) jsonx.Object {
+					return object("categoryId", r.CategoryID, "category", label(r.ParentName, r.CategoryName), "budget", decimal(r.Budget, currency),
+						"spent", decimal(r.Spent, currency), "remaining", decimal(r.Remaining, currency), "over", r.Over)
+				}))
+		}
 		return object("month", report.Month, "currencies", each(report.Currencies, func(x budgets.CurrencyBudgetReport) jsonx.Object {
-			return object("currency", x.Currency, "totalBudget", decimal(x.TotalBudget, x.Currency), "totalSpent", decimal(x.TotalSpent, x.Currency),
-				"budgets", each(x.Rows, func(r budgets.BudgetRow) jsonx.Object {
-					return object("categoryId", r.CategoryID, "category", label(r.ParentName, r.CategoryName), "budget", decimal(r.Budget, x.Currency),
-						"spent", decimal(r.Spent, x.Currency), "remaining", decimal(r.Remaining, x.Currency), "over", r.Over)
-				}),
+			out := append(object("currency", x.Currency), section(x.Section, x.Currency)...)
+			if len(x.Yearly.Rows) > 0 {
+				out = append(out, object("yearly", section(x.Yearly, x.Currency))...)
+			}
+			return append(out, object(
 				"unbudgeted", each(x.Unbudgeted, func(u budgets.UnbudgetedRow) jsonx.Object {
 					return object("categoryId", u.CategoryID, "category", label(u.ParentName, u.CategoryName), "spent", decimal(u.Spent, x.Currency))
-				}))
+				}))...)
 		})), nil
 	}
 

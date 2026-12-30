@@ -43,10 +43,14 @@ class AppViewModel(
         }
     }
 
-    /** Fetches user, preferences and the overdue count again; a failure keeps what is there. */
+    /**
+     * Fetches user, preferences and the overdue count again; a failure keeps what is there. A server that answers also
+     * gets the payments that wait for it.
+     */
     fun refreshSession() {
         if (sdk.state.value !is SessionState.SignedIn) return
         viewModelScope.launch {
+            sdk.paymentQueue.list()
             if (mutableSession.value == null) {
                 // The user's language and formats before the server answered, or without it.
                 val copy = sdk.sessionCopy()
@@ -54,6 +58,8 @@ class AppViewModel(
             }
             try {
                 mutableSession.value = sdk.session()
+                sdk.paymentQueue.send()
+                sdk.paymentQueue.prepareForm()
             } catch (e: KeptException) {
                 // Offline or signed out meanwhile: the screens say so themselves.
             }

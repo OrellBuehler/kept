@@ -1,5 +1,5 @@
 {
-  "id": "2f67abda-d17d-44d6-af47-e577e53c69ea",
+  "id": "d43dc2f5-1819-42f0-b550-80d87f26e53b",
   "prevId": "2cddef2a-29e2-4d2c-ae4d-3e955538fdaf",
   "version": "7",
   "dialect": "postgresql",
@@ -1351,6 +1351,13 @@
           "type": "bigint",
           "primaryKey": false,
           "notNull": true
+        },
+        "period": {
+          "name": "period",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'month'"
         },
         "created_at": {
           "name": "created_at",
@@ -6737,18 +6744,6 @@
         "monthly_spending": {
           "name": "monthly_spending",
           "type": "bigint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "canton": {
-          "name": "canton",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "married": {
-          "name": "married",
-          "type": "boolean",
           "primaryKey": false,
           "notNull": false
         },

@@ -13,7 +13,8 @@ class KeptApplication : Application() {
         KeptSdk(
             secure = secure,
             prefs = PrefsStore(this),
-            files = EncryptedFiles(File(noBackupFilesDir, "copies"), secure),
+            files = EncryptedFiles(File(noBackupFilesDir, "copies"), secure, "copies.key"),
+            waiting = EncryptedFiles(File(noBackupFilesDir, "waiting"), secure, "waiting.key"),
             userAgent = "Kept-Android/${BuildConfig.VERSION_NAME}",
         )
     }

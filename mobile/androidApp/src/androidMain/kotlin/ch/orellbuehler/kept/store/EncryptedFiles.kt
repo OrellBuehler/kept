@@ -16,7 +16,6 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
 private const val TAG = "EncryptedFiles"
-private const val KEY_DATA = "copies.key"
 private const val TRANSFORMATION = "AES/GCM/NoPadding"
 private const val KEY_BYTES = 32
 private const val IV_BYTES = 12
@@ -24,11 +23,14 @@ private const val TAG_BITS = 128
 
 /**
  * One AES-GCM encrypted file per name. Whole pages are encrypted in software, which the Android Keystore would be slow
- * at; only the random data key is kept there (in [secure]). The name is authenticated, so files cannot be swapped.
+ * at; only the random data key is kept there (in [secure], as [keyName]). The name is authenticated, so files cannot be
+ * swapped.
  */
 class EncryptedFiles(
     private val directory: File,
     private val secure: KeyValueStore,
+    /** Each directory has its own: [clear] takes the key away. */
+    private val keyName: String,
 ) : SecretFiles {
     private var cached: SecretKey? = null
 
@@ -98,7 +100,7 @@ class EncryptedFiles(
         cached = null
         // The key first: whatever file cannot be deleted is unreadable without it.
         try {
-            secure.set(KEY_DATA, null)
+            secure.set(keyName, null)
         } catch (e: Exception) {
             warn("clear key", e)
         }
@@ -111,7 +113,7 @@ class EncryptedFiles(
 
     private fun storedKey(): SecretKey? {
         cached?.let { return it }
-        val stored = secure.get(KEY_DATA) ?: return null
+        val stored = secure.get(keyName) ?: return null
         val bytes =
             try {
                 Base64.getDecoder().decode(stored)
@@ -125,7 +127,7 @@ class EncryptedFiles(
 
     private fun newKey(): SecretKey {
         val bytes = ByteArray(KEY_BYTES).also { SecureRandom().nextBytes(it) }
-        secure.set(KEY_DATA, Base64.getEncoder().encodeToString(bytes))
+        secure.set(keyName, Base64.getEncoder().encodeToString(bytes))
         return SecretKeySpec(bytes, "AES").also { cached = it }
     }
 

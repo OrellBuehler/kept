@@ -23,8 +23,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ch.orellbuehler.kept.BuildConfig
 import ch.orellbuehler.kept.R
 import ch.orellbuehler.kept.ReminderSettings
@@ -56,6 +58,15 @@ fun SettingsScreen(
     val session = LocalSession.current
     val context = LocalContext.current
     var confirmDisconnect by remember { mutableStateOf(false) }
+    var confirmSignOut by remember { mutableStateOf(false) }
+    val queue by sdk.paymentQueue.state.collectAsStateWithLifecycle()
+    val waiting = queue.payments.size
+    val lost = if (waiting > 0) pluralStringResource(R.plurals.settings_payments_lost, waiting, waiting) else null
+
+    fun signOut() {
+        ReminderScheduler.apply(context, false)
+        app.logout()
+    }
 
     PageScaffold(
         title = stringResource(R.string.settings_title),
@@ -123,10 +134,7 @@ fun SettingsScreen(
                     title = stringResource(R.string.settings_sign_out),
                     subtitle = stringResource(R.string.settings_sign_out_text),
                     leading = { Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null) },
-                    onClick = {
-                        ReminderScheduler.apply(context, false)
-                        app.logout()
-                    },
+                    onClick = { if (lost == null) signOut() else confirmSignOut = true },
                 )
                 RowDivider()
                 ListRow(
@@ -145,10 +153,20 @@ fun SettingsScreen(
         }
     }
 
+    if (confirmSignOut) {
+        ConfirmDialog(
+            title = stringResource(R.string.settings_sign_out),
+            text = lost.orEmpty(),
+            confirmLabel = stringResource(R.string.settings_sign_out),
+            onConfirm = ::signOut,
+            onDismiss = { confirmSignOut = false },
+        )
+    }
+
     if (confirmDisconnect) {
         ConfirmDialog(
             title = stringResource(R.string.settings_forget_server),
-            text = stringResource(R.string.settings_forget_server_text),
+            text = listOfNotNull(stringResource(R.string.settings_forget_server_text), lost).joinToString(" "),
             confirmLabel = stringResource(R.string.settings_forget_server_confirm),
             onConfirm = {
                 ReminderScheduler.apply(context, false)
@@ -235,6 +253,12 @@ private fun RemindersCard() {
             }
             SwitchRow(stringResource(R.string.reminders_low_balance), settings.lowBalance, { update(settings.copy(lowBalance = it)) })
             SwitchRow(stringResource(R.string.reminders_pillar3a), settings.pillar3a, { update(settings.copy(pillar3a = it)) })
+            SwitchRow(stringResource(R.string.reminders_cancel_by), settings.cancelBy, { update(settings.copy(cancelBy = it)) })
+            if (settings.cancelBy) {
+                NumberChoice(R.string.reminders_cancel_by_days, listOf(7, 14, 30, 60), settings.cancelByDays) {
+                    update(settings.copy(cancelByDays = it))
+                }
+            }
         }
     }
 }

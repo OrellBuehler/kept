@@ -1,6 +1,7 @@
 package ch.orellbuehler.kept.ui.dashboard
 
 import ch.orellbuehler.kept.model.BillBucket
+import ch.orellbuehler.kept.model.CancelDeadline
 import ch.orellbuehler.kept.model.CurrencyAmount
 import ch.orellbuehler.kept.model.Dashboard
 import ch.orellbuehler.kept.model.DashboardAccount
@@ -43,10 +44,13 @@ class DashboardLogicTest {
                 unmatchedSuggestions = 2,
             )
         val needs = listOf(NeedsAmount("1", targetAccountId = "t"), NeedsAmount("2", targetAccountId = "t"))
-        val items = attentionItems(page(bills, unmatched = 3, accounts = listOf(stale, empty, loan), needs = needs), true)
+        val deadline = CancelDeadline("s", "Example Streaming", "2026-03-20", 10)
+        val page = page(bills, unmatched = 3, accounts = listOf(stale, empty, loan), needs = needs).copy(cancelDeadlines = listOf(deadline))
+        val items = attentionItems(page, true)
         assertEquals(
             listOf(
                 Attention.Overdue(2, 1, listOf(CurrencyAmount("CHF", 100))),
+                Attention.Cancel(deadline),
                 Attention.Transfers("t", "", 2),
                 Attention.Matches(2),
                 Attention.Unlinked(3),

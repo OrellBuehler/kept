@@ -91,6 +91,9 @@ struct DashboardAttentionSection: View {
         case .lowBalance, .overdue:
             name = "exclamationmark.triangle"
             color = KeptColor.negative
+        case .cancel:
+            name = "calendar.badge.exclamationmark"
+            color = KeptColor.warning
         case .transfers:
             name = "arrow.left.arrow.right"
             color = KeptColor.warning
@@ -115,6 +118,7 @@ struct DashboardAttentionSection: View {
         case .forecast: router.push(.forecast)
         case .bills: router.tab = .bills
         case .importFiles: router.push(.importFiles)
+        case .recurring: router.push(.recurring)
         case let .account(id): router.push(.account(id))
         }
     }

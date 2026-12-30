@@ -4,6 +4,8 @@ import Foundation
 struct RecurringPage: Decodable, Sendable {
     let series: [Series]
     let totals: [Total]
+    /// How many days before a cancel-by date the reminder comes; nil from a server that knows no such dates.
+    let cancelByDays: Int?
 
     struct Series: Decodable, Sendable, Identifiable {
         let id: String
@@ -26,6 +28,10 @@ struct RecurringPage: Decodable, Sendable {
         /// nil from older servers.
         let accountClosed: Bool?
         let priceChange: PriceChange?
+        /// The last day to cancel, if the user entered one.
+        let cancelBy: String?
+        /// 0 on the last day, negative once it has passed.
+        let cancelInDays: Int?
     }
 
     struct PriceChange: Decodable, Sendable {
@@ -69,6 +75,33 @@ enum RecurringLogic {
     /// What stands in place of the next date when the account of a series is archived.
     nonisolated static func archivedText(_ status: String) -> String {
         status == "confirmed" ? "account archived, not counted" : "account archived"
+    }
+
+    /// Whether to ask for a cancel-by date: for what the user pays, on a server that knows such dates.
+    nonisolated static func asksCancelBy(_ series: RecurringPage.Series, cancelByDays: Int?) -> Bool {
+        cancelByDays != nil && (series.amount < 0 || series.cancelBy != nil)
+    }
+
+    /// The date is near enough for a warning: the reminder is out and it has not passed.
+    nonisolated static func cancelSoon(_ series: RecurringPage.Series, cancelByDays: Int?) -> Bool {
+        guard let days = series.cancelInDays else { return false }
+        return days >= 0 && days <= (cancelByDays ?? 0)
+    }
+
+    /// The line about the cancel-by date; `date` formats a day.
+    nonisolated static func cancelText(_ series: RecurringPage.Series, date: (String) -> String) -> String? {
+        guard series.status != "dismissed", let day = series.cancelBy, let days = series.cancelInDays else { return nil }
+        if days < 0 { return "Could be cancelled until " + date(day) }
+        return "Cancel by " + date(day) + ", " + daysAhead(days)
+    }
+
+    /// "today", "tomorrow" or "in 5 days".
+    nonisolated static func daysAhead(_ days: Int) -> String {
+        switch days {
+        case 0: return "today"
+        case 1: return "tomorrow"
+        default: return "in \(days) days"
+        }
     }
 
     /// The text of the amount field: positive, the series keeps its direction.

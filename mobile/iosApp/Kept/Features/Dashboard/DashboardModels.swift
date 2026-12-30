@@ -5,6 +5,8 @@ struct DashboardPage: Decodable, Sendable {
     var today: String = ""
     var forecastAlerts: [ForecastAlert] = []
     var needsAmount: [NeedsAmount] = []
+    /// nil from older servers.
+    var cancelDeadlines: [CancelDeadline]?
     var dashboard: Dashboard
 
     /// An account whose projected balance goes below zero on `date`.
@@ -15,6 +17,16 @@ struct DashboardPage: Decodable, Sendable {
         var date: String = ""
         var balance: Int64 = 0
         var id: String { accountId }
+    }
+
+    /// A recurring payment that can be cancelled until `cancelBy`.
+    struct CancelDeadline: Decodable, Sendable, Identifiable {
+        let seriesId: String
+        var name: String = ""
+        var cancelBy: String = ""
+        /// 0 on the last day.
+        var inDays: Int = 0
+        var id: String { seriesId }
     }
 
     /// A transfer into another currency that still waits for the amount received.

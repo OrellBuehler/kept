@@ -25,15 +25,17 @@ func GetSettings(ctx context.Context, userID string) (TriggerSettings, error) {
 
 // SettingsInput is the settings form. A newer switch that is left out keeps what is stored.
 type SettingsInput struct {
-	BillDueEnabled     bool  `json:"billDueEnabled"`
-	BillDueDays        int64 `json:"billDueDays"`
-	BillOverdueEnabled bool  `json:"billOverdueEnabled"`
-	BudgetEnabled      bool  `json:"budgetEnabled"`
-	BudgetPercent      int64 `json:"budgetPercent"`
-	StaleImportEnabled bool  `json:"staleImportEnabled"`
-	StaleImportDays    int64 `json:"staleImportDays"`
-	LowBalanceEnabled  *bool `json:"lowBalanceEnabled"`
-	Pillar3aEnabled    *bool `json:"pillar3aEnabled"`
+	BillDueEnabled     bool   `json:"billDueEnabled"`
+	BillDueDays        int64  `json:"billDueDays"`
+	BillOverdueEnabled bool   `json:"billOverdueEnabled"`
+	BudgetEnabled      bool   `json:"budgetEnabled"`
+	BudgetPercent      int64  `json:"budgetPercent"`
+	StaleImportEnabled bool   `json:"staleImportEnabled"`
+	StaleImportDays    int64  `json:"staleImportDays"`
+	LowBalanceEnabled  *bool  `json:"lowBalanceEnabled"`
+	Pillar3aEnabled    *bool  `json:"pillar3aEnabled"`
+	CancelByEnabled    *bool  `json:"cancelByEnabled"`
+	CancelByDays       *int64 `json:"cancelByDays"`
 }
 
 func (s TriggerSettings) values() db.Values {
@@ -42,6 +44,7 @@ func (s TriggerSettings) values() db.Values {
 		"budget_enabled": s.BudgetEnabled, "budget_percent": s.BudgetPercent,
 		"stale_import_enabled": s.StaleImportEnabled, "stale_import_days": s.StaleImportDays,
 		"low_balance_enabled": s.LowBalanceEnabled, "pillar3a_enabled": s.Pillar3aEnabled,
+		"cancel_by_enabled": s.CancelByEnabled, "cancel_by_days": s.CancelByDays,
 	}
 }
 
@@ -56,12 +59,19 @@ func SaveSettings(ctx context.Context, userID string, in SettingsInput) error {
 			BudgetEnabled: in.BudgetEnabled, BudgetPercent: in.BudgetPercent,
 			StaleImportEnabled: in.StaleImportEnabled, StaleImportDays: in.StaleImportDays,
 			LowBalanceEnabled: previous.LowBalanceEnabled, Pillar3aEnabled: previous.Pillar3aEnabled,
+			CancelByEnabled: previous.CancelByEnabled, CancelByDays: previous.CancelByDays,
 		}
 		if in.LowBalanceEnabled != nil {
 			next.LowBalanceEnabled = *in.LowBalanceEnabled
 		}
 		if in.Pillar3aEnabled != nil {
 			next.Pillar3aEnabled = *in.Pillar3aEnabled
+		}
+		if in.CancelByEnabled != nil {
+			next.CancelByEnabled = *in.CancelByEnabled
+		}
+		if in.CancelByDays != nil {
+			next.CancelByDays = *in.CancelByDays
 		}
 		n, err := db.Update(ctx, "notification_settings", next.values(), "user_id = ?", userID)
 		if err != nil {
@@ -102,7 +112,13 @@ func UsersWithTriggers(ctx context.Context) ([]UserTriggers, error) {
 			out = append(out, UserTriggers{r.UserID, r.TriggerSettings})
 		}
 	}
-	return out, nil
+	// Who set up a channel and never saved the triggers has the default ones.
+	others, err := db.All[string](ctx, `SELECT DISTINCT user_id FROM notification_channels
+		WHERE user_id NOT IN (SELECT user_id FROM notification_settings) ORDER BY user_id`)
+	for _, id := range others {
+		out = append(out, UserTriggers{id, DefaultSettings})
+	}
+	return out, err
 }
 
 type channelRow struct {

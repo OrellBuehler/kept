@@ -179,12 +179,19 @@ export const expected: Expected = {
       "creditor_street",
       "creditor_town",
     ],
+    budgets: ["period"],
     category_rules: ["seq"],
     documents: ["held_until"],
     institutions: ["website_url"],
-    notification_settings: ["low_balance_enabled", "pillar3a_enabled"],
+    notification_settings: [
+      "cancel_by_days",
+      "cancel_by_enabled",
+      "low_balance_enabled",
+      "pillar3a_enabled",
+    ],
     paperless_connections: ["instance_key"],
     paperless_documents: ["source_unverified", "stale_flagged_at"],
+    recurring_series: ["cancel_by"],
     tax_credits: ["seq"],
     transactions: ["deduction_year", "manual_original", "mirror_of_id", "seq"],
     user_preferences: ["investment_cash_liquid"],
@@ -215,6 +222,8 @@ export const expected: Expected = {
           creditor_street: none,
           creditor_town: none,
         };
+      case "budgets":
+        return { period: "t:month" };
       case "institutions":
         return { website_url: none };
       case "category_rules":
@@ -223,11 +232,18 @@ export const expected: Expected = {
       case "documents":
         return { held_until: none };
       case "notification_settings":
-        return { low_balance_enabled: int(0), pillar3a_enabled: int(0) };
+        return {
+          cancel_by_days: int(14),
+          cancel_by_enabled: int(1),
+          low_balance_enabled: int(0),
+          pillar3a_enabled: int(0),
+        };
       case "paperless_connections":
         return { instance_key: none };
       case "paperless_documents":
         return { source_unverified: int(0), stale_flagged_at: none };
+      case "recurring_series":
+        return { cancel_by: none };
       case "transactions":
         return {
           deduction_year:

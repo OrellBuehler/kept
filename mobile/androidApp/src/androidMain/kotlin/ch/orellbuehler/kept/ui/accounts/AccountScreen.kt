@@ -49,6 +49,7 @@ import ch.orellbuehler.kept.model.AccountDetailPortfolioValue
 import ch.orellbuehler.kept.model.AccountDetailSnapshot
 import ch.orellbuehler.kept.model.AccountDetailTrade
 import ch.orellbuehler.kept.model.AccountDetailTx
+import ch.orellbuehler.kept.model.AccountsAccount
 import ch.orellbuehler.kept.model.ApiJson
 import ch.orellbuehler.kept.model.load
 import ch.orellbuehler.kept.ui.bills.UploadPrep
@@ -60,6 +61,7 @@ import ch.orellbuehler.kept.ui.components.LoadMore
 import ch.orellbuehler.kept.ui.components.PageScaffold
 import ch.orellbuehler.kept.ui.nav.Navigator
 import ch.orellbuehler.kept.ui.nav.Routes
+import ch.orellbuehler.kept.ui.payments.followPaymentQueue
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -106,6 +108,13 @@ class AccountViewModel(
     private val mutableCategoryRule = MutableStateFlow<CategoryRule?>(null)
     val categoryRule: StateFlow<CategoryRule?> = mutableCategoryRule.asStateFlow()
 
+    init {
+        followPaymentQueue(sdk.paymentQueue)
+    }
+
+    /** A message of the form of a waiting payment. */
+    fun show(text: String) = message(text)
+
     /** Applies the filters and starts the list over. */
     fun applyFilters(next: TxQuery) {
         query.value = next
@@ -128,7 +137,15 @@ class AccountViewModel(
     fun deleteAccount() = submit(path, "deleteAccount", showRefusal = true)
 
     // Transactions
-    fun addTransaction(draft: TxDraft) = submit(path, "addTransaction", draft.toForm(null, noteOnly = false))
+
+    /** [waitingMessage] is shown when the payment has to wait on the device for the server. */
+    fun addTransaction(
+        account: AccountsAccount,
+        draft: TxDraft,
+        waitingMessage: String,
+    ) = submit(onSuccess = { if (it.waiting) message(waitingMessage) }) {
+        sdk.paymentQueue.add(id, account.name, account.currency, draft.toForm(null, noteOnly = false))
+    }
 
     fun updateTransaction(
         tx: AccountDetailTx,

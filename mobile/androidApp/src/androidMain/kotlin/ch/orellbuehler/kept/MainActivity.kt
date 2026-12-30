@@ -45,6 +45,11 @@ class MainActivity : ComponentActivity() {
         ReminderScheduler.syncNow(this)
     }
 
+    override fun onStop() {
+        super.onStop()
+        if (sdk.paymentQueue.state.value.unsent) PaymentSendWorker.enqueue(this)
+    }
+
     /** A tap on a reminder opens what it is about; the browser comes back from a sign-in; another app shares a file. */
     private fun handleIncoming(intent: Intent?) {
         intent?.getStringExtra(ReminderScheduler.EXTRA_BILL_ID)?.let(appViewModel::openBill)

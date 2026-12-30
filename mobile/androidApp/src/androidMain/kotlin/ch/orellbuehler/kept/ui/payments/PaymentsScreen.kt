@@ -103,6 +103,10 @@ class PaymentsViewModel(
     ) {
     val paymentsQuery: StateFlow<PaymentsQuery> = query.asStateFlow()
 
+    init {
+        followPaymentQueue(sdk.paymentQueue)
+    }
+
     /** Applies the filters or the sort and starts the list over. */
     fun apply(next: PaymentsQuery) {
         clearSelection()
@@ -204,10 +208,11 @@ fun PaymentsScreen(
     val exportTitle = stringResource(R.string.reports_export_title)
     val noExportTarget = stringResource(R.string.reports_no_export_target)
     val addedMessage = stringResource(R.string.payments_added)
+    val keptMessage = stringResource(R.string.payments_kept)
     LaunchedEffect(vm, nav.paymentsAdded) {
         if (vm.sawAdded(nav.paymentsAdded)) {
-            vm.refresh()
-            vm.show(addedMessage)
+            if (!nav.lastAddedWaits) vm.refresh()
+            vm.show(if (nav.lastAddedWaits) keptMessage else addedMessage)
         }
     }
     LaunchedEffect(vm) {
@@ -232,7 +237,8 @@ fun PaymentsScreen(
             }
         },
         floatingActionButton = {
-            if (shown != null && picked.isEmpty()) {
+            // Also without the list: adding works offline.
+            if (state !is Load.Loading && picked.isEmpty()) {
                 ExtendedFloatingActionButton(
                     text = { Text(stringResource(R.string.payments_add)) },
                     icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
@@ -252,6 +258,7 @@ fun PaymentsScreen(
                         LinearProgressIndicator(Modifier.fillMaxWidth())
                         Text(stringResource(R.string.reports_exporting), style = MaterialTheme.typography.bodySmall)
                     }
+                    if (!query.hasFilters) WaitingPayments(onMessage = vm::show)
                     UpcomingCard(page, nav)
                     SearchRow(query, onApply = vm::apply, onFilters = { filtersOpen = true })
                     ActiveFilters(query, page, onApply = vm::apply)
