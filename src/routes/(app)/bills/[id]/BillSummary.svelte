@@ -7,6 +7,7 @@
   import CircleAlertIcon from "@lucide/svelte/icons/circle-alert";
   import CircleCheckIcon from "@lucide/svelte/icons/circle-check";
   import ClockIcon from "@lucide/svelte/icons/clock";
+  import HeartPulseIcon from "@lucide/svelte/icons/heart-pulse";
   import HistoryIcon from "@lucide/svelte/icons/history";
   import LinkIcon from "@lucide/svelte/icons/link";
   import PencilIcon from "@lucide/svelte/icons/pencil";
@@ -166,6 +167,15 @@
     {#if bill.documentId}
       <DropdownMenu.Item onSelect={() => rereadForm?.requestSubmit()}>
         <RefreshCwIcon /> Read the PDF again
+      </DropdownMenu.Item>
+    {/if}
+    {#if bill.kind === "invoice" && !bill.cancelled}
+      <DropdownMenu.Item>
+        {#snippet child({ props })}
+          <a {...props} href="{resolve('/(app)/health')}?bill={bill.id}">
+            <HeartPulseIcon /> Health cost
+          </a>
+        {/snippet}
       </DropdownMenu.Item>
     {/if}
     <DropdownMenu.Item>

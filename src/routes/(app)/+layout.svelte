@@ -25,6 +25,7 @@
   import LogOutIcon from "@lucide/svelte/icons/log-out";
   import SunIcon from "@lucide/svelte/icons/sun";
   import MoonIcon from "@lucide/svelte/icons/moon";
+  import HeartPulseIcon from "@lucide/svelte/icons/heart-pulse";
   import CalendarRangeIcon from "@lucide/svelte/icons/calendar-range";
   import MonitorIcon from "@lucide/svelte/icons/monitor";
   import EyeIcon from "@lucide/svelte/icons/eye";
@@ -122,6 +123,7 @@
       label: "Year-end",
       items: [
         { href: "/(app)/taxes", label: "Taxes", icon: ScaleIcon },
+        { href: "/(app)/health", label: "Health costs", icon: HeartPulseIcon },
         {
           href: "/(app)/review",
           label: "Year in review",

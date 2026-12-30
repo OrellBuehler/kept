@@ -30,6 +30,7 @@ import (
 	_ "github.com/OrellBuehler/kept/server/internal/pages/bills"
 	_ "github.com/OrellBuehler/kept/server/internal/pages/budgets"
 	_ "github.com/OrellBuehler/kept/server/internal/pages/changes"
+	_ "github.com/OrellBuehler/kept/server/internal/pages/health"
 	_ "github.com/OrellBuehler/kept/server/internal/pages/home"
 	_ "github.com/OrellBuehler/kept/server/internal/pages/imports"
 	_ "github.com/OrellBuehler/kept/server/internal/pages/invest"
