@@ -57,6 +57,40 @@ final class BudgetsContractTests: XCTestCase {
         XCTAssertFalse(report.rows.contains { $0.categoryId == preset })
     }
 
+    func testYearly() throws {
+        let page = try ContractTests.decode(BudgetsPage.self, "budgets.yearly")
+        let report = try XCTUnwrap(page.report.currencies.first)
+        let yearly = try XCTUnwrap(report.yearly)
+        XCTAssertEqual(yearly.rows.map(\.categoryName), ["Food"])
+        XCTAssertEqual(yearly.totalBudget, 500_000)
+        XCTAssertGreaterThan(yearly.totalSpent, 0)
+        XCTAssertFalse(report.rows.contains { $0.categoryName == "Food" })
+        XCTAssertEqual(report.monthly.rows.count, report.rows.count)
+        XCTAssertTrue(page.hasPeriods)
+
+        let food = try XCTUnwrap(yearly.rows.first)
+        let query = BudgetsLogic.paymentsQuery(food, currency: "CHF", month: "2026-10", period: .year)
+        XCTAssertEqual(query?["from"], "2026-01-01")
+        XCTAssertEqual(query?["to"], "2026-10-31")
+        let preset = BudgetsLogic.unusedCategory(page.report, categories: page.categories, currency: "CHF")
+        XCTAssertNotEqual(preset, food.categoryId)
+
+        // Groceries has a budget of its own below Food.
+        XCTAssertEqual(BudgetsLogic.leftOut(food, yearly: report.rows), "Groceries, Restaurants")
+        XCTAssertEqual(BudgetsLogic.leftOut(food, yearly: yearly.rows), "")
+    }
+
+    func testAServerWithoutYearlyBudgets() throws {
+        let json = #"""
+        {"month":"2026-10","basis":"share","hasShared":false,"currentMonth":"2026-10","previousMonth":"2026-09",
+        "nextMonth":"2026-11","categories":[],"currencies":["CHF"],"report":{"month":"2026-10","currencies":[
+        {"currency":"CHF","rows":[],"unbudgeted":[],"totalBudget":0,"totalSpent":0}]}}
+        """#
+        let page = try JSONDecoder().decode(BudgetsPage.self, from: Data(json.utf8))
+        XCTAssertFalse(page.hasPeriods)
+        XCTAssertNil(page.report.currencies.first?.yearly)
+    }
+
     func testFractionAndName() {
         XCTAssertEqual(BudgetsLogic.fraction(spent: 50, budget: 200), 0.25, accuracy: 0.0001)
         XCTAssertEqual(BudgetsLogic.fraction(spent: 50, budget: 0), 0)

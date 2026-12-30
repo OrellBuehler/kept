@@ -84,6 +84,8 @@ var redactions = externalapi.Redactions{
 	"get_budgets": slices.Concat(
 		hideAll("currencies[].", "amounts", "totalBudget", "totalSpent"),
 		hideAll("currencies[].budgets[].", "amounts", "budget", "spent", "remaining", "over"),
+		hideAll("currencies[].yearly.", "amounts", "totalBudget", "totalSpent"),
+		hideAll("currencies[].yearly.budgets[].", "amounts", "budget", "spent", "remaining", "over"),
 		rules{hide("currencies[].unbudgeted[].spent", "amounts")},
 	),
 	"list_savings_goals": append(hideAll("items[].", "amounts", "target", "saved", "remaining", "percent", "status", "monthsLeft", "monthly"),

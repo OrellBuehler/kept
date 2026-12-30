@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/OrellBuehler/kept/server/internal/audit"
+	"github.com/OrellBuehler/kept/server/internal/budgets"
 	"github.com/OrellBuehler/kept/server/internal/db"
 	"github.com/OrellBuehler/kept/server/internal/goals"
 	"github.com/OrellBuehler/kept/server/internal/imports"
@@ -73,6 +74,14 @@ func TestRevertUnrecorded(t *testing.T) {
 		must[*ledger.CategoryView](t)(ledger.UpdateCategory(ctx, user, c.ID, ledger.CategoryInput{Name: "Groceries", Kind: "expense"}))
 		expect(t, undo(t, "category.update").Action, "category.update")
 		expect(t, value(t, "SELECT name FROM categories WHERE id = ?", c.ID), "Food")
+	})
+
+	t.Run("yearly budget of a deleted category", func(t *testing.T) {
+		c := must[*ledger.CategoryView](t)(ledger.CreateCategory(ctx, user, ledger.CategoryInput{Name: "Insurance", Kind: "expense"}))
+		must[*budgets.BudgetView](t)(budgets.CreateBudget(ctx, user, budgets.BudgetInput{CategoryID: c.ID, Currency: "CHF", Amount: 100, Period: budgets.Year}))
+		check(t, ledger.DeleteCategory(ctx, user, c.ID))
+		undo(t, "category.delete")
+		expect(t, value(t, "SELECT period FROM budgets WHERE category_id = ?", c.ID), budgets.Year)
 	})
 
 	t.Run("savings goal", func(t *testing.T) {

@@ -1,5 +1,5 @@
 {
-  "id": "fef64b19-38b3-4f1e-96cc-f6aa2a42bd2f",
+  "id": "d43dc2f5-1819-42f0-b550-80d87f26e53b",
   "prevId": "2cddef2a-29e2-4d2c-ae4d-3e955538fdaf",
   "version": "7",
   "dialect": "postgresql",
@@ -1351,6 +1351,13 @@
           "type": "bigint",
           "primaryKey": false,
           "notNull": true
+        },
+        "period": {
+          "name": "period",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'month'"
         },
         "created_at": {
           "name": "created_at",
@@ -4534,20 +4541,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
-        },
-        "cancel_by_enabled": {
-          "name": "cancel_by_enabled",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "cancel_by_days": {
-          "name": "cancel_by_days",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 14
         },
         "created_at": {
           "name": "created_at",
@@ -7850,12 +7843,6 @@
           "type": "bigint",
           "primaryKey": false,
           "notNull": true
-        },
-        "cancel_by": {
-          "name": "cancel_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         },
         "created_at": {
           "name": "created_at",

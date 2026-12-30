@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "5c2b1197-5979-4dc1-8980-ef794627c216",
+  "id": "af45cb27-a0f2-457f-805f-3925d5e3d7c6",
   "prevId": "f55c50fd-fcf2-45e6-8b16-e9c4d899582a",
   "tables": {
     "accounts": {
@@ -1240,6 +1240,14 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
+        },
+        "period": {
+          "name": "period",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'month'"
         },
         "created_at": {
           "name": "created_at",
@@ -4025,22 +4033,6 @@
           "notNull": true,
           "autoincrement": false,
           "default": false
-        },
-        "cancel_by_enabled": {
-          "name": "cancel_by_enabled",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": true
-        },
-        "cancel_by_days": {
-          "name": "cancel_by_days",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 14
         },
         "created_at": {
           "name": "created_at",
@@ -7067,13 +7059,6 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
-          "autoincrement": false
-        },
-        "cancel_by": {
-          "name": "cancel_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
           "autoincrement": false
         },
         "created_at": {

@@ -16,6 +16,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/OrellBuehler/kept/server/internal/budgets"
 	"github.com/OrellBuehler/kept/server/internal/clock"
 	"github.com/OrellBuehler/kept/server/internal/dates"
 	"github.com/OrellBuehler/kept/server/internal/db"
@@ -48,7 +49,12 @@ var captures = []string{
 var later = []struct {
 	file, path string
 	seed       func(ctx context.Context, t *testing.T, userID string)
-}{}
+}{
+	{"budgets.yearly", "budgets?month=2026-10", func(ctx context.Context, t *testing.T, userID string) {
+		category := must(db.Value[string](ctx, "SELECT id FROM categories WHERE user_id = ? AND name = 'Food'", userID))(t)
+		must(budgets.CreateBudget(ctx, userID, budgets.BudgetInput{CategoryID: category, Currency: "CHF", Amount: 500_000, Period: budgets.Year}))(t)
+	}},
+}
 
 // added is what the recorded household lacks: values of fields that are newer than the recording. By the name of the capture.
 var added = map[string]func(ctx context.Context, t *testing.T, userID string){

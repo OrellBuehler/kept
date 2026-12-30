@@ -152,6 +152,7 @@ type Budget struct {
 	CategoryID string     `db:"category_id" json:"categoryId"`
 	Currency   string     `db:"currency" json:"currency"`
 	Amount     int64      `db:"amount" json:"amount"`
+	Period     string     `db:"period" json:"period"`
 	CreatedAt  db.Instant `db:"created_at" json:"createdAt"`
 	UpdatedAt  db.Instant `db:"updated_at" json:"updatedAt"`
 }
@@ -1158,6 +1159,7 @@ func init() {
 		{Name: "category_id", Kind: db.Text},
 		{Name: "currency", Kind: db.Text},
 		{Name: "amount", Kind: db.Int},
+		{Name: "period", Kind: db.Text},
 		{Name: "created_at", Kind: db.Time},
 		{Name: "updated_at", Kind: db.Time},
 	})

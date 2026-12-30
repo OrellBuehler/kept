@@ -27,6 +27,8 @@ type BudgetFact struct {
 	Budget       int64  `json:"budget"`
 	Spent        int64  `json:"spent"`
 	Currency     string `json:"currency"`
+	// Yearly: Budget and Spent are of the year of Facts.Month, not of the month.
+	Yearly bool `json:"yearly"`
 }
 
 type AccountFact struct {
@@ -130,12 +132,16 @@ func EvaluateTriggers(settings TriggerSettings, facts Facts) []Event {
 			if float64(r.Spent)*100 < float64(r.Budget)*float64(settings.BudgetPercent) {
 				continue
 			}
+			period := facts.Month
+			if r.Yearly {
+				period = facts.Month[:4]
+			}
 			title := "Budget nearly used"
 			if r.Spent > r.Budget {
 				title = "Budget exceeded"
 			}
-			add(fmt.Sprintf("budget:%s:%s:%d", r.BudgetID, facts.Month, settings.BudgetPercent), title,
-				fmt.Sprintf("%s: %s of %s spent in %s.", r.CategoryName, money.Format(r.Spent, r.Currency), money.Format(r.Budget, r.Currency), facts.Month))
+			add(fmt.Sprintf("budget:%s:%s:%d", r.BudgetID, period, settings.BudgetPercent), title,
+				fmt.Sprintf("%s: %s of %s spent in %s.", r.CategoryName, money.Format(r.Spent, r.Currency), money.Format(r.Budget, r.Currency), period))
 		}
 	}
 

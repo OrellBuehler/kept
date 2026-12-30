@@ -179,6 +179,7 @@ export const expected: Expected = {
       "creditor_street",
       "creditor_town",
     ],
+    budgets: ["period"],
     category_rules: ["seq"],
     documents: ["held_until"],
     institutions: ["website_url"],
@@ -221,6 +222,8 @@ export const expected: Expected = {
           creditor_street: none,
           creditor_town: none,
         };
+      case "budgets":
+        return { period: "t:month" };
       case "institutions":
         return { website_url: none };
       case "category_rules":

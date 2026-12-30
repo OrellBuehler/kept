@@ -241,7 +241,7 @@ struct NotificationSettingsTriggersSection: View {
                 numberRow("Days before the due date", text: $billDueDays, field: "billDueDays")
             }
             Toggle("Bill overdue", isOn: $billOverdueEnabled)
-            Toggle("Monthly budget reached", isOn: $budgetEnabled)
+            Toggle("Budget reached", isOn: $budgetEnabled)
             if budgetEnabled {
                 numberRow("Percent of the budget", text: $budgetPercent, field: "budgetPercent")
             }

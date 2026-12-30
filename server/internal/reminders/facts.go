@@ -124,6 +124,10 @@ func gatherFacts(ctx context.Context, userID string, settings notifications.Trig
 				facts.Budgets = append(facts.Budgets, notifications.BudgetFact{BudgetID: r.BudgetID, CategoryName: r.CategoryName,
 					Budget: r.Budget, Spent: r.Spent, Currency: c.Currency})
 			}
+			for _, r := range c.Yearly.Rows {
+				facts.Budgets = append(facts.Budgets, notifications.BudgetFact{BudgetID: r.BudgetID, CategoryName: r.CategoryName,
+					Budget: r.Budget, Spent: r.Spent, Currency: c.Currency, Yearly: true})
+			}
 		}
 	}
 	if settings.BillDueEnabled || settings.BillOverdueEnabled {
