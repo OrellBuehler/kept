@@ -2394,6 +2394,21 @@
           <path d="M3 22h18M6 18v-7M10 18v-7M14 18v-7M18 18v-7M12 2l8 5H4Z" />
         </symbol>
         <symbol
+          id="i-armchair"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M19 9V6a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v3" />
+          <path
+            d="M3 16a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v1.5a.5.5 0 0 1-.5.5h-9a.5.5 0 0 1-.5-.5V11a2 2 0 0 0-4 0z"
+          />
+          <path d="M5 18v2M19 18v2" />
+        </symbol>
+        <symbol
           id="i-file"
           viewBox="0 0 24 24"
           fill="none"
@@ -3173,7 +3188,50 @@
               </div>
             </article>
 
-            <article class="tile reveal">
+            <article class="tile wide reveal">
+              <span class="ico"
+                ><svg aria-hidden="true"><use href="#i-armchair" /></svg
+              ></span>
+              <h3>Your pension, estimated</h3>
+              <p>
+                See what AHV, your pension fund and pillar 3a bring you a month.
+                Fill in the pension certificate from its PDF, try an earlier
+                retirement or a lump sum, and see the tax on what is paid out
+                once in your canton.
+              </p>
+              <div class="viz">
+                <table class="tax num">
+                  <thead>
+                    <tr>
+                      <th>Paid out once</th>
+                      <th>CHF</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>Lump sum of the pension fund</td>
+                      <td>105,000</td>
+                    </tr>
+                    <tr>
+                      <td>Pillar 3a</td>
+                      <td>120,260</td>
+                    </tr>
+                    <tr class="diff">
+                      <td>Federal, cantonal and municipal tax</td>
+                      <td>−12,870</td>
+                    </tr>
+                  </tbody>
+                  <tfoot>
+                    <tr>
+                      <td>Left</td>
+                      <td>212,390</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </article>
+
+            <article class="tile reveal" style="--d: 0.08s">
               <span class="ico"
                 ><svg aria-hidden="true"><use href="#i-chart" /></svg
               ></span>
@@ -3213,7 +3271,7 @@
               </div>
             </article>
 
-            <article class="tile reveal" style="--d: 0.08s">
+            <article class="tile half reveal">
               <span class="ico"
                 ><svg aria-hidden="true"><use href="#i-file" /></svg
               ></span>
@@ -3242,7 +3300,7 @@
               </div>
             </article>
 
-            <article class="tile reveal" style="--d: 0.16s">
+            <article class="tile half reveal" style="--d: 0.08s">
               <span class="ico"
                 ><svg aria-hidden="true"><use href="#i-plug" /></svg
               ></span>
@@ -3429,6 +3487,7 @@
                   <li class="pill">Year in review</li>
                   <li class="pill">Investments</li>
                   <li class="pill">Pillar 3a</li>
+                  <li class="pill">Pension</li>
                   <li class="pill">Taxes</li>
                   <li class="pill">Reports</li>
                   <li class="pill">Imports</li>
