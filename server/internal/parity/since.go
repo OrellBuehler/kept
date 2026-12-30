@@ -50,6 +50,10 @@ var changedFields = []struct{ In, Field string }{
 	{"endpoint:api/app/v1/pages/[...path]#GET", "data.cancelDeadlines"},
 	{"endpoint:api/app/v1/pages/[...path]#GET", "data.settings.cancelByEnabled"},
 	{"endpoint:api/app/v1/pages/[...path]#GET", "data.settings.cancelByDays"},
+	// The people of the health costs: internal/pages/health/health_test.go.
+	{"page:(app)/settings/changes", "refs.people"},
+	{"audit/refs.resolveReferences", "people"},
+	{"audit/refs.collectReferenceIds", "person"},
 }
 
 // newRows are rows the recorded server never wrote, told apart by the value of a column

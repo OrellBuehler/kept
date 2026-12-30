@@ -41,6 +41,9 @@ var handlers = map[string]handler{
 	"pension_certificate": certificateEntity.handler(),
 	"pension_profile":     profileHandler,
 
+	"health_person": healthPersonEntity.handler(),
+	"health_cost":   healthCostEntity.handler(),
+
 	"transfer":    transferHandler,
 	"snapshot":    balanceHandler,
 	"csv_profile": csvProfileEntity.handler(),

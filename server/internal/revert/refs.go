@@ -23,6 +23,8 @@ var referenceFields = []struct{ key, kind string }{
 	{"toAccountId", "account"},
 	{"securityId", "security"},
 	{"portfolioId", "portfolio"},
+	{"refundTransactionId", "transaction"},
+	{"personId", "person"},
 }
 
 var kindOfEntity = map[string]string{"category": "category", "account": "account", "bill": "bill", "institution": "institution"}
@@ -52,13 +54,15 @@ type References struct {
 	Transactions map[string]TransactionName `json:"transactions"`
 	Securities   map[string]string          `json:"securities"`
 	Portfolios   map[string]string          `json:"portfolios"`
+	// People are the ones whose health costs are followed.
+	People map[string]string `json:"people"`
 }
 
 // CollectReferenceIDs is the ids to look up per kind: the entity of each entry
 // and the reference fields of its before and after.
 func CollectReferenceIDs(entries []Entry) map[string]jsonx.Set {
 	ids := map[string]jsonx.Set{}
-	for _, kind := range []string{"category", "account", "bill", "institution", "transaction", "security", "portfolio"} {
+	for _, kind := range []string{"category", "account", "bill", "institution", "transaction", "security", "portfolio", "person"} {
 		ids[kind] = jsonx.Set{}
 	}
 	for _, e := range entries {
@@ -100,7 +104,7 @@ type named struct {
 // mentions, one query per kind. A record that is gone is simply absent.
 func ResolveReferences(ctx context.Context, userID string, entries []Entry) (References, error) {
 	out := References{map[string]string{}, map[string]AccountName{}, map[string]BillName{}, map[string]string{},
-		map[string]TransactionName{}, map[string]string{}, map[string]string{}}
+		map[string]TransactionName{}, map[string]string{}, map[string]string{}, map[string]string{}}
 	ids := CollectReferenceIDs(entries)
 	plain := func(names map[string]string) func(named) {
 		return func(r named) {
@@ -132,6 +136,7 @@ func ResolveReferences(ctx context.Context, userID string, entries []Entry) (Ref
 		}},
 		{"security", "id, name", "securities", plain(out.Securities)},
 		{"portfolio", "id, name", "portfolios", plain(out.Portfolios)},
+		{"person", "id, name", "health_people", plain(out.People)},
 	} {
 		for _, chunk := range db.Chunks(ids[q.kind].Sorted(), 200) {
 			rows, err := db.All[named](ctx, "SELECT "+q.columns+" FROM "+q.table+" WHERE user_id = ? AND id IN (?)", userID, chunk)

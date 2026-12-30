@@ -39,7 +39,7 @@ func newFinder(ctx context.Context, userID, query string) (*finder, error) {
 	}
 	for _, from := range []string{
 		"id, name, NULL AS prefix FROM categories", "id, name, NULL AS prefix FROM accounts", "id, name, NULL AS prefix FROM institutions",
-		"id, name, NULL AS prefix FROM securities", "id, name, NULL AS prefix FROM portfolios",
+		"id, name, NULL AS prefix FROM securities", "id, name, NULL AS prefix FROM portfolios", "id, name, NULL AS prefix FROM health_people",
 		"id, name, prefix FROM api_tokens", "id, name, NULL AS prefix FROM mcp_connections",
 	} {
 		rows, err := db.All[struct {

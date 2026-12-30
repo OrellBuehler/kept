@@ -29,6 +29,7 @@ import {
 import { AMOUNT_SIGNS, CATEGORY_KINDS } from "$lib/category-types";
 import { DEDUCTION_TYPES } from "$lib/tax-deductions";
 import { PENSION_AHV_SOURCES } from "$lib/pension-types";
+import { HEALTH_COVERAGES, HEALTH_PAYERS } from "$lib/health-types";
 import { CHANNEL_KINDS } from "$lib/notification-types";
 import { CADENCES, SERIES_STATUSES } from "$lib/recurring-types";
 import { API_SCOPES, EXTERNAL_LINK_ENTITY_TYPES } from "$lib/api-tokens";
@@ -1975,5 +1976,80 @@ export const paymentFileItems = table(
     ),
     index("payment_file_items_user_id_idx").on(t.userId),
     index("payment_file_items_bill_id_idx").on(t.billId),
+  ],
+);
+
+/** Someone whose health costs are followed: each has a franchise of their own. */
+export const healthPeople = table(
+  "health_people",
+  {
+    id: id(),
+    userId: userId(),
+    name: text("name").notNull(),
+    /** Children have a lower limit for the co-payment; null: an adult. */
+    birthYear: int("birth_year"),
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex("health_people_user_name_uq").on(t.userId, t.name)],
+);
+
+/** The franchise from a year on, until a later row changes it. Amounts in CHF. */
+export const healthFranchises = table(
+  "health_franchises",
+  {
+    id: id(),
+    userId: userId(),
+    personId: text("person_id")
+      .notNull()
+      .references(() => healthPeople.id, { onDelete: "cascade" }),
+    year: int("year").notNull(),
+    amount: minor("amount").notNull(),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex("health_franchises_person_year_uq").on(t.personId, t.year),
+    index("health_franchises_user_id_idx").on(t.userId),
+  ],
+);
+
+/** A bill of a doctor, pharmacy or hospital as the health insurer sees it. Amounts in CHF. */
+export const healthCosts = table(
+  "health_costs",
+  {
+    id: id(),
+    userId: userId(),
+    personId: text("person_id")
+      .notNull()
+      .references(() => healthPeople.id, { onDelete: "cascade" }),
+    billId: text("bill_id").references(() => bills.id, {
+      onDelete: "set null",
+    }),
+    /** Decides the year whose franchise the cost counts for. */
+    treatmentDate: text("treatment_date").notNull(),
+    provider: text("provider").notNull(),
+    amount: minor("amount").notNull(),
+    coverage: text("coverage", { enum: HEALTH_COVERAGES }).notNull(),
+    payer: text("payer", { enum: HEALTH_PAYERS }).notNull(),
+    /** When it was sent to the insurer. */
+    submittedOn: text("submitted_on"),
+    /** The three parts the user carries, from the insurer's statement; null until it is there. */
+    franchisePart: minor("franchise_part"),
+    coPayment: minor("co_payment"),
+    notCovered: minor("not_covered"),
+    /** The payment that brought the refund; it can cover several costs. */
+    refundTransactionId: text("refund_transaction_id").references(
+      () => transactions.id,
+      { onDelete: "set null" },
+    ),
+    /** Refunded with a payment that is not in Kept. */
+    refunded: bool("refunded").notNull().default(false),
+    note: text("note"),
+    ...timestamps(),
+  },
+  (t) => [
+    index("health_costs_user_date_idx").on(t.userId, t.treatmentDate),
+    index("health_costs_person_id_idx").on(t.personId),
+    index("health_costs_bill_id_idx").on(t.billId),
+    index("health_costs_refund_transaction_id_idx").on(t.refundTransactionId),
   ],
 );
