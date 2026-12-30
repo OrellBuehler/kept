@@ -71,8 +71,12 @@ jobs:
             -scheme Kept \
             -destination 'generic/platform=iOS Simulator' \
             -configuration Debug \
+            -derivedDataPath "$RUNNER_TEMP/derived" \
             CODE_SIGNING_ALLOWED=NO \
             ARCHS=arm64
+
+      - name: Check the App Intents texts
+        run: node mobile/scripts/ios/intent-texts.mjs "$RUNNER_TEMP/derived/Build/Products/Debug-iphonesimulator/Kept.app"
 
   # Kotlin/Native tests of the shared module. They otherwise only ever run on the JVM
   # via the Android job; this is the one place the Kotlin/Native binary the app
