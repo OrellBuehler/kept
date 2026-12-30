@@ -90,6 +90,9 @@ struct PensionView: View {
             if whatIf {
                 PensionWhatIfSection(page: page, current: current, picked: $picked)
             }
+            if PensionLogic.showsTax(page) {
+                PensionTaxSection(tax: page.projection?.lumpSumTax, onEditProfile: { openProfile() })
+            }
             if !page.certificates.isEmpty {
                 PensionCertificateSections(
                     current: current,
@@ -138,6 +141,7 @@ struct PensionView: View {
         return PensionCertificateSheet(
             store: store,
             certificate: target.certificate,
+            readsDocuments: page.map { PensionLogic.knowsTax($0) } ?? false,
             accounts: page?.accounts ?? [],
             defaultAccountId: accountId
         )
@@ -146,7 +150,7 @@ struct PensionView: View {
     @ViewBuilder
     private var profileSheet: some View {
         if let page = store.state.value {
-            PensionProfileSheet(store: store, profile: page.profile, spending: page.spending)
+            PensionProfileSheet(store: store, page: page)
         }
     }
 

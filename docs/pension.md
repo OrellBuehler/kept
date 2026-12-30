@@ -86,6 +86,7 @@ The rates need a look every year: the constant `Year` in `capitaltax.go` is the 
 the names funds use for the same numbers in German, French, Italian and English, and for the table of
 earlier ages; it knows no fund by name. What it does not find or what is unclear stays empty. Nothing is
 stored until you save the form, and the PDF is not kept. A scan without a text layer cannot be read.
+In the apps you can also photograph or scan the certificate: the phone recognises the text.
 
 ## Sources
 

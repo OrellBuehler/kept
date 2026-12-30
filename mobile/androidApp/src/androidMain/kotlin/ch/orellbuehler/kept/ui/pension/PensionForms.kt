@@ -2,9 +2,15 @@ package ch.orellbuehler.kept.ui.pension
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.UploadFile
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -16,15 +22,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import ch.orellbuehler.kept.R
 import ch.orellbuehler.kept.model.PensionPage
+import ch.orellbuehler.kept.ui.bills.UploadPrep
+import ch.orellbuehler.kept.ui.bills.rememberDocumentSource
 import ch.orellbuehler.kept.ui.common.LocalFormats
 import ch.orellbuehler.kept.ui.components.AmountField
 import ch.orellbuehler.kept.ui.components.Choice
@@ -33,14 +44,75 @@ import ch.orellbuehler.kept.ui.components.DateField
 import ch.orellbuehler.kept.ui.components.FormSheet
 import ch.orellbuehler.kept.ui.components.FormTextField
 import ch.orellbuehler.kept.ui.components.RowDivider
+import ch.orellbuehler.kept.ui.components.SwitchRow
 import java.time.Month
 import java.time.format.TextStyle
+
+/** Fills in the form from the certificate as a file or a photo. */
+@Composable
+private fun CertificateDocument(
+    reading: CertificateReading,
+    enabled: Boolean,
+    onRead: (UploadPrep.Ready) -> Unit,
+    onUnusable: (String) -> Unit,
+) {
+    val tooLarge = stringResource(R.string.bills_upload_too_large)
+    val notSupported = stringResource(R.string.bills_upload_not_supported)
+    val unreadable = stringResource(R.string.bills_upload_unreadable)
+    val noCamera = stringResource(R.string.bills_upload_no_camera)
+    val source =
+        rememberDocumentSource { prep ->
+            when (prep) {
+                is UploadPrep.Ready -> onRead(prep)
+                UploadPrep.TooLarge -> onUnusable(tooLarge)
+                UploadPrep.NotSupported -> onUnusable(notSupported)
+                UploadPrep.Unreadable -> onUnusable(unreadable)
+                UploadPrep.NoCamera -> onUnusable(noCamera)
+            }
+        }
+    val working = source.reading || reading == CertificateReading.Running
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = source.pickFile, enabled = enabled && !working, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Outlined.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
+            Text(stringResource(R.string.pension_read_file), Modifier.padding(start = 8.dp))
+        }
+        OutlinedButton(onClick = source.takePhoto, enabled = enabled && !working, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Outlined.PhotoCamera, contentDescription = null, modifier = Modifier.size(18.dp))
+            Text(stringResource(R.string.pension_read_photo), Modifier.padding(start = 8.dp))
+        }
+        Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+            when {
+                working ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        Text(stringResource(R.string.pension_reading), style = MaterialTheme.typography.bodyMedium)
+                    }
+                reading is CertificateReading.Failed ->
+                    Text(reading.message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                reading is CertificateReading.Done -> {
+                    val missing = notFound(reading.found).map { stringResource(it) }.joinToString(", ")
+                    Text(
+                        listOfNotNull(
+                            stringResource(R.string.pension_read_done),
+                            missing.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.pension_read_missing, it) },
+                        ).joinToString(" "),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+                else -> PensionHint(stringResource(R.string.pension_read_hint))
+            }
+        }
+    }
+}
 
 @Composable
 internal fun CertificateSheet(
     page: PensionPage,
     values: CertificateFormValues,
     onValues: (CertificateFormValues) -> Unit,
+    reading: CertificateReading,
+    onRead: (UploadPrep.Ready) -> Unit,
+    onUnusable: (String) -> Unit,
     busy: Boolean,
     errors: Map<String, String>,
     onDismiss: () -> Unit,
@@ -49,6 +121,9 @@ internal fun CertificateSheet(
     val choices = accountChoices(page.accounts, page.certificates.firstOrNull { it.id == values.id }?.accountId)
     var more by rememberSaveable { mutableStateOf(values.homeWithdrawal.isNotEmpty() || values.early.isNotEmpty()) }
     LaunchedEffect(errors) { if (MORE_FIELDS.any { it in errors }) more = true }
+    LaunchedEffect(reading) {
+        if (reading is CertificateReading.Done && (reading.found.homeWithdrawal != null || reading.found.early.isNotEmpty())) more = true
+    }
 
     FormSheet(
         title = stringResource(if (values.id.isEmpty()) R.string.pension_form_add else R.string.pension_form_edit),
@@ -58,6 +133,7 @@ internal fun CertificateSheet(
         error = formError(errors),
     ) {
         PensionHint(stringResource(R.string.pension_form_text))
+        if (knowsTax(page)) CertificateDocument(reading, enabled = !busy, onRead, onUnusable)
         if (choices.isNotEmpty()) {
             ChoiceField(
                 label = stringResource(R.string.pension_field_fund),
@@ -229,6 +305,21 @@ internal fun ProfileSheet(
             error = errors["birthMonth"],
             keyboardType = KeyboardType.Number,
         )
+        if (knowsTax(page)) {
+            ChoiceField(
+                label = stringResource(R.string.pension_canton),
+                options = listOf(Choice("", notFilledIn)) + page.cantons.map { Choice(it.code, it.name) },
+                selected = values.canton,
+                onSelect = { onValues(values.copy(canton = it)) },
+                error = errors["canton"],
+                hint = stringResource(R.string.pension_field_canton_hint),
+            )
+            SwitchRow(
+                title = stringResource(R.string.pension_field_married),
+                checked = values.married == true,
+                onCheckedChange = { onValues(values.copy(married = it)) },
+            )
+        }
         ChoiceField(
             label = stringResource(R.string.pension_field_ahv),
             options =

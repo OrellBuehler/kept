@@ -54,6 +54,9 @@ without a QR code is photographed: the text is read on the phone and goes to you
 PDF, which finds the amount, due date, IBAN and invoice number in it. The Android app brings its own
 text recognition, so nothing goes to Google.
 
+**Pension certificate.** More → Pension → a certificate can be filled in from its PDF, a photo or a scan.
+The server reads the numbers from the text and does not keep the file.
+
 **Spotlight (iPhone only).** Settings → Find payments in Spotlight puts the names of shops,
 creditors and bills into the iPhone's search, without amounts. It is off until you switch it on, is
 refreshed once a day when you open the app, and is removed on sign-out. The server must have the

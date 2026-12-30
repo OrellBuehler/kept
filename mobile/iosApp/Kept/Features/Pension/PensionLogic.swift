@@ -83,6 +83,16 @@ struct PensionEarlyRow: Identifiable, Equatable, Sendable {
     var age = ""
     var capital = ""
     var pension = ""
+
+    static func rows(_ values: [PensionPage.Early]) -> [PensionEarlyRow] {
+        values.map { (value: PensionPage.Early) -> PensionEarlyRow in
+            PensionEarlyRow(
+                age: String(value.age),
+                capital: PensionLogic.input(value.capital),
+                pension: PensionLogic.input(value.yearlyPension)
+            )
+        }
+    }
 }
 
 /// The certificate form, as typed.
@@ -113,13 +123,20 @@ struct PensionCertificateDraft: Equatable, Sendable {
         yearlyPension = PensionLogic.input(certificate.yearlyPension)
         maxBuyIn = PensionLogic.input(certificate.maxBuyIn)
         homeWithdrawal = PensionLogic.input(certificate.homeWithdrawal)
-        early = certificate.early.map { (value: PensionPage.Early) -> PensionEarlyRow in
-            PensionEarlyRow(
-                age: String(value.age),
-                capital: PensionLogic.input(value.capital),
-                pension: PensionLogic.input(value.yearlyPension)
-            )
-        }
+        early = PensionEarlyRow.rows(certificate.early)
+    }
+
+    /// Fills in what a document says; what it does not say stays, but not the ages of a document read before it.
+    mutating func fill(_ found: PensionRead.Certificate, before: [PensionEarlyRow]) {
+        if let date = found.asOf { asOf = date }
+        if let value = found.savings { savings = PensionLogic.input(value) }
+        if let value = found.projected { projected = PensionLogic.input(value) }
+        if let value = found.interestBps { interest = AccountsLogic.shareInput(value) }
+        if let value = found.yearlyPension { yearlyPension = PensionLogic.input(value) }
+        if let value = found.maxBuyIn { maxBuyIn = PensionLogic.input(value) }
+        if let value = found.homeWithdrawal { homeWithdrawal = PensionLogic.input(value) }
+        let rows = PensionEarlyRow.rows(found.early ?? [])
+        if !rows.isEmpty || early == before { early = rows }
     }
 }
 
@@ -132,6 +149,9 @@ struct PensionProfileDraft: Equatable, Sendable {
     var ahvIncome = ""
     var missingYears = ""
     var spending = ""
+    var canton = ""
+    /// Nil until answered.
+    var married: Bool?
 
     init() {}
 
@@ -146,7 +166,18 @@ struct PensionProfileDraft: Equatable, Sendable {
         ahvIncome = PensionLogic.input(profile.ahvIncome)
         missingYears = String(profile.ahvMissingYears)
         spending = PensionLogic.input(profile.monthlySpending)
+        canton = profile.canton ?? ""
+        married = profile.married
     }
+}
+
+/// The tax on what is paid out once, to 10 francs: `left` is what the other figures add up to.
+struct PensionTaxFigures: Equatable, Sendable {
+    let payouts: [PensionPage.Payout]
+    let savedApart: Int64
+
+    var tax: Int64 { payouts.reduce(Int64(0)) { $0 + $1.tax } }
+    var left: Int64 { payouts.reduce(Int64(0)) { $0 + $1.left } }
 }
 
 /// Pure helpers of the pension screen (no UI, no state), so tests can call them.
@@ -460,6 +491,72 @@ enum PensionLogic {
         return "Not counted, because \(because): \(list)."
     }
 
+    // MARK: Tax
+
+    /// Whether the server estimates the tax on payouts and reads certificates; one before 0.11.0 does neither.
+    static func knowsTax(_ page: PensionPage) -> Bool {
+        !(page.cantons ?? []).isEmpty
+    }
+
+    static func canton(_ page: PensionPage) -> PensionPage.Canton? {
+        (page.cantons ?? []).first { $0.code == page.profile.canton }
+    }
+
+    /// Something is paid out once, and the server can estimate its tax: with a canton it did.
+    static func showsTax(_ page: PensionPage) -> Bool {
+        guard knowsTax(page), !reached(page), let projection = page.projection else { return false }
+        if projection.lumpSum + (projection.pillar3aCapital ?? 0) <= 0 { return false }
+        return projection.lumpSumTax != nil || page.profile.canton == nil
+    }
+
+    static func taxFigures(_ tax: PensionPage.LumpSumTax) -> PensionTaxFigures {
+        let payouts = tax.payouts.map { (value: PensionPage.Payout) -> PensionPage.Payout in
+            PensionPage.Payout(
+                year: value.year,
+                pensionFund: roundToTen(value.pensionFund),
+                pillar3a: roundToTen(value.pillar3a),
+                federalTax: roundToTen(value.federalTax),
+                cantonalTax: roundToTen(value.cantonalTax)
+            )
+        }
+        return PensionTaxFigures(payouts: payouts, savedApart: roundToTen(tax.savedApart))
+    }
+
+    static func taxSentence(_ figures: PensionTaxFigures, formats: Formats) -> String {
+        let tax = whole(figures.tax, formats)
+        let left = whole(figures.left, formats)
+        return "About \(tax) tax, once. \(left) is left."
+    }
+
+    static func payoutValues(_ payout: PensionPage.Payout, formats: Formats) -> [PensionValue] {
+        var rows: [PensionValue] = []
+        if payout.pensionFund > 0 {
+            rows.append(PensionValue(label: "Pension fund", value: whole(payout.pensionFund, formats)))
+        }
+        if payout.pillar3a > 0 {
+            rows.append(PensionValue(label: "Pillar 3a", value: whole(payout.pillar3a, formats)))
+        }
+        rows.append(PensionValue(label: "Federal tax", value: whole(payout.federalTax, formats)))
+        rows.append(PensionValue(label: "Tax of canton and municipality", value: whole(payout.cantonalTax, formats)))
+        rows.append(PensionValue(label: "Left", value: whole(payout.left, formats)))
+        return rows
+    }
+
+    /// What pillar 3a in a year of its own would save; nil when nothing.
+    static func apartSentence(_ savedApart: Int64, formats: Formats) -> String? {
+        if savedApart <= 0 { return nil }
+        let figure = whole(savedApart, formats)
+        return "What is paid out in the same year is taxed together. With pillar 3a in an earlier year than the pension fund it would be about \(figure) less."
+    }
+
+    static func ratesNote(_ tax: PensionPage.LumpSumTax) -> String {
+        let people = tax.married ? "married couples" : "single people"
+        let year = String(tax.ratesOf)
+        let note = "With the rates of \(year) in \(tax.canton.town) for \(people), without church tax. Other municipalities differ."
+        if !tax.married { return note }
+        return note + " In most cantons, what your partner is paid out in the same year counts too."
+    }
+
     // MARK: What if
 
     static func choice(_ picked: PensionPick, ages: [Int], scenario: PensionPage.Scenario) -> PensionChoice {
@@ -596,7 +693,15 @@ enum PensionLogic {
                 detail: known.own ? "Your figure" : "Your average of up to 12 months"
             )
         }
-        return [PensionValue(label: "Birth month", value: birth), ahv, spending]
+        var rows: [PensionValue] = [PensionValue(label: "Birth month", value: birth)]
+        if knowsTax(page) {
+            let home = canton(page)
+            let married = home != nil && page.profile.married == true
+            rows.append(PensionValue(label: "Canton", value: home?.name ?? missing, detail: married ? "Married" : nil))
+        }
+        rows.append(ahv)
+        rows.append(spending)
+        return rows
     }
 
     /// The own average as the placeholder of the spending field; nil when it is not known or amounts are hidden.
@@ -636,6 +741,27 @@ enum PensionLogic {
     static func hasMore(_ certificate: PensionPage.Certificate?) -> Bool {
         guard let certificate else { return false }
         return certificate.homeWithdrawal != nil || !certificate.early.isEmpty
+    }
+
+    /// Whether a document said something that is under "More".
+    static func hasMore(_ found: PensionRead.Certificate) -> Bool {
+        found.homeWithdrawal != nil || !(found.early ?? []).isEmpty
+    }
+
+    /// What to do with the numbers of a document, and which of them it did not say.
+    static func readSentence(_ found: PensionRead.Certificate) -> String {
+        var missing: [String] = []
+        if found.asOf == nil { missing.append("the date") }
+        if found.savings == nil { missing.append("savings today") }
+        if found.projected == nil { missing.append("projected savings") }
+        if found.interestBps == nil { missing.append("projection interest") }
+        if found.yearlyPension == nil { missing.append("yearly pension") }
+        if found.maxBuyIn == nil { missing.append("maximum buy-in") }
+        if (found.early ?? []).isEmpty { missing.append("retiring earlier") }
+        let done = "Filled in. Compare the numbers with your certificate before you save."
+        if missing.isEmpty { return done }
+        let list = missing.joined(separator: ", ")
+        return "\(done) Not found: \(list)."
     }
 
     static func moreHasError(_ errors: [String: String]) -> Bool {
@@ -686,8 +812,9 @@ enum PensionLogic {
         return form
     }
 
-    /// The fields of `saveProfile`, which replaces the whole profile.
-    static func profileForm(_ draft: PensionProfileDraft) -> FormFields {
+    /// The fields of `saveProfile`, which replaces the whole profile. Where the form does not ask for the canton
+    /// (`withTax` is false), it is not sent either.
+    static func profileForm(_ draft: PensionProfileDraft, withTax: Bool) -> FormFields {
         var form = FormFields()
         let year = draft.year.trimmingCharacters(in: .whitespaces)
         // Half a birth month is sent as it is, so that the server asks for the rest.
@@ -699,6 +826,13 @@ enum PensionLogic {
             form.set("ahvMissingYears", draft.missingYears)
         }
         form.set("monthlySpending", draft.spending)
+        if withTax {
+            form.set("canton", draft.canton)
+            // An unanswered question stays unanswered.
+            var married = ""
+            if let answer = draft.married { married = answer ? "yes" : "no" }
+            form.set("married", married)
+        }
         return form
     }
 }

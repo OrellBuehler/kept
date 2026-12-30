@@ -46,15 +46,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
 import ch.orellbuehler.kept.FormBody
+import ch.orellbuehler.kept.KeptException
 import ch.orellbuehler.kept.KeptSdk
 import ch.orellbuehler.kept.R
 import ch.orellbuehler.kept.model.ApiJson
 import ch.orellbuehler.kept.model.PensionCertificate
 import ch.orellbuehler.kept.model.PensionPage
+import ch.orellbuehler.kept.model.PensionReadResult
+import ch.orellbuehler.kept.model.PensionReading
 import ch.orellbuehler.kept.model.PensionSaveResult
 import ch.orellbuehler.kept.model.load
 import ch.orellbuehler.kept.ui.accounts.formatShare
+import ch.orellbuehler.kept.ui.bills.UploadPrep
 import ch.orellbuehler.kept.ui.common.LocalFormats
 import ch.orellbuehler.kept.ui.common.PageViewModel
 import ch.orellbuehler.kept.ui.common.UiEvent
@@ -73,8 +78,25 @@ import ch.orellbuehler.kept.ui.nav.Routes
 import ch.orellbuehler.kept.ui.theme.TABULAR_NUMBERS
 import ch.orellbuehler.kept.ui.theme.cardSurface
 import ch.orellbuehler.kept.ui.theme.kept
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 private const val PATH = "pension"
+
+/** What became of the document the certificate form is filled in from. */
+internal sealed interface CertificateReading {
+    data object None : CertificateReading
+
+    data object Running : CertificateReading
+
+    data class Done(
+        val found: PensionReading,
+    ) : CertificateReading
+
+    data class Failed(
+        val message: String,
+    ) : CertificateReading
+}
 
 class PensionViewModel(
     sdk: KeptSdk,
@@ -92,6 +114,10 @@ class PensionViewModel(
     var certificateForm by mutableStateOf<CertificateFormValues?>(null)
     var profileForm by mutableStateOf<ProfileFormValues?>(null)
 
+    internal var reading by mutableStateOf<CertificateReading>(CertificateReading.None)
+        private set
+    private var readJob: Job? = null
+
     fun pick(
         choice: PensionPicked,
         maxBuyIn: Long?,
@@ -104,9 +130,46 @@ class PensionViewModel(
         }
     }
 
+    fun openCertificate(values: CertificateFormValues) {
+        closeForms()
+        clearFormErrors()
+        certificateForm = values
+    }
+
+    /** Also stops the reading: its answer is not for the form that is opened next. */
     fun closeForms() {
+        readJob?.cancel()
+        reading = CertificateReading.None
         certificateForm = null
         profileForm = null
+    }
+
+    /** Fills in the open form with what the server finds in the document; neither keeps it. */
+    fun readCertificate(document: UploadPrep.Ready) {
+        val before = (reading as? CertificateReading.Done)?.found
+        reading = CertificateReading.Running
+        readJob?.cancel()
+        readJob =
+            viewModelScope.launch {
+                val body = FormBody().file("file", document.fileName, "application/pdf", document.base64)
+                reading =
+                    try {
+                        val answer = sdk.action(PATH, "readCertificate", body)
+                        if (answer.ok) {
+                            val found = ApiJson.decodeFromString<PensionReadResult>(answer.json).certificate
+                            certificateForm = certificateForm?.filledIn(found, before)
+                            CertificateReading.Done(found)
+                        } else {
+                            CertificateReading.Failed(answer.message.orEmpty())
+                        }
+                    } catch (e: KeptException) {
+                        CertificateReading.Failed(e.message.orEmpty())
+                    }
+            }
+    }
+
+    fun refuseDocument(reason: String) {
+        reading = CertificateReading.Failed(reason)
     }
 
     fun saveCertificate(balanceKeptText: String) {
@@ -118,9 +181,9 @@ class PensionViewModel(
 
     fun deleteCertificate(id: String) = submit(PATH, "deleteCertificate", FormBody().set("id", id), showRefusal = true)
 
-    fun saveProfile() {
+    fun saveProfile(withTax: Boolean) {
         val values = profileForm ?: return
-        submit(PATH, "saveProfile", formBody(values.fields()))
+        submit(PATH, "saveProfile", formBody(values.fields(withTax)))
     }
 
     private fun formBody(fields: List<Pair<String, String>>): FormBody =
@@ -153,10 +216,8 @@ fun PensionScreen(nav: Navigator) {
             }
         },
     ) { page, padding ->
-        fun openCertificate(certificate: PensionCertificate?) {
-            vm.clearFormErrors()
-            vm.certificateForm = CertificateFormValues.of(certificate, page, newAccountName)
-        }
+        fun openCertificate(certificate: PensionCertificate?) =
+            vm.openCertificate(CertificateFormValues.of(certificate, page, newAccountName))
 
         fun openProfile() {
             vm.clearFormErrors()
@@ -180,6 +241,7 @@ fun PensionScreen(nav: Navigator) {
                 )
                 AnswerCard(page, onAddCertificate = { openCertificate(null) }, onEditProfile = ::openProfile)
                 if (showsWhatIf(page)) WhatIfCard(page, vm.picked) { vm.pick(it, page.scenario.maxBuyIn) }
+                if (showsTax(page)) TaxCard(page, onEditProfile = ::openProfile)
                 if (page.certificates.isNotEmpty()) {
                     CertificatesCard(
                         page,
@@ -199,9 +261,12 @@ fun PensionScreen(nav: Navigator) {
                 page = page,
                 values = values,
                 onValues = { vm.certificateForm = it },
+                reading = vm.reading,
+                onRead = vm::readCertificate,
+                onUnusable = vm::refuseDocument,
                 busy = busy,
                 errors = errors,
-                onDismiss = { vm.certificateForm = null },
+                onDismiss = vm::closeForms,
                 onSubmit = { vm.saveCertificate(balanceKept) },
             )
         }
@@ -213,7 +278,7 @@ fun PensionScreen(nav: Navigator) {
                 busy = busy,
                 errors = errors,
                 onDismiss = { vm.profileForm = null },
-                onSubmit = vm::saveProfile,
+                onSubmit = { vm.saveProfile(knowsTax(page)) },
             )
         }
     }

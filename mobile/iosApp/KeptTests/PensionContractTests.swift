@@ -92,7 +92,9 @@ final class PensionContractTests: XCTestCase {
         XCTAssertFalse(PensionLogic.showsWhatIf(page))
         XCTAssertEqual(page.uncounted?.isEmpty, true)
         let values = PensionLogic.profileValues(page, formats: hidden)
-        XCTAssertEqual(values.map { $0.value }, ["Not filled in", "Not filled in", "Not filled in"])
+        XCTAssertEqual(values.map { $0.label }, ["Birth month", "Canton", "AHV pension at 65", "Monthly spending"])
+        XCTAssertTrue(values.allSatisfy { $0.value == "Not filled in" })
+        XCTAssertFalse(PensionLogic.showsTax(page))
     }
 
     func testUnknownCodes() throws {
@@ -219,7 +221,7 @@ final class PensionContractTests: XCTestCase {
             XCTAssertTrue(item.value.contains("•••"), item.label)
         }
         let profile = PensionLogic.profileValues(page, formats: hidden)
-        XCTAssertEqual(profile.map { $0.label }, ["Birth month", "AHV pension at 65", "Monthly spending"])
+        XCTAssertEqual(profile.map { $0.label }, ["Birth month", "Canton", "AHV pension at 65", "Monthly spending"])
         XCTAssertEqual(profile.last?.value, "CHF •••")
         XCTAssertEqual(profile.last?.detail, "Your average of up to 12 months")
         XCTAssertEqual(PensionLogic.buyInHint(3_000_000, capped: false, formats: hidden), "Up to CHF •••")
@@ -404,7 +406,7 @@ final class PensionContractTests: XCTestCase {
     func testProfileForm() throws {
         let page = try ContractTests.decode(PensionPage.self, "pension")
         var draft = PensionProfileDraft(page.profile)
-        let estimate = PensionLogic.profileForm(draft)
+        let estimate = PensionLogic.profileForm(draft, withTax: false)
         XCTAssertEqual(value(estimate, "birthMonth"), "1981-05")
         XCTAssertEqual(value(estimate, "ahvSource"), "estimate")
         XCTAssertEqual(value(estimate, "ahvIncome"), "88000.00")
@@ -414,16 +416,110 @@ final class PensionContractTests: XCTestCase {
 
         draft.source = "amount"
         draft.ahvMonthly = "2500"
-        let official = PensionLogic.profileForm(draft)
+        let official = PensionLogic.profileForm(draft, withTax: false)
         XCTAssertEqual(value(official, "ahvMonthly"), "2500")
         XCTAssertNil(value(official, "ahvIncome"))
         XCTAssertNil(value(official, "ahvMissingYears"))
 
-        let blank = PensionLogic.profileForm(PensionProfileDraft())
+        let blank = PensionLogic.profileForm(PensionProfileDraft(), withTax: false)
         XCTAssertEqual(value(blank, "birthMonth"), "")
         XCTAssertNil(value(blank, "ahvSource"))
         XCTAssertEqual(PensionLogic.monthValue(1), "01")
         XCTAssertEqual(PensionLogic.monthValue(12), "12")
+    }
+
+    func testTax() throws {
+        let page = try ContractTests.decode(PensionPage.self, "pension.lump-sum")
+        XCTAssertTrue(PensionLogic.showsTax(page))
+        XCTAssertEqual(PensionLogic.canton(page)?.name, "Bern")
+        let row = PensionLogic.profileValues(page, formats: hidden)[1]
+        XCTAssertEqual(row, PensionValue(label: "Canton", value: "Bern", detail: "Married"))
+        let tax = try XCTUnwrap(page.projection?.lumpSumTax)
+        let figures = PensionLogic.taxFigures(tax)
+        let payout = PensionPage.Payout(
+            year: 2046, pensionFund: 10_500_000, pillar3a: 12_026_000, federalTax: 303_000, cantonalTax: 984_000
+        )
+        XCTAssertEqual(figures, PensionTaxFigures(payouts: [payout], savedApart: 387_000))
+        XCTAssertEqual(figures.tax, 1_287_000)
+        XCTAssertEqual(figures.left, 21_239_000)
+        let labels = PensionLogic.payoutValues(payout, formats: hidden).map { $0.label }
+        XCTAssertEqual(labels, ["Pension fund", "Pillar 3a", "Federal tax", "Tax of canton and municipality", "Left"])
+        XCTAssertNotNil(PensionLogic.apartSentence(figures.savedApart, formats: hidden))
+        XCTAssertNil(PensionLogic.apartSentence(0, formats: hidden))
+        XCTAssertTrue(PensionLogic.ratesNote(tax).hasPrefix("With the rates of 2026 in Bern for married couples,"))
+        XCTAssertFalse(PensionLogic.taxSentence(figures, formats: hidden).contains("12"))
+    }
+
+    func testTaxWithoutCantonAndOnAnOlderServer() throws {
+        let page = try ContractTests.decode(PensionPage.self, "pension")
+        XCTAssertNil(page.profile.canton)
+        XCTAssertNil(page.projection?.lumpSumTax)
+        XCTAssertTrue(PensionLogic.showsTax(page))
+        let older = try changedPage { object in
+            object["cantons"] = nil
+            var projection = try XCTUnwrap(object["projection"] as? [String: Any])
+            projection["lumpSumTax"] = nil
+            projection["pillar3aCapital"] = nil
+            object["projection"] = projection
+            var profile = try XCTUnwrap(object["profile"] as? [String: Any])
+            profile["canton"] = nil
+            profile["married"] = nil
+            object["profile"] = profile
+        }
+        XCTAssertFalse(PensionLogic.knowsTax(older))
+        XCTAssertFalse(PensionLogic.showsTax(older))
+        XCTAssertEqual(PensionLogic.profileValues(older, formats: hidden).count, 3)
+        XCTAssertNotNil(PensionLogic.result(older))
+    }
+
+    func testCantonInTheForm() throws {
+        let page = try ContractTests.decode(PensionPage.self, "pension.lump-sum")
+        var draft = PensionProfileDraft(page.profile)
+        XCTAssertEqual(value(PensionLogic.profileForm(draft, withTax: true), "canton"), "BE")
+        XCTAssertEqual(value(PensionLogic.profileForm(draft, withTax: true), "married"), "yes")
+        draft.married = false
+        draft.canton = ""
+        XCTAssertEqual(value(PensionLogic.profileForm(draft, withTax: true), "canton"), "")
+        XCTAssertEqual(value(PensionLogic.profileForm(draft, withTax: true), "married"), "no")
+        XCTAssertEqual(value(PensionLogic.profileForm(PensionProfileDraft(), withTax: true), "married"), "")
+        XCTAssertNil(value(PensionLogic.profileForm(draft, withTax: false), "canton"))
+        XCTAssertNil(value(PensionLogic.profileForm(draft, withTax: false), "married"))
+    }
+
+    func testReadCertificate() throws {
+        let json = """
+        {"success":true,"action":"readCertificate","certificate":{"asOf":"2026-01-01","savings":4625000,"projected":21000000,
+        "interestBps":125,"yearlyPension":1050000,"maxBuyIn":null,"homeWithdrawal":1500000,
+        "early":[{"age":63,"capital":19500000,"yearlyPension":null}]}}
+        """
+        let found = try JSONDecoder().decode(PensionRead.self, from: Data(json.utf8)).certificate
+        var draft = PensionCertificateDraft()
+        draft.accountId = "a"
+        draft.maxBuyIn = "2"
+        draft.fill(found, before: [])
+        XCTAssertEqual(draft.accountId, "a")
+        XCTAssertEqual(draft.asOf, "2026-01-01")
+        XCTAssertEqual(draft.savings, "46250.00")
+        XCTAssertEqual(draft.projected, "210000.00")
+        XCTAssertEqual(draft.interest, "1.25")
+        XCTAssertEqual(draft.yearlyPension, "10500.00")
+        XCTAssertEqual(draft.maxBuyIn, "2")
+        XCTAssertEqual(draft.homeWithdrawal, "15000.00")
+        XCTAssertEqual(draft.early.map { [$0.age, $0.capital, $0.pension] }, [["63", "195000.00", ""]])
+        XCTAssertTrue(PensionLogic.hasMore(found))
+        XCTAssertTrue(PensionLogic.readSentence(found).hasSuffix("Not found: maximum buy-in."))
+
+        let other = PensionRead.Certificate(
+            asOf: nil, savings: 100, projected: nil, interestBps: nil, yearlyPension: nil, maxBuyIn: nil,
+            homeWithdrawal: nil, early: nil
+        )
+        var typed = draft
+        typed.fill(other, before: [])
+        XCTAssertEqual(typed.early.count, 1)
+        XCTAssertEqual(typed.savings, "1.00")
+        // The ages of the document read before do not stay beside the numbers of this one.
+        draft.fill(other, before: draft.early)
+        XCTAssertTrue(draft.early.isEmpty)
     }
 
     func testErrorsAndSaved() throws {
