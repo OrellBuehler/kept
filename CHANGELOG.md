@@ -10,6 +10,10 @@
   who, token, kind, action and dates.
 - **Apps**: add a payment without a connection to your server. It waits on the phone, encrypted, under "Not in Kept
   yet" and is sent as soon as the server can be reached. Until then you can change or remove it.
+- **Health costs** (Year-end): which bills of doctors and pharmacies your health insurer has refunded, what is still
+  to come, and how much of the franchise and the co-payment is used in the year of the treatment. Add everyone in the
+  household with their own franchise, start from a bill (its menu, Health cost), mark it as sent and enter the
+  insurer's statement; the payment of the refund fills in the amounts.
 
 ## 0.10.0
 

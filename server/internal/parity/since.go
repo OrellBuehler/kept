@@ -28,6 +28,10 @@ var changedFields = []struct{ In, Field string }{
 	{"page:(app)/settings/changes", "entityTypes"},
 	{"audit/refs.listChangeActors", "[].prefix"},
 	{"audit/refs.listChangeActors", "[].active"},
+	// The people of the health costs: internal/pages/health/health_test.go.
+	{"page:(app)/settings/changes", "refs.people"},
+	{"audit/refs.resolveReferences", "people"},
+	{"audit/refs.collectReferenceIds", "person"},
 }
 
 // newRows are rows the recorded server never wrote, told apart by the value of a column
