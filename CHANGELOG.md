@@ -10,6 +10,11 @@
   who, token, kind, action and dates.
 - **Apps**: add a payment without a connection to your server. It waits on the phone, encrypted, under "Not in Kept
   yet" and is sent as soon as the server can be reached. Until then you can change or remove it.
+- **Yearly budgets**: a budget can be for the year instead of the month, for insurance, travel or other bills that do
+  not come every month. It shows what was spent since January. When a subcategory has a yearly budget, the monthly
+  budget of its parent leaves it out, so one annual bill no longer uses up the month. On the web and in the apps, in
+  the reminders about budgets and in the MCP tool `get_budgets`. An app that is not updated yet keeps working and shows
+  the monthly budgets.
 - **Health costs** (Year-end): which bills of doctors and pharmacies your health insurer has refunded, what is still
   to come, and how much of the franchise and the co-payment is used in the year of the treatment. Add everyone in the
   household with their own franchise, start from a bill (its menu, Health cost), mark it as sent and enter the

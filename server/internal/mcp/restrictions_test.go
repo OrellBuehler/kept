@@ -10,6 +10,7 @@ import (
 	"github.com/OrellBuehler/kept/server/internal/audit"
 	"github.com/OrellBuehler/kept/server/internal/auth"
 	"github.com/OrellBuehler/kept/server/internal/bills"
+	"github.com/OrellBuehler/kept/server/internal/budgets"
 	"github.com/OrellBuehler/kept/server/internal/db"
 	"github.com/OrellBuehler/kept/server/internal/example"
 	"github.com/OrellBuehler/kept/server/internal/forecast"
@@ -101,6 +102,9 @@ func seed(t *testing.T) *world {
 		{CategoryID: w.rent, Priority: 100, CounterpartyContains: text("Zcat-rule")},
 	} {
 		must[*ledger.CategoryRule](t)(ledger.CreateRule(ctx, w.user, r))
+	}
+	for category, period := range map[string]string{w.food: budgets.Month, w.rent: budgets.Year} {
+		must[*budgets.BudgetView](t)(budgets.CreateBudget(ctx, w.user, budgets.BudgetInput{CategoryID: category, Currency: "CHF", Amount: 777111, Period: period}))
 	}
 	must[string](t)(goals.CreateGoal(ctx, w.user, goals.Input{Name: "Holiday", AccountID: w.checking, Target: "100"}, ""))
 	must[string](t)(goals.CreateGoal(ctx, w.user, goals.Input{Name: "Zacc-goal", AccountID: w.savings, Target: "100"}, ""))
@@ -311,6 +315,22 @@ func TestRestrictedGrantsSeeNothingOutside(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestBudgetsOfTheYear(t *testing.T) {
+	w := seed(t)
+	grant := auth.GrantFromAPIToken(auth.CredentialAuth{ID: db.ID(), UserID: w.user, Name: "probe", Scopes: scopes.All})
+	s := &session{e: &web.Event{Ctx: context.Background(), Grant: grant}, grant: grant, origin: "http://kept.test", today: "2026-05-25"}
+	result, failed := s.call(message{method: "tools/call", params: map[string]any{"name": "get_budgets", "arguments": map[string]any{}}})
+	if failed != nil {
+		t.Fatal(failed.Message)
+	}
+	// The payments are of March: in May only the yearly budget still counts them.
+	yearly := `"yearly":{"totalBudget":"7771.11","totalSpent":"15546.66","budgets":[{"categoryId":"` + w.rent +
+		`","category":"Zcat-rent","budget":"7771.11","spent":"15546.66","remaining":"-7775.55","over":true}]}`
+	if got := jsonxString(result); !strings.Contains(got, yearly) || !strings.Contains(got, `"budget":"7771.11","spent":"0.00"`) {
+		t.Error(got)
 	}
 }
 

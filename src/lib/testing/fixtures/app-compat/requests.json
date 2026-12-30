@@ -997,6 +997,16 @@
     "body": { "categoryId": "<health>", "currency": "CHF", "amount": "200" }
   },
   {
+    "app": "0.11.0",
+    "request": "POST pages/budgets?_action=createBudget",
+    "body": {
+      "categoryId": "<health>",
+      "currency": "CHF",
+      "amount": "2400",
+      "period": "year"
+    }
+  },
+  {
     "app": "0.6.0",
     "request": "POST pages/budgets?_action=updateBudget",
     "body": {
@@ -1004,6 +1014,21 @@
       "categoryId": "<groceries>",
       "currency": "CHF",
       "amount": "450.00"
+    },
+    "edits": {
+      "entity": "report.currencies.CHF.rows.<budget>",
+      "changes": ["budget", "remaining"]
+    }
+  },
+  {
+    "app": "0.11.0",
+    "request": "POST pages/budgets?_action=updateBudget",
+    "body": {
+      "id": "<budget>",
+      "categoryId": "<groceries>",
+      "currency": "CHF",
+      "amount": "450.00",
+      "period": "month"
     },
     "edits": {
       "entity": "report.currencies.CHF.rows.<budget>",

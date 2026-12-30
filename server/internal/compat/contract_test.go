@@ -16,7 +16,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/OrellBuehler/kept/server/internal/budgets"
 	"github.com/OrellBuehler/kept/server/internal/clock"
+	"github.com/OrellBuehler/kept/server/internal/db"
 	"github.com/OrellBuehler/kept/server/internal/inbox"
 	"github.com/OrellBuehler/kept/server/internal/parity"
 	"github.com/OrellBuehler/kept/server/internal/web"
@@ -46,7 +48,12 @@ var captures = []string{
 var later = []struct {
 	file, path string
 	seed       func(ctx context.Context, t *testing.T, userID string)
-}{}
+}{
+	{"budgets.yearly", "budgets?month=2026-10", func(ctx context.Context, t *testing.T, userID string) {
+		category := must(db.Value[string](ctx, "SELECT id FROM categories WHERE user_id = ? AND name = 'Food'", userID))(t)
+		must(budgets.CreateBudget(ctx, userID, budgets.BudgetInput{CategoryID: category, Currency: "CHF", Amount: 500_000, Period: budgets.Year}))(t)
+	}},
+}
 
 // byID are objects whose keys are ids: their values are compared, not their keys. By the start of the capture's name.
 var byID = map[string][]string{

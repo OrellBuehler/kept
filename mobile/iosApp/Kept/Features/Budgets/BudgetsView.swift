@@ -6,9 +6,10 @@ struct BudgetsEditor: Identifiable {
     let row: BudgetsPage.Row?
     let currency: String
     var categoryId: String?
+    var period = BudgetsPage.Period.month
 }
 
-/// Monthly budgets per category: what is left first, then each budget, month by month.
+/// Monthly and yearly budgets per category: what is left first, then each budget, month by month.
 struct BudgetsView: View {
     @State private var store = PageStore<BudgetsPage>(path: "budgets")
     @State private var editor: BudgetsEditor?
@@ -69,7 +70,7 @@ struct BudgetsView: View {
                 emptyBudgets(page)
             } else {
                 ForEach(page.report.currencies) { report in
-                    currencySection(report, page: page)
+                    currencySections(report, page: page)
                 }
             }
         }
@@ -141,7 +142,7 @@ struct BudgetsView: View {
             ContentUnavailableView {
                 Label("No budgets yet", systemImage: "chart.pie")
             } description: {
-                Text("A budget is a monthly spending limit for a category. You then see what is left of it.")
+                Text("A budget is a monthly or yearly spending limit for a category. You then see what is left of it.")
             } actions: {
                 Button("Add budget") { editor = BudgetsEditor(row: nil, currency: "") }
                     .buttonStyle(.borderedProminent)
@@ -150,11 +151,35 @@ struct BudgetsView: View {
     }
 
     @ViewBuilder
-    private func currencySection(_ report: BudgetsPage.CurrencyReport, page: BudgetsPage) -> some View {
+    private func currencySections(_ report: BudgetsPage.CurrencyReport, page: BudgetsPage) -> some View {
+        let yearly: [BudgetsPage.Row] = report.yearly?.rows ?? []
+        if yearly.isEmpty || !report.rows.isEmpty || !report.unbudgeted.isEmpty {
+            monthlySection(report, yearly: yearly, page: page)
+        }
+        if let budgets = report.yearly, !yearly.isEmpty {
+            yearlySection(budgets, currency: report.currency, page: page)
+        }
+    }
+
+    private func yearlySection(_ budgets: BudgetsPage.Budgets, currency: String, page: BudgetsPage) -> some View {
         Section {
-            summary(report)
+            leftSummary(budgets, currency: currency, period: .year, month: page.month)
+            ForEach(BudgetsLogic.closestToLimit(budgets.rows)) { row in
+                budgetRow(row, currency: currency, month: page.month, period: .year)
+            }
+        }
+    }
+
+    private func monthlySection(
+        _ report: BudgetsPage.CurrencyReport,
+        yearly: [BudgetsPage.Row],
+        page: BudgetsPage
+    ) -> some View {
+        Section {
+            summary(report, month: page.month)
             ForEach(BudgetsLogic.closestToLimit(report.rows)) { row in
-                budgetRow(row, currency: report.currency, month: page.month)
+                let without = BudgetsLogic.leftOut(row, yearly: yearly)
+                budgetRow(row, currency: report.currency, month: page.month, without: without)
             }
             if !report.unbudgeted.isEmpty {
                 unbudgetedGroup(report, month: page.month)
@@ -165,24 +190,33 @@ struct BudgetsView: View {
     }
 
     @ViewBuilder
-    private func summary(_ report: BudgetsPage.CurrencyReport) -> some View {
+    private func summary(_ report: BudgetsPage.CurrencyReport, month: String) -> some View {
         if report.rows.isEmpty {
-            Text("No \(report.currency) budget yet").font(.headline)
+            let onlyYearly: Bool = !(report.yearly?.rows ?? []).isEmpty
+            Text(onlyYearly ? "No monthly \(report.currency) budget yet" : "No \(report.currency) budget yet")
+                .font(.headline)
             Button("Add budget") { editor = BudgetsEditor(row: nil, currency: report.currency) }
         } else {
-            leftSummary(report)
+            leftSummary(report.monthly, currency: report.currency, period: .month, month: month)
         }
     }
 
-    private func leftSummary(_ report: BudgetsPage.CurrencyReport) -> some View {
-        let left: Int64 = report.totalBudget - report.totalSpent
-        let title: String = left < 0 ? "Spent more than your budgets" : "Left in your budgets"
+    private func leftSummary(
+        _ budgets: BudgetsPage.Budgets,
+        currency: String,
+        period: BudgetsPage.Period,
+        month: String
+    ) -> some View {
+        let left: Int64 = budgets.totalBudget - budgets.totalSpent
+        let which: String = period == .year ? "your yearly budgets" : "your monthly budgets"
+        let title: String = (left < 0 ? "Spent more than " : "Left in ") + which
         let figure: String = left < 0
-            ? formats.money(-left, report.currency) + " over"
-            : formats.money(left, report.currency)
-        let spent: String = formats.money(report.totalSpent, report.currency)
-        let budget: String = formats.money(report.totalBudget, report.currency)
-        let over: [String] = report.rows.filter { $0.over }.map { BudgetsLogic.rowName(category: $0.categoryName, parent: $0.parentName) }
+            ? formats.money(-left, currency) + " over"
+            : formats.money(left, currency)
+        let spent: String = formats.money(budgets.totalSpent, currency)
+        let budget: String = formats.money(budgets.totalBudget, currency)
+        let until: String = period == .year ? ", up to the end of " + formats.month(month) : ""
+        let over: [String] = budgets.rows.filter { $0.over }.map { BudgetsLogic.rowName(category: $0.categoryName, parent: $0.parentName) }
         let color: Color = left < 0 ? KeptColor.negative : Color.accentColor
         return VStack(alignment: .leading, spacing: 6) {
             Text(title).font(.caption).foregroundStyle(.secondary)
@@ -190,8 +224,8 @@ struct BudgetsView: View {
                 .font(.title.weight(.semibold))
                 .monospacedDigit()
                 .foregroundStyle(left < 0 ? KeptColor.negative : Color.primary)
-            ProgressBar(fraction: BudgetsLogic.fraction(spent: report.totalSpent, budget: report.totalBudget), color: color)
-            Text("\(spent) spent of \(budget) budgeted").font(.caption).foregroundStyle(.secondary)
+            ProgressBar(fraction: BudgetsLogic.fraction(spent: budgets.totalSpent, budget: budgets.totalBudget), color: color)
+            Text("\(spent) spent of \(budget) budgeted\(until)").font(.caption).foregroundStyle(.secondary)
             if !over.isEmpty {
                 Text("Over budget: " + over.joined(separator: ", "))
                     .font(.subheadline)
@@ -216,16 +250,24 @@ struct BudgetsView: View {
         }
     }
 
-    private func budgetRow(_ row: BudgetsPage.Row, currency: String, month: String) -> some View {
+    /// `without` names the subcategories a monthly budget leaves out.
+    private func budgetRow(
+        _ row: BudgetsPage.Row,
+        currency: String,
+        month: String,
+        period: BudgetsPage.Period = .month,
+        without: String = ""
+    ) -> some View {
         let color = Color(hex: row.color) ?? Color.accentColor
         let name = BudgetsLogic.rowName(category: row.categoryName, parent: row.parentName)
         let fraction = BudgetsLogic.fraction(spent: row.spent, budget: row.budget)
-        let spentText: String = formats.money(row.spent, currency) + " of " + formats.money(row.budget, currency)
+        let ofText: String = formats.money(row.spent, currency) + " of " + formats.money(row.budget, currency)
+        let spentText: String = without.isEmpty ? ofText : ofText + " · without " + without + " (yearly budget)"
         let remainingText: String = row.over
             ? formats.money(-row.remaining, currency) + " over"
             : formats.money(row.remaining, currency) + " left"
         let barColor: Color = row.over ? KeptColor.negative : Color.accentColor
-        let query = BudgetsLogic.paymentsQuery(row, currency: currency, month: month)
+        let query = BudgetsLogic.paymentsQuery(row, currency: currency, month: month, period: period)
         return NavigationLink(value: query.map { Route.paymentsFiltered($0) }) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
@@ -245,7 +287,7 @@ struct BudgetsView: View {
                         .foregroundStyle(.secondary)
                     Spacer(minLength: 8)
                     Menu {
-                        budgetActions(row, currency: currency)
+                        budgetActions(row, currency: currency, period: period)
                     } label: {
                         Image(systemName: "ellipsis")
                             .frame(width: 32, height: 24)
@@ -267,14 +309,14 @@ struct BudgetsView: View {
             }
         }
         .contextMenu {
-            budgetActions(row, currency: currency)
+            budgetActions(row, currency: currency, period: period)
         }
     }
 
     @ViewBuilder
-    private func budgetActions(_ row: BudgetsPage.Row, currency: String) -> some View {
+    private func budgetActions(_ row: BudgetsPage.Row, currency: String, period: BudgetsPage.Period) -> some View {
         Button {
-            editor = BudgetsEditor(row: row, currency: currency)
+            editor = BudgetsEditor(row: row, currency: currency, period: period)
         } label: {
             Label("Edit", systemImage: "pencil")
         }
@@ -316,6 +358,8 @@ struct BudgetsView: View {
             store: store,
             row: item.row,
             rowCurrency: item.currency,
+            period: item.period,
+            hasPeriods: store.state.value?.hasPeriods ?? false,
             categories: expenseCategories,
             presetCategoryId: preset,
             currencies: store.state.value?.currencies ?? [],
