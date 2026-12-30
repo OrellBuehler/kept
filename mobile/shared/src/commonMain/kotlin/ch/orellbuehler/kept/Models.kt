@@ -9,7 +9,30 @@ data class ServerInfo(
     val version: String = "",
     val apiLevel: Int = 0,
     val setupRequired: Boolean = false,
-)
+) {
+    /**
+     * Which side to update. The server and the apps of a release carry the same version, so it is the older one.
+     * Null when they differ in the last part only, which may be a fix that just one of them got, or when one is not of
+     * a release (a "dev" build).
+     */
+    fun outdated(appVersion: String): Outdated? {
+        val app = releaseNumber(appVersion) ?: return null
+        val server = releaseNumber(version) ?: return null
+        return when {
+            app < server -> Outdated.APP
+            app > server -> Outdated.SERVER
+            else -> null
+        }
+    }
+}
+
+enum class Outdated { APP, SERVER }
+
+/** The 0.10 of "0.10.2" as a number that grows with every release. */
+private fun releaseNumber(version: String): Long? {
+    val (major, minor) = Regex("""^(\d{1,5})\.(\d{1,5})\.\d""").find(version)?.destructured ?: return null
+    return major.toLong() * 100_000 + minor.toLong()
+}
 
 @Serializable
 data class SessionUser(

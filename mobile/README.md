@@ -41,6 +41,10 @@ the background. A payment the server refuses stays there with the reason. Signin
 after asking. Other changes need the server. The server should be Kept 0.10 or newer: an older one could
 save a payment twice when its answer got lost.
 
+**Versions.** The bottom of Settings shows the version of the app and of the connected server, and says
+which of the two to update when one is behind (0.10 and 0.11; a different last number, such as 0.10.0 and 0.10.1,
+does not count, because a fix may be released for one of them only).
+
 **On an iPad** every page is in a sidebar. Payments, bills and accounts show the list and the
 details side by side.
 

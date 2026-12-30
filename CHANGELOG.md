@@ -34,6 +34,7 @@
 - **Android**: a photo of a bill without a QR code is read on the phone, so that amount, due date,
   IBAN and invoice number are filled in. The text recognition is part of the app, which makes the download
   about 14 MB larger; nothing is sent to Google.
+- **Apps**: Settings shows the version of the app and of the connected server, and says which of the two is outdated.
 
 ### Changed
 

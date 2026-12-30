@@ -40,8 +40,12 @@ struct SessionDetails: Codable, Sendable, Equatable {
 }
 
 struct ServerDetails: Sendable {
+    enum Outdated: Sendable { case app, server }
+
     let version: String
     let setupRequired: Bool
+    /// Which side to update. Nil when neither needs it, or when that is not known.
+    let outdated: Outdated?
 }
 
 enum LoginOutcome: Sendable {

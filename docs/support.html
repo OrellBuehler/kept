@@ -144,8 +144,8 @@
           <strong>Found a bug or have a question?</strong> Open an issue at
           <a href="https://github.com/OrellBuehler/kept/issues"
             >github.com/OrellBuehler/kept/issues</a
-          >. Say which phone and system version you use, the app version (shown
-          at the bottom of Settings), the Kept version your server runs, and
+          >. Say which phone and system version you use, the versions of the app
+          and of your server (both at the bottom of the app's Settings), and
           what you did before the problem appeared. Issues are public, so leave
           out real account numbers, amounts and names, and blur screenshots.
         </p>
@@ -227,6 +227,33 @@
             works only at home or over a VPN.
           </li>
         </ul>
+      </details>
+      <details>
+        <summary>Settings says that the app or the server is outdated</summary>
+        <p>
+          The apps and the server are released together under the same version.
+          At the bottom of Settings the app compares its own with the one your
+          server reports. A different last number, such as 0.11.0 and 0.11.1, is
+          fine: a fix may be released for one of them only. No other service is
+          asked, so the app cannot tell you about a release that neither of them
+          has. This needs an app newer than 0.10; the server can be any version
+          from 0.6.
+        </p>
+        <ul>
+          <li>
+            The app is outdated: update it in the store, or install the APK of
+            the new release. A new version can take a few days to reach the
+            store.
+          </li>
+          <li>
+            Your server is outdated: make a backup, pull the new image and start
+            the container again, or ask the person who runs the server.
+          </li>
+        </ul>
+        <p>
+          What you use today keeps working with different versions. Only what is
+          new may be missing until both are updated.
+        </p>
       </details>
       <details>
         <summary>The app warns that the connection is not encrypted</summary>
