@@ -151,8 +151,8 @@ device.
 ## iOS is compile-gated by CI
 
 There is no Swift compile on Linux. Do not try to compile Swift locally. Push, then read the iOS
-checks: `ios-build` first (shared framework plus simulator app build), then `ios-tests`
-(Kotlin/Native tests of `shared`, then the app's unit tests on a simulator); `ios-gate` is the
+checks: one job, `ios-tests` (shared framework and simulator app build, then the Kotlin/Native tests of
+`shared`, then the app's unit tests on a simulator), because GitHub often has no Mac free for hours; `ios-gate` is the
 always-reporting required check.
 
 Swift 6 language mode, deployment target iOS 18. Check new Swift against these before pushing:
