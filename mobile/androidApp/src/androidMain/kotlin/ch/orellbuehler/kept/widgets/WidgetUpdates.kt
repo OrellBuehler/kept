@@ -87,8 +87,8 @@ object WidgetUpdates {
         )
     }
 
-    /** The user leaves the app: the widgets show what it loaded, and new figures when those are old or something was saved. */
-    suspend fun appLeft(
+    /** The app was left or sent something: the widgets show what it loaded, and new figures when those are old or something was saved. */
+    suspend fun update(
         context: Context,
         sdk: KeptSdk,
     ) {

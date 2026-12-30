@@ -12,7 +12,7 @@ enum KeptPaymentDirection: String, AppEnum {
     ]
 }
 
-/// Adds a manual payment without opening the app: the form action `addTransaction` of an account.
+/// Adds a manual payment without opening the app. Out of reach of the server it waits on the device.
 struct AddPaymentIntent: AppIntent {
     static let title: LocalizedStringResource = "Add a payment"
     static let description = IntentDescription("Records a payment on one of your accounts in Kept.")
@@ -71,30 +71,56 @@ struct AddPaymentIntent: AppIntent {
             "reference": "",
             "note": note ?? "",
         ])
-        let session = try? await SDKClient.shared.session()
+        let locale = await localeTag()
+        let waits: Bool
         do {
-            let result = try await SDKClient.shared.action("accounts/\(target.id)", "addTransaction", form: form)
+            let result = try await SDKClient.shared.addPayment(
+                form,
+                accountId: target.id,
+                accountName: target.name,
+                currency: target.currency
+            )
             guard result.ok else {
                 throw KeptIntentError.message(result.message ?? "The payment was not saved.")
             }
+            waits = result.waiting
         } catch let error as KeptError {
             throw KeptIntentError.writing(error)
         }
         UserDefaults.standard.set(target.id, forKey: Self.lastAccountKey)
 
-        let formats = Formats(localeTag: session?.preferences.locale ?? "en-GB")
+        if waits { ReminderScheduler.scheduleBackgroundRefresh() }
+
         let text = IntentText.added(
-            amount: formats.money(minor, target.currency),
+            amount: Formats(localeTag: locale).money(minor, target.currency),
             payee: name,
             account: target.name,
-            received: received
+            received: received,
+            waits: waits
         )
         return .result(dialog: "\(text)")
     }
 
+    private func localeTag() async -> String {
+        var session = await SDKClient.shared.sessionCopy()
+        if session == nil { session = try? await SDKClient.shared.session() }
+        return session?.preferences.locale ?? "en-GB"
+    }
+
+    /// Without a server those this device last saw.
+    private func payableAccounts() async throws -> [KeptAccountEntity] {
+        do {
+            return try await KeptAccountEntity.payable()
+        } catch KeptIntentError.unreachable {
+            let known = await KeptAccountEntity.known()
+            if known.isEmpty { throw KeptIntentError.unreachable }
+            return known
+        }
+    }
+
     /// The one asked for, else the one used last, else the only one; otherwise asks.
     private func resolveAccount() async throws -> KeptAccountEntity {
-        let accounts = try await KeptAccountEntity.payable()
+        let accounts = try await payableAccounts()
         if let account {
             guard let found = accounts.first(where: { $0.id == account.id }) else {
                 throw KeptIntentError.accountUnavailable

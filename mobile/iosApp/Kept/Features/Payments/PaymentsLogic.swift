@@ -62,6 +62,26 @@ struct PaymentDraft: Sendable {
     }
 }
 
+extension PaymentDraft {
+    /// What `form` sent, back in the form.
+    init(fields: [String: String]) {
+        let signed = fields["amount"] ?? ""
+        let outgoing = signed.isEmpty || signed.hasPrefix("-")
+        self.init(
+            outgoing: outgoing,
+            amount: outgoing ? String(signed.dropFirst()) : signed,
+            bookingDate: fields["bookingDate"] ?? "",
+            valueDate: fields["valueDate"] ?? "",
+            counterpartyName: fields["counterpartyName"] ?? "",
+            counterpartyIban: fields["counterpartyIban"] ?? "",
+            description: fields["description"] ?? "",
+            reference: fields["reference"] ?? "",
+            note: fields["note"] ?? "",
+            categoryId: fields["categoryId"] ?? ""
+        )
+    }
+}
+
 /// A date range the filters set with one tap.
 enum PaymentsDatePreset: String, CaseIterable, Identifiable {
     case thisMonth, lastMonth, thisYear
@@ -227,8 +247,8 @@ enum PaymentsLogic {
     }
 
     /// The accounts a new payment can go to: the active ones, or all when every account is archived.
-    static func paymentAccounts(_ accounts: [PaymentsPage.Account]) -> [PaymentsPage.Account] {
-        let active = accounts.filter { !$0.archived }
+    static func paymentAccounts(_ accounts: [PaymentsPage.Account], keep: String? = nil) -> [PaymentsPage.Account] {
+        let active = accounts.filter { !$0.archived || $0.id == keep }
         return active.isEmpty ? accounts : active
     }
 

@@ -334,14 +334,41 @@
           </li>
         </ol>
       </details>
+      <details>
+        <summary>How do I get reminded to cancel a subscription?</summary>
+        <p>
+          Open Recurring, edit the payment and enter the last day to cancel
+          under "Cancel by". Kept reminds you 14 days before and once more
+          shortly before the day; you choose the number of days under Settings,
+          Reminders. Clear the date once you have cancelled. This needs a server
+          newer than Kept 0.10.
+        </p>
+      </details>
 
       <h2>Your data on the phone</h2>
       <details>
         <summary>What works without a connection to the server?</summary>
         <p>
           You can read the pages you opened before. The app keeps an encrypted
-          copy of them and says from when it is. Saving something needs the
+          copy of them and says from when it is. With an app newer than 0.10 you
+          can also add a payment. It waits on the phone and is sent when your
+          server, Kept 0.10 or newer, can be reached. Other changes need the
           server.
+        </p>
+      </details>
+      <details>
+        <summary>What does "Not in Kept yet" mean?</summary>
+        <p>
+          These payments wait on this phone, because your server could not be
+          reached when you added them. Totals and balances do not include them
+          yet. The app sends them when you open it, when it loads a list and in
+          the background. Tap one to change or remove it.
+        </p>
+        <p>
+          "Not sent" means that your server refused the payment, or that you
+          paid with Apple Pay in another currency than the account's. Tap it to
+          see why, correct it and save it again. Signing out deletes payments
+          that still wait; the app asks first.
         </p>
       </details>
       <details>
@@ -358,11 +385,11 @@
         <summary>How do I remove everything from the device?</summary>
         <p>
           In Settings choose Disconnect from this server. It signs you out,
-          removes the copied pages, the server address and your reminder
-          settings, and cancels scheduled reminders. A document you opened (kept
-          in the app's cache until the system clears it) stays until you delete
-          the app, or clear its storage in the system settings on Android.
-          Nothing is deleted on the server.
+          removes the copied pages, payments that still wait for the server, the
+          server address and your reminder settings, and cancels scheduled
+          reminders. A document you opened (kept in the app's cache until the
+          system clears it) stays until you delete the app, or clear its storage
+          in the system settings on Android. Nothing is deleted on the server.
         </p>
         <p>
           What the apps store is listed in the

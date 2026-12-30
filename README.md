@@ -62,25 +62,25 @@ iPhone, covering nearly everything the web app does.
 
 ## Features
 
-|                          |                                                                                                                                                                                                                                                   |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Accounts**             | Grouped by institution: current, savings, credit card, investment, pension, cash, property, mortgage, loan. Manual balance snapshots for accounts you don't import. Archive closed ones.                                                          |
-| **Shared accounts**      | Set "my share" (e.g. 50%) on an account you co-own; dashboard, net worth, budgets and reports can count it at your share. The co-owner needs no account.                                                                                          |
-| **Payments**             | Every payment of every account in one list, with open bills and planned items coming up; filter, sort and total per currency. Receipts as photos or PDFs on a payment. One payment can be split across categories.                                |
-| **Bills**                | QR-bill and text extraction from PDFs and photos, automatic and suggested matching, part payments, credit notes, documents attached. Pay several bills with one payment file for your e-banking ([how](docs/payment-file.md)).                    |
-| **Categories & budgets** | Your own categories (one level of subcategories), rules applied on import and re-runnable, monthly budgets per category and currency.                                                                                                             |
-| **Forecast & recurring** | Where each balance is heading with recurring payments and planned items, low-balance warnings, subscriptions and standing orders detected from your payments.                                                                                     |
-| **Savings goals**        | A target amount and date on an account, with the progress from its balance and what to put aside each month.                                                                                                                                      |
-| **Investments**          | Securities, trades (buy, sell, split), prices entered by hand or fetched, positions and gains. Pillar 3a contributions, limits, portfolios and returns.                                                                                           |
-| **Pension**              | What AHV, your pension fund and pillar 3a pay a month in retirement, from the yearly pension certificate ([how](docs/pension.md)).                                                                                                                |
-| **Taxes**                | Tag payments and bills with a tax year, enter the tax office's statement, and see what you paid against what they counted. Deductions by category.                                                                                                |
-| **Health costs**         | Which bills of doctors and pharmacies your health insurer has refunded and what is still to come, and how much of the franchise and the co-payment is used this year, for everyone in the household.                                              |
-| **Insights**             | Net worth over time per currency, this month's income and spending, year in review, accounts whose last import is getting old.                                                                                                                    |
-| **Reports**              | PDF account statement, open bills, net worth and tax reconciliation; a year-end folder for the tax return; payments as CSV.                                                                                                                       |
-| **Notifications**        | Bills due, budgets used up, low balances, stale imports, room in pillar 3a — by ntfy, signed webhook or (for administrators) email; on the phone as local reminders. Due dates in your calendar through a private link ([how](docs/calendar.md)). |
-| **Integrations**         | Optional [Paperless-ngx](#paperless-ngx) sync, a token [REST API](docs/external-api.md) for companion apps, the [MCP server](docs/mcp.md), a watch-folder import.                                                                                 |
-| **Security**             | Local users, an administrator who creates the others, every user sees only their own data, TOTP and passkeys, an audit log that says who did what and can undo it.                                                                                |
-| **Your data**            | SQLite or PostgreSQL, local files or S3, scheduled SQLite backups, installable as a web app that caches nothing personal on the device.                                                                                                           |
+|                          |                                                                                                                                                                                                                                                                                    |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Accounts**             | Grouped by institution: current, savings, credit card, investment, pension, cash, property, mortgage, loan. Manual balance snapshots for accounts you don't import. Archive closed ones.                                                                                           |
+| **Shared accounts**      | Set "my share" (e.g. 50%) on an account you co-own; dashboard, net worth, budgets and reports can count it at your share. The co-owner needs no account.                                                                                                                           |
+| **Payments**             | Every payment of every account in one list, with open bills and planned items coming up; filter, sort and total per currency. Receipts as photos or PDFs on a payment. One payment can be split across categories.                                                                 |
+| **Bills**                | QR-bill and text extraction from PDFs and photos, automatic and suggested matching, part payments, credit notes, documents attached. Pay several bills with one payment file for your e-banking ([how](docs/payment-file.md)).                                                     |
+| **Categories & budgets** | Your own categories (one level of subcategories), rules applied on import and re-runnable, monthly or yearly budgets per category and currency.                                                                                                                                    |
+| **Forecast & recurring** | Where each balance is heading with recurring payments and planned items, low-balance warnings, subscriptions and standing orders detected from your payments.                                                                                                                      |
+| **Savings goals**        | A target amount and date on an account, with the progress from its balance and what to put aside each month.                                                                                                                                                                       |
+| **Investments**          | Securities, trades (buy, sell, split), prices entered by hand or fetched, positions and gains. Pillar 3a contributions, limits, portfolios and returns.                                                                                                                            |
+| **Pension**              | What AHV, your pension fund and pillar 3a pay a month in retirement, from the yearly pension certificate ([how](docs/pension.md)).                                                                                                                                                 |
+| **Taxes**                | Tag payments and bills with a tax year, enter the tax office's statement, and see what you paid against what they counted. Deductions by category.                                                                                                                                 |
+| **Health costs**         | Which bills of doctors and pharmacies your health insurer has refunded and what is still to come, and how much of the franchise and the co-payment is used this year, for everyone in the household.                                                                               |
+| **Insights**             | Net worth over time per currency, this month's income and spending, year in review, accounts whose last import is getting old.                                                                                                                                                     |
+| **Reports**              | PDF account statement, open bills, net worth and tax reconciliation; a year-end folder for the tax return; payments as CSV.                                                                                                                                                        |
+| **Notifications**        | Bills due, budgets used up, low balances, stale imports, room in pillar 3a, subscriptions to cancel in time — by ntfy, signed webhook or (for administrators) email; on the phone as local reminders. Due dates in your calendar through a private link ([how](docs/calendar.md)). |
+| **Integrations**         | Optional [Paperless-ngx](#paperless-ngx) sync, a token [REST API](docs/external-api.md) for companion apps, the [MCP server](docs/mcp.md), a watch-folder import.                                                                                                                  |
+| **Security**             | Local users, an administrator who creates the others, every user sees only their own data, TOTP and passkeys, an audit log that says who did what and can undo it.                                                                                                                 |
+| **Your data**            | SQLite or PostgreSQL, local files or S3, scheduled SQLite backups, installable as a web app that caches nothing personal on the device.                                                                                                                                            |
 
 eBill invoices can't be received directly by a self-hosted app. Download the invoice PDF in your
 e-banking and upload it as a bill — the QR data is read from it.
@@ -204,9 +204,10 @@ container to less than 512 MB. It runs with a read-only file system when it has 
 Up to 0.9.0 the image ran a server written in TypeScript on Bun. The tags `latest`, `x.y` and `x.y.z` now hold its port to
 Go, which works on the same data with the same settings: change the tag as for any update, and make a backup first.
 
-The previous server is still published for every release with `-bun` behind the tag, for example `latest-bun`. It works as in
-0.10.0 and gets no new features. If something does not work for you, stop the container, start the `-bun` image **of the same version** on the same volume or
-database, and [report it](https://github.com/OrellBuehler/kept/issues). Never run both on the same data at the same time.
+The last version of the previous server is 0.10.0, and its image `0.10.0-bun` (also `latest-bun`) stays available. If something
+does not work for you, stop the container, start that image on the same volume or database, and
+[report it](https://github.com/OrellBuehler/kept/issues). It also works on the data of a later version, without what is new
+since: it shows a yearly budget as a monthly one, for example. Never run both on the same data at the same time.
 
 ### Choosing a backend
 
@@ -316,7 +317,7 @@ endpoint from the region when no endpoint is set.
 **Permissions.** The credentials need only these actions, and only for the bucket and the prefix:
 `s3:GetObject`, `s3:PutObject` and `s3:DeleteObject` on `arn:aws:s3:::BUCKET/PREFIX/*`, plus
 `s3:AbortMultipartUpload` and `s3:ListMultipartUploadParts` on the same resource. The
-last two are only needed by the [`-bun` images](#the-previous-server), which upload files of more than 5 MiB in
+last two are only needed by the [`-bun` image](#the-previous-server), which uploads files of more than 5 MiB in
 parts. Also grant `s3:ListBucket` on `arn:aws:s3:::BUCKET`, which Kept uses to list unconfirmed uploads (the `pending-imports/` keys).
 
 Recommended: give `s3:ListBucket` on the bucket **without a condition**. AWS decides between a 404 and a 403
@@ -436,7 +437,7 @@ docker exec -it kept /kept reset-password <username>
 It asks for the new password twice (never pass it as an argument), signs that user out on every
 device and records the reset. It works on the same database as Kept (`DATABASE_PATH` or
 `DATABASE_URL`). API tokens, connected applications and two-factor authentication stay as they are.
-In a [`-bun` image](#the-previous-server) the command is `bun build/reset-password.js <username>`.
+In the [`-bun` image](#the-previous-server) the command is `bun build/reset-password.js <username>`.
 
 ### Two-factor authentication
 
@@ -527,7 +528,8 @@ Everything it changes is recorded in the audit log and can be reverted. See
 Kept has native apps for Android and iOS that talk to your own server: enter its address on first
 start, then sign in with your Kept account. They do what the web does and can remind you of bills
 that are due, without a push service. Widgets show the next bills, what is left of the budget and the money
-available now, and the camera reads the QR code of a bill. On the iPhone you can add a payment, scan a bill and ask what is
+available now, and the camera reads the QR code of a bill. Without a connection you can still read the pages
+you opened last and add a payment, which is sent later. On the iPhone you can add a payment, scan a bill and ask what is
 due from Siri, Spotlight, the Shortcuts app and the Action button, and payments with Apple Pay can add themselves. The Android app is in beta on Google Play: join the
 [kept-test group](https://groups.google.com/g/kept-test), then [become a tester](https://play.google.com/apps/testing/ch.orellbuehler.kept) with the same Google account.
 The APK is also attached to the [releases](https://github.com/OrellBuehler/kept/releases). The

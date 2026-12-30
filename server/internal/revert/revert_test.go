@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/OrellBuehler/kept/server/internal/audit"
+	"github.com/OrellBuehler/kept/server/internal/budgets"
 	"github.com/OrellBuehler/kept/server/internal/db"
 	"github.com/OrellBuehler/kept/server/internal/goals"
 	"github.com/OrellBuehler/kept/server/internal/imports"
@@ -75,6 +76,14 @@ func TestRevertUnrecorded(t *testing.T) {
 		expect(t, value(t, "SELECT name FROM categories WHERE id = ?", c.ID), "Food")
 	})
 
+	t.Run("yearly budget of a deleted category", func(t *testing.T) {
+		c := must[*ledger.CategoryView](t)(ledger.CreateCategory(ctx, user, ledger.CategoryInput{Name: "Insurance", Kind: "expense"}))
+		must[*budgets.BudgetView](t)(budgets.CreateBudget(ctx, user, budgets.BudgetInput{CategoryID: c.ID, Currency: "CHF", Amount: 100, Period: budgets.Year}))
+		check(t, ledger.DeleteCategory(ctx, user, c.ID))
+		undo(t, "category.delete")
+		expect(t, value(t, "SELECT period FROM budgets WHERE category_id = ?", c.ID), budgets.Year)
+	})
+
 	t.Run("savings goal", func(t *testing.T) {
 		name := "SELECT name FROM savings_goals WHERE user_id = ?"
 		in := goals.Input{Name: "Trip", AccountID: first, Target: "100"}
@@ -124,7 +133,7 @@ func TestRevertUnrecorded(t *testing.T) {
 
 	t.Run("transfer", func(t *testing.T) {
 		payment := func(accountID string, amount int64) string {
-			return must[*ledger.TransactionView](t)(ledger.CreateManualTransaction(ctx, user, accountID, ledger.TransactionInput{BookingDate: "2026-03-01", Amount: amount}, nil, nil)).ID
+			return must[*ledger.TransactionView](t)(ledger.CreateManualTransaction(ctx, user, accountID, ledger.TransactionInput{BookingDate: "2026-03-01", Amount: amount}, nil, nil, false)).ID
 		}
 		out, in := payment(first, -500), payment(second, 500)
 		id := must[string](t)(transfers.LinkManually(ctx, user, out, in))

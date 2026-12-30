@@ -18,7 +18,7 @@ gets a feature, a fix or a test.
 - Check all external input at the boundary (`form`); inside, trust the types.
 - Schema changes: edit `src/lib/server/db/schema.ts` (columns via `db/columns.ts` only), then `bun run db:generate &&
 bun run server:schema`, and commit everything they write. Never edit an existing migration. A new column is nullable
-  or has a default: the old server runs on the same database.
+  or has a default: the image `0.10.0-bun` runs on the same database.
 - Every query must run on SQLite and PostgreSQL, and every list has a total `ORDER BY`.
 - No network or file access inside a transaction: do it before, or in `db.AfterCommit`. A check-then-write across rows
   takes a lock (`db.TxLock`).

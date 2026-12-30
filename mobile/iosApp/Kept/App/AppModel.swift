@@ -73,6 +73,11 @@ final class AppModel {
                 self?.apply(status)
             }
         }
+        Task {
+            await SDKClient.shared.watchPayments { payments, sent in
+                WaitingPayments.shared.update(payments, sent: sent)
+            }
+        }
         #if DEBUG
             Task { await screenshotLaunch() }
         #endif
@@ -120,6 +125,7 @@ final class AppModel {
         if isSignedIn {
             if !wasSignedIn {
                 Task {
+                    await client.waitingPayments()
                     await startFromCopy()
                     await refreshSession()
                 }
@@ -259,7 +265,8 @@ final class AppModel {
         if session == nil, isSignedIn { session = copy }
     }
 
-    /// Fetches user, preferences and the overdue count again; a failure keeps what is there.
+    /// Fetches user, preferences and the overdue count again; a failure keeps what is there. A server that answers
+    /// also gets the payments that wait for it.
     func refreshSession() async {
         guard isSignedIn else { return }
         do {
@@ -267,6 +274,8 @@ final class AppModel {
             session = fetched
             // Signed out while it was on its way: the badge is cleared already.
             if isSignedIn { await ReminderScheduler.updateBadge(overdue: fetched.overdueBills) }
+            await client.sendPayments()
+            await client.preparePaymentForm()
         } catch {
             // Offline or signed out meanwhile: the screens say so themselves.
         }

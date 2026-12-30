@@ -114,14 +114,23 @@ as it loads through them; one that shows a store's data without them adds the ba
 the like out of the query. On Android read everything from the `PageSource` that `fetch` is given: it is
 run a second time against the copies.
 
-## Payments with Apple Pay (iOS)
+## Payments that wait for the server
 
-`LogApplePayIntent` is the action of a Wallet automation in Shortcuts. `shared` does the work
-(`CardPayments`, tested in `commonTest`): it reads the amount as Wallet writes it, keeps the payment in an
-`EncryptedFiles` of its own, and sends it with a `requestId`, so that a second try is not saved twice. It
-sends again when the app opens and in the background refresh. A payment in another currency, or one the
-server refuses, waits for the user in Settings > Apple Pay. What waits survives a session that ended by
-itself, but not signing out, and is only shown to the user who made it.
+A new payment never goes through `KeptSdk.action`, but through `KeptSdk.paymentQueue` (`PaymentQueue`, tested in
+`commonTest`): it keeps the payment in an `EncryptedFiles` of its own and sends it with a `requestId`, so that a
+second try is not saved twice. Without an answer it stays there and the result has `waiting`; a refused form does
+not stay. Editing one that waits gives it a new id, because the server ignores changes under one it knows. What
+waits survives a session that ended by itself, but not signing out, and is only shown to the user who made it.
+
+- `queue.state` feeds "Not in Kept yet" (`WaitingPayments.kt`, `WaitingPayments.swift`), shown in Payments and on the
+  account. A list of payments follows the queue (`followPaymentQueue`, `.followsWaitingPayments(store)`): it sends
+  when its page came from the server, and loads again when `sent` rises.
+- The queue also sends when the app opens, and in the background: `PaymentSendWorker` on Android, the background
+  refresh on iOS. A payment with a `problem` waits for the user and counts in the badge of the Payments tab.
+- `prepareForm()` renews the copy of the form's page once a day, so that the form opens offline.
+
+`LogApplePayIntent` is the action of a Wallet automation in Shortcuts. `PaymentQueue.logCard` reads the amount as
+Wallet writes it and keeps the payment in the same queue; one in another currency has a `problem` from the start.
 
 ## iOS widgets
 

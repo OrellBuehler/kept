@@ -43,6 +43,10 @@ final class IntentTests: XCTestCase {
             IntentText.added(amount: "CHF 12.50", payee: "Example Shop", account: "Checking", received: true),
             "Added CHF 12.50 from Example Shop to Checking."
         )
+        XCTAssertEqual(
+            IntentText.added(amount: "CHF 12.50", payee: "Example Shop", account: "Checking", received: false, waits: true),
+            "Saved CHF 12.50 at Example Shop on this iPhone. It is sent to Checking when your server can be reached."
+        )
     }
 
     func testDueSummary() {

@@ -25,7 +25,7 @@ struct LogApplePayIntent: AppIntent {
     }
 
     func perform() async throws -> some IntentResult {
-        let waiting: WaitingCardPayment?
+        let waiting: WaitingPayment?
         do {
             waiting = try await SDKClient.shared.logCardPayment(
                 amount: amount,
@@ -43,7 +43,7 @@ struct LogApplePayIntent: AppIntent {
 
     /// While something waits for the server, also when neither reminders nor widgets need the background refresh.
     static func askForBackgroundTime() async {
-        let waiting = await SDKClient.shared.waitingCardPayments()
+        let waiting = await SDKClient.shared.waitingPayments()
         if waiting.contains(where: { $0.problem == nil }) { ReminderScheduler.scheduleBackgroundRefresh() }
     }
 }

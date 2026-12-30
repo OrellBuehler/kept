@@ -1,0 +1,82 @@
+name: Retry iOS checks
+
+# GitHub often has no Mac with Xcode 27 free and cancels a job that waited too long. This runs such a job again, in at
+# most three more attempts. Only that error counts: a failed build or test, a run somebody cancelled and a run of an
+# older commit stay as they are. The label `no-ios-retry` on a pull request turns it off there, to leave the Macs to
+# others.
+#
+# It looks at all runs each time, so any of these events will do: an iOS run that has ended, which may not be reported
+# when a workflow had started it again, a Quality run, which every push has, and a schedule, which can be hours late.
+on:
+  workflow_run:
+    workflows: [Mobile iOS, Quality]
+    types: [completed]
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: mobile-ios-retry
+
+jobs:
+  retry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write # list the runs and start their failed jobs again
+      checks: read # why a job ended is an annotation of its check run
+      pull-requests: read # the label
+
+    steps:
+      - name: Run iOS jobs again that never got a Mac
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          MAX_ATTEMPTS: "4"
+        run: |
+          set -euo pipefail
+          no_mac="The job was not acquired by Runner of type hosted"
+
+          # The newest run of main and of the current commit of every open pull request, if it has failed.
+          runs=$(gh api "repos/$REPO/actions/workflows/mobile-ios.yml/runs?per_page=100" --jq '
+            .workflow_runs | group_by([.event, .head_branch])[] | max_by(.run_number) | . as $run
+            | select(.status == "completed" and (.conclusion == "failure" or .conclusion == "cancelled"))
+            | select(.run_attempt < (env.MAX_ATTEMPTS | tonumber))
+            | ([.pull_requests[] | select(.head.sha == $run.head_sha) | .number][0] // 0) as $pr
+            | select($pr > 0 or (.event == "push" and .head_branch == "main"))
+            | "\(.id) \(.run_attempt) \($pr)"')
+
+          result=0
+          while read -r run attempt pr; do
+            [ -n "$run" ] || continue
+            if [ "$pr" != 0 ]; then
+              labels=$(gh api "repos/$REPO/issues/$pr/labels?per_page=100" --jq '.[].name')
+              if grep -qx "no-ios-retry" <<< "$labels"; then
+                echo "Run $run: pull request $pr has the label no-ios-retry, left as it is."
+                continue
+              fi
+            fi
+            # ios-gate only reports what the other jobs did.
+            jobs=$(gh api "repos/$REPO/actions/runs/$run/jobs?per_page=100" --jq '
+              .jobs[] | select(.name != "ios-gate" and .conclusion != "success" and .conclusion != "skipped")
+              | "\(.id) \(.steps | length)"')
+            retry=true
+            [ -n "$jobs" ] || retry=false
+            while read -r job steps; do
+              [ -n "$job" ] || continue
+              reason=$(gh api "repos/$REPO/check-runs/$job/annotations" --jq '.[].message')
+              if [ "$steps" != 0 ] || [[ "$reason" != "$no_mac"* ]]; then retry=false; fi
+            done <<< "$jobs"
+
+            if [ "$retry" = false ]; then
+              echo "Run $run: not a missing Mac, left as it is."
+            elif gh api -X POST "repos/$REPO/actions/runs/$run/rerun-failed-jobs" --silent; then
+              echo "Run $run: got no Mac in attempt $attempt, started again."
+            else
+              echo "::error::Run $run: could not be started again."
+              result=1
+            fi
+          done <<< "$runs"
+          exit "$result"

@@ -8,11 +8,10 @@
   import { Button } from "$lib/components/ui/button";
   import Amount from "$lib/components/Amount.svelte";
   import RepeatIcon from "@lucide/svelte/icons/repeat";
-  import type { PageData, PageProps } from "./$types";
+  import type { PageProps } from "./$types";
   import SeriesEditDialog from "./SeriesEditDialog.svelte";
   import SeriesRow from "./SeriesRow.svelte";
-
-  type Series = PageData["series"][number];
+  import type { Series } from "./types";
 
   let { data }: PageProps = $props();
 
@@ -79,7 +78,11 @@
         <Card.Content>
           <ul class="divide-y">
             {#each suggested as s (s.id)}
-              <SeriesRow series={s} onEdit={edit} />
+              <SeriesRow
+                series={s}
+                cancelByDays={data.cancelByDays}
+                onEdit={edit}
+              />
             {/each}
           </ul>
         </Card.Content>
@@ -127,7 +130,11 @@
               {/if}
               <ul class="divide-y">
                 {#each g.items as s (s.id)}
-                  <SeriesRow series={s} onEdit={edit} />
+                  <SeriesRow
+                    series={s}
+                    cancelByDays={data.cancelByDays}
+                    onEdit={edit}
+                  />
                 {/each}
               </ul>
             </div>
@@ -149,7 +156,11 @@
             <Card.Content>
               <ul class="divide-y">
                 {#each dismissed as s (s.id)}
-                  <SeriesRow series={s} onEdit={edit} />
+                  <SeriesRow
+                    series={s}
+                    cancelByDays={data.cancelByDays}
+                    onEdit={edit}
+                  />
                 {/each}
               </ul>
             </Card.Content>
@@ -160,4 +171,8 @@
   </div>
 {/if}
 
-<SeriesEditDialog bind:open={editOpen} series={editing} />
+<SeriesEditDialog
+  bind:open={editOpen}
+  series={editing}
+  cancelByDays={data.cancelByDays}
+/>

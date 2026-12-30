@@ -7,6 +7,8 @@ import kotlinx.serialization.Serializable
 data class RecurringPage(
     val series: List<RecurringSeries> = emptyList(),
     val totals: List<RecurringTotal> = emptyList(),
+    /** How many days before a cancel-by date the reminder comes; null from a server that knows no such dates. */
+    val cancelByDays: Int? = null,
 )
 
 @Serializable
@@ -29,6 +31,10 @@ data class RecurringSeries(
     val overdue: Boolean = false,
     val accountClosed: Boolean = false,
     val priceChange: RecurringPriceChange? = null,
+    /** The last day to cancel, if the user entered one. */
+    val cancelBy: String? = null,
+    /** 0 on the last day, negative once it has passed. */
+    val cancelInDays: Int? = null,
 )
 
 @Serializable

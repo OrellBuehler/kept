@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -18,6 +19,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -28,6 +30,8 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import ch.orellbuehler.kept.KeptSdk
+import ch.orellbuehler.kept.PaymentQueue
+import ch.orellbuehler.kept.QueuedPayment
 import ch.orellbuehler.kept.R
 import ch.orellbuehler.kept.model.PaymentsAccount
 import ch.orellbuehler.kept.model.PaymentsPage
@@ -35,21 +39,28 @@ import ch.orellbuehler.kept.model.load
 import ch.orellbuehler.kept.ui.accounts.TxDraft
 import ch.orellbuehler.kept.ui.accounts.serverToday
 import ch.orellbuehler.kept.ui.common.Load
+import ch.orellbuehler.kept.ui.common.LocalSdk
 import ch.orellbuehler.kept.ui.common.LocalSession
 import ch.orellbuehler.kept.ui.common.PageViewModel
 import ch.orellbuehler.kept.ui.common.keptViewModel
 import ch.orellbuehler.kept.ui.components.AmountField
 import ch.orellbuehler.kept.ui.components.Choice
 import ch.orellbuehler.kept.ui.components.ChoiceField
+import ch.orellbuehler.kept.ui.components.ConfirmDialog
 import ch.orellbuehler.kept.ui.components.DateField
 import ch.orellbuehler.kept.ui.components.FormSheet
 import ch.orellbuehler.kept.ui.components.FormTextField
+import ch.orellbuehler.kept.ui.theme.kept
+import kotlinx.coroutines.launch
 
 private const val PREFS = "kept.forms"
 private const val LAST_ACCOUNT = "lastPaymentAccount"
 
-/** The accounts a new payment can go to: the active ones, or all when every account is archived. */
-fun paymentAccounts(accounts: List<PaymentsAccount>): List<PaymentsAccount> = accounts.filterNot { it.archived }.ifEmpty { accounts }
+/** The accounts a new payment can go to: the active ones and [keep], or all when every account is archived. */
+fun paymentAccounts(
+    accounts: List<PaymentsAccount>,
+    keep: String? = null,
+): List<PaymentsAccount> = accounts.filter { !it.archived || it.id == keep }.ifEmpty { accounts }
 
 /** The account the form starts with: the one last used here, else the first; empty without accounts. */
 fun defaultAccountId(
@@ -63,26 +74,25 @@ fun defaultAccountId(
 /** The accounts and categories of the form, and the action of the chosen account's page. */
 class AddPaymentViewModel(
     sdk: KeptSdk,
-) : PageViewModel<PaymentsPage>(sdk, { it.load("payments", mapOf("pageSize" to "1")) }) {
+) : PageViewModel<PaymentsPage>(sdk, { it.load(PaymentQueue.FORM_PATH, PaymentQueue.FORM_QUERY) }) {
+    /** [onAdded] gets whether the payment waits on the device, because the server could not be reached. */
     fun add(
-        accountId: String,
+        account: PaymentsAccount,
         draft: TxDraft,
+        replaces: String?,
         onRefused: (String) -> Unit,
-        onAdded: () -> Unit,
-    ) = submit(
-        "accounts/$accountId",
-        "addTransaction",
-        draft.toForm(null, noteOnly = false),
-        reload = false,
-        onRefused = onRefused,
-    ) { onAdded() }
+        onAdded: (Boolean) -> Unit,
+    ) = submit(reload = false, onRefused = onRefused, onSuccess = { onAdded(it.waiting) }) {
+        sdk.paymentQueue.add(account.id, account.name, account.currency, draft.toForm(null, noteOnly = false), replaces)
+    }
 }
 
-/** "Add payment" from anywhere in the app. */
+/** "Add payment" from anywhere in the app, or a change of one that [waits] for the server. */
 @Composable
 fun AddPaymentSheet(
     onDismiss: () -> Unit,
-    onAdded: () -> Unit,
+    waits: QueuedPayment? = null,
+    onAdded: (Boolean) -> Unit,
 ) {
     // Each opening has its own view model, so nothing of an earlier one is shown.
     val owner =
@@ -92,13 +102,14 @@ fun AddPaymentSheet(
             }
         }
     DisposableEffect(owner) { onDispose { owner.viewModelStore.clear() } }
-    CompositionLocalProvider(LocalViewModelStoreOwner provides owner) { AddPaymentForm(onDismiss, onAdded) }
+    CompositionLocalProvider(LocalViewModelStoreOwner provides owner) { AddPaymentForm(onDismiss, waits, onAdded) }
 }
 
 @Composable
 private fun AddPaymentForm(
     onDismiss: () -> Unit,
-    onAdded: () -> Unit,
+    waits: QueuedPayment?,
+    onAdded: (Boolean) -> Unit,
 ) {
     val vm = keptViewModel { AddPaymentViewModel(it) }
     val state by vm.state.collectAsStateWithLifecycle()
@@ -106,52 +117,94 @@ private fun AddPaymentForm(
     val errors by vm.formErrors.collectAsStateWithLifecycle()
     val prefs = LocalContext.current.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     val today = serverToday(LocalSession.current?.today)
-    var draft by remember { mutableStateOf(TxDraft(bookingDate = today)) }
+    var draft by remember { mutableStateOf(waits?.let(TxDraft::from) ?: TxDraft(bookingDate = today)) }
     var picked by remember { mutableStateOf<String?>(null) }
     var failure by remember { mutableStateOf<String?>(null) }
-    val page = (state as? Load.Ready)?.value
-    val accountId = picked ?: defaultAccountId(page?.accounts.orEmpty(), prefs.getString(LAST_ACCOUNT, null))
-    val account = page?.accounts?.firstOrNull { it.id == accountId }
+    val ready = state as? Load.Ready
+    val page = ready?.value
+    val offered = paymentAccounts(page?.accounts.orEmpty(), waits?.accountId)
+    val accountId = picked ?: waits?.accountId ?: defaultAccountId(offered, prefs.getString(LAST_ACCOUNT, null))
+    val account = offered.firstOrNull { it.id == accountId }
 
     FormSheet(
-        title = stringResource(R.string.payments_add),
+        title = stringResource(if (waits == null) R.string.payments_add else R.string.payments_edit),
         onDismiss = onDismiss,
         onSubmit = {
             failure = null
-            vm.add(accountId, draft, onRefused = { failure = it }) {
-                prefs.edit().putString(LAST_ACCOUNT, accountId).apply()
-                onAdded()
+            if (account != null) {
+                vm.add(account, draft, waits?.id, onRefused = { failure = it }) { waiting ->
+                    prefs.edit().putString(LAST_ACCOUNT, accountId).apply()
+                    onAdded(waiting)
+                }
             }
         },
         busy = busy,
         error = errors["form"] ?: failure.takeIf { errors.isEmpty() },
-        submitLabel = stringResource(R.string.payments_add),
+        submitLabel = stringResource(if (waits == null) R.string.payments_add else R.string.save),
         submitEnabled = account != null,
     ) {
+        waits?.problem?.let { Text(maskedIfHidden(it), color = MaterialTheme.kept.warning) }
+        if (ready?.asOf != null && !ready.refreshing) {
+            Text(
+                stringResource(R.string.payments_add_offline),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         when {
             state is Load.Failed -> {
                 Text((state as Load.Failed).message, color = MaterialTheme.colorScheme.error)
                 TextButton(onClick = vm::refresh) { Text(stringResource(R.string.retry)) }
             }
             page == null -> CircularProgressIndicator()
-            account == null -> Text(stringResource(R.string.payments_add_no_account))
+            offered.isEmpty() -> Text(stringResource(R.string.payments_add_no_account))
             else ->
                 AddPaymentFields(
                     draft,
                     { draft = it },
-                    account.currency,
+                    account?.currency ?: waits?.currency.orEmpty(),
                     categoryOptions(page.categories).map { Choice(it.id, it.label) },
                     errors,
                 ) {
                     ChoiceField(
                         label = stringResource(R.string.payments_add_account),
-                        options = paymentAccounts(page.accounts).map { Choice(it.id, it.name) },
+                        options = offered.map { Choice(it.id, it.name) },
                         selected = accountId,
                         onSelect = { picked = it },
                     )
                 }
         }
+        if (waits != null) RemoveWaiting(waits, enabled = !busy, onRemoved = onDismiss)
     }
+}
+
+@Composable
+private fun RemoveWaiting(
+    payment: QueuedPayment,
+    enabled: Boolean,
+    onRemoved: () -> Unit,
+) {
+    val queue = LocalSdk.current.paymentQueue
+    val scope = rememberCoroutineScope()
+    var confirm by remember { mutableStateOf(false) }
+    TextButton(
+        onClick = { confirm = true },
+        enabled = enabled,
+        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+    ) { Text(stringResource(R.string.payments_waiting_remove)) }
+    if (!confirm) return
+    ConfirmDialog(
+        title = stringResource(R.string.payments_waiting_remove_title),
+        text = stringResource(R.string.payments_waiting_remove_text),
+        confirmLabel = stringResource(R.string.payments_waiting_remove),
+        onConfirm = {
+            scope.launch {
+                queue.remove(payment.id)
+                onRemoved()
+            }
+        },
+        onDismiss = { confirm = false },
+    )
 }
 
 /**

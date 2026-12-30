@@ -87,8 +87,10 @@ class WidgetFiguresTest {
         assertEquals(0, bill.daysLeft(LocalDate.of(2026, 11, 27)))
         assertEquals(-1, bill.daysLeft(LocalDate.of(2026, 11, 28)))
         assertNull(UpcomingBill(id = "2").daysLeft(LocalDate.of(2026, 11, 28)))
-        assertEquals(1, overview.overdueBy(LocalDate.of(2026, 11, 27)))
-        assertEquals(2, overview.overdueBy(LocalDate.of(2026, 11, 28)))
+        // The dates of the fixture move when it is written again.
+        val due = LocalDate.parse(overview.bills.first().dueDate)
+        assertEquals(1, overview.overdueBy(due))
+        assertEquals(2, overview.overdueBy(due.plusDays(1)))
     }
 
     @Test

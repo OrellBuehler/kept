@@ -45,6 +45,7 @@ fun reminderRoute(kind: String?): String? =
         "stale-import" -> Routes.IMPORT
         "low-balance" -> Routes.FORECAST
         "pillar3a" -> Routes.PILLAR_3A
+        "cancel-by" -> Routes.RECURRING
         else -> null
     }
 

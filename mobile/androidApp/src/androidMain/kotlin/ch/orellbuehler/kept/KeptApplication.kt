@@ -22,7 +22,8 @@ class KeptApplication : Application() {
         KeptSdk(
             secure = secure,
             prefs = PrefsStore(this),
-            files = EncryptedFiles(File(noBackupFilesDir, "copies"), secure),
+            files = EncryptedFiles(File(noBackupFilesDir, "copies"), secure, "copies.key"),
+            waiting = EncryptedFiles(File(noBackupFilesDir, "waiting"), secure, "waiting.key"),
             userAgent = "Kept-Android/${BuildConfig.VERSION_NAME}",
         )
     }
@@ -38,7 +39,7 @@ class KeptApplication : Application() {
         val process = ProcessLifecycleOwner.get()
         process.lifecycle.addObserver(
             LifecycleEventObserver { _, event ->
-                if (event == Lifecycle.Event.ON_STOP) process.lifecycleScope.launch { WidgetUpdates.appLeft(this@KeptApplication, sdk) }
+                if (event == Lifecycle.Event.ON_STOP) process.lifecycleScope.launch { WidgetUpdates.update(this@KeptApplication, sdk) }
             },
         )
         // The figures go with the session.

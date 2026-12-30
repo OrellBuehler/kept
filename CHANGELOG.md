@@ -8,6 +8,16 @@
   IP address and the browser or program. Sign-ins, failed sign-ins, API tokens, connected apps, passkeys, passwords,
   calendar links, users and backups are in it too. Search it for a name, amount, token or address and filter it by
   who, token, kind, action and dates.
+- **Apps**: add a payment without a connection to your server. It waits on the phone, encrypted, under "Not in Kept
+  yet" and is sent as soon as the server can be reached. Until then you can change or remove it.
+- **Cancellation deadlines**: enter the last day to cancel for a subscription under Recurring, Edit. Kept reminds you
+  14 days before and once more on the day before, on the dashboard, in the apps and through your notification
+  channels. Change the number of days under Settings, Notifications.
+- **Yearly budgets**: a budget can be for the year instead of the month, for insurance, travel or other bills that do
+  not come every month. It shows what was spent since January. When a subcategory has a yearly budget, the monthly
+  budget of its parent leaves it out, so one annual bill no longer uses up the month. On the web and in the apps, in
+  the reminders about budgets and in the MCP tool `get_budgets`. An app that is not updated yet keeps working and shows
+  the monthly budgets.
 - **Health costs** (Year-end): which bills of doctors and pharmacies your health insurer has refunded, what is still
   to come, and how much of the franchise and the co-payment is used in the year of the treatment. Add everyone in the
   household with their own franchise, start from a bill (its menu, Health cost), mark it as sent and enter the
@@ -19,6 +29,11 @@
 - **Android**: a photo of a bill without a QR code is read on the phone, so that amount, due date,
   IBAN and invoice number are filled in. The text recognition is part of the app, which makes the download
   about 14 MB larger; nothing is sent to Google.
+
+### Changed
+
+- **Docker**: the previous server gets no new image. `0.10.0-bun` and `latest-bun` stay available and work on the data of
+  this version, so you can still go back. They do not know what is new since, and show a yearly budget as a monthly one.
 
 ## 0.10.0
 

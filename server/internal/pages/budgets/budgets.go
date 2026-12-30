@@ -19,7 +19,7 @@ import (
 
 var (
 	monthPattern = regexp.MustCompile(`^\d{4}-(0[1-9]|1[0-2])$`)
-	budgetFields = []string{"categoryId", "currency", "amount"}
+	budgetFields = []string{"categoryId", "currency", "amount", "period"}
 )
 
 type update struct {
@@ -87,6 +87,8 @@ func load(e *web.Event) (any, error) {
 		"report":        report,
 		"categories":    categories,
 		"currencies":    currencies,
+		// Tells the apps that this server knows yearly budgets.
+		"periods": []string{budgets.Month, budgets.Year},
 	}, nil
 }
 

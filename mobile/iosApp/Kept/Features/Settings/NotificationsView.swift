@@ -214,6 +214,8 @@ struct NotificationSettingsTriggersSection: View {
     @State private var staleImportDays: String
     @State private var lowBalanceEnabled: Bool
     @State private var pillar3aEnabled: Bool
+    @State private var cancelByEnabled: Bool
+    @State private var cancelByDays: String
 
     init(page: NotificationSettingsPage, store: PageStore<NotificationSettingsPage>) {
         self.page = page
@@ -228,6 +230,8 @@ struct NotificationSettingsTriggersSection: View {
         _staleImportDays = State(initialValue: String(settings.staleImportDays))
         _lowBalanceEnabled = State(initialValue: settings.lowBalanceEnabled ?? false)
         _pillar3aEnabled = State(initialValue: settings.pillar3aEnabled ?? false)
+        _cancelByEnabled = State(initialValue: settings.cancelByEnabled ?? true)
+        _cancelByDays = State(initialValue: String(settings.cancelByDays ?? 14))
     }
 
     var body: some View {
@@ -237,7 +241,7 @@ struct NotificationSettingsTriggersSection: View {
                 numberRow("Days before the due date", text: $billDueDays, field: "billDueDays")
             }
             Toggle("Bill overdue", isOn: $billOverdueEnabled)
-            Toggle("Monthly budget reached", isOn: $budgetEnabled)
+            Toggle("Budget reached", isOn: $budgetEnabled)
             if budgetEnabled {
                 numberRow("Percent of the budget", text: $budgetPercent, field: "budgetPercent")
             }
@@ -272,6 +276,12 @@ struct NotificationSettingsTriggersSection: View {
         if page.settings.pillar3aEnabled != nil {
             Toggle("Pillar 3a still has room in December", isOn: $pillar3aEnabled)
         }
+        if page.settings.cancelByEnabled != nil {
+            Toggle("Cancellation deadline", isOn: $cancelByEnabled)
+            if cancelByEnabled {
+                numberRow("Days before the last day to cancel", text: $cancelByDays, field: "cancelByDays")
+            }
+        }
     }
 
     @ViewBuilder
@@ -294,7 +304,9 @@ struct NotificationSettingsTriggersSection: View {
             staleImportEnabled: staleImportEnabled,
             staleImportDays: staleImportDays,
             lowBalanceEnabled: page.settings.lowBalanceEnabled == nil ? nil : lowBalanceEnabled,
-            pillar3aEnabled: page.settings.pillar3aEnabled == nil ? nil : pillar3aEnabled
+            pillar3aEnabled: page.settings.pillar3aEnabled == nil ? nil : pillar3aEnabled,
+            cancelByEnabled: page.settings.cancelByEnabled == nil ? nil : cancelByEnabled,
+            cancelByDays: cancelByDays
         )
         let result = await store.submit("saveSettings", form: form)
         if result != nil {

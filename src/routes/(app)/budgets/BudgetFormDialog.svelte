@@ -7,7 +7,12 @@
   import { Input } from "$lib/components/ui/input";
   import { Spinner } from "$lib/components/ui/spinner";
   import FormField from "$lib/components/FormField.svelte";
-  import { categoryLabel, type CategoryOption } from "$lib/category-types";
+  import {
+    BUDGET_PERIODS,
+    categoryLabel,
+    type BudgetPeriod,
+    type CategoryOption,
+  } from "$lib/category-types";
   import type { FormErrors } from "$lib/form-errors";
   import { submitHandler } from "$lib/form-submit";
   import { usePreferences } from "$lib/preferences.svelte";
@@ -23,6 +28,7 @@
     open = $bindable(false),
     budget = null,
     currency = "",
+    period = "month",
     presetCategoryId = "",
     categories,
     currencies,
@@ -31,6 +37,8 @@
     budget?: Editable | null;
     /** The currency of the budget being edited or added. */
     currency?: string;
+    /** The period of the budget being edited, or the one a new budget starts with. */
+    period?: BudgetPeriod;
     presetCategoryId?: string;
     categories: CategoryOption[];
     currencies: string[];
@@ -41,6 +49,7 @@
   let pending = $state(false);
   let errors = $state<NonNullable<FormErrors>>({});
   let categoryId = $state("");
+  let chosenPeriod = $state<BudgetPeriod>("month");
   let chooseCurrency = $state(false);
 
   $effect(() => {
@@ -48,6 +57,7 @@
     untrack(() => {
       errors = {};
       chooseCurrency = false;
+      chosenPeriod = period;
       categoryId =
         budget?.categoryId ?? (presetCategoryId || (categories[0]?.id ?? ""));
     });
@@ -65,6 +75,8 @@
   );
 
   const editing = $derived(budget !== null);
+  const yearly = $derived(chosenPeriod === "year");
+  const limitLabel = $derived(yearly ? "Yearly limit" : "Monthly limit");
   const amountText = $derived(
     budget ? toDecimalString(budget.budget, currencyExponent(currency)) : "",
   );
@@ -75,7 +87,9 @@
     <Dialog.Header>
       <Dialog.Title>{editing ? "Edit budget" : "Add budget"}</Dialog.Title>
       <Dialog.Description>
-        A monthly spending limit. Subcategories count too.
+        {yearly
+          ? "A spending limit from January to December, for bills that do not come every month. Subcategories count too."
+          : "A monthly spending limit. Subcategories count too, except those with a yearly budget."}
       </Dialog.Description>
     </Dialog.Header>
     <form
@@ -85,7 +99,7 @@
       use:enhance={submitHandler({
         setPending: (v) => (pending = v),
         setErrors: (e) => (errors = e),
-        knownFields: ["categoryId", "currency", "amount"],
+        knownFields: ["categoryId", "currency", "amount", "period"],
         successMessage: editing ? "Budget updated" : "Budget added",
         onSuccess: () => (open = false),
       })}
@@ -112,10 +126,22 @@
           {/each}
         </NativeSelect.Root>
       </FormField>
+      <FormField label="Period" for="{uid}-period" errors={errors.period}>
+        <NativeSelect.Root
+          id="{uid}-period"
+          name="period"
+          class="w-full"
+          bind:value={chosenPeriod}
+        >
+          {#each BUDGET_PERIODS as p (p)}
+            <NativeSelect.Option value={p}>
+              {p === "year" ? "Yearly" : "Monthly"}
+            </NativeSelect.Option>
+          {/each}
+        </NativeSelect.Root>
+      </FormField>
       <FormField
-        label={showCurrency
-          ? "Monthly limit"
-          : `Monthly limit (${defaultCurrency})`}
+        label={showCurrency ? limitLabel : `${limitLabel} (${defaultCurrency})`}
         for="{uid}-amount"
         errors={errors.amount}
       >

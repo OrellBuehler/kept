@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# The server of src/ on Bun, published as <version>-bun: the way back from the Go server.
+# The server of src/ on Bun, the way back from the Go server. Published up to 0.10.0-bun; nothing builds this any more.
 
 # Keep the tag in sync with .bun-version; Dependabot bumps tag and digest together.
 FROM oven/bun:1.5.0-alpine@sha256:7e147893b5d516a55e86dddb9e2613c9ff255533f43d88ae870f5fc86e897645 AS base

@@ -8,7 +8,18 @@ data class DashboardPage(
     val today: String = "",
     val forecastAlerts: List<ForecastAlert> = emptyList(),
     val needsAmount: List<NeedsAmount> = emptyList(),
+    val cancelDeadlines: List<CancelDeadline> = emptyList(),
     val dashboard: Dashboard = Dashboard(),
+)
+
+/** A recurring payment that can be cancelled until [cancelBy]. */
+@Serializable
+data class CancelDeadline(
+    val seriesId: String,
+    val name: String = "",
+    val cancelBy: String = "",
+    /** 0 on the last day. */
+    val inDays: Int = 0,
 )
 
 /** An account whose projected balance goes below zero on [date]. */

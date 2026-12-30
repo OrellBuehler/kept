@@ -22,11 +22,17 @@ final class DashboardLogicTests: XCTestCase {
         XCTAssertTrue(page.needsAmount.allSatisfy { $0.targetAccountId != nil })
         let items = DashboardLogic.attention(page, includeEmpty: true)
         XCTAssertTrue(items.contains { $0.id == "overdue" && !$0.amounts.isEmpty })
+        XCTAssertEqual(page.cancelDeadlines?.first?.inDays, 10)
+        XCTAssertEqual(items.filter { $0.target == .recurring }.count, 1)
     }
 
     func testAttentionWording() {
         let date: (String) -> String = { $0 }
         XCTAssertEqual(DashboardLogic.text(.overdue(count: 2, withoutAmount: 1), date: date), "2 bills overdue (1 without amount)")
+        XCTAssertEqual(
+            DashboardLogic.text(.cancel(name: "Example Streaming", date: "2026-06-30", days: 1), date: date),
+            "Cancel Example Streaming by 2026-06-30, tomorrow"
+        )
         XCTAssertEqual(
             DashboardLogic.text(.transfers(name: "Example Euro", count: 1), date: date),
             "1 transfer to Example Euro needs the amount received"

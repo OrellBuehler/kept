@@ -74,7 +74,8 @@ class KeptSdk(
 
     val reminders: Reminders = Reminders(this, prefs)
 
-    val cardPayments: CardPayments = CardPayments(this, waiting)
+    /** New payments, with those the server does not have yet. */
+    val paymentQueue: PaymentQueue = PaymentQueue(this, waiting)
 
     /** "Blur amounts" as the server last said it: for what is on screen before the session answered. */
     val hideAmounts: Boolean get() = prefs.get(KEY_HIDE_AMOUNTS) == "true"
@@ -131,7 +132,7 @@ class KeptSdk(
     /** Forgets the server and everything stored for it. */
     fun disconnect() {
         clearSession()
-        cardPayments.clear()
+        paymentQueue.clear()
         prefs.set(KEY_SERVER, null)
         reminders.forget()
         mutableState.value = SessionState.NoServer
@@ -252,7 +253,7 @@ class KeptSdk(
             }
         }
         clearSession()
-        cardPayments.clear()
+        paymentQueue.clear()
         mutableState.value = if (server != null) SessionState.SignedOut(server) else SessionState.NoServer
     }
 
@@ -396,6 +397,11 @@ class KeptSdk(
         path: String,
         form: FormBody,
     ): Download = file(authorized(HttpMethod.Post, "endpoints/$path", jsonBody = encodeForm(form)))
+
+    /** A request was dropped because the server took too long. */
+    internal fun gaveUpWaiting() {
+        transport.unreachable()
+    }
 
     private suspend fun file(response: HttpResponse) =
         Download(

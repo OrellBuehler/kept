@@ -61,6 +61,7 @@ struct AccountView: View {
         PageView("Account", store: store) { page in
             AccountDetailBody(store: store, page: page)
         }
+        .followsWaitingPayments(store)
     }
 }
 
@@ -75,6 +76,8 @@ struct AccountDetailBody: View {
     @State private var sheet: AccountDetailSheet?
     @State private var confirm: AccountDetailConfirm?
     @State private var search = ""
+    /// A payment was added that waits for the server; said once the form is gone.
+    @State private var keptPayment = false
 
     var body: some View {
         list
@@ -85,7 +88,7 @@ struct AccountDetailBody: View {
                 if value.isEmpty && !current.isEmpty { applyQuery(["q": ""]) }
             }
             .toolbar { toolbar }
-            .sheet(item: $sheet) { item in
+            .sheet(item: $sheet, onDismiss: reportKeptPayment) { item in
                 sheetContent(item)
             }
             .confirmationDialog(
@@ -106,6 +109,7 @@ struct AccountDetailBody: View {
                 onImport: { router.push(.importFiles) },
                 onAdd: { sheet = .addTransaction }
             )
+            WaitingPaymentsSection(accountId: page.account.id)
             banners
             investmentSections
             if AccountsLogic.balancesInline(page) {
@@ -223,6 +227,11 @@ struct AccountDetailBody: View {
         }
     }
 
+    private func reportKeptPayment() {
+        if keptPayment { store.message = WaitingPayments.keptMessage }
+        keptPayment = false
+    }
+
     private func toggleArchive() async {
         let action = page.account.archived ? "unarchive" : "archive"
         await store.submit(action, showRefusal: true)
@@ -271,7 +280,8 @@ struct AccountDetailBody: View {
         switch item {
         case .editAccount: editAccountSheet
         case .deleteAccount: AccountDeleteSheet(store: store, account: page.account)
-        case .addTransaction: AccountTransactionFormSheet(store: store, account: page.account, transaction: nil)
+        case .addTransaction:
+            AccountTransactionFormSheet(store: store, account: page.account, transaction: nil, onKept: { keptPayment = true })
         case .filters: AccountFiltersSheet(store: store, filters: page.filters, onApply: { changes in applyQuery(changes) })
         case let .transaction(id): AccountTransactionSheet(store: store, transactionId: id)
         case .balances: AccountBalancesSheet(store: store)
