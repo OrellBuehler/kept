@@ -57,8 +57,7 @@ fun budgetCategoryLabel(
 fun leftOut(
     row: BudgetRow,
     yearly: List<BudgetRow>,
-): String =
-    if (row.parentName != null) "" else yearly.filter { it.parentName == row.categoryName }.joinToString(", ") { it.categoryName }
+): String = if (row.parentName != null) "" else yearly.filter { it.parentName == row.categoryName }.joinToString(", ") { it.categoryName }
 
 /** The payments a budget's figure counted: of the month, or from January to its end. */
 fun budgetRoute(

@@ -104,7 +104,10 @@ class BudgetsViewModel(
         currency: String,
         amount: String,
         period: String?,
-    ) = submit(PATH, if (id == null) "createBudget" else "updateBudget", budgetFields(id, categoryId, currency, amount, period).toFormBody())
+    ) {
+        val action = if (id == null) "createBudget" else "updateBudget"
+        submit(PATH, action, budgetFields(id, categoryId, currency, amount, period).toFormBody())
+    }
 
     fun delete(id: String) = submit(PATH, "deleteBudget", FormBody().set("id", id), showRefusal = true)
 }

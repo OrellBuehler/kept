@@ -48,7 +48,8 @@ class BudgetsLogicTest {
 
     @Test
     fun namesTheSubcategoriesWithAYearlyBudget() {
-        val yearly = listOf(BudgetRow("1", "b", "Groceries", "Food"), BudgetRow("2", "c", "Insurance", "Home"), BudgetRow("3", "d", "Fees", "Food"))
+        val yearly =
+            listOf(BudgetRow("1", "b", "Groceries", "Food"), BudgetRow("2", "c", "Insurance", "Home"), BudgetRow("3", "d", "Fees", "Food"))
         assertEquals("Groceries, Fees", leftOut(BudgetRow("4", "a", "Food"), yearly))
         assertEquals("", leftOut(BudgetRow("4", "a", "Travel"), yearly))
         assertEquals("", leftOut(BudgetRow("4", "a", "Food", "Home"), yearly))

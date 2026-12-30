@@ -31,7 +31,11 @@ class BudgetsContractTest {
 
     @Test
     fun decodesYearlyBudgets() {
-        val chf = Contract.page<BudgetsPage>("budgets.yearly").report.currencies.first()
+        val chf =
+            Contract
+                .page<BudgetsPage>("budgets.yearly")
+                .report.currencies
+                .first()
         val yearly = assertNotNull(chf.yearly)
         assertEquals(listOf("Food"), yearly.rows.map { it.categoryName })
         assertEquals(500_000, yearly.totalBudget)
