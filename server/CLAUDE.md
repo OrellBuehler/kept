@@ -2,7 +2,7 @@
 
 What Kept's server does, as one binary without a runtime. It is the server of the released image and the only place
 where the server changes. It began as a copy of the TypeScript server in `../src`, which stays as release 0.10.0 had it
-and is published as `<version>-bun`, the way back: **never add anything to that one.** Both run on the same database
+and whose last image `0.10.0-bun` is the way back: **never add anything to that one.** Both run on the same database
 (SQLite or PostgreSQL), so migrations only add to it: a new column is nullable or has a default.
 
 ## Commands (in `server/`)

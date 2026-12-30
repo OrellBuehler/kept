@@ -3,9 +3,8 @@
 Kept as one program: the API, the web app and the scheduled work in a single binary of about 40 MB. It needs no
 runtime, no Node and no Bun on the machine, and its Docker image holds nothing but the binary.
 
-It is what `ghcr.io/orellbuehler/kept` runs. The server of `../src`, on Bun, came before it and is published with `-bun`
-behind the tag; it stays as it was in 0.10.0 and gets nothing new. Both work on the same data: the same SQLite file or PostgreSQL database, the same uploaded files, the
-same environment variables, the same sign-ins and API tokens. Stop one server, start the other, in either direction.
+It is what `ghcr.io/orellbuehler/kept` runs. The server of `../src`, on Bun, came before it; its last image is `0.10.0-bun`.
+Both work on the same data: the same SQLite file or PostgreSQL database, the same uploaded files, the same environment variables, the same sign-ins and API tokens. Stop one server, start the other, in either direction.
 **Never run both on one database at the same time**, and make a backup first, as before any update.
 
 ## Run it as a single binary
