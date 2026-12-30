@@ -67,8 +67,8 @@ fun VersionCard(server: ServerVersion) {
         )
         if (error != null) Note(error)
         when (info?.outdated(BuildConfig.VERSION_NAME)) {
-            Outdated.APP -> Note(stringResource(R.string.settings_app_outdated, info.version))
-            Outdated.SERVER -> Note(stringResource(R.string.settings_server_outdated, BuildConfig.VERSION_NAME))
+            Outdated.APP -> Note(stringResource(R.string.settings_app_outdated))
+            Outdated.SERVER -> Note(stringResource(R.string.settings_server_outdated))
             null -> Unit
         }
     }

@@ -88,8 +88,8 @@
     <string name="settings_app">App</string>
     <string name="settings_version_loading">Checking…</string>
     <string name="settings_version_unknown">Unknown</string>
-    <string name="settings_app_outdated">The app is outdated. Update it to %1$s to get everything your server offers.</string>
-    <string name="settings_server_outdated">Your server is outdated. Update Kept on the server to %1$s to use everything in this app.</string>
+    <string name="settings_app_outdated">The app is outdated. Update it to get everything your server offers.</string>
+    <string name="settings_server_outdated">Your server is outdated. Update Kept on the server to use everything in this app.</string>
 
     <!-- Reminders -->
     <string name="reminders_title">Reminders</string>

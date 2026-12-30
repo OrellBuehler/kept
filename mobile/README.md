@@ -37,7 +37,8 @@ key in the Android Keystore / iOS Keychain, left out of backups and deleted when
 Saving something needs the server.
 
 **Versions.** The bottom of Settings shows the version of the app and of the connected server, and says
-which of the two to update when they are not of the same release.
+which of the two to update when one is behind (0.10 and 0.11; a different last number, such as 0.10.0 and 0.10.1,
+does not count, because a fix may be released for one of them only).
 
 **On an iPad** every page is in a sidebar. Payments, bills and accounts show the list and the
 details side by side.

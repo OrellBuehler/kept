@@ -44,7 +44,7 @@ struct ServerDetails: Sendable {
 
     let version: String
     let setupRequired: Bool
-    /// Which side to update. Nil when both are of the same release, or when that is not known.
+    /// Which side to update. Nil when neither needs it, or when that is not known.
     let outdated: Outdated?
 }
 

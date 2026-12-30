@@ -160,7 +160,8 @@ to run when the version is raised.
 
 `apiLevel` in `GET /server` is raised when an app has to know that something was added.
 `version` is the release the server is from, such as `0.10.0`. The apps of a release carry the same one, so they
-compare it with their own to say in their settings whether the app or the server should be updated.
+compare it with their own to say in their settings whether the app or the server should be updated. The last number does
+not count: a fix may be released for one of them only.
 
 ## Import
 

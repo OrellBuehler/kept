@@ -45,9 +45,9 @@ struct VersionSection: View {
         guard let details = server.details else { return server.problem }
         switch details.outdated {
         case .app?:
-            return "The app is outdated. Update it to \(details.version) to get everything your server offers."
+            return "The app is outdated. Update it to get everything your server offers."
         case .server?:
-            return "Your server is outdated. Update Kept on the server to \(SDKClient.shared.appVersion) to use everything in this app."
+            return "Your server is outdated. Update Kept on the server to use everything in this app."
         case nil:
             return nil
         }

@@ -12,7 +12,8 @@ data class ServerInfo(
 ) {
     /**
      * Which side to update. The server and the apps of a release carry the same version, so it is the older one.
-     * Null when both are of the same release, or when one is not of a release (a "dev" build).
+     * Null when they differ in the last part only, which may be a fix that just one of them got, or when one is not of
+     * a release (a "dev" build).
      */
     fun outdated(appVersion: String): Outdated? {
         val app = releaseNumber(appVersion) ?: return null
@@ -27,10 +28,10 @@ data class ServerInfo(
 
 enum class Outdated { APP, SERVER }
 
-/** "0.10.2" as a number that grows with every release; what follows the three parts ("-rc.1") does not count. */
+/** The 0.10 of "0.10.2" as a number that grows with every release. */
 private fun releaseNumber(version: String): Long? {
-    val parts = Regex("""^(\d{1,5})\.(\d{1,5})\.(\d{1,5})(?!\d)""").find(version)?.groupValues?.drop(1) ?: return null
-    return parts.fold(0L) { number, part -> number * 100_000 + part.toLong() }
+    val (major, minor) = Regex("""^(\d{1,5})\.(\d{1,5})\.\d""").find(version)?.destructured ?: return null
+    return major.toLong() * 100_000 + minor.toLong()
 }
 
 @Serializable

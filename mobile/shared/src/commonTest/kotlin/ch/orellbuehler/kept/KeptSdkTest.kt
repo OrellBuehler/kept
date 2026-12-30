@@ -127,17 +127,20 @@ class KeptSdkTest {
             val sdk = sdk { answer() }
             sdk.connect("kept.example.org")
 
-            answer = { json("""{"app":"kept","version":"0.11.0","apiLevel":1,"setupRequired":false}""") }
-            assertEquals("0.11.0", sdk.serverInfo().version)
-            answer = { json("""{"app":"kept","apiLevel":1}""") }
-            assertEquals("", sdk.serverInfo().version)
+            // In real time: the clock of the test would run into the time limit before the answer.
+            withContext(Dispatchers.Default) {
+                answer = { json("""{"app":"kept","version":"0.11.0","apiLevel":1,"setupRequired":false}""") }
+                assertEquals("0.11.0", sdk.serverInfo().version)
+                answer = { json("""{"app":"kept","apiLevel":1}""") }
+                assertEquals("", sdk.serverInfo().version)
 
-            answer = { respond("Bad gateway", HttpStatusCode.BadGateway) }
-            assertEquals(KeptErrorKind.NETWORK, assertFailsWith<KeptException> { sdk.serverInfo() }.kind)
-            answer = { respond("<html>") }
-            assertEquals(KeptErrorKind.SERVER, assertFailsWith<KeptException> { sdk.serverInfo() }.kind)
-            answer = { throw IllegalStateException("no route") }
-            assertEquals(KeptErrorKind.NETWORK, assertFailsWith<KeptException> { sdk.serverInfo() }.kind)
+                answer = { respond("Bad gateway", HttpStatusCode.BadGateway) }
+                assertEquals(KeptErrorKind.NETWORK, assertFailsWith<KeptException> { sdk.serverInfo() }.kind)
+                answer = { respond("<html>") }
+                assertEquals(KeptErrorKind.SERVER, assertFailsWith<KeptException> { sdk.serverInfo() }.kind)
+                answer = { throw IllegalStateException("no route") }
+                assertEquals(KeptErrorKind.NETWORK, assertFailsWith<KeptException> { sdk.serverInfo() }.kind)
+            }
             assertEquals(SessionState.SignedOut("https://kept.example.org"), sdk.state.value)
         }
 
@@ -150,12 +153,13 @@ class KeptSdkTest {
 
         assertNull(outdated("0.10.0", "0.10.0"))
         assertEquals(Outdated.APP, outdated("0.9.2", "0.10.0"))
-        assertEquals(Outdated.APP, outdated("0.10.0", "0.10.1"))
         assertEquals(Outdated.APP, outdated("0.99.99", "1.0.0"))
         assertEquals(Outdated.SERVER, outdated("0.10.0", "0.9.2"))
-        assertEquals(Outdated.SERVER, outdated("0.10.1", "0.10.0"))
+        assertEquals(Outdated.SERVER, outdated("1.0.0", "0.99.99"))
+        assertNull(outdated("0.10.0", "0.10.1"))
+        assertNull(outdated("0.10.1", "0.10.0"))
         assertNull(outdated("0.11.0", "0.11.0-rc.1"))
-        for (unknown in listOf("", "dev", "1.0", "main", "0.10", "x0.10.0", "1.2.3456789")) {
+        for (unknown in listOf("", "dev", "1.0", "main", "0.10", "x0.10.0")) {
             assertNull(outdated("0.10.0", unknown), unknown)
             assertNull(outdated(unknown, "0.10.0"), unknown)
         }
