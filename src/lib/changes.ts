@@ -475,6 +475,8 @@ export const FIELD_LABELS: Record<string, string> = {
   notCovered: "Not covered",
   refundTransactionId: "Refund",
   refunded: "Refunded outside of Kept",
+  canton: "Canton",
+  married: "Married",
   outTransactionId: "Money out",
   inTransactionId: "Money in",
   fromAccountId: "From account",

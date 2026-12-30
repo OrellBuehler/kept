@@ -70,6 +70,23 @@ var changedFields = []struct{ In, Field string }{
 	{"page:(app)/settings/changes", "refs.people"},
 	{"audit/refs.resolveReferences", "people"},
 	{"audit/refs.collectReferenceIds", "person"},
+	// The tax on the lump sum, with the canton and married it needs: internal/pension/lumpsumtax_test.go.
+	{"page:(app)/pension", "cantons"},
+	{"page:(app)/pension", "profile.canton"},
+	{"page:(app)/pension", "profile.married"},
+	{"page:(app)/pension", "projection.lumpSumTax"},
+	{"page:(app)/pension?/saveProfile", "values.canton"},
+	{"page:(app)/pension?/saveProfile", "values.married"},
+	{"endpoint:api/app/v1/pages/[...path]#GET", "data.cantons"},
+	{"endpoint:api/app/v1/pages/[...path]#GET", "data.profile.canton"},
+	{"endpoint:api/app/v1/pages/[...path]#GET", "data.profile.married"},
+	{"endpoint:api/app/v1/pages/[...path]#GET", "data.projection.lumpSumTax"},
+	{"pension/overview.pensionOverview", "cantons"},
+	{"pension/overview.pensionOverview", "profile.canton"},
+	{"pension/overview.pensionOverview", "profile.married"},
+	{"pension/overview.pensionOverview", "projection.lumpSumTax"},
+	{"pension/profile.getProfile", "canton"},
+	{"pension/profile.getProfile", "married"},
 }
 
 // newRows are rows the recorded server never wrote, told apart by the value of a column

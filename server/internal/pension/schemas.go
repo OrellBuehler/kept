@@ -11,6 +11,7 @@ import (
 	"github.com/OrellBuehler/kept/server/internal/form"
 	"github.com/OrellBuehler/kept/server/internal/js"
 	"github.com/OrellBuehler/kept/server/internal/money"
+	"github.com/OrellBuehler/kept/server/internal/pension/capitaltax"
 )
 
 const (
@@ -194,6 +195,11 @@ var (
 	missingYearsPattern = regexp.MustCompile(`^\d{1,2}$`)
 )
 
+func isCantonOrNone(v string) bool {
+	_, known := capitaltax.CantonOf(v)
+	return v == "" || known
+}
+
 func isBirthMonth(v string) bool {
 	return birthMonthPattern.MatchString(v) && v >= "1900-01" && v <= clock.Today()[:7]
 }
@@ -230,6 +236,10 @@ func ParseProfileForm(f *form.Form) (Profile, form.Errors) {
 		return n, ""
 	})
 	spending := form.ConvertPtr(p.Opt("monthlySpending"), amount)
+	in.Canton = p.Maybe("canton").Trim().Refine(isCantonOrNone, "Choose your canton.").Ptr()
+	in.Married = form.ConvertPtr(p.Opt("married").OneOf([]string{"yes", "no"}, "Choose if you are married."), func(v string) (bool, string) {
+		return v == "yes", ""
+	})
 	if !p.OK() {
 		return in, p.Errors()
 	}

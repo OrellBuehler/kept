@@ -22,6 +22,9 @@
   to come, and how much of the franchise and the co-payment is used in the year of the treatment. Add everyone in the
   household with their own franchise, start from a bill (its menu, Health cost), mark it as sent and enter the
   insurer's statement; the payment of the refund fills in the amounts.
+- **Pension**: the tax on a lump sum and on pillar 3a when they are paid out, for your canton
+  ([how](docs/pension.md)).
+- **Pension**: fill in your pension certificate from its PDF.
 
 ### Changed
 

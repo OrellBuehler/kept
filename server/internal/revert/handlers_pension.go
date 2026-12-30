@@ -86,6 +86,7 @@ var certificateEntity = entity{
 var profileColumns = map[string]string{
 	"birthMonth": "birth_month", "ahvSource": "ahv_source", "ahvMonthly": "ahv_monthly", "ahvIncome": "ahv_income",
 	"ahvMissingYears": "ahv_missing_years", "monthlySpending": "monthly_spending",
+	"canton": "canton", "married": "married",
 }
 
 var profileHandler = handler{

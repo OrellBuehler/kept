@@ -176,6 +176,13 @@
       "when": 1798604690407,
       "tag": "0024_unusual_bulldozer",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798622729505,
+      "tag": "0025_wealthy_victor_mancha",
+      "breakpoints": true
     }
   ]
 }

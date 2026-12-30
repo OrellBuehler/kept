@@ -5,6 +5,7 @@
   import * as NativeSelect from "$lib/components/ui/native-select";
   import * as RadioGroup from "$lib/components/ui/radio-group";
   import { Button } from "$lib/components/ui/button";
+  import { Checkbox } from "$lib/components/ui/checkbox";
   import { Input } from "$lib/components/ui/input";
   import { Label } from "$lib/components/ui/label";
   import { Spinner } from "$lib/components/ui/spinner";
@@ -14,15 +15,18 @@
   import { toDecimalString, type Minor } from "$lib/money";
   import type { PensionPageData } from "$lib/pension-types";
   import { usePreferences } from "$lib/preferences.svelte";
+  import type { Canton, PensionProfile } from "./types";
   import { roundToTen } from "./view";
 
   let {
     open = $bindable(false),
     profile,
+    cantons,
     spending,
   }: {
     open?: boolean;
-    profile: PensionPageData["profile"];
+    profile: PensionProfile;
+    cantons: Canton[];
     spending: PensionPageData["spending"];
   } = $props();
 
@@ -42,6 +46,8 @@
   let errors = $state<NonNullable<FormErrors>>({});
   let month = $state("");
   let year = $state("");
+  let canton = $state("");
+  let married = $state(false);
   let source = $state("");
   let ahvMonthly = $state("");
   let ahvIncome = $state("");
@@ -56,6 +62,8 @@
     untrack(() => {
       errors = {};
       [year = "", month = ""] = profile.birthMonth?.split("-") ?? [];
+      canton = profile.canton ?? "";
+      married = profile.married ?? false;
       source = profile.ahvSource ?? "";
       ahvMonthly = amountText(profile.ahvMonthly);
       ahvIncome = amountText(profile.ahvIncome);
@@ -92,6 +100,8 @@
         setErrors: (e) => (errors = e),
         knownFields: [
           "birthMonth",
+          "canton",
+          "married",
           "ahvSource",
           "ahvMonthly",
           "ahvIncome",
@@ -135,6 +145,44 @@
           </p>
         {/if}
       </fieldset>
+
+      <FormField
+        label="Canton (optional)"
+        for="{uid}-canton"
+        errors={errors.canton}
+        hint="For the tax when a lump sum or pillar 3a is paid out."
+      >
+        <NativeSelect.Root
+          id="{uid}-canton"
+          name="canton"
+          bind:value={canton}
+          aria-invalid={!!errors.canton}
+        >
+          <NativeSelect.Option value="">Not filled in</NativeSelect.Option>
+          {#each cantons as c (c.code)}
+            <NativeSelect.Option value={c.code}>{c.name}</NativeSelect.Option>
+          {/each}
+        </NativeSelect.Root>
+      </FormField>
+      <div class="grid gap-1.5">
+        <div class="flex min-h-9 items-center gap-2 max-sm:min-h-10">
+          <Checkbox id="{uid}-married" bind:checked={married} />
+          <Label for="{uid}-married" class="flex-1 self-stretch">
+            Married or in a registered partnership
+          </Label>
+        </div>
+        <!-- An unanswered question stays unanswered while the box is left alone. -->
+        <input
+          type="hidden"
+          name="married"
+          value={married ? "yes" : profile.married === null ? "" : "no"}
+        />
+        {#if errors.married}
+          <p class="text-destructive text-sm" role="alert">
+            {errors.married[0]}
+          </p>
+        {/if}
+      </div>
 
       <fieldset class="grid gap-2">
         <legend id="{uid}-ahv" class="mb-2 text-sm font-medium">

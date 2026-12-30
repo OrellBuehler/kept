@@ -164,22 +164,30 @@ func FieldsFromQR(qr *qrbill.Bill) BillFields {
 	}
 }
 
-func (e *engine) extract(data []byte) (*BillExtraction, error) {
+// load opens the document and gives its number of pages.
+func (e *engine) load(data []byte) (int, error) {
 	opened, err := e.pdf.OpenDocument(&requests.OpenDocument{File: &data})
 	if errors.Is(err, pdfiumerrors.ErrPassword) {
-		return nil, &Error{"encrypted", "The PDF is password protected"}
+		return 0, &Error{"encrypted", "The PDF is password protected"}
 	}
 	if err != nil {
-		return nil, errUnreadable
+		return 0, errUnreadable
 	}
 	e.doc = opened.Document
 	count, err := e.pdf.FPDF_GetPageCount(&requests.FPDF_GetPageCount{Document: e.doc})
 	if err != nil || count.PageCount < 1 {
-		return nil, errUnreadable
+		return 0, errUnreadable
 	}
-	pages := count.PageCount
-	if pages > MaxPDFPages {
-		return nil, &Error{"too_many_pages", "The PDF has more than " + strconv.Itoa(MaxPDFPages) + " pages"}
+	if count.PageCount > MaxPDFPages {
+		return 0, &Error{"too_many_pages", "The PDF has more than " + strconv.Itoa(MaxPDFPages) + " pages"}
+	}
+	return count.PageCount, nil
+}
+
+func (e *engine) extract(data []byte) (*BillExtraction, error) {
+	pages, err := e.load(data)
+	if err != nil {
+		return nil, err
 	}
 	warnings := []string{}
 	if pages > maxRenderedPages {
