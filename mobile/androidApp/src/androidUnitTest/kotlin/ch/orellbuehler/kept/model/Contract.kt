@@ -6,7 +6,7 @@ import java.io.File
 
 /**
  * The page fixtures in `src/lib/testing/fixtures/app-contract/`: what the server answers (it writes them and checks its
- * pages against them, see server/internal/compat/contract_test.go). Every model a screen decodes
+ * pages against them, see src/routes/api/app/v1/contract.test.ts). Every model a screen decodes
  * a page into gets a test that decodes the matching fixture with the app's own decoder.
  */
 object Contract {

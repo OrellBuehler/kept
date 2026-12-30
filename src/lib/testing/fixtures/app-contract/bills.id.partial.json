@@ -1,64 +1,50 @@
 {
   "data": {
-    "accounts": [
-      {
-        "id": "b11376b3-ac84-49a3-aac1-3d1ed5823404",
-        "name": "Example Checking",
-        "currency": "CHF"
-      },
-      {
-        "id": "ad581e4e-5b5b-41c3-b2c0-d8472b83ff3b",
-        "name": "Example Savings",
-        "currency": "CHF"
-      },
-      {
-        "id": "5123b54f-ace5-4e94-84ac-ed6c752a2cf2",
-        "name": "Example Credit Card",
-        "currency": "CHF"
-      },
-      {
-        "id": "1495a266-8f3c-4b38-b108-c6ad59e94bef",
-        "name": "Example Brokerage",
-        "currency": "CHF"
-      },
-      {
-        "id": "1b4250a7-5d4b-4388-af2d-178b66dcc2c6",
-        "name": "Example Pillar 3a",
-        "currency": "CHF"
-      },
-      {
-        "id": "7efb8502-60f4-48ed-b3c5-826daecb8c60",
-        "name": "Example Pension Fund",
-        "currency": "CHF"
-      },
-      {
-        "id": "9c207629-99a4-42c2-87d9-6d9f63d4a52f",
-        "name": "Example Euro Account",
-        "currency": "EUR"
-      },
-      {
-        "id": "b02fcee1-d6e8-4011-af16-38f871486810",
-        "name": "Example Joint Account",
-        "currency": "CHF"
-      },
-      {
-        "id": "7b6fd591-599c-4538-a588-3a881d332200",
-        "name": "Example Wallet",
-        "currency": "CHF"
-      }
-    ],
+    "bill": {
+      "id": "9a1145a0-ab8f-44c3-a020-d7ca877d2782",
+      "kind": "invoice",
+      "creditorName": "Example Dental Clinic",
+      "creditorIban": null,
+      "amount": 60000,
+      "currency": "CHF",
+      "issueDate": "2026-12-01",
+      "dueDate": "2026-12-31",
+      "reference": null,
+      "referenceType": null,
+      "message": null,
+      "invoiceNumber": null,
+      "cancelled": false,
+      "documentId": null,
+      "expectedAccountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
+      "notes": null,
+      "taxYear": null,
+      "externalSource": null,
+      "externalRef": null,
+      "externalUrl": null,
+      "extraction": null,
+      "createdAt": 1798256861845,
+      "updatedAt": 1798256861845,
+      "status": "partially_paid",
+      "settled": 25000,
+      "remaining": 35000,
+      "overdue": false,
+      "dueInDays": 5,
+      "lastPaymentDate": "2026-12-22",
+      "allocationCount": 1
+    },
+    "links": [],
     "allocations": [
       {
-        "id": "fcb40866-04fc-4053-ab54-5c9a7941520a",
-        "billId": "58965d57-b74d-491c-a13f-37ed1cc9ed8d",
+        "id": "70a6967d-77c4-47e6-a80f-d3917c13b20f",
+        "billId": "9a1145a0-ab8f-44c3-a020-d7ca877d2782",
         "amount": 25000,
         "origin": "user",
-        "createdAt": 1798511522337,
+        "createdAt": 1798256861846,
         "transaction": {
-          "id": "26fbfe15-3506-4455-861e-571a6c97ab8b",
-          "accountId": "b11376b3-ac84-49a3-aac1-3d1ed5823404",
+          "id": "d441c27c-a582-4a03-a2a5-c8effea92a47",
+          "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
           "accountName": "Example Checking",
-          "bookingDate": "2026-12-25",
+          "bookingDate": "2026-12-22",
           "amount": -25000,
           "currency": "CHF",
           "counterpartyName": "Example Dental Clinic",
@@ -67,49 +53,13 @@
         }
       }
     ],
-    "bill": {
-      "id": "58965d57-b74d-491c-a13f-37ed1cc9ed8d",
-      "kind": "invoice",
-      "creditorName": "Example Dental Clinic",
-      "creditorIban": null,
-      "creditorStreet": null,
-      "creditorHouseNumber": null,
-      "creditorPostalCode": null,
-      "creditorTown": null,
-      "creditorCountry": null,
-      "amount": 60000,
-      "currency": "CHF",
-      "issueDate": "2026-12-04",
-      "dueDate": "2027-01-03",
-      "reference": null,
-      "referenceType": null,
-      "message": null,
-      "invoiceNumber": null,
-      "cancelled": false,
-      "documentId": null,
-      "expectedAccountId": "b11376b3-ac84-49a3-aac1-3d1ed5823404",
-      "notes": null,
-      "taxYear": null,
-      "externalSource": null,
-      "externalRef": null,
-      "externalUrl": null,
-      "extraction": null,
-      "createdAt": 1798511522332,
-      "updatedAt": 1798511522332,
-      "status": "partially_paid",
-      "settled": 25000,
-      "remaining": 35000,
-      "overdue": false,
-      "dueInDays": 5,
-      "lastPaymentDate": "2026-12-25",
-      "allocationCount": 1
-    },
-    "candidateQuery": "",
+    "suggestions": [],
+    "dismissed": [],
     "candidates": {
       "items": [
         {
-          "id": "fc3218a6-b6f4-4008-8e40-32629b4e0518",
-          "accountId": "b11376b3-ac84-49a3-aac1-3d1ed5823404",
+          "id": "d6eb9b49-40e4-4cad-a02b-79714cbb09f3",
+          "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
           "accountName": "Example Checking",
           "bookingDate": "2025-02-11",
           "amount": -48000,
@@ -123,25 +73,10 @@
           "sameCreditor": true
         },
         {
-          "id": "cb670a64-6d3c-4c9a-be99-81a6941a5df4",
-          "accountId": "b11376b3-ac84-49a3-aac1-3d1ed5823404",
+          "id": "2fa38a99-91fa-483e-a81f-f87659ab68fc",
+          "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
           "accountName": "Example Checking",
-          "bookingDate": "2026-12-28",
-          "amount": -194975,
-          "currency": "CHF",
-          "counterpartyName": "Example Supplier AG",
-          "description": "Invoice 2001",
-          "reference": "210000000003139471430009017",
-          "unallocated": -194975,
-          "suggestedAmount": 35000,
-          "sameAmount": false,
-          "sameCreditor": false
-        },
-        {
-          "id": "15a0ba58-aa6c-4075-8445-9abac4a65f34",
-          "accountId": "b11376b3-ac84-49a3-aac1-3d1ed5823404",
-          "accountName": "Example Checking",
-          "bookingDate": "2026-12-28",
+          "bookingDate": "2026-12-25",
           "amount": -3480,
           "currency": "CHF",
           "counterpartyName": "Example Grocer",
@@ -153,10 +88,25 @@
           "sameCreditor": false
         },
         {
-          "id": "375779f3-7078-460c-936d-982b8b2a70d0",
-          "accountId": "b11376b3-ac84-49a3-aac1-3d1ed5823404",
+          "id": "26840893-437c-42e1-839f-56ec29448b90",
+          "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
           "accountName": "Example Checking",
-          "bookingDate": "2026-12-26",
+          "bookingDate": "2026-12-25",
+          "amount": -194975,
+          "currency": "CHF",
+          "counterpartyName": "Example Supplier AG",
+          "description": "Invoice 2001",
+          "reference": "210000000003139471430009017",
+          "unallocated": -194975,
+          "suggestedAmount": 35000,
+          "sameAmount": false,
+          "sameCreditor": false
+        },
+        {
+          "id": "42b03478-4064-4489-8e71-76325cb93240",
+          "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
+          "accountName": "Example Checking",
+          "bookingDate": "2026-12-23",
           "amount": -194975,
           "currency": "CHF",
           "counterpartyName": "Example Supplier AG",
@@ -168,10 +118,10 @@
           "sameCreditor": false
         },
         {
-          "id": "0383169b-4d32-4c77-936a-bd460b3049a5",
-          "accountId": "b11376b3-ac84-49a3-aac1-3d1ed5823404",
+          "id": "347d082b-012a-4ce8-9588-7c040c81476d",
+          "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
           "accountName": "Example Checking",
-          "bookingDate": "2026-12-25",
+          "bookingDate": "2026-12-22",
           "amount": -2740,
           "currency": "CHF",
           "counterpartyName": "Example Bistro",
@@ -183,10 +133,10 @@
           "sameCreditor": false
         },
         {
-          "id": "2c9d5d21-473e-4ec4-ab2b-f570171ee49a",
-          "accountId": "b11376b3-ac84-49a3-aac1-3d1ed5823404",
+          "id": "2ea11185-47e8-449e-80dc-8c5217df9d5b",
+          "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
           "accountName": "Example Checking",
-          "bookingDate": "2026-12-24",
+          "bookingDate": "2026-12-21",
           "amount": -25000,
           "currency": "CHF",
           "counterpartyName": "Example Pension Fund",
@@ -198,10 +148,10 @@
           "sameCreditor": false
         },
         {
-          "id": "4daf2d46-0d0a-4e87-bfc6-9e66e1fe35ec",
-          "accountId": "b11376b3-ac84-49a3-aac1-3d1ed5823404",
+          "id": "130b59bb-c812-432f-be58-e15e45907343",
+          "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
           "accountName": "Example Checking",
-          "bookingDate": "2026-12-23",
+          "bookingDate": "2026-12-20",
           "amount": -20000,
           "currency": "CHF",
           "counterpartyName": "Example Euro Account",
@@ -213,10 +163,10 @@
           "sameCreditor": false
         },
         {
-          "id": "587d2f25-f717-4be2-b52c-0fabd79c25ef",
-          "accountId": "b11376b3-ac84-49a3-aac1-3d1ed5823404",
+          "id": "77f513fb-bf54-4e94-8565-bfccbc1a7cb6",
+          "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
           "accountName": "Example Checking",
-          "bookingDate": "2026-12-21",
+          "bookingDate": "2026-12-18",
           "amount": -1850,
           "currency": "CHF",
           "counterpartyName": null,
@@ -228,10 +178,10 @@
           "sameCreditor": false
         },
         {
-          "id": "4ba02551-3345-48fa-93c3-68e8f9344f7c",
-          "accountId": "5123b54f-ace5-4e94-84ac-ed6c752a2cf2",
+          "id": "805a3e28-a7b3-4177-b4aa-eb0454cbf7cf",
+          "accountId": "e472b62e-0c5b-4965-a28e-d76ca180e5a2",
           "accountName": "Example Credit Card",
-          "bookingDate": "2026-12-20",
+          "bookingDate": "2026-12-17",
           "amount": -4500,
           "currency": "CHF",
           "counterpartyName": "Example Online Shop",
@@ -243,10 +193,10 @@
           "sameCreditor": false
         },
         {
-          "id": "c574b3df-2185-4ca9-8df5-d44d73cee3c4",
-          "accountId": "b02fcee1-d6e8-4011-af16-38f871486810",
+          "id": "b144a1c0-90f3-4fcd-9b92-f6aca4171738",
+          "accountId": "01b90ca2-b556-442b-aecd-628033885984",
           "accountName": "Example Joint Account",
-          "bookingDate": "2026-12-18",
+          "bookingDate": "2026-12-15",
           "amount": -12000,
           "currency": "CHF",
           "counterpartyName": "Example Grocer",
@@ -258,10 +208,10 @@
           "sameCreditor": false
         },
         {
-          "id": "cd596945-f830-413d-9c74-ddf6f9e37749",
-          "accountId": "5123b54f-ace5-4e94-84ac-ed6c752a2cf2",
+          "id": "7a407b86-c718-4943-8881-fb7a93c181fc",
+          "accountId": "e472b62e-0c5b-4965-a28e-d76ca180e5a2",
           "accountName": "Example Credit Card",
-          "bookingDate": "2026-12-17",
+          "bookingDate": "2026-12-14",
           "amount": -31000,
           "currency": "CHF",
           "counterpartyName": "Example Airline",
@@ -273,10 +223,10 @@
           "sameCreditor": false
         },
         {
-          "id": "8794ba6c-e5d5-4256-af10-2207beb2f198",
-          "accountId": "b11376b3-ac84-49a3-aac1-3d1ed5823404",
+          "id": "7d5b816c-c2a8-49b0-8fb6-2d8e175f12fa",
+          "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
           "accountName": "Example Checking",
-          "bookingDate": "2026-12-15",
+          "bookingDate": "2026-12-12",
           "amount": -30000,
           "currency": "CHF",
           "counterpartyName": "Example Joint Account",
@@ -288,10 +238,10 @@
           "sameCreditor": false
         },
         {
-          "id": "ce9c772a-e0a4-4502-8ef2-d5ccecf671ba",
-          "accountId": "b11376b3-ac84-49a3-aac1-3d1ed5823404",
+          "id": "97c41bd9-bbc4-4360-9d4d-a1a28b63e5e2",
+          "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
           "accountName": "Example Checking",
-          "bookingDate": "2026-12-09",
+          "bookingDate": "2026-12-06",
           "amount": -50000,
           "currency": "CHF",
           "counterpartyName": "Example Savings",
@@ -303,8 +253,8 @@
           "sameCreditor": false
         },
         {
-          "id": "1c6a1396-5dd4-49d5-9d7a-9f607d329204",
-          "accountId": "b11376b3-ac84-49a3-aac1-3d1ed5823404",
+          "id": "e0ef141a-de8d-40a1-a43a-847749197da5",
+          "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
           "accountName": "Example Checking",
           "bookingDate": "2026-12-01",
           "amount": -180000,
@@ -318,8 +268,8 @@
           "sameCreditor": false
         },
         {
-          "id": "9a4038eb-8261-4326-aa60-62cbd1c4098c",
-          "accountId": "b11376b3-ac84-49a3-aac1-3d1ed5823404",
+          "id": "06ba4176-2cc3-4c3d-a51c-ea6413c1d01b",
+          "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
           "accountName": "Example Checking",
           "bookingDate": "2026-11-27",
           "amount": -4820,
@@ -333,8 +283,8 @@
           "sameCreditor": false
         },
         {
-          "id": "62135c39-f5ce-4bb1-a137-0663fe8e96c8",
-          "accountId": "b11376b3-ac84-49a3-aac1-3d1ed5823404",
+          "id": "13ca0e75-e9b7-4eee-81cf-bca7361e925f",
+          "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
           "accountName": "Example Checking",
           "bookingDate": "2026-11-23",
           "amount": -2390,
@@ -348,8 +298,8 @@
           "sameCreditor": false
         },
         {
-          "id": "39c7878c-7652-4a61-b984-fd28bedf18fa",
-          "accountId": "b11376b3-ac84-49a3-aac1-3d1ed5823404",
+          "id": "61d532b4-b2a9-46b9-8b51-4fd9987c7eb6",
+          "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
           "accountName": "Example Checking",
           "bookingDate": "2026-11-22",
           "amount": -7250,
@@ -363,8 +313,8 @@
           "sameCreditor": false
         },
         {
-          "id": "daad6155-c186-4171-b21e-e4271d7ad9f3",
-          "accountId": "b11376b3-ac84-49a3-aac1-3d1ed5823404",
+          "id": "5c39c201-56f2-4aa9-a0fb-133065b3c18c",
+          "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
           "accountName": "Example Checking",
           "bookingDate": "2026-11-20",
           "amount": -7830,
@@ -378,8 +328,8 @@
           "sameCreditor": false
         },
         {
-          "id": "0a0bf584-bb36-47be-be15-df512894f520",
-          "accountId": "b11376b3-ac84-49a3-aac1-3d1ed5823404",
+          "id": "7399c11e-a490-4e70-8e22-e9e089449895",
+          "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
           "accountName": "Example Checking",
           "bookingDate": "2026-11-18",
           "amount": -4230,
@@ -393,8 +343,8 @@
           "sameCreditor": false
         },
         {
-          "id": "b40e2057-ef16-44fe-a3d9-57b02032acfc",
-          "accountId": "b11376b3-ac84-49a3-aac1-3d1ed5823404",
+          "id": "3610a589-c5ed-4f2b-8a61-b69f7e860055",
+          "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
           "accountName": "Example Checking",
           "bookingDate": "2026-11-15",
           "amount": -8600,
@@ -413,10 +363,55 @@
       "pageSize": 20,
       "pageCount": 3
     },
-    "dismissed": [],
+    "candidateQuery": "",
+    "accounts": [
+      {
+        "id": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
+        "name": "Example Checking",
+        "currency": "CHF"
+      },
+      {
+        "id": "9e070049-f1b5-4f37-8c5b-9da22dba06a6",
+        "name": "Example Savings",
+        "currency": "CHF"
+      },
+      {
+        "id": "e472b62e-0c5b-4965-a28e-d76ca180e5a2",
+        "name": "Example Credit Card",
+        "currency": "CHF"
+      },
+      {
+        "id": "76d1dd96-13e0-40f6-972a-2206a9cf5b79",
+        "name": "Example Brokerage",
+        "currency": "CHF"
+      },
+      {
+        "id": "55939878-4160-4f58-9677-204832b7b6be",
+        "name": "Example Pillar 3a",
+        "currency": "CHF"
+      },
+      {
+        "id": "f59db82c-c111-4dca-90df-8ecb74bb6dbe",
+        "name": "Example Pension Fund",
+        "currency": "CHF"
+      },
+      {
+        "id": "1eb54b1e-79b3-4cd0-becd-470ba01556ad",
+        "name": "Example Euro Account",
+        "currency": "EUR"
+      },
+      {
+        "id": "01b90ca2-b556-442b-aecd-628033885984",
+        "name": "Example Joint Account",
+        "currency": "CHF"
+      },
+      {
+        "id": "b8629ec1-be59-432e-ac1d-aa660c6a5dc2",
+        "name": "Example Wallet",
+        "currency": "CHF"
+      }
+    ],
     "document": null,
-    "links": [],
-    "slipsWithoutBill": 0,
-    "suggestions": []
+    "slipsWithoutBill": 0
   }
 }
