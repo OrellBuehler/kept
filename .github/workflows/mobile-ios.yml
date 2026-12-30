@@ -17,25 +17,23 @@ on:
       - ".github/actions/ios-setup/**"
   workflow_dispatch:
 
+# A newer commit of the same branch replaces a run that still waits for a Mac or holds one, on main too:
+# the newest run tests everything the older one would have.
 concurrency:
   group: mobile-ios-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
-  # Fast compile signal: framework + simulator app build only. It reports as soon as
-  # the app compiles, before the slower Kotlin/Native tests in `ios-tests`, which
-  # only starts once this has passed (a broken compile therefore never spends macOS
-  # minutes on tests).
-  ios-build:
-    # GitHub's arm64 Xcode 27 image (macOS 27, Xcode 27.0 / Swift 6.4 by
-    # default). It also carries the not-yet-released Xcode 27.1/27.2 previews
-    # alongside the 27.0 GM, which is why the ios-setup action pins and
-    # verifies the Xcode version.
+  # One job, so that a run needs one Mac: GitHub often has none free for hours and then cancels the job
+  # ("not acquired by Runner of type hosted"). The app is compiled first, so a broken compile fails before the tests.
+  ios-tests:
+    # The only standard label with Xcode 27 (arm64, macOS 27). It carries several versions of Xcode, betas and
+    # release candidates too, so the ios-setup action pins and verifies the one to use.
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 75
 
     steps:
       - name: Checkout repository
@@ -78,42 +76,12 @@ jobs:
       - name: Check the App Intents texts
         run: node mobile/scripts/ios/intent-texts.mjs "$RUNNER_TEMP/derived/Build/Products/Debug-iphonesimulator/Kept.app"
 
-  # Kotlin/Native tests of the shared module. They otherwise only ever run on the JVM
-  # via the Android job; this is the one place the Kotlin/Native binary the app
-  # actually links gets exercised, where Double formatting, the timezone database and
-  # Instant.parse can all behave differently.
-  ios-tests:
-    needs: ios-build
-    # Same runner as ios-build, see the comment there.
-    runs-on: xcode-27
-    timeout-minutes: 60
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Set up the Xcode runner
-        uses: ./.github/actions/ios-setup
-
+      # They otherwise only ever run on the JVM via the Android job; this is the one place the Kotlin/Native
+      # binary the app actually links gets exercised, where Double formatting, the timezone database and
+      # Instant.parse can all behave differently.
       - name: Run shared Kotlin/Native tests
         working-directory: mobile
         run: ./gradlew shared:iosSimulatorArm64Test
-
-      - name: Build shared iOS framework
-        working-directory: mobile
-        run: ./gradlew shared:linkDebugFrameworkIosSimulatorArm64
-
-      - name: Stage shared framework for Xcode
-        working-directory: mobile
-        run: |
-          SDK_NAME=$(xcrun --sdk iphonesimulator --show-sdk-version)
-          DEST="shared/build/xcode-frameworks/Debug/iphonesimulator${SDK_NAME}"
-          mkdir -p "$DEST"
-          cp -R shared/build/bin/iosSimulatorArm64/debugFramework/shared.framework "$DEST/"
-
-      - name: Generate Xcode project
-        working-directory: mobile/iosApp
-        run: xcodegen generate
 
       # The app's unit tests: every page model decodes the page fixtures.
       # Runs against whichever iPhone simulator the installed Xcode ships, since the
@@ -137,6 +105,7 @@ jobs:
             -destination "id=$DEVICE_ID" \
             -configuration Debug \
             -parallel-testing-enabled NO \
+            -derivedDataPath "$RUNNER_TEMP/derived" \
             -resultBundlePath "$RUNNER_TEMP/TestResults.xcresult" \
             CODE_SIGNING_ALLOWED=NO \
             ARCHS=arm64
@@ -149,16 +118,15 @@ jobs:
           path: ${{ runner.temp }}/TestResults.xcresult
           retention-days: 7
 
-  # Always-reporting required check: only success passes. A job that never got a
-  # runner is reported as "abandoned", neither failed nor cancelled.
+  # Always-reporting required check: only success passes, so a job that never got a runner fails it.
   ios-gate:
     if: always()
     permissions: {}
-    needs: [ios-build, ios-tests]
+    needs: [ios-tests]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Require iOS jobs to have passed
+      - name: Require the iOS job to have passed
         env:
           RESULTS: ${{ toJSON(needs.*.result) }}
         run: |
