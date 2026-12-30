@@ -204,16 +204,21 @@ final class SDKClient: @unchecked Sendable {
                 form: Self.body(form),
                 query: query
             )
-            return ActionResult(
-                ok: response.ok,
-                message: response.message,
-                fieldErrors: response.fieldErrors,
-                json: Data(response.json.utf8),
-                redirect: response.redirect
-            )
+            return Self.result(response)
         }
         if result.ok { await WidgetFeed.shared.saved() }
         return result
+    }
+
+    private static func result(_ response: ActionResponse) -> ActionResult {
+        ActionResult(
+            ok: response.ok,
+            message: response.message,
+            fieldErrors: response.fieldErrors,
+            json: Data(response.json.utf8),
+            redirect: response.redirect,
+            waiting: response.waiting
+        )
     }
 
     private static func body(_ form: FormFields) -> FormBody {
@@ -275,14 +280,37 @@ final class SDKClient: @unchecked Sendable {
         return try Self.decode(T.self, from: Data(json.utf8))
     }
 
-    // MARK: Payments by card
+    // MARK: Payments that wait for the server
+
+    /// Adds a new payment, or `replaces` a waiting one that was edited. Out of reach of the server it waits on this
+    /// device (`ActionResult.waiting`).
+    func addPayment(
+        _ form: FormFields,
+        accountId: String,
+        accountName: String,
+        currency: String,
+        replaces: String? = nil
+    ) async throws -> ActionResult {
+        let result: ActionResult = try await call {
+            let response = try await self.sdk.paymentQueue.add(
+                accountId: accountId,
+                accountName: accountName,
+                currency: currency,
+                form: Self.body(form),
+                replaces: replaces
+            )
+            return Self.result(response)
+        }
+        if result.ok, !result.waiting { await WidgetFeed.shared.saved() }
+        return result
+    }
 
     /// Keeps a payment by card on the device and sends it. Nil when the server has it, else what waits.
     /// `amount` is what the phone wrote, in the format of its region.
-    func logCardPayment(amount: String, merchant: String, date: String, account: KeptAccountEntity) async throws -> WaitingCardPayment? {
+    func logCardPayment(amount: String, merchant: String, date: String, account: KeptAccountEntity) async throws -> WaitingPayment? {
         let region = Locale.current
-        let waiting: WaitingCardPayment? = try await call {
-            let payment = try await self.sdk.cardPayments.log(
+        let waiting: WaitingPayment? = try await call {
+            let payment = try await self.sdk.paymentQueue.logCard(
                 accountId: account.id,
                 accountName: account.name,
                 currency: account.currency,
@@ -298,37 +326,49 @@ final class SDKClient: @unchecked Sendable {
         return waiting
     }
 
-    /// What the server does not have yet, the oldest first.
-    func waitingCardPayments() async -> [WaitingCardPayment] {
-        let payments = try? await sdk.cardPayments.list()
-        return (payments ?? []).map(Self.waiting)
-    }
-
-    func sendCardPayments() async {
-        // Only a cancelled task throws here; what was not sent keeps waiting.
-        try? await sdk.cardPayments.send()
-    }
-
-    /// Sends a payment that has a problem with the amount the user typed.
-    func completeCardPayment(_ payment: WaitingCardPayment, amount: String) async throws {
-        try await call {
-            try await self.sdk.cardPayments.complete(id: payment.id, currency: payment.currency, amount: amount)
+    /// What the server does not have yet, the oldest first, and how many got through later so far; again at every change.
+    func watchPayments(deliver: @MainActor @Sendable ([WaitingPayment], Int) -> Void) async {
+        var before = 0
+        for await state in sdk.paymentQueue.state {
+            let payments = state.payments.map(Self.waiting)
+            let sent = Int(state.sent)
+            if sent > before { await WidgetFeed.shared.saved() }
+            before = sent
+            await deliver(payments, sent)
         }
     }
 
-    func removeCardPayment(_ id: String) async {
-        try? await sdk.cardPayments.remove(id: id)
+    @discardableResult
+    func waitingPayments() async -> [WaitingPayment] {
+        let payments = try? await sdk.paymentQueue.list()
+        return (payments ?? []).map(Self.waiting)
     }
 
-    private static func waiting(_ payment: CardPayment) -> WaitingCardPayment {
-        WaitingCardPayment(
+    func sendPayments() async {
+        // Only a cancelled task throws here; what was not sent keeps waiting.
+        try? await sdk.paymentQueue.send()
+    }
+
+    func removePayment(_ id: String) async {
+        try? await sdk.paymentQueue.remove(id: id)
+    }
+
+    /// Keeps what the form of a new payment offers, so that it opens without a connection.
+    func preparePaymentForm() async {
+        try? await sdk.paymentQueue.prepareForm()
+    }
+
+    private static func waiting(_ payment: QueuedPayment) -> WaitingPayment {
+        WaitingPayment(
             id: payment.id,
+            accountId: payment.accountId,
             accountName: payment.accountName,
             currency: payment.currency,
+            fields: payment.fields,
+            title: payment.title,
+            date: payment.date,
             minor: payment.minor?.int64Value,
             paid: payment.paid,
-            merchant: payment.merchant,
-            date: payment.date,
             problem: payment.problem
         )
     }
@@ -349,7 +389,9 @@ final class SDKClient: @unchecked Sendable {
                 staleImportDays: Int(settings.staleImportDays),
                 hour: Int(settings.hour),
                 lowBalance: settings.lowBalance,
-                pillar3a: settings.pillar3a
+                pillar3a: settings.pillar3a,
+                cancelBy: settings.cancelBy,
+                cancelByDays: Int(settings.cancelByDays)
             )
         }
         set {
@@ -364,7 +406,9 @@ final class SDKClient: @unchecked Sendable {
                 staleImportDays: Int32(newValue.staleImportDays),
                 hour: Int32(newValue.hour),
                 lowBalance: newValue.lowBalance,
-                pillar3a: newValue.pillar3a
+                pillar3a: newValue.pillar3a,
+                cancelBy: newValue.cancelBy,
+                cancelByDays: Int32(newValue.cancelByDays)
             )
         }
     }

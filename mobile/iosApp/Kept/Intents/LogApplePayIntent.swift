@@ -4,9 +4,9 @@ import Foundation
 /// The action of a Wallet automation in the Shortcuts app: adds what was just paid with Apple Pay. It runs while the
 /// phone is locked and where the server is out of reach; the payment then waits on the device.
 struct LogApplePayIntent: AppIntent {
-    static let title: LocalizedStringResource = "Log an Apple Pay payment"
+    static let title: LocalizedStringResource = "Log a card payment"
     static let description = IntentDescription(
-        "For a Wallet automation: adds the payment you just made with Apple Pay to an account in Kept."
+        "For an automation that runs when you pay by card: adds the payment to an account in Kept."
     )
     static let authenticationPolicy: IntentAuthenticationPolicy = .alwaysAllowed
 
@@ -25,7 +25,7 @@ struct LogApplePayIntent: AppIntent {
     }
 
     func perform() async throws -> some IntentResult {
-        let waiting: WaitingCardPayment?
+        let waiting: WaitingPayment?
         do {
             waiting = try await SDKClient.shared.logCardPayment(
                 amount: amount,
@@ -43,7 +43,7 @@ struct LogApplePayIntent: AppIntent {
 
     /// While something waits for the server, also when neither reminders nor widgets need the background refresh.
     static func askForBackgroundTime() async {
-        let waiting = await SDKClient.shared.waitingCardPayments()
+        let waiting = await SDKClient.shared.waitingPayments()
         if waiting.contains(where: { $0.problem == nil }) { ReminderScheduler.scheduleBackgroundRefresh() }
     }
 }

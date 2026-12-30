@@ -52,6 +52,10 @@ class SettingsPagesLogicTest {
                 pillar3aEnabled = true,
             ).fields(),
         )
+        assertEquals(
+            listOf("cancelByEnabled" to "off", "cancelByDays" to "30"),
+            TriggerFormValues.of(NotificationSettingsTriggers(cancelByEnabled = false, cancelByDays = 30)).fields().takeLast(2),
+        )
     }
 
     @Test

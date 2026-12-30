@@ -1,8 +1,9 @@
 {
   "data": {
+    "cancelByDays": 14,
     "series": [
       {
-        "id": "083fcd31-5f0a-40ce-ad30-bcbda4add266",
+        "id": "3dde3791-97af-4384-a11c-d840fac1f90d",
         "status": "dismissed",
         "name": "Example Streaming SA",
         "counterpartyIban": null,
@@ -11,21 +12,23 @@
         "amount": -1290,
         "annualCost": -15480,
         "monthlyCost": -1290,
-        "firstDate": "2026-08-10",
-        "lastDate": "2026-10-10",
+        "firstDate": "2026-09-10",
+        "lastDate": "2026-11-10",
         "lastAmount": -1290,
         "occurrences": 3,
-        "nextExpected": "2026-11-10",
+        "nextExpected": "2026-12-10",
         "overdue": true,
         "accountClosed": false,
         "priceChange": {
           "previous": -1190,
           "latest": -1290,
           "delta": -100
-        }
+        },
+        "cancelBy": null,
+        "cancelInDays": null
       },
       {
-        "id": "d030cebe-1e61-4005-9ca9-5792db116a8a",
+        "id": "5049c594-7e7b-4b07-b493-9319f37ee801",
         "status": "confirmed",
         "name": "Example Employer AG",
         "counterpartyIban": "BE68539007547034",
@@ -34,17 +37,19 @@
         "amount": 950000,
         "annualCost": 11400000,
         "monthlyCost": 950000,
-        "firstDate": "2026-08-25",
-        "lastDate": "2026-10-25",
+        "firstDate": "2026-09-25",
+        "lastDate": "2026-11-25",
         "lastAmount": 950000,
         "occurrences": 3,
-        "nextExpected": "2026-11-25",
+        "nextExpected": "2026-12-25",
         "overdue": false,
         "accountClosed": false,
-        "priceChange": null
+        "priceChange": null,
+        "cancelBy": null,
+        "cancelInDays": null
       },
       {
-        "id": "5fb04d94-2d24-4bcd-82d7-daed6f4daf20",
+        "id": "0607039a-ce4b-4516-afe6-c9f3da702d0f",
         "status": "confirmed",
         "name": "Example Property Management AG",
         "counterpartyIban": "GB82WEST12345698765432",
@@ -53,17 +58,19 @@
         "amount": -180000,
         "annualCost": -2160000,
         "monthlyCost": -180000,
-        "firstDate": "2026-08-01",
-        "lastDate": "2026-11-01",
+        "firstDate": "2026-09-01",
+        "lastDate": "2026-12-01",
         "lastAmount": -180000,
         "occurrences": 4,
-        "nextExpected": "2026-12-01",
+        "nextExpected": "2027-01-01",
         "overdue": false,
         "accountClosed": false,
-        "priceChange": null
+        "priceChange": null,
+        "cancelBy": "2027-01-08",
+        "cancelInDays": 10
       },
       {
-        "id": "3d4b5cc4-b39c-451b-b5d6-66111988ae86",
+        "id": "95abfd18-d89e-4955-9654-b45cb9a154c3",
         "status": "suggested",
         "name": "Example Tax Office",
         "counterpartyIban": null,
@@ -79,11 +86,9 @@
         "nextExpected": "2027-11-12",
         "overdue": false,
         "accountClosed": false,
-        "priceChange": {
-          "previous": -90000,
-          "latest": -120000,
-          "delta": -30000
-        }
+        "priceChange": null,
+        "cancelBy": null,
+        "cancelInDays": null
       }
     ],
     "totals": [

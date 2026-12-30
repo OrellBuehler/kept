@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_bills">Next bills</string>
+    <string name="widget_bills_text">The bills that are due next.</string>
+    <string name="widget_budget">Budget left</string>
+    <string name="widget_budget_text">What is left of this month\'s budgets.</string>
+    <string name="widget_available">Available money</string>
+    <string name="widget_available_text">What you can spend now.</string>
+
+    <string name="widget_bill_title">Next bill</string>
+    <string name="widget_available_title">Available</string>
+    <string name="widget_as_of">As of %1$s</string>
+    <string name="widget_spent">%1$s of %2$s spent</string>
+    <plurals name="widget_overdue">
+        <item quantity="one">%1$d overdue</item>
+        <item quantity="other">%1$d overdue</item>
+    </plurals>
+
+    <string name="widget_due_overdue">Overdue</string>
+    <string name="widget_due_today">Today</string>
+    <string name="widget_due_tomorrow">Tomorrow</string>
+    <plurals name="widget_due_in">
+        <item quantity="one">In %1$d day</item>
+        <item quantity="other">In %1$d days</item>
+    </plurals>
+    <string name="widget_due_none">No due date</string>
+
+    <string name="widget_sign_in">Open Kept and sign in</string>
+    <string name="widget_update">Open Kept to update</string>
+    <string name="widget_no_bills">No open bills</string>
+    <string name="widget_no_more_bills">No other bills to pay</string>
+    <string name="widget_no_budgets">No budgets</string>
+    <string name="widget_no_accounts">No accounts</string>
+</resources>

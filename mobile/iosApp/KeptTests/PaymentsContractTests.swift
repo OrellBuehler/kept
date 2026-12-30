@@ -201,5 +201,52 @@ final class PaymentsContractTests: XCTestCase {
         XCTAssertEqual(PaymentsLogic.defaultAccountId(accounts, last: last), last)
         XCTAssertEqual(PaymentsLogic.defaultAccountId(accounts, last: "gone"), offered.first?.id)
         XCTAssertEqual(PaymentsLogic.defaultAccountId([], last: last), "")
+        for account in accounts {
+            XCTAssertTrue(PaymentsLogic.paymentAccounts(accounts, keep: account.id).contains { $0.id == account.id })
+        }
+    }
+
+    func testAWaitingPaymentFillsTheFormItCameFrom() {
+        var draft = PaymentDraft(amount: "12.50", bookingDate: "2026-03-01", valueDate: "2026-03-02")
+        draft.counterpartyName = "Example Shop"
+        draft.counterpartyIban = "an IBAN"
+        draft.description = "Lunch"
+        draft.reference = "R1"
+        draft.note = "n"
+        draft.categoryId = "c1"
+        var income = draft
+        income.outgoing = false
+        income.categoryId = ""
+
+        for entered in [draft, income, PaymentDraft()] {
+            let kept = Dictionary(uniqueKeysWithValues: entered.form.fields.map { ($0.name, $0.value) })
+            let again = PaymentDraft(fields: kept)
+            XCTAssertEqual(again.outgoing, entered.outgoing)
+            XCTAssertEqual(again.amount, entered.amount)
+            XCTAssertEqual(again.form.fields.map(\.name), entered.form.fields.map(\.name))
+            XCTAssertEqual(again.form.fields.map(\.value), entered.form.fields.map(\.value))
+        }
+    }
+
+    @MainActor
+    func testCountsTheWaitingPaymentsThatNeedTheUser() {
+        func payment(_ id: String, problem: String?) -> WaitingPayment {
+            WaitingPayment(
+                id: id,
+                accountId: "a1",
+                accountName: "Checking",
+                currency: "CHF",
+                fields: [:],
+                title: "Example Shop",
+                date: "2026-03-01",
+                minor: -1250,
+                paid: nil,
+                problem: problem
+            )
+        }
+        let waiting = WaitingPayments()
+        waiting.update([payment("1", problem: nil), payment("2", problem: "The account is archived.")], sent: 3)
+        XCTAssertEqual(waiting.problems, 1)
+        XCTAssertEqual(waiting.sent, 3)
     }
 }

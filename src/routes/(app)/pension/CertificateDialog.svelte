@@ -23,6 +23,8 @@
   } from "$lib/pension-types";
   import PlusIcon from "@lucide/svelte/icons/plus";
   import XIcon from "@lucide/svelte/icons/x";
+  import CertificateReader from "./CertificateReader.svelte";
+  import type { ReadCertificate } from "./types";
 
   let {
     open = $bindable(false),
@@ -50,6 +52,18 @@
     { key: number; age: string; capital: string; pension: string }[]
   >([]);
   let nextKey = 0;
+  /** What a PDF said, in place of the certificate's own numbers. */
+  let read = $state.raw<ReadCertificate | null>(null);
+  const values = $derived({
+    asOf: read?.asOf ?? certificate?.asOf,
+    savings: read?.savings ?? certificate?.savings,
+    projected: read?.projected ?? certificate?.projected,
+    interestBps:
+      read?.interestBps ?? certificate?.interestBps ?? DEFAULT_INTEREST_BPS,
+    yearlyPension: read?.yearlyPension ?? certificate?.yearlyPension,
+    maxBuyIn: read?.maxBuyIn ?? certificate?.maxBuyIn,
+    homeWithdrawal: read?.homeWithdrawal ?? certificate?.homeWithdrawal,
+  });
 
   const amountText = (value: Minor | null | undefined) =>
     value === null || value === undefined ? "" : toDecimalString(value);
@@ -69,19 +83,34 @@
     if (!open) return;
     untrack(() => {
       errors = {};
+      read = null;
       accountId =
         certificate?.accountId ?? defaultAccountId ?? choices[0]?.id ?? "";
       moreOpen =
         !!certificate &&
         (certificate.homeWithdrawal !== null || certificate.early.length > 0);
-      rows = (certificate?.early ?? []).map((e) => ({
-        key: nextKey++,
-        age: String(e.age),
-        capital: amountText(e.capital),
-        pension: amountText(e.yearlyPension),
-      }));
+      rows = rowsOf(certificate?.early ?? []);
     });
   });
+
+  const rowsOf = (early: ReadCertificate["early"]) =>
+    early.map((e) => ({
+      key: nextKey++,
+      age: String(e.age),
+      capital: amountText(e.capital),
+      pension: amountText(e.yearlyPension),
+    }));
+
+  function fillIn(found: ReadCertificate) {
+    errors = {};
+    // Ages of a PDF read before do not stay beside the numbers of this one.
+    if (found.early.length > 0) rows = rowsOf(found.early);
+    else if (read?.early.length) rows = rowsOf(certificate?.early ?? []);
+    read = found;
+    if (found.early.length > 0 || found.homeWithdrawal !== null) {
+      moreOpen = true;
+    }
+  }
 
   async function addRow() {
     const key = nextKey++;
@@ -104,10 +133,11 @@
         {editing ? "Edit certificate" : "Add certificate"}
       </Dialog.Title>
       <Dialog.Description>
-        Copy the numbers from your pension certificate (Vorsorgeausweis,
-        certificat de prévoyance).
+        The numbers are on your pension certificate (Vorsorgeausweis, certificat
+        de prévoyance).
       </Dialog.Description>
     </Dialog.Header>
+    <CertificateReader onRead={fillIn} />
     <form
       method="POST"
       action="?/saveCertificate"
@@ -192,7 +222,7 @@
           name="asOf"
           type="date"
           required
-          value={certificate?.asOf ?? ""}
+          value={values.asOf ?? ""}
           aria-invalid={!!errors.asOf}
         />
       </FormField>
@@ -208,7 +238,7 @@
           required
           inputmode="decimal"
           class="tabular-nums"
-          value={amountText(certificate?.savings)}
+          value={amountText(values.savings)}
           aria-invalid={!!errors.savings}
         />
       </FormField>
@@ -224,7 +254,7 @@
           required
           inputmode="decimal"
           class="tabular-nums"
-          value={amountText(certificate?.projected)}
+          value={amountText(values.projected)}
           aria-invalid={!!errors.projected}
         />
       </FormField>
@@ -239,7 +269,7 @@
           name="interest"
           inputmode="decimal"
           class="tabular-nums"
-          value={shareToInput(certificate?.interestBps ?? DEFAULT_INTEREST_BPS)}
+          value={shareToInput(values.interestBps)}
           aria-invalid={!!errors.interest}
         />
       </FormField>
@@ -254,7 +284,7 @@
           name="yearlyPension"
           inputmode="decimal"
           class="tabular-nums"
-          value={amountText(certificate?.yearlyPension)}
+          value={amountText(values.yearlyPension)}
           aria-invalid={!!errors.yearlyPension}
         />
       </FormField>
@@ -269,7 +299,7 @@
           name="maxBuyIn"
           inputmode="decimal"
           class="tabular-nums"
-          value={amountText(certificate?.maxBuyIn)}
+          value={amountText(values.maxBuyIn)}
           aria-invalid={!!errors.maxBuyIn}
         />
       </FormField>
@@ -291,7 +321,7 @@
               name="homeWithdrawal"
               inputmode="decimal"
               class="tabular-nums"
-              value={amountText(certificate?.homeWithdrawal)}
+              value={amountText(values.homeWithdrawal)}
               aria-invalid={!!errors.homeWithdrawal}
             />
           </FormField>

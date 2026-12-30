@@ -1,6 +1,10 @@
 package pension
 
-import "slices"
+import (
+	"slices"
+
+	"github.com/OrellBuehler/kept/server/internal/pension/capitaltax"
+)
 
 // The data of the pension page. The web page and both apps are built from it:
 // released apps depend on these names, so change them additively only. Amounts
@@ -40,6 +44,10 @@ type Profile struct {
 	AhvMissingYears int    `db:"ahv_missing_years" json:"ahvMissingYears"`
 	// MonthlySpending is typed by the user; nil means their own average.
 	MonthlySpending *int64 `db:"monthly_spending" json:"monthlySpending"`
+	// Canton is the canton whose tax applies to a lump sum, as its two letters.
+	Canton *string `db:"canton" json:"canton"`
+	// Married is nil until the user has said it; it counts as no.
+	Married *bool `db:"married" json:"married"`
 }
 
 type AccountRef struct {
@@ -92,6 +100,9 @@ type Scenario struct {
 type ProjectionView struct {
 	Projection
 	Warnings []string `json:"warnings"`
+	// LumpSumTax is the tax on what is paid out once. Nil while the canton is
+	// not known, and when everything is paid as a pension.
+	LumpSumTax *LumpSumTax `json:"lumpSumTax"`
 }
 
 type Spending struct {
@@ -130,6 +141,8 @@ type PageData struct {
 	// other than the certificate is open; nil with Missing empty once 65 is reached.
 	Projection *ProjectionView `json:"projection"`
 	Missing    []string        `json:"missing"`
+	// Cantons are what the profile's canton can be, by name.
+	Cantons []capitaltax.Canton `json:"cantons"`
 }
 
 // ScenarioInput is the defaults with a choice applied.
@@ -173,5 +186,5 @@ func Project(in Input) *ProjectionView {
 	if p == nil {
 		return nil
 	}
-	return &ProjectionView{*p, warningsOf(in, *p)}
+	return &ProjectionView{Projection: *p, Warnings: warningsOf(in, *p)}
 }

@@ -44,3 +44,10 @@
 -dontwarn org.conscrypt.**
 -dontwarn org.bouncycastle.**
 -dontwarn org.openjsse.**
+
+# ONNX Runtime: its native code looks classes and fields up by name.
+-keep class ai.onnxruntime.** { *; }
+
+# Glance finds the widgets on the home screen by the class that draws them. Classes this alike would be merged
+# into one, and every widget would show the same.
+-keep class * extends androidx.glance.appwidget.GlanceAppWidget

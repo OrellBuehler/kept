@@ -14,6 +14,7 @@
     <string name="receipts_too_large">The file is larger than 20 MB.</string>
     <string name="receipts_not_supported">Choose a PDF or a photo.</string>
     <string name="receipts_unreadable">Could not read the file. Please try again.</string>
+    <string name="receipts_no_camera">Allow Kept to use the camera in the settings of your phone to take a photo.</string>
     <string name="receipts_no_app">No app on this phone can open this file.</string>
     <string name="receipts_open_failed">Could not open the file. Please try again.</string>
     <plurals name="receipts_count">

@@ -27,6 +27,7 @@ enum ReminderScheduler {
         case "stale-import": return "/import"
         case "low-balance": return "/forecast"
         case "pillar3a": return "/pillar-3a"
+        case "cancel-by": return "/recurring"
         default: return nil
         }
     }

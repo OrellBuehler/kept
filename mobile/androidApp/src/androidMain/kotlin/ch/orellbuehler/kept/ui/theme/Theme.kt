@@ -25,7 +25,7 @@ data class KeptColors(
     val charts: List<Color>,
 )
 
-private val LightKept =
+internal val LightKept =
     KeptColors(
         positive = Color(0xFF0B7A55),
         negative = Color(0xFFD22222),
@@ -34,7 +34,7 @@ private val LightKept =
         charts = listOf(Color(0xFF1C9C86), Color(0xFF3B6FE7), Color(0xFFF28D0D), Color(0xFF9354D4), Color(0xFFDE3572)),
     )
 
-private val DarkKept =
+internal val DarkKept =
     KeptColors(
         positive = Color(0xFF47D7A2),
         negative = Color(0xFFEE6363),
@@ -43,7 +43,7 @@ private val DarkKept =
         charts = listOf(Color(0xFF2BD4B2), Color(0xFF64A0F6), Color(0xFFF5A33D), Color(0xFFA97BE8), Color(0xFFEA6193)),
     )
 
-private val LightColors =
+internal val LightColors =
     lightColorScheme(
         primary = Color(0xFF107F6D),
         onPrimary = Color.White,
@@ -74,7 +74,7 @@ private val LightColors =
         onErrorContainer = Color(0xFF8C1414),
     )
 
-private val DarkColors =
+internal val DarkColors =
     darkColorScheme(
         primary = Color(0xFF26D9B5),
         onPrimary = Color(0xFF042521),

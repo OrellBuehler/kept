@@ -140,7 +140,7 @@ targets:
     platform: iOS
     sources:
       - path: KeptTests
-      # The page fixtures the server writes (src/routes/api/app/v1/contract.test.ts):
+      # The page fixtures the server writes (server/internal/compat/contract_test.go):
       # the models must decode them. Copied as the folder `app-contract`.
       - path: ../../src/lib/testing/fixtures/app-contract
         type: folder

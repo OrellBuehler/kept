@@ -97,6 +97,8 @@ fun MainScreen(app: AppViewModel) {
     val entry by controller.currentBackStackEntryAsState()
     val route = entry?.destination?.route
     val overdue = LocalSession.current?.overdueBills ?: 0
+    val waiting by LocalSdk.current.paymentQueue.state
+        .collectAsStateWithLifecycle()
 
     val pendingBill by app.pendingBill.collectAsStateWithLifecycle()
     LaunchedEffect(pendingBill) {
@@ -140,8 +142,14 @@ fun MainScreen(app: AppViewModel) {
                                 }
                             },
                             icon = {
-                                if (tab.route == Routes.BILLS && overdue > 0) {
-                                    BadgedBox(badge = { Badge { Text(overdue.toString()) } }) { Icon(tab.icon, contentDescription = null) }
+                                val count =
+                                    when (tab.route) {
+                                        Routes.BILLS -> overdue
+                                        Routes.PAYMENTS -> waiting.problems
+                                        else -> 0
+                                    }
+                                if (count > 0) {
+                                    BadgedBox(badge = { Badge { Text(count.toString()) } }) { Icon(tab.icon, contentDescription = null) }
                                 } else {
                                     Icon(tab.icon, contentDescription = null)
                                 }

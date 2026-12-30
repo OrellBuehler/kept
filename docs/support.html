@@ -304,6 +304,36 @@
 
       <h2>Bills and files</h2>
       <details>
+        <summary>The camera does not read the QR code of a bill</summary>
+        <p>
+          The scanner reads the Swiss QR code of a payment slip and passes over
+          every other code. Lay the slip flat, fill the frame with the code and
+          switch on the light if it is dark. The server must be Kept 0.10 or
+          newer. If the code is damaged, take a photo of the bill or enter it by
+          hand.
+        </p>
+      </details>
+      <details>
+        <summary>A photographed bill is filled in only partly</summary>
+        <p>
+          Without a QR code Kept goes by the text on the bill, which the phone
+          reads from the photo. Take the photo from straight above, in good
+          light and without shadows, with the whole page in it. Always check the
+          values before you save.
+        </p>
+      </details>
+      <details>
+        <summary>A pension certificate is filled in only partly</summary>
+        <p>
+          Kept looks for the usual names of the numbers, in German, French,
+          Italian and English, and leaves a field empty when it is not sure. The
+          PDF of your pension fund is read best. A photo needs good light and
+          the whole page in it. Fill in the rest by hand and check every value
+          before you save. If the app does not offer to read a certificate, your
+          server is older than the app and needs an update.
+        </p>
+      </details>
+      <details>
         <summary>A photo of a bill is refused as too large</summary>
         <p>
           Kept stores a bill as a PDF of at most 20 MB. A photo or scan is
@@ -342,35 +372,62 @@
           </li>
         </ol>
       </details>
+      <details>
+        <summary>How do I get reminded to cancel a subscription?</summary>
+        <p>
+          Open Recurring, edit the payment and enter the last day to cancel
+          under "Cancel by". Kept reminds you 14 days before and once more
+          shortly before the day; you choose the number of days under Settings,
+          Reminders. Clear the date once you have cancelled. This needs a server
+          newer than Kept 0.10.
+        </p>
+      </details>
 
       <h2>Your data on the phone</h2>
       <details>
         <summary>What works without a connection to the server?</summary>
         <p>
           You can read the pages you opened before. The app keeps an encrypted
-          copy of them and says from when it is. Saving something needs the
+          copy of them and says from when it is. With an app newer than 0.10 you
+          can also add a payment. It waits on the phone and is sent when your
+          server, Kept 0.10 or newer, can be reached. Other changes need the
           server.
+        </p>
+      </details>
+      <details>
+        <summary>What does "Not in Kept yet" mean?</summary>
+        <p>
+          These payments wait on this phone, because your server could not be
+          reached when you added them. Totals and balances do not include them
+          yet. The app sends them when you open it, when it loads a list and in
+          the background. Tap one to change or remove it.
+        </p>
+        <p>
+          "Not sent" means that your server refused the payment, or that you
+          paid with Apple Pay in another currency than the account's. Tap it to
+          see why, correct it and save it again. Signing out deletes payments
+          that still wait; the app asks first.
         </p>
       </details>
       <details>
         <summary>A widget shows old figures or no amounts</summary>
         <p>
-          The iPhone widgets are updated when you use the app, and in the
-          background roughly every six hours when the system allows it and your
-          server can be reached. They show the time of their figures. Amounts
-          are hidden while the phone is locked, and always when you chose to
-          hide amounts in Kept.
+          The widgets are updated when you use the app, and in the background
+          roughly every six hours when the system allows it and your server can
+          be reached. They show the time of their figures. Amounts are hidden
+          when you chose to hide amounts in Kept and, on iPhone, while the phone
+          is locked.
         </p>
       </details>
       <details>
         <summary>How do I remove everything from the device?</summary>
         <p>
           In Settings choose Disconnect from this server. It signs you out,
-          removes the copied pages, the server address and your reminder
-          settings, and cancels scheduled reminders. A document you opened (kept
-          in the app's cache until the system clears it) stays until you delete
-          the app, or clear its storage in the system settings on Android.
-          Nothing is deleted on the server.
+          removes the copied pages, payments that still wait for the server, the
+          server address and your reminder settings, and cancels scheduled
+          reminders. A document you opened (kept in the app's cache until the
+          system clears it) stays until you delete the app, or clear its storage
+          in the system settings on Android. Nothing is deleted on the server.
         </p>
         <p>
           What the apps store is listed in the

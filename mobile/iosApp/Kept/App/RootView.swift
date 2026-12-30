@@ -28,6 +28,8 @@ struct MainView: View {
     @Environment(Router.self) private var router
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var addedPayment = false
+    @State private var keptPayment = false
+    @State private var notice: String?
 
     private var wide: Bool { sizeClass == .regular }
 
@@ -38,8 +40,16 @@ struct MainView: View {
         }
         .environment(\.wide, wide)
         .sheet(isPresented: $router.addingPayment, onDismiss: reportAddedPayment) {
-            AddPaymentSheet(onAdded: { addedPayment = true })
+            AddPaymentSheet(onAdded: { waits in
+                addedPayment = !waits
+                keptPayment = waits
+            })
         }
+        // One that gets through this way reloads the lists by itself: it counts as sent later.
+        .sheet(item: $router.editingPayment, onDismiss: reportAddedPayment) { payment in
+            AddPaymentSheet(waits: payment, onAdded: { waits in keptPayment = waits })
+        }
+        .messageAlert($notice)
     }
 
     private var tabs: some View {
@@ -51,6 +61,7 @@ struct MainView: View {
             Tab("Payments", systemImage: "list.bullet.rectangle", value: AppTab.payments) {
                 PageStack(path: router.path(for: .payments)) { PaymentsView(isTab: true) }
             }
+            .badge(WaitingPayments.shared.problems)
             Tab("Bills", systemImage: "doc.text", value: AppTab.bills) {
                 PageStack(path: router.path(for: .bills)) { BillsView() }
             }
@@ -68,6 +79,8 @@ struct MainView: View {
     private func reportAddedPayment() {
         if addedPayment { router.paymentsAdded += 1 }
         addedPayment = false
+        if keptPayment { notice = WaitingPayments.keptMessage }
+        keptPayment = false
     }
 }
 

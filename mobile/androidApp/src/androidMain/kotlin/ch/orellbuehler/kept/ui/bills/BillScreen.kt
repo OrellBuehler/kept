@@ -693,6 +693,7 @@ private fun DocumentCard(
     val tooLarge = stringResource(R.string.bills_upload_too_large)
     val notSupported = stringResource(R.string.bills_upload_not_supported)
     val unreadable = stringResource(R.string.bills_upload_unreadable)
+    val noCamera = stringResource(R.string.bills_upload_no_camera)
     val noApp = stringResource(R.string.bills_no_app)
     val openFailed = stringResource(R.string.bills_open_failed)
     val source =
@@ -702,6 +703,7 @@ private fun DocumentCard(
                 UploadPrep.TooLarge -> vm.notify(tooLarge)
                 UploadPrep.NotSupported -> vm.notify(notSupported)
                 UploadPrep.Unreadable -> vm.notify(unreadable)
+                UploadPrep.NoCamera -> vm.notify(noCamera)
             }
         }
     val document = data.document

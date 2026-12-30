@@ -5,15 +5,18 @@
   import { PENSION_CURRENCY } from "$lib/pension";
   import type { PensionPageData } from "$lib/pension-types";
   import { usePreferences } from "$lib/preferences.svelte";
+  import type { Canton, PensionProfile } from "./types";
   import { roundToTen } from "./view";
 
   let {
     profile,
+    cantons,
     ahv,
     spending,
     onEdit,
   }: {
-    profile: PensionPageData["profile"];
+    profile: PensionProfile;
+    cantons: Canton[];
     ahv: PensionPageData["ahv"];
     spending: PensionPageData["spending"];
     onEdit: () => void;
@@ -21,6 +24,7 @@
 
   const prefs = usePreferences();
   const currency = PENSION_CURRENCY;
+  const canton = $derived(cantons.find((c) => c.code === profile.canton));
 </script>
 
 <Card.Root>
@@ -44,6 +48,15 @@
           {profile.birthMonth
             ? prefs.month(profile.birthMonth)
             : "Not filled in"}
+        </dd>
+      </div>
+      <div class="flex flex-wrap justify-between gap-x-4">
+        <dt class="text-muted-foreground">Canton</dt>
+        <dd class="ms-auto text-end">
+          {canton?.name ?? "Not filled in"}
+          {#if canton && profile.married}
+            <span class="text-muted-foreground block">Married</span>
+          {/if}
         </dd>
       </div>
       <div class="flex flex-wrap justify-between gap-x-4">

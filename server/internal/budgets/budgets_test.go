@@ -56,7 +56,7 @@ func (h household) spend(date, category string, amount int64) {
 	h.t.Helper()
 	text := "Example payment"
 	must[*ledger.TransactionView](h.t)(ledger.CreateManualTransaction(h.ctx, h.user, h.account,
-		ledger.TransactionInput{BookingDate: date, Amount: -amount, Description: &text}, &category, nil))
+		ledger.TransactionInput{BookingDate: date, Amount: -amount, Description: &text}, &category, nil, false))
 }
 
 func (h household) budget(category string, amount int64, period string) *budgets.BudgetView {

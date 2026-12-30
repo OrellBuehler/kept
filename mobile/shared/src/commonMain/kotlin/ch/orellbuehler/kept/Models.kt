@@ -159,6 +159,8 @@ data class ActionResponse(
     val json: String,
     /** Where the web page navigates after the action, if it does. */
     val redirect: String?,
+    /** The server could not be reached; what was entered waits on this device and is sent later ([PaymentQueue]). */
+    val waiting: Boolean = false,
 )
 
 class Download(

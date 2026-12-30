@@ -1,9 +1,10 @@
 // Package pdfread gets the bill data out of an uploaded PDF: the Swiss QR codes
-// of its pages and, failing that, what its text says.
+// of its pages and, failing that, what its text says. Of other documents it
+// gives the printed rows.
 //
 // The PDF is untrusted and reading it is memory heavy, so it happens in a child
-// process: the running binary started again with the argument "pdf-extract",
-// which reads the PDF from stdin and writes the result as JSON to stdout. A
+// process: the running binary started again with the argument "pdf-extract" or
+// "pdf-rows", which reads the PDF from stdin and writes the result as JSON to stdout. A
 // crash or a memory bomb ends the child only, and its memory is free again as
 // soon as the upload is read. The child is served by this package's init, so
 // every binary that imports it can be that child.
@@ -80,9 +81,10 @@ type ExtractOptions struct {
 	MoreSlipsBudget time.Duration
 }
 
-// What the child writes: exactly one of Extraction, Error and Failure.
+// What the child writes: exactly one of Extraction, Rows, Error and Failure.
 type reply struct {
 	Extraction *BillExtraction `json:"extraction,omitempty"`
+	Rows       *[]string       `json:"rows,omitempty"`
 	Error      *Error          `json:"error,omitempty"`
 	// The reader itself could not run.
 	Failure string   `json:"failure,omitempty"`
@@ -90,7 +92,8 @@ type reply struct {
 }
 
 const (
-	childArgument = "pdf-extract"
+	billArgument = "pdf-extract"
+	rowsArgument = "pdf-rows"
 	// Time on top of the budget before the child is killed: starting it, compiling
 	// PDFium the first time and reading the text.
 	childGrace = 60 * time.Second
@@ -105,12 +108,6 @@ var queue = make(chan struct{}, 1)
 // encrypted or unreadable input is an *Error. Scanned (image-only) bills without
 // a readable QR code yield source "none".
 func ExtractBillFromPDF(ctx context.Context, data []byte, options ExtractOptions) (*BillExtraction, error) {
-	if len(data) > MaxPDFBytes {
-		return nil, &Error{"too_large", "The PDF is larger than " + strconv.Itoa(MaxPDFBytes/(1024*1024)) + " MB"}
-	}
-	if !bytes.Contains(data[:min(len(data), 1024)], []byte("%PDF-")) {
-		return nil, &Error{"not_pdf", "The file is not a PDF"}
-	}
 	budget := options.Budget
 	if budget == 0 {
 		budget = ExtractionBudget
@@ -120,17 +117,38 @@ func ExtractBillFromPDF(ctx context.Context, data []byte, options ExtractOptions
 		// Leaves time to read the text once a slip is found.
 		more = budget * 3 / 4
 	}
+	r, err := runChild(ctx, billArgument, data, budget, more)
+	if err != nil {
+		return nil, err
+	}
+	return r.Extraction, nil
+}
 
+// ReadRows gives the text of the first pages row by row as it is printed: what
+// stands at the same height is one row, and a wide space in it is a tab. A
+// scan without a text layer has no rows. The errors are those of
+// ExtractBillFromPDF.
+func ReadRows(ctx context.Context, data []byte) ([]string, error) {
+	r, err := runChild(ctx, rowsArgument, data, ExtractionBudget, 0)
+	if err != nil {
+		return nil, err
+	}
+	return *r.Rows, nil
+}
+
+func runChild(ctx context.Context, task string, data []byte, budget, more time.Duration) (*reply, error) {
+	if len(data) > MaxPDFBytes {
+		return nil, &Error{"too_large", "The PDF is larger than " + strconv.Itoa(MaxPDFBytes/(1024*1024)) + " MB"}
+	}
+	if !bytes.Contains(data[:min(len(data), 1024)], []byte("%PDF-")) {
+		return nil, &Error{"not_pdf", "The file is not a PDF"}
+	}
 	select {
 	case queue <- struct{}{}:
 		defer func() { <-queue }()
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
-	return runChild(ctx, data, budget, more)
-}
-
-func runChild(ctx context.Context, data []byte, budget, more time.Duration) (*BillExtraction, error) {
 	self, err := os.Executable()
 	if err != nil {
 		return nil, fmt.Errorf("pdf reader: %w", err)
@@ -138,7 +156,7 @@ func runChild(ctx context.Context, data []byte, budget, more time.Duration) (*Bi
 	limit := max(budget, 0) + childGrace
 	timed, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
-	cmd := exec.CommandContext(timed, self, childArgument,
+	cmd := exec.CommandContext(timed, self, task,
 		strconv.FormatInt(int64(budget), 10), strconv.FormatInt(int64(more), 10))
 	cmd.Stdin = bytes.NewReader(data)
 	var out bytes.Buffer
@@ -172,8 +190,8 @@ func runChild(ctx context.Context, data []byte, budget, more time.Duration) (*Bi
 	switch {
 	case r.Error != nil:
 		return nil, r.Error
-	case r.Extraction != nil:
-		return r.Extraction, nil
+	case task == billArgument && r.Extraction != nil, task == rowsArgument && r.Rows != nil:
+		return &r, nil
 	}
 	return nil, errors.New("pdf reader: " + r.Failure)
 }

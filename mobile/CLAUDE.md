@@ -21,15 +21,15 @@ CI runs the same (`mobile-android.yml`). Kotlin style comes from `.editorconfig`
 ## How the apps talk to the server
 
 Everything goes through `/api/app/v1` (`docs/app-api.md`): sign-in, `session`, `reminders`, and
-the bridge, which runs the `load` and the form actions of the web pages and answers JSON.
+the bridge, which runs the `Load` and the form actions of the web pages and answers JSON.
 
-- **A page's data is the web page's `load` result.** `GET pages/bills/<id>` is what
-  `src/routes/(app)/bills/[id]/+page.server.ts` returns. Read that file (and the types it uses)
+- **A page's data is what the web page gets.** `GET pages/bills/<id>` is what the `Load` of
+  `(app)/bills/[id]` in `../server/internal/pages/bills/` returns. Read that file (and the types it uses)
   to know what a field means; read the matching fixture in
   `../src/lib/testing/fixtures/app-contract/` to see the exact JSON.
 - **An action is the web page's form action.** `POST pages/bills/<id>?_action=allocate` with the
   form's fields as a JSON object of strings. The field names, formats and error keys are the ones
-  of the Zod schema the action parses (`src/lib/server/**/schemas.ts`): send what the HTML form
+  of the form the action parses (`form.` in the same package): send what the HTML form
   would send. Amounts are typed text ("1'234.50"), dates `YYYY-MM-DD`, a checkbox is `"on"` or
   absent, an empty optional field is `""` or absent as the schema expects.
 - **The page fixtures are the contract.** The server writes `../src/lib/testing/fixtures/app-contract/*.json` from a synthetic
@@ -114,14 +114,23 @@ as it loads through them; one that shows a store's data without them adds the ba
 the like out of the query. On Android read everything from the `PageSource` that `fetch` is given: it is
 run a second time against the copies.
 
-## Payments with Apple Pay (iOS)
+## Payments that wait for the server
 
-`LogApplePayIntent` is the action of a Wallet automation in Shortcuts. `shared` does the work
-(`CardPayments`, tested in `commonTest`): it reads the amount as Wallet writes it, keeps the payment in an
-`EncryptedFiles` of its own, and sends it with a `requestId`, so that a second try is not saved twice. It
-sends again when the app opens and in the background refresh. A payment in another currency, or one the
-server refuses, waits for the user in Settings > Apple Pay. What waits survives a session that ended by
-itself, but not signing out, and is only shown to the user who made it.
+A new payment never goes through `KeptSdk.action`, but through `KeptSdk.paymentQueue` (`PaymentQueue`, tested in
+`commonTest`): it keeps the payment in an `EncryptedFiles` of its own and sends it with a `requestId`, so that a
+second try is not saved twice. Without an answer it stays there and the result has `waiting`; a refused form does
+not stay. Editing one that waits gives it a new id, because the server ignores changes under one it knows. What
+waits survives a session that ended by itself, but not signing out, and is only shown to the user who made it.
+
+- `queue.state` feeds "Not in Kept yet" (`WaitingPayments.kt`, `WaitingPayments.swift`), shown in Payments and on the
+  account. A list of payments follows the queue (`followPaymentQueue`, `.followsWaitingPayments(store)`): it sends
+  when its page came from the server, and loads again when `sent` rises.
+- The queue also sends when the app opens, and in the background: `PaymentSendWorker` on Android, the background
+  refresh on iOS. A payment with a `problem` waits for the user and counts in the badge of the Payments tab.
+- `prepareForm()` renews the copy of the form's page once a day, so that the form opens offline.
+
+`LogApplePayIntent` is the action of a Wallet automation in Shortcuts. `PaymentQueue.logCard` reads the amount as
+Wallet writes it and keeps the payment in the same queue; one in another currency has a `problem` from the start.
 
 ## iOS widgets
 
@@ -139,6 +148,34 @@ the background task of the reminders and when the app is left after a change.
 - A new target needs its App ID and App Store profile; `mobile-release.yml` creates those of the
   widgets (`scripts/ios/extension-profile.mjs`).
 
+## Android widgets
+
+`androidApp/.../widgets/` draws three Glance widgets from the page copies (`WidgetFigures.kt`), so there is no
+second store: what the app loaded is what they show, and they are empty after a sign-out. They ask for the
+pages with the same path and query as the screens; change both together. `WidgetUpdates` draws them again when
+the app is left and at midnight, and loads the pages every six hours or after the user saved something.
+
+- `provideGlance` does not start over while a widget is being drawn: everything that changes is read inside the
+  composition from `WidgetUpdates.changes`.
+- `SizeMode.Exact`: a widget counts the rows that fit from its height and the font size, and shrinks the large
+  amount itself (`BigAmount`), because a widget cannot measure text.
+- A tap names a screen (`widgetRoute`), never a path: `MainActivity` is exported.
+- Before Android 12 Glance ignores many colours and corners: check a change on an old version too. A release build
+  behaves differently from a debug one here (`proguard-rules.pro`).
+- The pictures in the widget picker (`drawable-xhdpi/widget_preview_*`) show the widgets with made-up figures. Take new
+  ones when the look changes.
+
+## Scanning and reading bills (Android)
+
+- `ui/bills/BillCode.kt` finds the QR code in a camera frame (ZXing) and `BillCodeScanner.kt` shows the camera
+  (CameraX). The server reads the code (`endpoints/bills/read-code`); one that is too old answers 404.
+- `ocr/` reads the text of a photographed bill, and `pictureToPdf` puts it under the picture in the PDF, where the
+  server finds it like in any other PDF. The models are PP-OCRv6, cut to the Latin letters by
+  `scripts/ocr/build.py` (`uv run`), which writes the files in `assets/ocr/` byte for byte.
+- **Nothing that contacts Google or anyone else.** ML Kit reports usage and is not an option
+  (`docs/privacy.html`). ONNX Runtime stays below 1.29.0, where its Android package starts to report usage
+  too; Dependabot ignores it.
+
 ## Reminders
 
 No push service: the device asks `GET /reminders` (when the app opens, and periodically in the
@@ -151,9 +188,11 @@ device.
 ## iOS is compile-gated by CI
 
 There is no Swift compile on Linux. Do not try to compile Swift locally. Push, then read the iOS
-checks: `ios-build` first (shared framework plus simulator app build), then `ios-tests`
-(Kotlin/Native tests of `shared`, then the app's unit tests on a simulator); `ios-gate` is the
-always-reporting required check.
+checks: `ios-tests` builds the shared framework and the simulator app, checks the App Intents texts, then
+runs the Kotlin/Native tests of `shared` and the app's unit tests on a simulator, all in one job because
+Macs are scarce; `ios-gate` is the always-reporting required check. A job that GitHub cancelled because it
+had no Mac free is started again by `mobile-ios-retry.yml`, up to three times, unless the pull request has
+the label `no-ios-retry`.
 
 Swift 6 language mode, deployment target iOS 18. Check new Swift against these before pushing:
 
@@ -182,6 +221,10 @@ Swift 6 language mode, deployment target iOS 18. Check new Swift against these b
 Signing material (`*.jks`, `*.p12`, `*.mobileprovision`) is gitignored and must never be
 committed. `iosApp/ExportOptions.plist` has no team id (the workflow injects it) and its profile
 name `Kept App Store` must match the provisioning profile.
+
+Titles, descriptions and phrases of App Intents never name Apple or its products (Siri, iPhone, Mac):
+App Store Connect refuses the build after the upload (error 90626). `scripts/ios/intent-texts.mjs`
+checks the built app in both workflows.
 
 The API is additive-only, and the server is released before the app builds that need a new field
 or page: an older app must keep working against a newer server.

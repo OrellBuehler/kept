@@ -26,8 +26,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import ch.orellbuehler.kept.R
@@ -206,6 +208,66 @@ private fun Detail(
     }
 }
 
+/** The tax on what is paid out once; without a canton only the way to add it. */
+@Composable
+internal fun TaxCard(
+    page: PensionPage,
+    onEditProfile: () -> Unit,
+) {
+    val formats = LocalFormats.current
+
+    fun francs(value: Long) = formats.money(value, PENSION_CURRENCY, whole = true)
+
+    SectionCard(title = stringResource(R.string.pension_tax)) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            val tax = page.projection?.lumpSumTax
+            if (tax == null) {
+                Text(stringResource(R.string.pension_tax_canton_missing), style = MaterialTheme.typography.bodyMedium)
+                OutlinedButton(onClick = onEditProfile) { Text(stringResource(R.string.pension_add_canton)) }
+                return@Column
+            }
+            val shown = taxOf(tax)
+            Text(
+                stringResource(R.string.pension_tax_once, francs(shown.tax), francs(shown.left)),
+                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+            shown.payouts.forEach { payout ->
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (shown.payouts.size > 1) {
+                        Text(
+                            payout.year.toString(),
+                            style = MaterialTheme.typography.titleSmall,
+                            modifier = Modifier.semantics { heading() },
+                        )
+                    }
+                    if (payout.pensionFund > 0) Detail(stringResource(R.string.pension_source_pension_fund), francs(payout.pensionFund))
+                    if (payout.pillar3a > 0) Detail(stringResource(R.string.pension_source_pillar3a), francs(payout.pillar3a))
+                    Detail(stringResource(R.string.pension_tax_federal), francs(payout.federalTax))
+                    Detail(stringResource(R.string.pension_tax_cantonal), francs(payout.cantonalTax))
+                    RowDivider()
+                    Detail(stringResource(R.string.pension_tax_left), francs(payout.left))
+                }
+            }
+            if (shown.savedApart > 0) {
+                Text(
+                    stringResource(R.string.pension_tax_apart, francs(shown.savedApart)),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            PensionHint(
+                listOfNotNull(
+                    stringResource(
+                        if (tax.married) R.string.pension_tax_rates_married else R.string.pension_tax_rates_single,
+                        tax.ratesOf,
+                        tax.canton.town,
+                    ),
+                    if (tax.married) stringResource(R.string.pension_tax_partner) else null,
+                ).joinToString(" "),
+            )
+        }
+    }
+}
+
 @Composable
 internal fun YouCard(
     page: PensionPage,
@@ -218,6 +280,14 @@ internal fun YouCard(
     SectionCard(title = stringResource(R.string.pension_you)) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Detail(stringResource(R.string.pension_birth_month), profile.birthMonth?.let(formats::month) ?: notFilledIn)
+            if (knowsTax(page)) {
+                val canton = cantonOf(page)
+                Detail(
+                    stringResource(R.string.pension_canton),
+                    canton?.name ?: notFilledIn,
+                    second = if (canton != null && profile.married == true) stringResource(R.string.pension_married) else null,
+                )
+            }
             val ahv = page.ahv
             val ahvLabel = stringResource(R.string.pension_ahv_at_65)
             when {

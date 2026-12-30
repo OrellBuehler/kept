@@ -3,7 +3,7 @@ import Foundation
 import XCTest
 
 /// The page fixtures in `src/lib/testing/fixtures/app-contract/` are what the server answers (it writes them and checks
-/// its pages against them, see src/routes/api/app/v1/contract.test.ts). Every model the app
+/// its pages against them, see server/internal/compat/contract_test.go). Every model the app
 /// decodes a page into gets a test here that decodes the matching fixture.
 final class ContractTests: XCTestCase {
     /// The `data` object of a page fixture ("bills", "accounts.id.checking", …), or the whole

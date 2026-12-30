@@ -1,16 +1,5 @@
 {
   "data": {
-    "settings": {
-      "billDueEnabled": true,
-      "billDueDays": 5,
-      "billOverdueEnabled": true,
-      "budgetEnabled": true,
-      "budgetPercent": 90,
-      "staleImportEnabled": false,
-      "staleImportDays": 21,
-      "lowBalanceEnabled": false,
-      "pillar3aEnabled": false
-    },
     "channels": [
       {
         "kind": "ntfy",
@@ -21,7 +10,7 @@
         },
         "hasSecret": true,
         "needsReentry": false,
-        "lastSuccessAt": 1798005357219,
+        "lastSuccessAt": 1798511522608,
         "lastError": null,
         "lastErrorAt": null
       },
@@ -35,13 +24,26 @@
         "needsReentry": false,
         "lastSuccessAt": null,
         "lastError": "http_500",
-        "lastErrorAt": 1798005357220
+        "lastErrorAt": 1798511522616
       }
     ],
     "emailBlocked": "smtp",
     "kinds": [
       "ntfy",
       "webhook"
-    ]
+    ],
+    "settings": {
+      "billDueEnabled": true,
+      "billDueDays": 5,
+      "billOverdueEnabled": true,
+      "budgetEnabled": true,
+      "budgetPercent": 90,
+      "staleImportEnabled": false,
+      "staleImportDays": 21,
+      "lowBalanceEnabled": false,
+      "pillar3aEnabled": false,
+      "cancelByEnabled": true,
+      "cancelByDays": 14
+    }
   }
 }

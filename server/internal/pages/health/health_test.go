@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/OrellBuehler/kept/server/internal/auth"
 	"github.com/OrellBuehler/kept/server/internal/bills"
@@ -148,6 +149,7 @@ func TestHealthCosts(t *testing.T) {
 	v.refused("savePerson", map[string]string{"name": "", "year": "2026", "franchise": "x"}, "Name is required.")
 	v.do("savePerson", map[string]string{"name": "Alex", "year": "2026", "franchise": "300"})
 	v.refused("savePerson", map[string]string{"name": "Alex", "year": "2026", "franchise": "300"}, "already a person")
+	time.Sleep(2 * time.Millisecond) // people are listed by the millisecond they were added
 	v.do("savePerson", map[string]string{"name": "Kim", "year": "2026", "franchise": "0", "birthYear": "2015"})
 	persons := v.page("year=2026").People
 	alex, kim := persons[0], persons[1]
@@ -172,7 +174,7 @@ func TestHealthCosts(t *testing.T) {
 		t.Fatal(err)
 	}
 	pay := func(date, name string, amount int64) string {
-		return must[*ledger.TransactionView](t)(ledger.CreateManualTransaction(v.ctx, v.user, account, ledger.TransactionInput{BookingDate: date, Amount: amount, CounterpartyName: &name}, nil, nil)).ID
+		return must[*ledger.TransactionView](t)(ledger.CreateManualTransaction(v.ctx, v.user, account, ledger.TransactionInput{BookingDate: date, Amount: amount, CounterpartyName: &name}, nil, nil, false)).ID
 	}
 	bill := func(name, date string, amount int64) string {
 		return must[bills.View](t)(bills.Create(v.ctx, v.user, bills.Input{Kind: "invoice", CreditorName: &name, Amount: &amount, Currency: "CHF", IssueDate: &date}, bills.CreateOptions{})).ID

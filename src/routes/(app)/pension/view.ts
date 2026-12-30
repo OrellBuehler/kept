@@ -1,6 +1,13 @@
-import { minor, parseAmount, toDecimalString, type Minor } from "$lib/money";
+import {
+  minor,
+  parseAmount,
+  shareToInput,
+  toDecimalString,
+  type Minor,
+} from "$lib/money";
 import { REFERENCE_AGE, type PensionPhase } from "$lib/pension";
 import type { PensionFundView, PensionScenario } from "$lib/pension-types";
+import type { LumpSumTax, ReadCertificate } from "./types";
 
 /** Monthly figures are shown to 10 francs. */
 const STEP = 1_000;
@@ -125,6 +132,61 @@ export function parseBuyIn(text: string, max: Minor | null) {
   return value > max
     ? { value: max, error: null, capped: true }
     : { value, error: null, capped: false };
+}
+
+type Choice = Pick<PensionScenario, "age" | "lumpBps" | "buyIn">;
+
+/** The query string that asks the server for a choice; empty for the defaults. */
+export function queryOf(choice: Choice): string {
+  const params = new URLSearchParams();
+  if (choice.age !== DEFAULT_PICK.age) params.set("age", String(choice.age));
+  if (choice.lumpBps !== DEFAULT_PICK.lumpBps) {
+    params.set("lump", shareToInput(choice.lumpBps));
+  }
+  if (choice.buyIn > 0) params.set("buyIn", toDecimalString(choice.buyIn));
+  const query = params.toString();
+  return query && `?${query}`;
+}
+
+export const isSameChoice = (a: Choice, b: Choice) =>
+  a.age === b.age && a.lumpBps === b.lumpBps && a.buyIn === b.buyIn;
+
+/** The tax with every figure rounded so that they still add up. */
+export function taxOf(tax: LumpSumTax) {
+  const payouts = tax.payouts.map((p) => {
+    const pensionFund = roundToTen(p.pensionFund);
+    const pillar3a = roundToTen(p.pillar3a);
+    const federalTax = roundToTen(p.federalTax);
+    const cantonalTax = roundToTen(p.cantonalTax);
+    const net = minor(pensionFund + pillar3a - federalTax - cantonalTax);
+    return { ...p, pensionFund, pillar3a, federalTax, cantonalTax, net };
+  });
+  const sum = (part: (p: (typeof payouts)[number]) => number) =>
+    minor(payouts.reduce((n, p) => n + part(p), 0));
+  return {
+    payouts,
+    tax: sum((p) => p.federalTax + p.cantonalTax),
+    net: sum((p) => p.net),
+    savedApart: roundToTen(tax.savedApart),
+  };
+}
+
+/** The numbers of a certificate the PDF did not say, as the form calls them. */
+export function notFound(certificate: ReadCertificate): string[] {
+  const names = {
+    asOf: "the date",
+    savings: "savings today",
+    projected: "projected savings",
+    interestBps: "projection interest",
+    yearlyPension: "yearly pension",
+    maxBuyIn: "maximum buy-in",
+  } as const;
+  const missing: string[] = (Object.keys(names) as (keyof typeof names)[])
+    .filter((key) => certificate[key] === null)
+    .map((key) => names[key]);
+  return certificate.early.length > 0
+    ? missing
+    : [...missing, "retiring earlier"];
 }
 
 /** Quarters, and whatever else a link asked for. */

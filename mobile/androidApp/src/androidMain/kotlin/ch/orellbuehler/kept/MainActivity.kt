@@ -15,6 +15,8 @@ import ch.orellbuehler.kept.reminders.reminderRoute
 import ch.orellbuehler.kept.ui.AppViewModel
 import ch.orellbuehler.kept.ui.KeptApp
 import ch.orellbuehler.kept.ui.bills.sharedDocument
+import ch.orellbuehler.kept.widgets.widgetRoute
+import ch.orellbuehler.kept.widgets.widgetTarget
 
 class MainActivity : ComponentActivity() {
     private val sdk get() = (application as KeptApplication).sdk
@@ -45,10 +47,16 @@ class MainActivity : ComponentActivity() {
         ReminderScheduler.syncNow(this)
     }
 
-    /** A tap on a reminder opens what it is about; the browser comes back from a sign-in; another app shares a file. */
+    override fun onStop() {
+        super.onStop()
+        if (sdk.paymentQueue.state.value.unsent) PaymentSendWorker.enqueue(this)
+    }
+
+    /** A tap on a reminder or a widget opens what it is about; the browser comes back from a sign-in; another app shares a file. */
     private fun handleIncoming(intent: Intent?) {
         intent?.getStringExtra(ReminderScheduler.EXTRA_BILL_ID)?.let(appViewModel::openBill)
         reminderRoute(intent?.getStringExtra(ReminderScheduler.EXTRA_KIND))?.let(appViewModel::openPath)
+        widgetRoute(intent?.widgetTarget())?.let(appViewModel::openPath)
         intent?.data?.takeIf { it.scheme == KeptSdk.BROWSER_CALLBACK_SCHEME }?.let { appViewModel.browserReturned(it.toString()) }
         intent?.let { sharedDocument(it, packageName) }?.let(appViewModel::share)
         if (BuildConfig.DEBUG) screenshotLaunch(intent)

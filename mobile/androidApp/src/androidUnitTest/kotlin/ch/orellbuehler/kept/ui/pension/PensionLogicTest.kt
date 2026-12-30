@@ -3,9 +3,11 @@ package ch.orellbuehler.kept.ui.pension
 import ch.orellbuehler.kept.R
 import ch.orellbuehler.kept.model.Contract
 import ch.orellbuehler.kept.model.PensionAccount
+import ch.orellbuehler.kept.model.PensionEarly
 import ch.orellbuehler.kept.model.PensionPage
 import ch.orellbuehler.kept.model.PensionPhase
 import ch.orellbuehler.kept.model.PensionPillar3a
+import ch.orellbuehler.kept.model.PensionReading
 import ch.orellbuehler.kept.model.PensionSpending
 import ch.orellbuehler.kept.model.PensionUncounted
 import ch.orellbuehler.kept.ui.nav.Routes
@@ -28,6 +30,7 @@ import kotlin.test.assertTrue
 class PensionLogicTest {
     private val page = Contract.page<PensionPage>("pension")
     private val empty = Contract.page<PensionPage>("pension.empty")
+    private val lumpSum = Contract.page<PensionPage>("pension.lump-sum")
     private val certificate = page.certificates.single()
     private val phases = page.projection!!.phases
 
@@ -422,12 +425,78 @@ class PensionLogicTest {
                 "ahvMissingYears" to "0",
                 "monthlySpending" to "",
             ),
-            values.fields(),
+            values.fields(withTax = false),
         )
-        assertEquals("", ProfileFormValues.of(empty.profile).fields().toMap()["birthMonth"])
+        assertEquals("", ProfileFormValues.of(empty.profile).fields(withTax = false).toMap()["birthMonth"])
         // Half a birth month goes as it is, for the server to refuse.
-        assertEquals("1981-", values.copy(month = "").fields().toMap()["birthMonth"])
-        assertEquals("-05", values.copy(year = "").fields().toMap()["birthMonth"])
+        assertEquals("1981-", values.copy(month = "").fields(withTax = false).toMap()["birthMonth"])
+        assertEquals("-05", values.copy(year = "").fields(withTax = false).toMap()["birthMonth"])
+    }
+
+    @Test
+    fun theCantonIsSentOnlyToAServerThatAsksForIt() {
+        fun sent(values: ProfileFormValues) = values.fields(withTax = true).toMap().let { it["canton"] to it["married"] }
+        assertEquals("" to "", sent(ProfileFormValues.of(page.profile)))
+        assertEquals("BE" to "yes", sent(ProfileFormValues.of(lumpSum.profile)))
+        assertEquals("" to "no", sent(ProfileFormValues.of(lumpSum.profile).copy(canton = "", married = false)))
+        assertTrue(ProfileFormValues.of(lumpSum.profile).fields(withTax = false).none { it.first == "canton" || it.first == "married" })
+    }
+
+    @Test
+    fun theTaxIsShownOnceSomethingIsPaidOut() {
+        assertTrue(showsTax(lumpSum))
+        assertTrue(showsTax(page), "asks for the canton")
+        assertFalse(showsTax(empty))
+        assertFalse(showsTax(lumpSum.copy(cantons = emptyList())), "an older server")
+        assertFalse(showsTax(lumpSum.copy(ages = emptyList())), "65 is reached")
+        assertFalse(showsTax(page.copy(profile = page.profile.copy(canton = "XX"))), "no tax for a known canton")
+        val nothing = page.projection!!.copy(lumpSum = 0, pillar3aCapital = 0)
+        assertFalse(showsTax(page.copy(projection = nothing)))
+        assertEquals("Bern", cantonOf(lumpSum)?.name)
+        assertNull(cantonOf(page))
+    }
+
+    @Test
+    fun theTaxAddsUpAfterRounding() {
+        val shown = taxOf(lumpSum.projection!!.lumpSumTax!!)
+        assertEquals(PensionPayoutShown(2046, 10_500_000, 12_026_000, 303_000, 984_000), shown.payouts.single())
+        assertEquals(1_287_000, shown.tax)
+        assertEquals(10_500_000 + 12_026_000 - 1_287_000L, shown.left)
+        assertEquals(387_000, shown.savedApart)
+    }
+
+    @Test
+    fun aDocumentFillsInWhatItSays() {
+        val typed =
+            CertificateFormValues(
+                accountId = "a",
+                asOf = "2025-01-01",
+                savings = "1",
+                maxBuyIn = "2",
+                early = listOf(PensionEarlyRow("60", "3", "4")),
+            )
+        val found =
+            PensionReading("2026-01-01", 4_625_000, 21_000_000, 125, 1_050_000, null, 1_500_000, listOf(PensionEarly(63, 19_500_000, null)))
+        val filled = typed.filledIn(found)
+        assertEquals(
+            CertificateFormValues(
+                accountId = "a",
+                asOf = "2026-01-01",
+                savings = "46250.00",
+                projected = "210000.00",
+                interest = "1.25",
+                yearlyPension = "10500.00",
+                maxBuyIn = "2",
+                homeWithdrawal = "15000.00",
+                early = listOf(PensionEarlyRow("63", "195000.00", "")),
+            ),
+            filled,
+        )
+        val other = PensionReading(savings = 100)
+        assertEquals(typed.early, typed.filledIn(other).early)
+        assertTrue(filled.filledIn(other, before = found).early.isEmpty(), "ages of the document read before")
+        assertEquals(listOf(R.string.pension_missing_max_buy_in), notFound(found))
+        assertEquals(6, notFound(other).size)
     }
 
     @Test

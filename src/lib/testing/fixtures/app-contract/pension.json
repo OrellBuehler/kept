@@ -1,36 +1,40 @@
 {
   "data": {
-    "today": "2026-12-23",
+    "today": "2026-12-29",
     "profile": {
       "birthMonth": "1981-05",
       "ahvSource": "estimate",
       "ahvMonthly": null,
       "ahvIncome": 8800000,
       "ahvMissingYears": 0,
-      "monthlySpending": null
+      "monthlySpending": null,
+      "canton": null,
+      "married": null
     },
     "accounts": [
       {
-        "id": "2bdbbc10-e1d7-4263-9e8b-60e223c1806e",
+        "id": "7efb8502-60f4-48ed-b3c5-826daecb8c60",
         "name": "Example Pension Fund",
         "archived": false
       },
       {
-        "id": "30591074-7b39-4b74-85d7-1f049a5579df",
+        "id": "400aeaad-330f-4d84-9266-4befbc1f09ba",
         "name": "Example Vested Benefits",
         "archived": false
       }
     ],
     "certificates": [
       {
-        "id": "1852513a-a0c2-4021-8b18-5893f593ff87",
-        "accountId": "2bdbbc10-e1d7-4263-9e8b-60e223c1806e",
+        "id": "5102fe53-61fa-4be6-a8f8-97a6fe12cc18",
+        "accountId": "7efb8502-60f4-48ed-b3c5-826daecb8c60",
         "accountName": "Example Pension Fund",
-        "asOf": "2026-11-08",
+        "asOf": "2026-11-14",
         "savings": 4625000,
         "projected": 21000000,
         "interestBps": 125,
         "yearlyPension": 1050000,
+        "maxBuyIn": 3000000,
+        "homeWithdrawal": 1500000,
         "early": [
           {
             "age": 63,
@@ -38,17 +42,15 @@
             "yearlyPension": 920000
           }
         ],
-        "maxBuyIn": 3000000,
-        "homeWithdrawal": 1500000,
         "problem": null
       }
     ],
     "current": [
-      "1852513a-a0c2-4021-8b18-5893f593ff87"
+      "5102fe53-61fa-4be6-a8f8-97a6fe12cc18"
     ],
     "uncounted": [
       {
-        "accountId": "30591074-7b39-4b74-85d7-1f049a5579df",
+        "accountId": "400aeaad-330f-4d84-9266-4befbc1f09ba",
         "name": "Example Vested Benefits",
         "reason": "no_certificate"
       }
@@ -72,12 +74,12 @@
     ],
     "input": {
       "birthMonth": "1981-05",
-      "today": "2026-12-23",
+      "today": "2026-12-29",
       "retirementAge": 65,
       "funds": [
         {
-          "accountId": "2bdbbc10-e1d7-4263-9e8b-60e223c1806e",
-          "asOf": "2026-11-08",
+          "accountId": "7efb8502-60f4-48ed-b3c5-826daecb8c60",
+          "asOf": "2026-11-14",
           "savings": 4625000,
           "projected": 21000000,
           "interestBps": 125,
@@ -104,8 +106,8 @@
       "age": 63,
       "lumpBps": 2500,
       "buyIn": 500000,
-      "maxBuyIn": 3000000,
-      "buyInAccountId": "2bdbbc10-e1d7-4263-9e8b-60e223c1806e"
+      "buyInAccountId": "7efb8502-60f4-48ed-b3c5-826daecb8c60",
+      "maxBuyIn": 3000000
     },
     "projection": {
       "from": "2044-06",
@@ -142,8 +144,141 @@
         "home_withdrawal_first",
         "lump_sum_consent",
         "ahv_until_65"
-      ]
+      ],
+      "lumpSumTax": null
     },
-    "missing": []
+    "missing": [],
+    "cantons": [
+      {
+        "code": "AG",
+        "name": "Aargau",
+        "town": "Aarau"
+      },
+      {
+        "code": "AR",
+        "name": "Appenzell Ausserrhoden",
+        "town": "Herisau"
+      },
+      {
+        "code": "AI",
+        "name": "Appenzell Innerrhoden",
+        "town": "Appenzell"
+      },
+      {
+        "code": "BL",
+        "name": "Basel-Landschaft",
+        "town": "Liestal"
+      },
+      {
+        "code": "BS",
+        "name": "Basel-Stadt",
+        "town": "Basel"
+      },
+      {
+        "code": "BE",
+        "name": "Bern",
+        "town": "Bern"
+      },
+      {
+        "code": "FR",
+        "name": "Fribourg",
+        "town": "Fribourg"
+      },
+      {
+        "code": "GE",
+        "name": "Geneva",
+        "town": "Geneva"
+      },
+      {
+        "code": "GL",
+        "name": "Glarus",
+        "town": "Glarus"
+      },
+      {
+        "code": "GR",
+        "name": "Graubünden",
+        "town": "Chur"
+      },
+      {
+        "code": "JU",
+        "name": "Jura",
+        "town": "Delémont"
+      },
+      {
+        "code": "LU",
+        "name": "Lucerne",
+        "town": "Lucerne"
+      },
+      {
+        "code": "NE",
+        "name": "Neuchâtel",
+        "town": "Neuchâtel"
+      },
+      {
+        "code": "NW",
+        "name": "Nidwalden",
+        "town": "Stans"
+      },
+      {
+        "code": "OW",
+        "name": "Obwalden",
+        "town": "Sarnen"
+      },
+      {
+        "code": "SG",
+        "name": "St. Gallen",
+        "town": "St. Gallen"
+      },
+      {
+        "code": "SH",
+        "name": "Schaffhausen",
+        "town": "Schaffhausen"
+      },
+      {
+        "code": "SZ",
+        "name": "Schwyz",
+        "town": "Schwyz"
+      },
+      {
+        "code": "SO",
+        "name": "Solothurn",
+        "town": "Solothurn"
+      },
+      {
+        "code": "TG",
+        "name": "Thurgau",
+        "town": "Frauenfeld"
+      },
+      {
+        "code": "TI",
+        "name": "Ticino",
+        "town": "Bellinzona"
+      },
+      {
+        "code": "UR",
+        "name": "Uri",
+        "town": "Altdorf"
+      },
+      {
+        "code": "VS",
+        "name": "Valais",
+        "town": "Sion"
+      },
+      {
+        "code": "VD",
+        "name": "Vaud",
+        "town": "Lausanne"
+      },
+      {
+        "code": "ZG",
+        "name": "Zug",
+        "town": "Zug"
+      },
+      {
+        "code": "ZH",
+        "name": "Zurich",
+        "town": "Zurich"
+      }
+    ]
   }
 }

@@ -63,6 +63,31 @@ class PensionContractTest {
     }
 
     @Test
+    fun decodesTheTaxOnWhatIsPaidOutOnce() {
+        val page = Contract.page<PensionPage>("pension.lump-sum")
+        assertEquals("BE", page.profile.canton)
+        assertEquals(true, page.profile.married)
+        assertEquals(26, page.cantons.size)
+        val projection = assertNotNull(page.projection)
+        assertEquals(10_500_000, projection.lumpSum)
+        assertEquals(12_026_117, projection.pillar3aCapital)
+        val tax = assertNotNull(projection.lumpSumTax)
+        assertEquals(PensionCanton("BE", "Bern", "Bern"), tax.canton)
+        assertTrue(tax.married)
+        assertEquals(2026, tax.ratesOf)
+        assertEquals(listOf(PensionPayout(2046, 10_500_000, 12_026_117, 303_279, 984_494)), tax.payouts)
+        assertEquals(386_597, tax.savedApart)
+    }
+
+    @Test
+    fun withoutACantonThereIsNoTax() {
+        val page = Contract.page<PensionPage>("pension")
+        assertNull(page.profile.canton)
+        assertNull(page.profile.married)
+        assertNull(page.projection?.lumpSumTax)
+    }
+
+    @Test
     fun decodesThePageBeforeAnythingIsEntered() {
         val page = Contract.page<PensionPage>("pension.empty")
         assertEquals(PensionProfile(), page.profile)
@@ -99,6 +124,27 @@ class PensionContractTest {
                 ?.phases
                 ?.single()
                 ?.fromAge,
+        )
+    }
+
+    @Test
+    fun decodesWhatReadingACertificateAnswers() {
+        val answer =
+            """{"success":true,"action":"readCertificate","certificate":{"asOf":"2026-01-01","savings":4625000,"projected":21000000,
+                "interestBps":125,"yearlyPension":1050000,"maxBuyIn":3000000,"homeWithdrawal":null,"more":1,
+                "early":[{"age":63,"capital":19500000,"yearlyPension":920400}]}}"""
+        assertEquals(
+            PensionReading(
+                "2026-01-01",
+                4_625_000,
+                21_000_000,
+                125,
+                1_050_000,
+                3_000_000,
+                null,
+                listOf(PensionEarly(63, 19_500_000, 920_400)),
+            ),
+            ApiJson.decodeFromString<PensionReadResult>(answer).certificate,
         )
     }
 

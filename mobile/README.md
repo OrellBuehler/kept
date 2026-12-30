@@ -24,17 +24,22 @@ in review, investments, pillar 3a, taxes, reports, imports and the settings for 
 preferences, notifications and market data. A few pages open in the browser instead: security
 settings (two-step verification, passkeys), API tokens, Paperless and the administrator pages.
 
-**Reminders.** The app can remind you of bills that are due or overdue, budgets that are used up
-and accounts without a recent import (Settings → Reminders). There is no push service: the app
-asks your server in the background (roughly every six hours, when the system allows it) and
-notifies locally, and it schedules the due-date reminders ahead so they arrive even while the
-server cannot be reached. A bill's reminder has buttons to copy the IBAN and to be reminded again
-the next day; on the iPhone the app icon shows how many bills are overdue.
+**Reminders.** The app can remind you of bills that are due or overdue, budgets that are used up,
+accounts without a recent import and subscriptions that have to be cancelled soon (Settings →
+Reminders). There is no push service: the app asks your server in the background (roughly every six
+hours, when the system allows it) and notifies locally, and it schedules the due-date reminders
+ahead so they arrive even while the server cannot be reached. A bill's reminder has buttons to copy
+the IBAN and to be reminded again the next day; on the iPhone the app icon shows how many bills are
+overdue.
 
 **Without a connection.** The apps keep a copy of the pages you opened last and show it, with the
 time it was loaded, when the server is slow or cannot be reached. The copies are encrypted with a
 key in the Android Keystore / iOS Keychain, left out of backups and deleted when you sign out.
-Saving something needs the server.
+Adding a payment works too: it waits on the phone, encrypted, under "Not in Kept yet" in Payments and on
+the account, where it can be changed or removed. It is sent when the app opens, when a list loads and in
+the background. A payment the server refuses stays there with the reason. Signing out deletes what waits,
+after asking. Other changes need the server. The server should be Kept 0.10 or newer: an older one could
+save a payment twice when its answer got lost.
 
 **Versions.** The bottom of Settings shows the version of the app and of the connected server, and says
 which of the two to update when one is behind (0.10 and 0.11; a different last number, such as 0.10.0 and 0.10.1,
@@ -43,9 +48,18 @@ does not count, because a fix may be released for one of them only).
 **On an iPad** every page is in a sidebar. Payments, bills and accounts show the list and the
 details side by side.
 
-**Widgets** (iPhone and iPad). Next bills, budget left and available money, on the Home and Lock Screen.
-They show what the app loaded last and are updated in the background like the reminders. Amounts
-are hidden while the phone is locked; names and due dates of bills stay visible.
+**Widgets.** Next bills, budget left and available money, on the home screen and, on the iPhone and
+iPad, the Lock Screen. They show what the app loaded last and are updated in the background like the
+reminders. On the iPhone amounts are hidden while the phone is locked; names and due dates of bills
+stay visible.
+
+**Scan a bill.** Bills → Add a bill reads the QR code of a Swiss QR-bill with the camera. A bill
+without a QR code is photographed: the text is read on the phone and goes to your server inside the
+PDF, which finds the amount, due date, IBAN and invoice number in it. The Android app brings its own
+text recognition, so nothing goes to Google.
+
+**Pension certificate.** More → Pension → a certificate can be filled in from its PDF, a photo or a scan.
+The server reads the numbers from the text and does not keep the file.
 
 **Spotlight (iPhone only).** Settings → Find payments in Spotlight puts the names of shops,
 creditors and bills into the iPhone's search, without amounts. It is off until you switch it on, is
@@ -135,7 +149,7 @@ ios) only retries a platform of a release that already exists.
   always increase.
 - **Older versions**: people update their apps late, so the server keeps working with every released
   version. After raising the version in `../package.json`, run
-  `RECORD_APP_RELEASE=1 bun run test src/routes/api/app/v1/compat.test.ts` and commit the result; the
+  `RECORD_APP_RELEASE=1 go test ./internal/compat -run TestReleased` in `../server` and commit the result; the
   tests fail until then (`../src/lib/testing/fixtures/app-compat/README.md`).
 - **Android job**: builds a signed AAB and APK, uploads both as workflow artifacts, attaches them
   to the GitHub release as `kept-<version>.apk` and `.aab`, and uploads the AAB to the Google
@@ -145,7 +159,8 @@ ios) only retries a platform of a release that already exists.
   archives with App Store Connect API key cloud signing, removes the development certificates
   that cloud signing created, exports with manual signing (Apple Distribution certificate and the
   two profiles), verifies the signature and uploads to TestFlight. The IPA is kept as workflow
-  artifact.
+  artifact. A second job waits until App Store Connect has processed the build and fails with
+  Apple's errors when it refuses it: only then is the build on TestFlight.
 
 A platform whose secrets are missing is skipped when a release is published (the run says which
 secrets it misses), so server releases are never blocked by the apps. Started by hand, the

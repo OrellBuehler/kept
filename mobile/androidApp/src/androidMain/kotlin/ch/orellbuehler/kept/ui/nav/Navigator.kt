@@ -137,6 +137,10 @@ class Navigator(
     var paymentsAdded by mutableIntStateOf(0)
         private set
 
+    /** Whether the last of them waits on the device, because the server could not be reached. */
+    var lastAddedWaits = false
+        private set
+
     fun addPayment() {
         addingPayment = true
     }
@@ -145,8 +149,9 @@ class Navigator(
         addingPayment = false
     }
 
-    fun paymentAdded() {
+    fun paymentAdded(waits: Boolean) {
         addingPayment = false
+        lastAddedWaits = waits
         paymentsAdded++
     }
 

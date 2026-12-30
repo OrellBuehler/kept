@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.EventBusy
 import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.QrCode
@@ -39,6 +40,7 @@ import ch.orellbuehler.kept.ui.components.RowDivider
 import ch.orellbuehler.kept.ui.components.SectionCard
 import ch.orellbuehler.kept.ui.nav.Navigator
 import ch.orellbuehler.kept.ui.nav.Routes
+import ch.orellbuehler.kept.ui.recurring.daysAhead
 import ch.orellbuehler.kept.ui.theme.kept
 
 /** What the user should do something about; nothing at all when there is nothing. */
@@ -104,6 +106,17 @@ private fun AttentionRow(
                 amounts = item.totals,
             ) { nav.open(Routes.BILLS) }
         }
+        is Attention.Cancel ->
+            LinkRow(
+                Icons.Outlined.EventBusy,
+                warning,
+                stringResource(
+                    R.string.dashboard_alert_cancel,
+                    item.deadline.name,
+                    formats.date(item.deadline.cancelBy),
+                    daysAhead(item.deadline.inDays),
+                ),
+            ) { nav.open(Routes.RECURRING) }
         is Attention.Transfers ->
             LinkRow(
                 Icons.Outlined.SwapHoriz,

@@ -165,6 +165,13 @@ data class BillDraft(
     val creditorCountry: String? = null,
 )
 
+/** What `endpoints/bills/read-code` makes of the text in a bill's QR code. */
+@Serializable
+data class BillCodeResult(
+    val draft: BillDraft = BillDraft(),
+    val extraction: BillExtraction? = null,
+)
+
 /** One payment slip of a PDF that has several; [number] is the `slip` query parameter of the new bill page. */
 @Serializable
 data class BillSlipOption(

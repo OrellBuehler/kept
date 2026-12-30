@@ -384,6 +384,8 @@ struct AccountTransactionFormSheet: View {
     let store: PageStore<AccountPage>
     let account: AccountPage.Account
     let transaction: AccountPage.Tx?
+    /// A new payment waits on this device, because the server could not be reached.
+    let onKept: () -> Void
 
     @State private var outgoing: Bool
     @State private var amount: String
@@ -397,10 +399,16 @@ struct AccountTransactionFormSheet: View {
     /// What the short form holds while adding.
     @State private var draft = PaymentDraft(bookingDate: Formats.isoDate(Date()))
 
-    init(store: PageStore<AccountPage>, account: AccountPage.Account, transaction: AccountPage.Tx?) {
+    init(
+        store: PageStore<AccountPage>,
+        account: AccountPage.Account,
+        transaction: AccountPage.Tx?,
+        onKept: @escaping () -> Void = {}
+    ) {
         self.store = store
         self.account = account
         self.transaction = transaction
+        self.onKept = onKept
         _outgoing = State(initialValue: (transaction?.amount ?? -1) < 0)
         var amountText = ""
         if let transaction { amountText = Formats.amountInput(Int64(transaction.amount.magnitude), account.currency) }
@@ -496,10 +504,24 @@ struct AccountTransactionFormSheet: View {
         return outgoing ? "-" + text : text
     }
 
-    private func save() async -> Bool {
-        guard let transaction else {
-            return await store.submit("addTransaction", form: draft.form) != nil
+    private func add() async -> Bool {
+        let form = draft.form
+        let target = account
+        let result = await store.submit {
+            try await SDKClient.shared.addPayment(
+                form,
+                accountId: target.id,
+                accountName: target.name,
+                currency: target.currency
+            )
         }
+        guard let result else { return false }
+        if result.waiting { onKept() }
+        return true
+    }
+
+    private func save() async -> Bool {
+        guard let transaction else { return await add() }
         var form = FormFields()
         form.set("transactionId", transaction.id)
         if !noteOnly {

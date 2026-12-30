@@ -18,6 +18,7 @@ import (
 
 	"github.com/OrellBuehler/kept/server/internal/budgets"
 	"github.com/OrellBuehler/kept/server/internal/clock"
+	"github.com/OrellBuehler/kept/server/internal/dates"
 	"github.com/OrellBuehler/kept/server/internal/db"
 	"github.com/OrellBuehler/kept/server/internal/inbox"
 	"github.com/OrellBuehler/kept/server/internal/parity"
@@ -49,10 +50,39 @@ var later = []struct {
 	file, path string
 	seed       func(ctx context.Context, t *testing.T, userID string)
 }{
+	{"pension.lump-sum", "pension?lump=50", func(ctx context.Context, t *testing.T, userID string) {
+		if _, err := db.Exec(ctx, "UPDATE pension_profiles SET canton = 'BE', married = ? WHERE user_id = ?", true, userID); err != nil {
+			t.Fatal(err)
+		}
+	}},
 	{"budgets.yearly", "budgets?month=2026-10", func(ctx context.Context, t *testing.T, userID string) {
 		category := must(db.Value[string](ctx, "SELECT id FROM categories WHERE user_id = ? AND name = 'Food'", userID))(t)
 		must(budgets.CreateBudget(ctx, userID, budgets.BudgetInput{CategoryID: category, Currency: "CHF", Amount: 500_000, Period: budgets.Year}))(t)
 	}},
+}
+
+// added is what the recorded household lacks: values of fields that are newer than the recording. By the name of the capture.
+var added = map[string]func(ctx context.Context, t *testing.T, userID string){
+	"dashboard": cancelRentSoon,
+	"recurring": func(ctx context.Context, t *testing.T, userID string) {
+		cancelRentSoon(ctx, t, userID)
+		// The recorded household has no payment left to check, and the apps' tests want one of each status.
+		if _, err := db.Insert(ctx, "recurring_series", db.Values{
+			"user_id": userID, "key": "tax-office", "status": "suggested", "edited": true, "name": "Example Tax Office", "cadence": "yearly",
+			"currency": "CHF", "amount": -120000, "first_date": "2025-11-02", "last_date": "2026-11-12", "last_amount": -120000, "occurrences": 2,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	},
+}
+
+// cancelRentSoon gives a confirmed payment of the household a date to cancel it by.
+func cancelRentSoon(ctx context.Context, t *testing.T, userID string) {
+	n, err := db.Update(ctx, "recurring_series", db.Values{"cancel_by": dates.AddDays(clock.Today(), 10)},
+		"user_id = ? AND status = 'confirmed' AND amount < 0", userID)
+	if err != nil || n == 0 {
+		t.Fatal(err, n)
+	}
 }
 
 // byID are objects whose keys are ids: their values are compared, not their keys. By the start of the capture's name.
@@ -247,7 +277,7 @@ func TestContract(t *testing.T) {
 			switch {
 			case len(added) == 0 || t.Failed():
 			case !update:
-				t.Logf("%s does not have %s yet: run UPDATE_APP_CONTRACT=1 go test ./internal/compat -run TestContract",
+				t.Errorf("%s does not have %s yet: run UPDATE_APP_CONTRACT=1 go test ./internal/compat -run TestContract",
 					path, strings.Join(added, ", "))
 			default:
 				var out bytes.Buffer
@@ -277,6 +307,9 @@ func TestContract(t *testing.T) {
 			t.Setenv("KEPT_INBOX_DIR", t.TempDir())
 			inbox.SetLastScan(&inbox.ScanSummary{At: int64(clock.Now()), Imported: 1, Review: 1, Failed: 1, Duplicate: 1})
 			defer inbox.SetLastScan(nil)
+		}
+		if seed := added[file]; seed != nil {
+			seed(e.Ctx, t, e.User.ID)
 		}
 		page(file, e)
 		if at < len(captures) {

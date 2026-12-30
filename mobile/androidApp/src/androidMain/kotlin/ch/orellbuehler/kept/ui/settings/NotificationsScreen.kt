@@ -206,6 +206,8 @@ private fun TriggersCard(
     var staleDays by rememberSaveable { mutableStateOf(initial.staleImportDays) }
     var lowBalance by rememberSaveable { mutableStateOf(initial.lowBalanceEnabled) }
     var pillar3a by rememberSaveable { mutableStateOf(initial.pillar3aEnabled) }
+    var cancelBy by rememberSaveable { mutableStateOf(initial.cancelByEnabled) }
+    var cancelByDays by rememberSaveable { mutableStateOf(initial.cancelByDays) }
     SectionCard(
         title = stringResource(R.string.notification_settings_triggers),
         subtitle = stringResource(R.string.notification_settings_triggers_text),
@@ -238,11 +240,33 @@ private fun TriggersCard(
             )
             SwitchRow(stringResource(R.string.notification_settings_low_balance), lowBalance, { lowBalance = it })
             SwitchRow(stringResource(R.string.notification_settings_pillar3a), pillar3a, { pillar3a = it })
+            cancelBy?.let { on ->
+                SwitchRow(stringResource(R.string.notification_settings_cancel_by), on, { cancelBy = it })
+                FormTextField(
+                    label = stringResource(R.string.notification_settings_cancel_by_days),
+                    value = cancelByDays,
+                    onValueChange = { cancelByDays = it.filter { c -> c.isDigit() }.take(4) },
+                    error = errors["cancelByDays"],
+                    keyboardType = KeyboardType.Number,
+                )
+            }
             errors["form"]?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
             Button(
                 onClick = {
                     onSave(
-                        TriggerFormValues(billDue, billDueDays, overdue, budget, budgetPercent, stale, staleDays, lowBalance, pillar3a),
+                        TriggerFormValues(
+                            billDue,
+                            billDueDays,
+                            overdue,
+                            budget,
+                            budgetPercent,
+                            stale,
+                            staleDays,
+                            lowBalance,
+                            pillar3a,
+                            cancelBy,
+                            cancelByDays,
+                        ),
                     )
                 },
                 enabled = !busy,

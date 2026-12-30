@@ -51,3 +51,7 @@ updates:
     ignore:
       - dependency-name: "org.jetbrains.kotlin:*"
       - dependency-name: "org.jetbrains.kotlin.*"
+      # From 1.29.0 on the Android library reports usage to Microsoft. The apps contact nobody but
+      # the user's server.
+      - dependency-name: "com.microsoft.onnxruntime:*"
+        versions: [">=1.29.0"]

@@ -434,6 +434,7 @@ class KeptSdkTest {
             assertTrue(result.ok)
             assertEquals("/bills/b1", result.redirect)
             assertEquals("""{"success":true}""", result.json)
+            assertEquals(1, sdk.saves)
             val request = requests.last()
             assertEquals("https://kept.example.org/api/app/v1/pages/bills/new?from=x&_action=create", request.url.toString())
             assertEquals(
@@ -455,6 +456,7 @@ class KeptSdkTest {
             val result = sdk.action("budgets", "createBudget")
             assertFalse(result.ok)
             assertEquals("Enter an amount.", result.message)
+            assertEquals(0, sdk.saves)
             assertEquals(mapOf("amount" to "Enter an amount.", "form" to "No."), result.fieldErrors)
         }
 

@@ -112,6 +112,13 @@ func TestRevertUnrecorded(t *testing.T) {
 		if got := must[int64](t)(db.Value[int64](ctx, "SELECT ahv_monthly FROM pension_profiles WHERE user_id = ?", user)); got != amount {
 			t.Errorf("monthly pension %d", got)
 		}
+		before, after, married := "BE", "ZH", true
+		check(t, pension.SaveProfile(ctx, user, pension.Profile{AhvSource: &kind, AhvMonthly: &amount, Canton: &before}))
+		check(t, pension.SaveProfile(ctx, user, pension.Profile{AhvSource: &kind, AhvMonthly: &amount, Canton: &after, Married: &married}))
+		undo(t, "pension_profile.update")
+		if got := must[pension.Profile](t)(pension.GetProfile(ctx, user)); got.Canton == nil || *got.Canton != before || got.Married != nil {
+			t.Errorf("got %+v", got)
+		}
 
 		count := func() string {
 			return value(t, "SELECT CAST(count(*) AS TEXT) FROM pension_certificates WHERE user_id = ?", user)
@@ -133,7 +140,7 @@ func TestRevertUnrecorded(t *testing.T) {
 
 	t.Run("transfer", func(t *testing.T) {
 		payment := func(accountID string, amount int64) string {
-			return must[*ledger.TransactionView](t)(ledger.CreateManualTransaction(ctx, user, accountID, ledger.TransactionInput{BookingDate: "2026-03-01", Amount: amount}, nil, nil)).ID
+			return must[*ledger.TransactionView](t)(ledger.CreateManualTransaction(ctx, user, accountID, ledger.TransactionInput{BookingDate: "2026-03-01", Amount: amount}, nil, nil, false)).ID
 		}
 		out, in := payment(first, -500), payment(second, 500)
 		id := must[string](t)(transfers.LinkManually(ctx, user, out, in))

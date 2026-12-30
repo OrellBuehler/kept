@@ -7,6 +7,8 @@ import (
 	"github.com/OrellBuehler/kept/server/internal/form"
 	"github.com/OrellBuehler/kept/server/internal/jsonx"
 	"github.com/OrellBuehler/kept/server/internal/ledger"
+	"github.com/OrellBuehler/kept/server/internal/notifications"
+	"github.com/OrellBuehler/kept/server/internal/recurring"
 	"github.com/OrellBuehler/kept/server/internal/transfers"
 	"github.com/OrellBuehler/kept/server/internal/web"
 )
@@ -30,7 +32,16 @@ func loadDashboard(e *web.Event) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return web.M{"today": today, "forecastAlerts": alerts, "needsAmount": needsAmount, "dashboard": d}, nil
+	// The same lead time as the notifications, whether or not they are switched on.
+	settings, err := notifications.GetSettings(e.Ctx, user.ID)
+	if err != nil {
+		return nil, err
+	}
+	deadlines, err := recurring.CancelDeadlines(e.Ctx, user.ID, today, settings.CancelByDays)
+	if err != nil {
+		return nil, err
+	}
+	return web.M{"today": today, "forecastAlerts": alerts, "needsAmount": needsAmount, "cancelDeadlines": deadlines, "dashboard": d}, nil
 }
 
 // markChecked is "No new transactions": the account is up to date although nothing was imported.

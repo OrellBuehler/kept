@@ -35,7 +35,7 @@ enum KeptIntentError: Error, CustomLocalizedStringResourceConvertible {
         case let .message(text):
             return "\(text)"
         case let .notLogged(problem):
-            return "This payment is not in Kept yet. \(problem) See More > Settings > Apple Pay in Kept."
+            return "This payment is not in Kept yet. \(problem) See Payments in Kept."
         }
     }
 
@@ -108,8 +108,17 @@ enum IntentText {
         return Int64(NSDecimalNumber(decimal: rounded).stringValue)
     }
 
-    nonisolated static func added(amount: String, payee: String, account: String, received: Bool) -> String {
+    nonisolated static func added(
+        amount: String,
+        payee: String,
+        account: String,
+        received: Bool,
+        waits: Bool = false
+    ) -> String {
         let way = received ? "from" : "at"
+        if waits {
+            return "Saved \(amount) \(way) \(payee) on this iPhone. It is sent to \(account) when your server can be reached."
+        }
         return "Added \(amount) \(way) \(payee) to \(account)."
     }
 

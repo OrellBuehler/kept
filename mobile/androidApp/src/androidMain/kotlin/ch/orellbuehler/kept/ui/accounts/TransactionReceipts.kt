@@ -103,6 +103,7 @@ internal fun TransactionReceipts(
     val tooLarge = stringResource(R.string.receipts_too_large)
     val notSupported = stringResource(R.string.receipts_not_supported)
     val unreadable = stringResource(R.string.receipts_unreadable)
+    val noCamera = stringResource(R.string.receipts_no_camera)
     val noApp = stringResource(R.string.receipts_no_app)
     val openFailed = stringResource(R.string.receipts_open_failed)
     val openTitle = stringResource(R.string.receipts_open)
@@ -114,6 +115,7 @@ internal fun TransactionReceipts(
                 UploadPrep.TooLarge -> vm.refuseReceipt(tx.id, null, tooLarge)
                 UploadPrep.NotSupported -> vm.refuseReceipt(tx.id, null, notSupported)
                 UploadPrep.Unreadable -> vm.refuseReceipt(tx.id, null, unreadable)
+                UploadPrep.NoCamera -> vm.refuseReceipt(tx.id, null, noCamera)
             }
         }
     val adding = source.reading || (current != null && current.error == null)

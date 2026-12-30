@@ -23,6 +23,28 @@ final class RecurringContractTests: XCTestCase {
         XCTAssertEqual(RecurringLogic.archivedText("suggested"), "account archived")
     }
 
+    func testCancelBy() throws {
+        let page = try ContractTests.decode(RecurringPage.self, "recurring")
+        XCTAssertEqual(page.cancelByDays, 14)
+        let series = try XCTUnwrap(page.series.first { $0.cancelBy != nil })
+        let day = try XCTUnwrap(series.cancelBy)
+        XCTAssertEqual(series.cancelInDays, 10)
+        XCTAssertEqual(RecurringLogic.cancelText(series) { $0 }, "Cancel by \(day), in 10 days")
+        XCTAssertTrue(RecurringLogic.cancelSoon(series, cancelByDays: 10))
+        XCTAssertFalse(RecurringLogic.cancelSoon(series, cancelByDays: 9))
+        XCTAssertTrue(RecurringLogic.asksCancelBy(series, cancelByDays: 14))
+        XCTAssertFalse(RecurringLogic.asksCancelBy(series, cancelByDays: nil), "an older server ignores the date")
+        let income = try XCTUnwrap(page.series.first { $0.amount > 0 })
+        XCTAssertFalse(RecurringLogic.asksCancelBy(income, cancelByDays: 14))
+        XCTAssertNil(RecurringLogic.cancelText(income) { $0 })
+        XCTAssertEqual([0, 1, 2].map(RecurringLogic.daysAhead), ["today", "tomorrow", "in 2 days"])
+    }
+
+    func testAnOlderServerKnowsNoCancelDates() throws {
+        let page = try JSONDecoder().decode(RecurringPage.self, from: Data(#"{"series": [], "totals": []}"#.utf8))
+        XCTAssertNil(page.cancelByDays)
+    }
+
     func testLogic() {
         XCTAssertEqual(RecurringLogic.cadenceLabel("quarterly"), "Quarterly")
         XCTAssertEqual(RecurringLogic.cadenceLabel("odd"), "odd")

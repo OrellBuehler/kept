@@ -605,6 +605,8 @@ export const recurringSeries = table(
     lastAmount: minor("last_amount").notNull(),
     previousAmount: minor("previous_amount"),
     occurrences: int("occurrences").notNull(),
+    /** Last day to cancel, entered by hand; a reminder is sent ahead of it. */
+    cancelBy: text("cancel_by"),
     ...timestamps(),
   },
   (t) => [
@@ -1219,6 +1221,9 @@ export const notificationSettings = table("notification_settings", {
   staleImportDays: int("stale_import_days").notNull().default(14),
   lowBalanceEnabled: bool("low_balance_enabled").notNull().default(false),
   pillar3aEnabled: bool("pillar3a_enabled").notNull().default(false),
+  /** On from the start: only who enters a cancel-by date gets this message. */
+  cancelByEnabled: bool("cancel_by_enabled").notNull().default(true),
+  cancelByDays: int("cancel_by_days").notNull().default(14),
   ...timestamps(),
 });
 
@@ -1655,6 +1660,10 @@ export const pensionProfiles = table(
     ahvMissingYears: int("ahv_missing_years").notNull().default(0),
     /** Null: the user's own average spending. */
     monthlySpending: minor("monthly_spending"),
+    /** The two letters of the canton whose tax applies to a lump sum. */
+    canton: text("canton"),
+    /** Null until the user has said it. */
+    married: bool("married"),
     ...timestamps(),
   },
   (t) => [uniqueIndex("pension_profiles_user_id_uq").on(t.userId)],

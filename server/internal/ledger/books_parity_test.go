@@ -16,6 +16,11 @@ func orNil(s string, ok bool) *string {
 	return &s
 }
 
+// createLate is what 0.10.0 did with every payment that has a request id.
+func createLate(ctx context.Context, userID, accountID string, in TransactionInput, categoryID, requestID *string) (*TransactionView, error) {
+	return CreateManualTransaction(ctx, userID, accountID, in, categoryID, requestID, false)
+}
+
 func TestBooksParity(t *testing.T) {
 	parity.Run(t, parity.Funcs{
 		"ledger/accounts.archiveAccount":     ArchiveAccount,
@@ -60,7 +65,7 @@ func TestBooksParity(t *testing.T) {
 		"ledger/snapshots.deleteSnapshot":             DeleteSnapshot,
 		"ledger/snapshots.getSnapshot":                GetSnapshot,
 		"ledger/snapshots.listSnapshots":              ListSnapshots,
-		"ledger/transactions.createManualTransaction": CreateManualTransaction,
+		"ledger/transactions.createManualTransaction": createLate,
 		"ledger/transactions.deleteTransaction":       DeleteTransaction,
 		"ledger/transactions.getTransaction":          GetTransaction,
 		"ledger/transactions.listTransactions":        ListTransactions,

@@ -66,13 +66,13 @@ src/lib/server/, +page.server.ts, +layout.server.ts, +server.ts, hooks.server.ts
 ## Server changes are made in Go only
 
 The old server in `src/` is what release 0.10.0 had, and it stays that way: **no feature, fix or test is added to it.**
-`Dockerfile.bun` publishes it as `<version>-bun`, the way back from the Go server. Only dependency updates touch it.
+Its last image, `0.10.0-bun`, is the way back from the Go server; later releases publish none. Only dependency updates touch it.
 
 - **A page whose data or actions change in Go** gets a `+page.ts` next to its `+page.svelte`, which declares the type of
   the data (`pageLoad<T>()` in `src/lib/page-data.ts`; the types go into a `types.ts` beside it). Its `+page.server.ts` stays
   untouched. A new page has no `+page.server.ts`. `docker.yml` builds the web app against the pages of the Go server.
 - **The schema is shared.** Edit `schema.ts`, then `bun run db:generate && bun run server:schema`, and commit all of it. The
-  old server runs on the same database: a new column is nullable or has a default, and nothing is renamed or dropped.
+  image `0.10.0-bun` runs on the same database: a new column is nullable or has a default, and nothing is renamed or dropped.
 - **Checks**: `go-server.yml` runs the tests of `server/`, on SQLite and PostgreSQL. They replay what 0.10.0 answered
   from a recording that never changes; `server/CLAUDE.md` says what to do when an answer changes on purpose.
 

@@ -195,8 +195,9 @@ Elsewhere: on `accounts/<id>`, `setCategory` answers with `offer` (`{ categoryId
 (a rule for the payee, filing its payments without a category). `addTransaction` takes an optional
 `categoryId`; without one the user's rules apply. A client that may send a payment late or a second
 time adds a `requestId` (a UUID of its own): a payment already saved under it, or found in a statement
-imported meanwhile, is not added again, and the answer has the `id` of the one that is there. On
-`settings/categories`,
+imported meanwhile, is not added again, and the answer has the `id` of the one that is there. While the
+user is still at the form it also sends `typedNow=on`: then only the `requestId` counts, and a payment
+like one in a statement is added as another one. On `settings/categories`,
 `?_action=addCommonCategories` adds a starting set while there are no categories.
 
 | Parameter       | Values                                                                                                                                                 |
@@ -382,11 +383,22 @@ that is not in `ages`, is the default.
 - `projection.warnings` are stable codes, ignore those you do not know: `buy_in_lump_sum`,
   `home_withdrawal_first`, `lump_sum_consent`, `ahv_until_65`, `ahv_women_born_1961_1969`.
 - `certificates[].problem` is `null`, `projected_too_low`, `after_retirement` or `early_too_high`.
+- `projection.lumpSumTax` (since 0.11.0) is the tax on what is paid out once: `payouts` by calendar
+  year, each with `pensionFund`, `pillar3a`, `federalTax`, `cantonalTax` (the municipality included) and
+  `net`; `tax` and `net` in total; `savedApart`, how much less it would be with pillar 3a in an earlier
+  year, or `0`; `canton`, `married` and `ratesOf`, the tax year of the rates. It is `null` while
+  `profile.canton` is, and when nothing is paid out once. The monthly amounts are before this tax.
+- `cantons` (since 0.11.0) are the ones to choose from, by name: `code`, `name` and `town`, the main town
+  whose rates are used.
 - The 13th AHV pension is not in `ahv.monthly` or `profile.ahvMonthly`; `phases[].ahv` includes it,
   spread over the year.
 
 Actions:
 
+- `?_action=readCertificate` (since 0.11.0): `file`, the PDF of a certificate. It answers `certificate` with
+  `asOf`, `savings`, `projected`, `interestBps`, `yearlyPension`, `maxBuyIn`, `homeWithdrawal` (each `null`
+  when it was not found) and `early`, to fill in the form with. Nothing is stored. A PDF without text or
+  without such numbers is refused with an error for `file`.
 - `?_action=saveCertificate`: `id` (empty for a new one), `accountId` or `accountName` (creates the
   pension account), `asOf`, `savings`, `projected`, `interest` (percent, empty is 1.25),
   `yearlyPension`, `maxBuyIn`, `homeWithdrawal`, and the rows of earlier ages as the lists
@@ -398,16 +410,26 @@ Actions:
 - `?_action=deleteCertificate`: `id`. The balance stays on the account.
 - `?_action=saveProfile`: `birthMonth` (`YYYY-MM`), `ahvSource` (`amount`, `estimate`, `none`),
   `ahvMonthly` for `amount`, `ahvIncome` and `ahvMissingYears` for `estimate`, `monthlySpending`
-  (empty uses the user's own average). It replaces the whole profile.
+  (empty uses the user's own average). It replaces the whole profile. Since 0.11.0 also `canton` (the code,
+  empty for none) and `married` (`yes` or `no`); either keeps its value when it is not sent.
+
+## Recurring payments
+
+`GET /pages/recurring` answers `series`, `totals` per currency and `cancelByDays`, how many days before a
+cancel-by date the reminder comes. A server without `cancelByDays` does not know such dates, so leave out the field.
+`series[].cancelBy` is the last day to cancel or `null`, `series[].cancelInDays` the days until then (negative once
+it has passed). `?_action=edit` takes it as `cancelBy`: empty removes it, and left out it stays. The dashboard lists
+the near ones in `cancelDeadlines`.
 
 ## Reminders
 
-`GET /reminders?billDueDays=3&billOverdue=true&budgetPercent=100&staleImportDays=14&lowBalance=true&pillar3a=true`
+`GET /reminders?billDueDays=3&billOverdue=true&budgetPercent=100&staleImportDays=14&lowBalance=true&pillar3a=true&cancelByDays=14`
 evaluates the same triggers as the server's notification channels, with the thresholds the device
 asks for (a parameter that is left out switches that reminder off). `lowBalance` reports accounts the
 forecast takes below zero or their limit within 30 days (kind `low-balance`, one key per account and
 month); `pillar3a` reports, from 1 December, what can still be paid into pillar 3a (kind `pillar3a`,
-one key per year).
+one key per year); `cancelByDays` (1 to 90) reports recurring payments whose cancel-by date is that near
+(kind `cancel-by`, one key per payment and date, and another one for the last two days).
 
 ```json
 {
@@ -440,6 +462,6 @@ one key per year).
 user hides IBANs. The
 server sends nothing to Apple or Google: the apps poll this endpoint and notify locally.
 
-The same two switches are `lowBalanceEnabled` and `pillar3aEnabled` in `settings` of the
-`settings/notifications` page. Its `saveSettings` action keeps the stored value when a field is
-left out, so send `"on"` or `"off"`.
+The same switches are `lowBalanceEnabled`, `pillar3aEnabled` and `cancelByEnabled` (with `cancelByDays`) in
+`settings` of the `settings/notifications` page. Its `saveSettings` action keeps the stored value when one of
+these fields is left out, so send `"on"` or `"off"`.
