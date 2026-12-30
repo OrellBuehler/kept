@@ -36,7 +36,10 @@
   const empty = $derived(
     expenseCategories.length === 0 || data.report.currencies.length === 0,
   );
-  const budgetsOf = (c: BudgetCurrency) => [...c.rows, ...c.yearly.rows];
+  const budgetsOf = (c: BudgetCurrency) => [
+    ...c.rows,
+    ...(c.yearly?.rows ?? []),
+  ];
   // A currency card without budgets carries its own "Add budget" button.
   const anyBudget = $derived(
     data.report.currencies.some((c) => budgetsOf(c).length > 0),
@@ -195,16 +198,17 @@
         onEdit: edit,
         onDelete: askDelete,
       }}
-      {#if report.rows.length > 0 || report.unbudgeted.length > 0 || report.yearly.rows.length === 0}
+      {@const yearly = report.yearly?.rows ?? []}
+      {#if report.rows.length > 0 || report.unbudgeted.length > 0 || yearly.length === 0}
         <BudgetCard
           {...common}
           period="month"
           section={report}
           unbudgeted={report.unbudgeted}
-          apart={report.yearly.rows}
+          apart={yearly}
         />
       {/if}
-      {#if report.yearly.rows.length > 0}
+      {#if report.yearly && yearly.length > 0}
         <BudgetCard {...common} period="year" section={report.yearly} />
       {/if}
     {/each}

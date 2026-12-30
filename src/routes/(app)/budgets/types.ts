@@ -34,8 +34,8 @@ export interface BudgetCurrency extends BudgetSection {
   currency: string;
   /** The month's spending without a budget of either kind. */
   unbudgeted: BudgetedCategory[];
-  /** Spent is from January to the end of the month. */
-  yearly: BudgetSection;
+  /** Spent is from January to the end of the month. Missing on the old server. */
+  yearly?: BudgetSection;
 }
 
 export interface BudgetsData {
