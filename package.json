@@ -86,7 +86,7 @@
     "drizzle-orm": "^0.45.4",
     "fast-xml-parser": "^5.12.1",
     "fflate": "^0.8.4",
-    "nodemailer": "^10.6.6",
+    "nodemailer": "^11.4.0",
     "pdfjs-dist": "^6.5.438",
     "pdfmake": "^0.3.16",
     "qrcode": "^1.5.4",
