@@ -44,9 +44,15 @@ save a payment twice when its answer got lost.
 **On an iPad** every page is in a sidebar. Payments, bills and accounts show the list and the
 details side by side.
 
-**Widgets** (iPhone and iPad). Next bills, budget left and available money, on the Home and Lock Screen.
-They show what the app loaded last and are updated in the background like the reminders. Amounts
-are hidden while the phone is locked; names and due dates of bills stay visible.
+**Widgets.** Next bills, budget left and available money, on the home screen and, on the iPhone and
+iPad, the Lock Screen. They show what the app loaded last and are updated in the background like the
+reminders. On the iPhone amounts are hidden while the phone is locked; names and due dates of bills
+stay visible.
+
+**Scan a bill.** Bills → Add a bill reads the QR code of a Swiss QR-bill with the camera. A bill
+without a QR code is photographed: the text is read on the phone and goes to your server inside the
+PDF, which finds the amount, due date, IBAN and invoice number in it. The Android app brings its own
+text recognition, so nothing goes to Google.
 
 **Spotlight (iPhone only).** Settings → Find payments in Spotlight puts the names of shops,
 creditors and bills into the iPhone's search, without amounts. It is off until you switch it on, is

@@ -1,14 +1,15 @@
 package ch.orellbuehler.kept.ui.bills
 
+import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
-import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Rect
@@ -32,6 +33,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
 import ch.orellbuehler.kept.KeptSdk
+import ch.orellbuehler.kept.ocr.PageText
+import ch.orellbuehler.kept.ocr.drawText
+import ch.orellbuehler.kept.ocr.readText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -65,6 +69,9 @@ sealed interface UploadPrep {
     data object NotSupported : UploadPrep
 
     data object Unreadable : UploadPrep
+
+    /** The user does not let Kept use the camera. */
+    data object NoCamera : UploadPrep
 }
 
 /** The width and height in points of a PDF page that shows an image of this shape across A4's width. */
@@ -140,28 +147,40 @@ private fun readLimited(
     return out.toByteArray()
 }
 
-private fun imageToPdf(
+/** The picture the right way up, with its longer side at most twice [maxSide]; null when the phone cannot decode it. */
+private fun decodePicture(
     bytes: ByteArray,
     maxSide: Int,
-): ByteArray? {
+): Bitmap? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
     if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
     val options = BitmapFactory.Options().apply { inSampleSize = imageSampleSize(bounds.outWidth, bounds.outHeight, maxSide) }
-    var bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) ?: return null
+    val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) ?: return null
     val orientation =
         ExifInterface(ByteArrayInputStream(bytes)).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
-    val rotation = exifRotation(orientation)
-    if (rotation != 0) {
-        val rotated =
-            Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, Matrix().apply { postRotate(rotation.toFloat()) }, true)
-        if (rotated !== bitmap) bitmap.recycle()
-        bitmap = rotated
-    }
+    return bitmap.turned(exifRotation(orientation))
+}
+
+private fun Bitmap.turned(degrees: Int): Bitmap {
+    if (degrees == 0) return this
+    val turned = Bitmap.createBitmap(this, 0, 0, width, height, Matrix().apply { postRotate(degrees.toFloat()) }, true)
+    if (turned !== this) recycle()
+    return turned
+}
+
+/** The picture as a one-page PDF. Its text is under it: nobody sees it, but the server and a search find it. */
+private fun pictureToPdf(
+    bitmap: Bitmap,
+    text: PageText?,
+): ByteArray {
     val (width, height) = pdfPageSize(bitmap.width, bitmap.height)
     val document = PdfDocument()
     try {
         val page = document.startPage(PdfDocument.PageInfo.Builder(width, height, 1).create())
+        text?.let { page.canvas.drawText(it, width) }
+        // A picture may have see-through parts.
+        page.canvas.drawColor(Color.WHITE)
         page.canvas.drawBitmap(bitmap, null, Rect(0, 0, width, height), Paint(Paint.FILTER_BITMAP_FLAG))
         document.finishPage(page)
         val out = ByteArrayOutputStream()
@@ -175,7 +194,7 @@ private fun imageToPdf(
 
 /**
  * Reads a picked, photographed or shared document off the main thread and turns it into what the server
- * takes: a PDF of at most [MAX_DOCUMENT_BYTES]. A photo or image file becomes a one-page PDF.
+ * takes: a PDF of at most [MAX_DOCUMENT_BYTES]. A photo or image file becomes a one-page PDF with its text.
  */
 suspend fun prepareUpload(
     context: Context,
@@ -183,7 +202,7 @@ suspend fun prepareUpload(
 ): UploadPrep =
     withContext(Dispatchers.IO) {
         try {
-            readUpload(context.contentResolver, uri)
+            readUpload(context, uri)
         } catch (e: Exception) {
             // A shared uri is answered by another app's provider, which may fail in any way.
             Log.w("Upload", "could not read the document: ${e.javaClass.simpleName}")
@@ -192,9 +211,10 @@ suspend fun prepareUpload(
     }
 
 private fun readUpload(
-    resolver: ContentResolver,
+    context: Context,
     uri: Uri,
 ): UploadPrep {
+    val resolver = context.contentResolver
     var name = "document"
     var size = -1L
     resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { cursor ->
@@ -216,8 +236,11 @@ private fun readUpload(
             UploadPrep.Ready(safeFileName(name), Base64.encodeToString(bytes, Base64.NO_WRAP))
         }
     }
+    var text: PageText? = null
     for (side in imageSides) {
-        val pdf = imageToPdf(bytes, side) ?: return UploadPrep.NotSupported
+        val bitmap = decodePicture(bytes, side) ?: return UploadPrep.NotSupported
+        if (side == imageSides.first()) text = readText(context, bitmap)
+        val pdf = pictureToPdf(bitmap.turned(text?.turned ?: 0), text)
         if (pdf.size <= MAX_DOCUMENT_BYTES) {
             return UploadPrep.Ready(safeFileName(name, "pdf"), Base64.encodeToString(pdf, Base64.NO_WRAP))
         }
@@ -270,14 +293,23 @@ fun rememberDocumentSource(onResult: (UploadPrep) -> Unit): DocumentSource {
                 file.delete()
             }
         }
+
+    fun takePhoto() {
+        val dir = File(context.cacheDir, DOCUMENTS_DIR).apply { mkdirs() }
+        val file = File(dir, "photo-${System.currentTimeMillis()}.jpg")
+        photoPath = file.absolutePath
+        camera.launch(FileProvider.getUriForFile(context, "${context.packageName}.files", file))
+    }
+
+    // The camera app takes the photo, but Android refuses to open it for an app that may use the
+    // camera itself (the QR code scanner) as long as the user has not allowed that.
+    val permission =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) takePhoto() else onResult(UploadPrep.NoCamera)
+        }
     return DocumentSource(
         pickFile = { picker.launch(arrayOf("application/pdf", "image/*")) },
-        takePhoto = {
-            val dir = File(context.cacheDir, DOCUMENTS_DIR).apply { mkdirs() }
-            val file = File(dir, "photo-${System.currentTimeMillis()}.jpg")
-            photoPath = file.absolutePath
-            camera.launch(FileProvider.getUriForFile(context, "${context.packageName}.files", file))
-        },
+        takePhoto = { if (context.mayUseCamera()) takePhoto() else permission.launch(Manifest.permission.CAMERA) },
         reading = reading,
     )
 }

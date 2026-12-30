@@ -25,6 +25,13 @@
 - **Pension**: the tax on a lump sum and on pillar 3a when they are paid out, for your canton
   ([how](docs/pension.md)).
 - **Pension**: fill in your pension certificate from its PDF.
+- **Android**: widgets for the next bills, what is left of the budget and the money available now, on
+  the home screen.
+- **Android**: scan the QR code of a Swiss QR-bill with the camera and the new bill is filled in at
+  once, without a photo or upload. It needs a server of 0.10.0 or newer.
+- **Android**: a photo of a bill without a QR code is read on the phone, so that amount, due date,
+  IBAN and invoice number are filled in. The text recognition is part of the app, which makes the download
+  about 14 MB larger; nothing is sent to Google.
 
 ### Changed
 

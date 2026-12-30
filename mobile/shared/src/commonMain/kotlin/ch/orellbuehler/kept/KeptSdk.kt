@@ -336,6 +336,10 @@ class KeptSdk(
             request().also { probe.cancel() }
         }
 
+    /** Goes up with every action that went through: figures loaded before one may be old. */
+    var saves: Int = 0
+        private set
+
     /**
      * Runs a page's form action. A refused form (validation, conflict) is a normal result with
      * `ok == false`; everything else that goes wrong throws.
@@ -360,6 +364,7 @@ class KeptSdk(
         val ok = (json?.get("ok") as? JsonPrimitive)?.contentOrNull
         if (json == null || ok == null) throw failure(response, body)
         val data = json["data"] as? JsonObject ?: JsonObject(emptyMap())
+        if (ok == "true") saves++
         return ActionResponse(
             ok = ok == "true",
             message = json.string("message"),

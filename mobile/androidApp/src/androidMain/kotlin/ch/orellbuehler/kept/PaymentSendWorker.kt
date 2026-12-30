@@ -8,6 +8,7 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import ch.orellbuehler.kept.widgets.WidgetUpdates
 
 /** Sends the payments that wait on the device while the app is closed, as soon as the server can be reached. */
 class PaymentSendWorker(
@@ -15,8 +16,10 @@ class PaymentSendWorker(
     params: WorkerParameters,
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        val queue = (applicationContext as KeptApplication).sdk.paymentQueue
+        val sdk = (applicationContext as KeptApplication).sdk
+        val queue = sdk.paymentQueue
         queue.send()
+        WidgetUpdates.update(applicationContext, sdk)
         return if (queue.state.value.unsent) Result.retry() else Result.success()
     }
 

@@ -1635,6 +1635,46 @@
         gap: 10px;
       }
 
+      .widgets {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+
+      .widget {
+        display: grid;
+        gap: 4px;
+        align-content: start;
+        padding: 14px;
+        border-radius: 18px;
+        border: 1px solid var(--border);
+        background: var(--card);
+        font-size: 13px;
+      }
+
+      .widget.full {
+        grid-column: 1 / -1;
+      }
+
+      .widget small {
+        font-size: 12px;
+        color: var(--muted-fg);
+      }
+
+      .widget b {
+        font-size: 19px;
+        letter-spacing: -0.02em;
+      }
+
+      .widget .line {
+        display: flex;
+        gap: 10px;
+      }
+
+      .widget .line span:first-child {
+        flex: 1;
+      }
+
       .pills {
         display: flex;
         flex-wrap: wrap;
@@ -3538,6 +3578,71 @@
               </div>
             </article>
 
+            <article class="tile half reveal">
+              <span class="ico"
+                ><svg aria-hidden="true"><use href="#i-qr" /></svg
+              ></span>
+              <h3>Scan a bill, skip the typing</h3>
+              <p>
+                Hold the camera over the QR code of a Swiss QR-bill and the new
+                bill is filled in. Take a photo of a bill without one: the phone
+                reads the text itself, without a cloud service, and Kept finds
+                the amount, due date and IBAN in it.
+              </p>
+              <div class="viz">
+                <div class="steps-mini" aria-hidden="true">
+                  <div class="file">
+                    <span class="ext">TO</span><span>Example Supplier AG</span>
+                  </div>
+                  <div class="file">
+                    <span class="ext" style="--c: var(--accent-2)">CHF</span
+                    ><span class="mono">1'949.75</span>
+                  </div>
+                  <div class="file">
+                    <span class="ext" style="--c: var(--success)">DUE</span
+                    ><span>27 November 2026</span>
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <article class="tile half reveal" style="--d: 0.08s">
+              <span class="ico"
+                ><svg aria-hidden="true"><use href="#i-wallet" /></svg
+              ></span>
+              <h3>Widgets for the home screen</h3>
+              <p>
+                The bills that are due next, what is left of this month's budget
+                and the money you have available, on Android and iPhone. A tap
+                opens the page behind the figure.
+              </p>
+              <div class="viz">
+                <div class="widgets" aria-hidden="true">
+                  <div class="widget full">
+                    <small>Next bills</small>
+                    <div class="line">
+                      <span>Phone</span><small>Tomorrow</small
+                      ><span class="mono">39.00</span>
+                    </div>
+                    <div class="line">
+                      <span>Health insurance</span><small>In 5 days</small
+                      ><span class="mono">345.80</span>
+                    </div>
+                  </div>
+                  <div class="widget">
+                    <small>Budget left</small>
+                    <b>CHF 680</b>
+                    <div class="bar"><i style="--w: 62%"></i></div>
+                  </div>
+                  <div class="widget">
+                    <small>Available</small>
+                    <b>CHF 4'820</b>
+                    <small>EUR 315</small>
+                  </div>
+                </div>
+              </div>
+            </article>
+
             <article class="tile wide reveal">
               <span class="ico"
                 ><svg aria-hidden="true"><use href="#i-home" /></svg
@@ -3574,7 +3679,10 @@
                 ><svg aria-hidden="true"><use href="#i-box" /></svg
               ></span>
               <h3>Availability</h3>
-              <p>Kept 0.6 or newer on the server is required.</p>
+              <p>
+                Kept 0.6 or newer on the server is required. What is new in the
+                apps can need the newest release.
+              </p>
               <div class="viz avail">
                 <div class="avail-row">
                   <span

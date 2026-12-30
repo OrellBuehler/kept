@@ -148,6 +148,34 @@ the background task of the reminders and when the app is left after a change.
 - A new target needs its App ID and App Store profile; `mobile-release.yml` creates those of the
   widgets (`scripts/ios/extension-profile.mjs`).
 
+## Android widgets
+
+`androidApp/.../widgets/` draws three Glance widgets from the page copies (`WidgetFigures.kt`), so there is no
+second store: what the app loaded is what they show, and they are empty after a sign-out. They ask for the
+pages with the same path and query as the screens; change both together. `WidgetUpdates` draws them again when
+the app is left and at midnight, and loads the pages every six hours or after the user saved something.
+
+- `provideGlance` does not start over while a widget is being drawn: everything that changes is read inside the
+  composition from `WidgetUpdates.changes`.
+- `SizeMode.Exact`: a widget counts the rows that fit from its height and the font size, and shrinks the large
+  amount itself (`BigAmount`), because a widget cannot measure text.
+- A tap names a screen (`widgetRoute`), never a path: `MainActivity` is exported.
+- Before Android 12 Glance ignores many colours and corners: check a change on an old version too. A release build
+  behaves differently from a debug one here (`proguard-rules.pro`).
+- The pictures in the widget picker (`drawable-xhdpi/widget_preview_*`) show the widgets with made-up figures. Take new
+  ones when the look changes.
+
+## Scanning and reading bills (Android)
+
+- `ui/bills/BillCode.kt` finds the QR code in a camera frame (ZXing) and `BillCodeScanner.kt` shows the camera
+  (CameraX). The server reads the code (`endpoints/bills/read-code`); one that is too old answers 404.
+- `ocr/` reads the text of a photographed bill, and `pictureToPdf` puts it under the picture in the PDF, where the
+  server finds it like in any other PDF. The models are PP-OCRv6, cut to the Latin letters by
+  `scripts/ocr/build.py` (`uv run`), which writes the files in `assets/ocr/` byte for byte.
+- **Nothing that contacts Google or anyone else.** ML Kit reports usage and is not an option
+  (`docs/privacy.html`). ONNX Runtime stays below 1.29.0, where its Android package starts to report usage
+  too; Dependabot ignores it.
+
 ## Reminders
 
 No push service: the device asks `GET /reminders` (when the app opens, and periodically in the

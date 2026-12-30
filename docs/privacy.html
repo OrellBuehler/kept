@@ -196,7 +196,8 @@
           Copies of the pages you opened last, 80 at most, with the accounts,
           payments and bills on them. They are encrypted with a key held in the
           Android Keystore or the iPhone's Keychain and are left out of backups.
-          Settings, imports and forms are not copied.
+          Settings, imports and forms are not copied. The widgets on Android are
+          drawn from these copies.
         </li>
         <li>
           Payments you added while the server could not be reached, until it has
@@ -245,11 +246,13 @@
         </li>
         <li>
           <strong>Camera:</strong> only when you choose to photograph or scan a
-          bill. The image is turned into a PDF on the device and uploaded to
-          your own server. On iPhone the app asks for camera access for the
-          scanner. On Android the app does not hold the camera permission: it
-          asks the system camera app to take the photo, saves it in its private
-          cache folder and deletes it once it has been read.
+          bill. To read a QR code the app looks at the camera image on the
+          device, keeps no picture and sends your server what the code says. A
+          photo is turned into a PDF on the device, together with the text the
+          app recognised in it, and uploaded to your own server. The text is
+          recognised on the device. On Android the system camera app takes the
+          photo; Kept saves it in its private cache folder and deletes it once
+          it has been read.
         </li>
         <li>
           <strong>Photos and files:</strong> only through the system pickers,
@@ -259,8 +262,8 @@
         <li>
           <strong>Background refresh:</strong> if reminders are on, the app asks
           your server in the background what is due, roughly every six hours
-          when the system allows it, and notifies on the device. On iPhone it
-          also does so to update the widgets, if you added one.
+          when the system allows it, and notifies on the device. It also does so
+          to update the widgets, if you added one.
         </li>
       </ul>
 

@@ -6,12 +6,14 @@ on:
     paths:
       - "mobile/**"
       - "src/lib/testing/fixtures/app-contract/**"
+      - "src/lib/testing/fixtures/bills/**"
       - ".github/workflows/mobile-android.yml"
   push:
     branches: [main]
     paths:
       - "mobile/**"
       - "src/lib/testing/fixtures/app-contract/**"
+      - "src/lib/testing/fixtures/bills/**"
       - ".github/workflows/mobile-android.yml"
   workflow_dispatch:
 

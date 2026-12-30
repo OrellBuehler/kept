@@ -156,8 +156,22 @@
 
     <!-- New bill and upload -->
     <string name="bills_new_title">Add bill</string>
+    <string name="bills_scan_title">Scan a paper bill</string>
+    <string name="bills_scan_text">The camera reads the QR code of a Swiss QR-bill and fills the form for you. No picture is taken.</string>
+    <string name="bills_scan_code">Scan the QR code</string>
+    <string name="bills_scan_reading">Reading the code…</string>
+    <string name="bills_scan_help">Point the camera at the QR code in the payment part.</string>
+    <string name="bills_scan_other_code">This is not a Swiss QR-bill</string>
+    <string name="bills_scan_light_on">Turn on the light</string>
+    <string name="bills_scan_light_off">Turn off the light</string>
+    <string name="bills_scan_no_access">No camera access</string>
+    <string name="bills_scan_no_access_text">Allow Kept to use the camera in the settings of your phone to scan codes.</string>
+    <string name="bills_scan_open_settings">Open settings</string>
+    <string name="bills_scan_unavailable">The camera is not available</string>
+    <string name="bills_scan_unavailable_text">Upload the bill instead.</string>
+    <string name="bills_scan_update_server">Update your Kept server to scan codes.</string>
     <string name="bills_new_upload_title">Upload the bill</string>
-    <string name="bills_new_upload_text">Kept reads the QR code of a Swiss QR-bill and fills the form for you. Nothing is saved until you check the values and press Save.</string>
+    <string name="bills_new_upload_text">Kept reads the QR code of a Swiss QR-bill and fills the form for you. Without one, it reads the text. Nothing is saved until you check the values and press Save.</string>
     <string name="bills_new_reading">Reading the bill…</string>
     <string name="bills_choose_file">Choose a PDF or image</string>
     <string name="bills_take_photo">Take a photo</string>
@@ -184,6 +198,7 @@
     <string name="bills_upload_too_large">The file is larger than 20 MB.</string>
     <string name="bills_upload_not_supported">Choose a PDF or an image.</string>
     <string name="bills_upload_unreadable">The file could not be read.</string>
+    <string name="bills_upload_no_camera">Allow Kept to use the camera in the settings of your phone to take a photo.</string>
     <string name="bills_share_several">Share one file at a time.</string>
 
     <!-- Form -->

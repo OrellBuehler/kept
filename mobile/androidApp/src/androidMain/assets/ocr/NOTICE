@@ -1,0 +1,3 @@
+lines.onnx and letters.onnx are PP-OCRv6 models of PaddleOCR, Copyright (c) PaddlePaddle Authors,
+licensed under the Apache License 2.0 (see LICENSE). They were changed: only Latin letters are kept,
+and the weights are stored in half precision.
