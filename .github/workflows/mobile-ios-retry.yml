@@ -2,7 +2,8 @@ name: Retry iOS checks
 
 # GitHub often has no Mac with Xcode 27 free and cancels a job that waited too long. This runs such a job again, in at
 # most three more attempts. Only that error counts: a failed build or test, a run somebody cancelled and a run of an
-# older commit stay as they are. It runs on a schedule because a run that a workflow has started again does not
+# older commit stay as they are. The label `no-ios-retry` on a pull request turns it off there, to leave the Macs to
+# others. It runs on a schedule because a run that a workflow has started again does not
 # reliably trigger `workflow_run`.
 on:
   schedule:
@@ -21,6 +22,7 @@ jobs:
     permissions:
       actions: write # list the runs and start their failed jobs again
       checks: read # why a job ended is an annotation of its check run
+      pull-requests: read # the label
 
     steps:
       - name: Run iOS jobs again that never got a Mac
@@ -37,13 +39,20 @@ jobs:
             .workflow_runs | group_by([.event, .head_branch])[] | max_by(.run_number) | . as $run
             | select(.status == "completed" and (.conclusion == "failure" or .conclusion == "cancelled"))
             | select(.run_attempt < (env.MAX_ATTEMPTS | tonumber))
-            | select((.event == "push" and .head_branch == "main")
-                or any(.pull_requests[]; .head.sha == $run.head_sha))
-            | "\(.id) \(.run_attempt)"')
+            | ([.pull_requests[] | select(.head.sha == $run.head_sha) | .number][0] // 0) as $pr
+            | select($pr > 0 or (.event == "push" and .head_branch == "main"))
+            | "\(.id) \(.run_attempt) \($pr)"')
 
           result=0
-          while read -r run attempt; do
+          while read -r run attempt pr; do
             [ -n "$run" ] || continue
+            if [ "$pr" != 0 ]; then
+              labels=$(gh api "repos/$REPO/issues/$pr/labels?per_page=100" --jq '.[].name')
+              if grep -qx "no-ios-retry" <<< "$labels"; then
+                echo "Run $run: pull request $pr has the label no-ios-retry, left as it is."
+                continue
+              fi
+            fi
             # ios-gate only reports what the other jobs did.
             jobs=$(gh api "repos/$REPO/actions/runs/$run/jobs?per_page=100" --jq '
               .jobs[] | select(.name != "ios-gate" and .conclusion != "success" and .conclusion != "skipped")
