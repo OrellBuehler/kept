@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.os.Build
+import android.util.TypedValue
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
@@ -133,8 +134,16 @@ abstract class KeptWidgetReceiver : GlanceAppWidgetReceiver() {
 
 internal val PADDING = 14.dp
 
-/** Room for the name of a bill, when it is due and its amount next to each other. */
-internal val WIDE = 240.dp
+/** Whether there is room for the name of a bill, when it is due and its amount next to each other. */
+@Composable
+internal fun isWide(): Boolean = LocalSize.current.width >= 40.dp + 200.dp * textScale()
+
+/** How much larger text is on this phone. Android 14 enlarges small text more than large text; this is in between. */
+@Composable
+private fun textScale(): Float {
+    val metrics = LocalContext.current.resources.displayMetrics
+    return TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 14f, metrics) / metrics.density / 14f
+}
 
 @Composable
 internal fun WidgetCard(
@@ -173,8 +182,7 @@ internal fun fits(
 ): Boolean = textRoom(others) >= text
 
 @Composable
-private fun textRoom(others: Dp = 0.dp): Dp =
-    (LocalSize.current.height - PADDING * 2 - others) / LocalContext.current.resources.configuration.fontScale
+private fun textRoom(others: Dp = 0.dp): Dp = (LocalSize.current.height - PADDING * 2 - others) / textScale()
 
 @Composable
 internal fun muted(
@@ -219,7 +227,7 @@ internal fun BigAmount(
     val fitting = width.value / (widthOf(text) * fontScale)
     Text(
         text,
-        style = TextStyle(color = color, fontSize = fitting.coerceIn(11f, largest).sp, fontWeight = FontWeight.Bold),
+        style = TextStyle(color = color, fontSize = fitting.coerceIn(11f / fontScale, largest).sp, fontWeight = FontWeight.Bold),
         maxLines = 1,
     )
 }

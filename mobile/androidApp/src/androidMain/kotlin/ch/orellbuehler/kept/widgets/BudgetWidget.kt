@@ -32,7 +32,7 @@ class BudgetWidget : KeptWidget() {
             when {
                 budgets == null -> MissingHint(figures)
                 budget == null -> WidgetHint(R.string.widget_no_budgets)
-                LocalSize.current.width >= WIDE -> {
+                isWide() -> {
                     val half = (LocalSize.current.width - PADDING * 2 - 16.dp) / 2
                     Row(GlanceModifier.fillMaxSize()) {
                         Total(figures, budget, budgets.loadedAt, half, GlanceModifier.width(half).fillMaxHeight())
@@ -73,9 +73,10 @@ private fun Total(
             figures.formats.money(left, budget.currency, whole = true),
             width,
             color = if (left < 0) negative else GlanceTheme.colors.onSurface,
+            largest = if (fits(text = 45.dp, others = 4.dp)) 22f else 16f,
         )
         Spacer(GlanceModifier.height(4.dp))
-        WidgetBar(budget.totalSpent, budget.totalBudget, width)
+        if (fits(text = 37.dp, others = 14.dp)) WidgetBar(budget.totalSpent, budget.totalBudget, width)
         Spacer(GlanceModifier.height(4.dp))
         if (fits(text = 61.dp, others = 18.dp)) {
             val lines = if (fits(text = 77.dp, others = 18.dp)) 2 else 1

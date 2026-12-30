@@ -24,7 +24,7 @@ class BillsWidget : KeptWidget() {
     @Composable
     override fun Content(figures: WidgetFigures) {
         val overview = figures.overview
-        val wide = LocalSize.current.width >= WIDE
+        val wide = isWide()
         val first = overview?.bills?.firstOrNull()
         val target =
             when {
@@ -53,17 +53,26 @@ private fun ColumnScope.NextBill(
 ) {
     val context = LocalContext.current
     val bill = overview.bills.firstOrNull()
-    WidgetTitle(R.string.widget_bill_title, R.drawable.ic_widget_bills)
     if (bill == null) {
+        WidgetTitle(R.string.widget_bill_title, R.drawable.ic_widget_bills)
         NoBills(figures, overview, GlanceModifier.fillMaxWidth().defaultWeight())
         OverdueText(figures, overview)
     } else {
-        Spacer(GlanceModifier.height(4.dp))
+        // Where not everything fits, what is overdue takes the place of the title.
+        val everything = fits(text = 94.dp, others = 4.dp)
+        if (fits(text = 78.dp, others = 4.dp)) {
+            if (everything || overview.overdueBy(figures.today) == 0) {
+                WidgetTitle(R.string.widget_bill_title, R.drawable.ic_widget_bills)
+            } else {
+                OverdueText(figures, overview)
+            }
+            Spacer(GlanceModifier.height(4.dp))
+        }
         Text(bill.name(context), style = strong(), maxLines = if (fits(text = 128.dp, others = 4.dp)) 2 else 1)
         BigAmount(bill.amount(context, figures), LocalSize.current.width - PADDING * 2, largest = 20f)
-        DueText(bill, figures)
+        if (fits(text = 62.dp, others = 0.dp)) DueText(bill, figures)
         Spacer(GlanceModifier.defaultWeight())
-        OverdueText(figures, overview)
+        if (everything) OverdueText(figures, overview)
     }
     if (fits(text = 109.dp, others = 4.dp)) WidgetAge(figures, overview.loadedAt)
 }
@@ -84,7 +93,7 @@ private fun ColumnScope.BillList(
         overview.bills.take(rowsThatFit(height = 25.dp, others = 34.dp)).forEach { BillRow(it, figures) }
         Spacer(GlanceModifier.defaultWeight())
     }
-    WidgetAge(figures, overview.loadedAt)
+    if (fits(text = 50.dp, others = 8.dp)) WidgetAge(figures, overview.loadedAt)
 }
 
 @Composable

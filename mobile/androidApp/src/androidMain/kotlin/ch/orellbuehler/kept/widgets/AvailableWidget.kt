@@ -28,7 +28,8 @@ class AvailableWidget : KeptWidget() {
             WidgetTitle(R.string.widget_available_title, R.drawable.ic_widget_available)
             Spacer(GlanceModifier.height(4.dp))
             BigAmount(figures.formats.money(main.amount, main.currency, whole = true), LocalSize.current.width - PADDING * 2)
-            val others = overview.available.drop(1).take(rowsThatFit(height = 19.dp, others = 64.dp))
+            val room = if (fits(text = 64.dp, others = 4.dp)) rowsThatFit(height = 19.dp, others = 64.dp) else 0
+            val others = overview.available.drop(1).take(room)
             others.forEach {
                 Text(figures.formats.money(it.amount, it.currency, whole = true), style = muted(14.sp), maxLines = 1)
             }
