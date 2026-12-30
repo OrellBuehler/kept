@@ -47,6 +47,14 @@ func intInRange(p *form.Parser, name string, lo, hi int64, message string) int64
 	return n
 }
 
+// newerDays is a number added after apps were released, like newerCheckbox.
+func newerDays(p *form.Parser, name string, lo, hi int64, message string) *int64 {
+	if !p.Has(name) {
+		return nil
+	}
+	return new(intInRange(p, name, lo, hi, message))
+}
+
 func ParseSettings(p *form.Parser) SettingsInput {
 	return SettingsInput{
 		BillDueEnabled:     checkbox(p, "billDueEnabled"),
@@ -58,6 +66,8 @@ func ParseSettings(p *form.Parser) SettingsInput {
 		StaleImportDays:    intInRange(p, "staleImportDays", 1, 365, "Enter 1 to 365 days."),
 		LowBalanceEnabled:  newerCheckbox(p, "lowBalanceEnabled"),
 		Pillar3aEnabled:    newerCheckbox(p, "pillar3aEnabled"),
+		CancelByEnabled:    newerCheckbox(p, "cancelByEnabled"),
+		CancelByDays:       newerDays(p, "cancelByDays", 1, 90, "Enter 1 to 90 days."),
 	}
 }
 

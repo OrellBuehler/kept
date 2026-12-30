@@ -106,6 +106,8 @@
     <string name="reminders_stale_days">After days without an import</string>
     <string name="reminders_low_balance">An account runs low within 30 days</string>
     <string name="reminders_pillar3a">Pillar 3a still has room in December</string>
+    <string name="reminders_cancel_by">Cancellation deadlines</string>
+    <string name="reminders_cancel_by_days">Days before the last day to cancel</string>
     <string name="reminders_hour">Time of day</string>
     <string name="reminders_channel">Reminders</string>
     <string name="reminders_channel_text">Bills, budgets and imports that need attention</string>

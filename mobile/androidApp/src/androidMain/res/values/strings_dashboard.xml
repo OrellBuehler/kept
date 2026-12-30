@@ -12,6 +12,7 @@
         <item quantity="other">%1$d bills overdue</item>
     </plurals>
     <string name="dashboard_alert_overdue_open">%1$s (%2$d without amount)</string>
+    <string name="dashboard_alert_cancel">Cancel %1$s by %2$s, %3$s</string>
     <plurals name="dashboard_alert_transfers">
         <item quantity="one">%1$d transfer to %2$s needs the amount received</item>
         <item quantity="other">%1$d transfers to %2$s need the amount received</item>

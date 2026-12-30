@@ -45,10 +45,14 @@ type TriggerSettings struct {
 	StaleImportDays    int64 `db:"stale_import_days" json:"staleImportDays"`
 	LowBalanceEnabled  bool  `db:"low_balance_enabled" json:"lowBalanceEnabled"`
 	Pillar3aEnabled    bool  `db:"pillar3a_enabled" json:"pillar3aEnabled"`
+	CancelByEnabled    bool  `db:"cancel_by_enabled" json:"cancelByEnabled"`
+	CancelByDays       int64 `db:"cancel_by_days" json:"cancelByDays"`
 }
 
-var DefaultSettings = TriggerSettings{BillDueDays: 3, BudgetPercent: 100, StaleImportDays: 14}
+// DefaultSettings has only the cancel-by reminder on: nobody gets one without entering a date.
+var DefaultSettings = TriggerSettings{BillDueDays: 3, BudgetPercent: 100, StaleImportDays: 14, CancelByEnabled: true, CancelByDays: 14}
 
 func (s TriggerSettings) anyEnabled() bool {
-	return s.BillDueEnabled || s.BillOverdueEnabled || s.BudgetEnabled || s.StaleImportEnabled || s.LowBalanceEnabled || s.Pillar3aEnabled
+	return s.BillDueEnabled || s.BillOverdueEnabled || s.BudgetEnabled || s.StaleImportEnabled || s.LowBalanceEnabled || s.Pillar3aEnabled ||
+		s.CancelByEnabled
 }

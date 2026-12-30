@@ -1,5 +1,6 @@
 package ch.orellbuehler.kept.ui.dashboard
 
+import ch.orellbuehler.kept.model.CancelDeadline
 import ch.orellbuehler.kept.model.CurrencyAmount
 import ch.orellbuehler.kept.model.Dashboard
 import ch.orellbuehler.kept.model.DashboardAccount
@@ -65,6 +66,10 @@ sealed interface Attention {
         val totals: List<CurrencyAmount>,
     ) : Attention
 
+    data class Cancel(
+        val deadline: CancelDeadline,
+    ) : Attention
+
     data class Transfers(
         val accountId: String,
         val accountName: String,
@@ -111,6 +116,7 @@ fun attentionItems(
                 ),
             )
         }
+        page.cancelDeadlines.forEach { add(Attention.Cancel(it)) }
         page.needsAmount.groupBy { it.targetAccountId }.forEach { (id, transfers) ->
             add(Attention.Transfers(id, transfers.first().targetAccountName, transfers.size))
         }

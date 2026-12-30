@@ -10,6 +10,9 @@
   who, token, kind, action and dates.
 - **Apps**: add a payment without a connection to your server. It waits on the phone, encrypted, under "Not in Kept
   yet" and is sent as soon as the server can be reached. Until then you can change or remove it.
+- **Cancellation deadlines**: enter the last day to cancel for a subscription under Recurring, Edit. Kept reminds you
+  14 days before and once more on the day before, on the dashboard, in the apps and through your notification
+  channels. Change the number of days under Settings, Notifications.
 - **Yearly budgets**: a budget can be for the year instead of the month, for insurance, travel or other bills that do
   not come every month. It shows what was spent since January. When a subcategory has a yearly budget, the monthly
   budget of its parent leaves it out, so one annual bill no longer uses up the month. On the web and in the apps, in

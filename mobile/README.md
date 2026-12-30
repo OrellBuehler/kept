@@ -24,12 +24,13 @@ in review, investments, pillar 3a, taxes, reports, imports and the settings for 
 preferences, notifications and market data. A few pages open in the browser instead: security
 settings (two-step verification, passkeys), API tokens, Paperless and the administrator pages.
 
-**Reminders.** The app can remind you of bills that are due or overdue, budgets that are used up
-and accounts without a recent import (Settings → Reminders). There is no push service: the app
-asks your server in the background (roughly every six hours, when the system allows it) and
-notifies locally, and it schedules the due-date reminders ahead so they arrive even while the
-server cannot be reached. A bill's reminder has buttons to copy the IBAN and to be reminded again
-the next day; on the iPhone the app icon shows how many bills are overdue.
+**Reminders.** The app can remind you of bills that are due or overdue, budgets that are used up,
+accounts without a recent import and subscriptions that have to be cancelled soon (Settings →
+Reminders). There is no push service: the app asks your server in the background (roughly every six
+hours, when the system allows it) and notifies locally, and it schedules the due-date reminders
+ahead so they arrive even while the server cannot be reached. A bill's reminder has buttons to copy
+the IBAN and to be reminded again the next day; on the iPhone the app icon shows how many bills are
+overdue.
 
 **Without a connection.** The apps keep a copy of the pages you opened last and show it, with the
 time it was loaded, when the server is slow or cannot be reached. The copies are encrypted with a

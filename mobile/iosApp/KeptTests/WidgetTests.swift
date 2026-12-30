@@ -24,7 +24,8 @@ final class WidgetTests: XCTestCase {
         XCTAssertEqual(overview.overdue, 1)
         XCTAssertEqual(overview.bills.map(\.name), ["Example Dental Clinic", "Example Supplier AG"])
         XCTAssertEqual(overview.bills.first?.remaining, 35000)
-        XCTAssertEqual(overview.bills.first?.dueDate, "2026-11-27")
+        let page = try ContractTests.decode(DashboardPage.self, "dashboard")
+        XCTAssertEqual(overview.bills.first?.dueDate, try XCTUnwrap(page.dashboard.bills.upcoming.first?.dueDate))
         XCTAssertEqual(overview.available, [
             WidgetSnapshot.Money(currency: "CHF", amount: 2_930_710),
             WidgetSnapshot.Money(currency: "EUR", amount: 118_650),
@@ -111,8 +112,10 @@ final class WidgetTests: XCTestCase {
 
     func testBillsBecomeOverdueWithoutNewData() throws {
         let overview = try WidgetPages.overview(from: ContractTests.fixture("dashboard"), loadedAt: loadedAt)
-        XCTAssertEqual(WidgetDates.overdue(overview, at: try moment(2026, 11, 27), calendar: calendar), 1)
-        XCTAssertEqual(WidgetDates.overdue(overview, at: try moment(2026, 11, 28), calendar: calendar), 2)
+        // The dates of the fixture move when it is written again.
+        let due = try XCTUnwrap(overview.bills.first?.dueDate).split(separator: "-").compactMap { Int($0) }
+        XCTAssertEqual(WidgetDates.overdue(overview, at: try moment(due[0], due[1], due[2]), calendar: calendar), 1)
+        XCTAssertEqual(WidgetDates.overdue(overview, at: try moment(due[0], due[1], due[2] + 1), calendar: calendar), 2)
     }
 
     func testCurrentMonth() throws {

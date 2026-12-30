@@ -416,11 +416,11 @@ class RemindersTest {
     }
 
     @Test
-    fun asksForLowBalanceAndPillar3aOnlyWhenTheyAreOn() =
+    fun asksForWhatIsOnAndForCancelDatesFromTheStart() =
         runTest {
             val asked = mutableListOf<String>()
             val prefs = MemoryStore().apply { set("server.url", "https://kept.example.org") }
-            // Settings stored before the two switches existed.
+            // Settings stored before the newer switches existed.
             prefs.set("reminders.settings", """{"enabled":true,"billDueDays":3,"hour":9}""")
             val sdk =
                 KeptSdk(
@@ -442,12 +442,17 @@ class RemindersTest {
                 )
             assertEquals(ReminderSettings(enabled = true), sdk.reminders.settings)
             sdk.reminders.plan(now, "UTC")
-            assertEquals("billDueDays=3&billOverdue=true", asked.first { "bill" in it })
+            assertEquals("billDueDays=3&billOverdue=true&cancelByDays=14", asked.first { "bill" in it })
 
             asked.clear()
-            sdk.reminders.settings = sdk.reminders.settings.copy(lowBalance = true, pillar3a = true)
+            sdk.reminders.settings = sdk.reminders.settings.copy(lowBalance = true, pillar3a = true, cancelByDays = 30)
             sdk.reminders.plan(now, "UTC")
-            assertEquals("billDueDays=3&billOverdue=true&lowBalance=true&pillar3a=true", asked.first { "bill" in it })
+            assertEquals("billDueDays=3&billOverdue=true&lowBalance=true&pillar3a=true&cancelByDays=30", asked.first { "bill" in it })
+
+            asked.clear()
+            sdk.reminders.settings = ReminderSettings(enabled = true, cancelBy = false)
+            sdk.reminders.plan(now, "UTC")
+            assertEquals("billDueDays=3&billOverdue=true", asked.first { "bill" in it })
         }
 
     @Test

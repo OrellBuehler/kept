@@ -10,6 +10,7 @@ var settingColumns = map[string]string{
 	"billDueEnabled": "bill_due_enabled", "billDueDays": "bill_due_days", "billOverdueEnabled": "bill_overdue_enabled",
 	"budgetEnabled": "budget_enabled", "budgetPercent": "budget_percent", "staleImportEnabled": "stale_import_enabled",
 	"staleImportDays": "stale_import_days", "lowBalanceEnabled": "low_balance_enabled", "pillar3aEnabled": "pillar3a_enabled",
+	"cancelByEnabled": "cancel_by_enabled", "cancelByDays": "cancel_by_days",
 }
 
 var notificationSettingHandler = handler{

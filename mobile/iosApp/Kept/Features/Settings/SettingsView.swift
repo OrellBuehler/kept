@@ -161,8 +161,7 @@ private struct RemindersSection: View {
                         ForEach([7, 14, 30, 60], id: \.self) { Text("\($0)").tag($0) }
                     }
                 }
-                Toggle("An account runs low within 30 days", isOn: binding(\.lowBalance))
-                Toggle("Pillar 3a still has room in December", isOn: binding(\.pillar3a))
+                newerToggles
             }
         } header: {
             Text("Reminders")
@@ -175,6 +174,18 @@ private struct RemindersSection: View {
         .task {
             let allowed = await ReminderScheduler.authorized(request: false)
             denied = preferences.enabled && !allowed
+        }
+    }
+
+    @ViewBuilder
+    private var newerToggles: some View {
+        Toggle("An account runs low within 30 days", isOn: binding(\.lowBalance))
+        Toggle("Pillar 3a still has room in December", isOn: binding(\.pillar3a))
+        Toggle("Cancellation deadlines", isOn: binding(\.cancelBy))
+        if preferences.cancelBy {
+            Picker("Days before the last day to cancel", selection: binding(\.cancelByDays)) {
+                ForEach([7, 14, 30, 60], id: \.self) { Text("\($0)").tag($0) }
+            }
         }
     }
 

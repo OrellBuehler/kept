@@ -188,11 +188,13 @@ struct ReminderPreferences: Sendable, Equatable {
     var hour = 9
     var lowBalance = false
     var pillar3a = false
+    var cancelBy = true
+    var cancelByDays = 14
 }
 
 struct ReminderNotification: Sendable {
     let id: String
-    /// "bill-overdue", "bill-due", "budget", "stale-import", "low-balance" or "pillar3a".
+    /// "bill-overdue", "bill-due", "budget", "stale-import", "low-balance", "pillar3a" or "cancel-by".
     let kind: String
     let title: String
     let body: String

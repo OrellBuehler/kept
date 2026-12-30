@@ -71,6 +71,8 @@ class SettingsPagesContractTest {
         assertEquals(21, page.settings.staleImportDays)
         assertFalse(page.settings.lowBalanceEnabled)
         assertFalse(page.settings.pillar3aEnabled)
+        assertEquals(true, page.settings.cancelByEnabled)
+        assertEquals(14, page.settings.cancelByDays)
         assertEquals("smtp", page.emailBlocked)
         assertEquals(listOf("ntfy", "webhook"), page.kinds)
     }

@@ -29,6 +29,7 @@ class DashboardContractTest {
                 .dueDate,
         )
         assertTrue(page.forecastAlerts.isNotEmpty())
+        assertEquals(10, page.cancelDeadlines.single().inDays)
         assertTrue(page.needsAmount.isNotEmpty())
         assertTrue(page.needsAmount.all { it.targetAccountId.isNotEmpty() })
         assertTrue(dashboard.liquidity.any { it.ladder.isNotEmpty() && it.excluded.isNotEmpty() })
