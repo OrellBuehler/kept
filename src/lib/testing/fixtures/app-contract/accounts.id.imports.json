@@ -1,7 +1,7 @@
 {
   "data": {
     "account": {
-      "id": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
+      "id": "b11376b3-ac84-49a3-aac1-3d1ed5823404",
       "name": "Example Checking",
       "type": "current",
       "currency": "CHF",
@@ -21,7 +21,7 @@
       "shareBps": 10000,
       "sharedWith": null,
       "institution": {
-        "id": "049816c4-0f78-462d-9ec3-74310529bd2e",
+        "id": "92c133fa-7b34-4d4d-b65e-fba42dcafe29",
         "name": "Example Bank",
         "color": "#1a73e8",
         "logoVersion": "fa25202f7fd431e3",
@@ -31,14 +31,42 @@
       "cashBalance": 112860,
       "holdings": null,
       "shareBalance": 112860,
-      "lastBookingDate": "2026-12-25",
-      "lastImportAt": 1798256861732,
+      "lastBookingDate": "2026-12-28",
+      "lastImportAt": 1798511522129,
       "lastCheckedAt": null
+    },
+    "impacts": {
+      "609e1b82-dc69-4db3-b6d6-35daea9820b8": {
+        "transactions": 0,
+        "categorized": 0,
+        "notes": 0,
+        "taxYears": 0,
+        "deductionYears": 0,
+        "billAllocations": 0,
+        "pillar3a": 0,
+        "transferLinks": 0,
+        "mirrors": 0,
+        "restored": 0,
+        "withReceipts": 0
+      },
+      "84123eeb-3b6b-428b-ab14-b46e3c793bb9": {
+        "transactions": 5,
+        "categorized": 3,
+        "notes": 0,
+        "taxYears": 0,
+        "deductionYears": 0,
+        "billAllocations": 0,
+        "pillar3a": 0,
+        "transferLinks": 0,
+        "mirrors": 0,
+        "restored": 0,
+        "withReceipts": 0
+      }
     },
     "imports": [
       {
-        "id": "ec98bbb2-af93-4639-adb0-6bf797b0e041",
-        "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
+        "id": "609e1b82-dc69-4db3-b6d6-35daea9820b8",
+        "accountId": "b11376b3-ac84-49a3-aac1-3d1ed5823404",
         "accountName": "Example Checking",
         "currency": "CHF",
         "format": "camt053",
@@ -56,11 +84,11 @@
           "The file's opening balance (CHF 75.00 on 2025-01-01) does not match the ledger balance at the end of the previous day (CHF 1,232.50). This usually means a gap between imports or missing payments.",
           "After this import the ledger balance on 2025-01-31 would be CHF 1,232.50, but the file's closing balance is CHF 75.00. This usually means a gap between imports or missing payments."
         ],
-        "createdAt": 1798256861732
+        "createdAt": 1798511522129
       },
       {
-        "id": "a8d00649-1a35-4534-8db6-21d7652234a7",
-        "accountId": "93dff1b0-5f82-40b4-99c9-efc8a66bf5d0",
+        "id": "84123eeb-3b6b-428b-ab14-b46e3c793bb9",
+        "accountId": "b11376b3-ac84-49a3-aac1-3d1ed5823404",
         "accountName": "Example Checking",
         "currency": "CHF",
         "format": "camt053",
@@ -74,34 +102,8 @@
         "newCount": 5,
         "duplicateCount": 0,
         "warnings": [],
-        "createdAt": 1798256861694
+        "createdAt": 1798511522110
       }
-    ],
-    "impacts": {
-      "a8d00649-1a35-4534-8db6-21d7652234a7": {
-        "transactions": 5,
-        "categorized": 3,
-        "notes": 0,
-        "taxYears": 0,
-        "deductionYears": 0,
-        "billAllocations": 0,
-        "pillar3a": 0,
-        "transferLinks": 0,
-        "mirrors": 0,
-        "restored": 0
-      },
-      "ec98bbb2-af93-4639-adb0-6bf797b0e041": {
-        "transactions": 0,
-        "categorized": 0,
-        "notes": 0,
-        "taxYears": 0,
-        "deductionYears": 0,
-        "billAllocations": 0,
-        "pillar3a": 0,
-        "transferLinks": 0,
-        "mirrors": 0,
-        "restored": 0
-      }
-    }
+    ]
   }
 }
