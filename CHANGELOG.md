@@ -21,7 +21,7 @@
 ### Changed
 
 - **Docker**: the previous server gets no new image. `0.10.0-bun` and `latest-bun` stay available and work on the data of
-  this version, so you can still go back.
+  this version, so you can still go back. They do not know what is new since, and show a yearly budget as a monthly one.
 
 ## 0.10.0
 

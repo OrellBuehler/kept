@@ -207,7 +207,7 @@ Go, which works on the same data with the same settings: change the tag as for a
 The last version of the previous server is 0.10.0, and its image `0.10.0-bun` (also `latest-bun`) stays available. If something
 does not work for you, stop the container, start that image on the same volume or database, and
 [report it](https://github.com/OrellBuehler/kept/issues). It also works on the data of a later version, without what is new
-since. Never run both on the same data at the same time.
+since: it shows a yearly budget as a monthly one, for example. Never run both on the same data at the same time.
 
 ### Choosing a backend
 
