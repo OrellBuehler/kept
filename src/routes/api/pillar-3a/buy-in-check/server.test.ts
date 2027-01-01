@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestUser } from "$lib/testing/auth";
 import { useTestDB } from "$lib/testing/db";
 import { createTestEvent, outcome } from "$lib/testing/event";
@@ -26,6 +26,16 @@ const body = async (r: Awaited<ReturnType<typeof get>>) =>
 
 describe("buy-in check endpoint", () => {
   useTestDB();
+
+  beforeEach(() => {
+    vi.useFakeTimers({
+      toFake: ["Date"],
+      now: new Date("2026-10-05T10:00:00Z"),
+    });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   it("requires a session", async () => {
     expect(
