@@ -1,13 +1,13 @@
 #!/usr/bin/env bun
 /**
  * Renders the framed promo images for the app stores from the raw screenshots of the Store
- * Screenshots workflow: a headline above a phone showing the screen, per store size, plus the Play
+ * Screenshots workflow: a headline above a phone or iPad showing the screen, per store size, plus the Play
  * feature graphic and the App Store header and search results pictures. Pages are HTML, pictures are taken by a headless Chromium.
  *
- *   bun scripts/store-promo/render.ts --android <dir> --ios <dir> [--out <dir>]
+ *   bun scripts/store-promo/render.ts --android <dir> --ios <dir> --ipad <dir> [--out <dir>]
  *
- * The directories are the downloaded `android-store-screenshots` and `ios-store-screenshots`
- * artifacts; either may be left out. The pictures go to store/promo/out (gitignored) unless --out
+ * The directories are the downloaded `android-store-screenshots`, `ios-store-screenshots` and
+ * `ipad-store-screenshots` artifacts; any may be left out. The pictures go to store/promo/out (gitignored) unless --out
  * says otherwise. CHROME names the browser binary (default: `chromium`).
  */
 import { mkdir, rm, writeFile } from "node:fs/promises";
@@ -18,6 +18,7 @@ import { parseArgs } from "node:util";
 interface Slide {
   id: string;
   screen: string;
+  ipadScreen?: string;
   /** `*word*` is set in the accent colour. */
   headline: string;
   subline: string;
@@ -28,7 +29,7 @@ interface Target {
   key: string;
   width: number;
   height: number;
-  device: "android" | "ios";
+  device: "android" | "ios" | "ipad";
 }
 
 const slides: Slide[] = [
@@ -47,6 +48,7 @@ const slides: Slide[] = [
   {
     id: "bills",
     screen: "bills",
+    ipadScreen: "bill",
     headline: "Bills *matched* to their payments",
     subline: "Add one from a photo, a PDF or a Swiss QR-bill",
   },
@@ -80,7 +82,14 @@ const slides: Slide[] = [
 const targets: Target[] = [
   { key: "play-phone", width: 1080, height: 1920, device: "android" },
   { key: "ios-6.9", width: 1320, height: 2868, device: "ios" },
+  { key: "ipad-13", width: 2064, height: 2752, device: "ipad" },
 ];
+
+const frames = {
+  android: { width: 0.8, radius: 0.06, top: 0.3, headline: 0.082, text: 0.04 },
+  ios: { width: 0.8, radius: 0.1, top: 0.24, headline: 0.082, text: 0.04 },
+  ipad: { width: 0.84, radius: 0.035, top: 0.17, headline: 0.048, text: 0.026 },
+};
 
 const feature = {
   width: 1024,
@@ -171,14 +180,15 @@ em { font-style: normal; color: var(--accent); }
 
 function slidePage(target: Target, slide: Slide, screen: string): string {
   const w = target.width;
-  const phone = Math.round(w * 0.8);
+  const frame = frames[target.device];
+  const phone = Math.round(w * frame.width);
   const bezel = Math.round(w * 0.016);
-  const radius = Math.round(w * (target.device === "ios" ? 0.1 : 0.06));
+  const radius = Math.round(w * frame.radius);
   return `<!doctype html><meta charset="utf-8"><style>${base}
 .text { position: absolute; top: ${Math.round(target.height * 0.055)}px; left: 0; right: 0; padding: 0 ${Math.round(w * 0.08)}px; text-align: center; }
-h1 { font-size: ${Math.round(w * 0.082)}px; line-height: 1.08; font-weight: 800; letter-spacing: -0.03em; text-wrap: balance; }
-p { margin-top: ${Math.round(w * 0.028)}px; font-size: ${Math.round(w * 0.04)}px; line-height: 1.3; font-weight: 500; color: var(--muted); text-wrap: balance; }
-.phone { position: absolute; left: ${Math.round((w - phone) / 2)}px; top: ${Math.round(target.height * (target.device === "ios" ? 0.24 : 0.3))}px; width: ${phone}px; padding: ${bezel}px; border-radius: ${radius}px; }
+h1 { font-size: ${Math.round(w * frame.headline)}px; line-height: 1.08; font-weight: 800; letter-spacing: -0.03em; text-wrap: balance; }
+p { margin-top: ${Math.round(w * 0.028)}px; font-size: ${Math.round(w * frame.text)}px; line-height: 1.3; font-weight: 500; color: var(--muted); text-wrap: balance; }
+.phone { position: absolute; left: ${Math.round((w - phone) / 2)}px; top: ${Math.round(target.height * frame.top)}px; width: ${phone}px; padding: ${bezel}px; border-radius: ${radius}px; }
 .screen { border-radius: ${radius - bezel}px; }
 </style><body class="${slide.dark ? "dark" : ""}">
 <div class="text"><h1>${accented(slide.headline)}</h1><p>${escapeHtml(slide.subline)}</p></div>
@@ -283,13 +293,14 @@ const { values } = parseArgs({
   options: {
     android: { type: "string" },
     ios: { type: "string" },
+    ipad: { type: "string" },
     out: { type: "string" },
   },
   strict: true,
 });
-if (!values.android && !values.ios) {
+if (!values.android && !values.ios && !values.ipad) {
   console.error(
-    "usage: bun scripts/store-promo/render.ts [--android <dir>] [--ios <dir>] [--out <dir>]",
+    "usage: bun scripts/store-promo/render.ts [--android <dir>] [--ios <dir>] [--ipad <dir>] [--out <dir>]",
   );
   process.exit(2);
 }
@@ -303,8 +314,10 @@ for (const target of targets) {
   await mkdir(join(out, target.key), { recursive: true });
   for (const [index, slide] of slides.entries()) {
     const file = join(out, target.key, `${index + 1}-${slide.id}.png`);
+    const screen =
+      (target.device === "ipad" && slide.ipadScreen) || slide.screen;
     await shoot(
-      slidePage(target, slide, screenUrl(dir, slide.screen)),
+      slidePage(target, slide, screenUrl(dir, screen)),
       file,
       target.width,
       target.height,

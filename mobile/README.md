@@ -120,13 +120,14 @@ kill "$(cat /tmp/kept-shots/server.pid)"
 ```
 
 `bun run store:promo` turns the raw pictures into what the stores show: a headline above a framed
-phone for each store size (`play-phone`, `ios-6.9`) and the Play feature graphic. It needs a
-Chromium (`CHROME` names the binary) and the two downloaded artifacts:
+phone or iPad for each store size (`play-phone`, `ios-6.9`, `ipad-13`), the Play feature graphic and
+the App Store header and search pictures. It needs a Chromium (`CHROME` names the binary) and the
+downloaded artifacts:
 
 ```bash
 gh run download <run id> -D /tmp/kept-shots
 bun run store:promo --android /tmp/kept-shots/android-store-screenshots \
-  --ios /tmp/kept-shots/ios-store-screenshots
+  --ios /tmp/kept-shots/ios-store-screenshots --ipad /tmp/kept-shots/ipad-store-screenshots
 ```
 
 The raw Android pictures show the emulator's own status bar (the real time, its notifications);

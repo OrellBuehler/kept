@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { minor } from "$lib/money";
 import { parseFixed } from "$lib/quantity";
 import { accounts, changeLog, getDB, securities, trades } from "$lib/server/db";
@@ -547,6 +547,16 @@ const manual = (
 const buyIn = { kind: "buy_in" as const, gapYears: [2025] };
 
 describe("revert: contributions", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({
+      toFake: ["Date"],
+      now: new Date("2026-10-05T10:00:00Z"),
+    });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   async function added(over: Partial<ManualContributionInput> = {}) {
     const world = await pension();
     const { contribution } = await addManualContribution(
